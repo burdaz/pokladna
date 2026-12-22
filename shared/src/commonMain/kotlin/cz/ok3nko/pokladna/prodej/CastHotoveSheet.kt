@@ -24,7 +24,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.resources.Res
@@ -41,25 +40,22 @@ import cz.ok3nko.pokladna.resources.komb_part_total
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
-import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * „Část hotově“ pod hlavními akcemi Prodeje a sheet s číselníkem (docs/50 kap. 3). Zadání drží sheet sám; Zpět ho
- * zahodí a košík zůstane. Při psaní se tlačítko jen zakazuje, aby se číselník nehýbal; kartě QR uvolní místo.
+ * „Část hotově“ na řádku částky Prodeje a sheet s číselníkem (docs/50 kap. 3). Zadání drží sheet sám; Zpět ho
+ * zahodí a košík zůstane. Při psaní se tlačítko jen zakazuje, aby se číselník nehýbal; kartě QR ustoupí.
  */
 @Composable
-internal fun CastHotove(uiState: ProdejUiState, akce: ProdejQrAkce, podKosikem: Boolean) {
-    // velké písmo a zkouška (akce pod sebou): tlačítko je v posuvné části pod košíkem, dole by na košík nezbylo místo
-    val maloMista = LocalZkusebni.current || LocalDensity.current.fontScale > FONT_JEDNORADKOVA_LISTA
-    if (podKosikem != maloMista || !uiState.qrZapnuto || uiState.kartaQrVidet) return
+internal fun CastHotove(uiState: ProdejUiState, akce: ProdejQrAkce) {
+    if (!uiState.qrZapnuto || uiState.kartaQrVidet) return
     var otevreno by rememberSaveable { mutableStateOf(false) }
     val lze = uiState.lzeCastHotove
     LaunchedEffect(lze) { if (!lze) otevreno = false }
     TextButton(
         onClick = { otevreno = true },
         enabled = lze,
-        modifier = Modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.dotykMin),
+        modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
     ) {
         Text(text = stringResource(Res.string.komb_part_button), style = MaterialTheme.typography.labelLarge)
     }

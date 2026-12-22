@@ -54,7 +54,8 @@ internal fun pripominkaNabizena(zkusebni: Boolean, exportDostupny: Boolean): Boo
  */
 internal fun pripominkaNerusi(ui: ProdejUiState, klic: PruhKlice): Boolean {
     val p = ui.pripravenost ?: return false
-    val karta = p.karta != null || ui.cas.karta != null
+    // i připomínka převzaté hotovosti (docs/50 kap. 4.2): jde o peníze zákazníka
+    val karta = p.karta != null || ui.cas.karta != null || ui.pripominkaHotovosti != null
     val vysledek = ui.stavProdeje.let {
         it is StavProdeje.Selhal || it is StavProdeje.Nejasny || it is StavProdeje.Hotovo
     }

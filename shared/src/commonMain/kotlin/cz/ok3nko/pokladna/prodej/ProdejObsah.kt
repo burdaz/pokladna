@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -197,22 +198,29 @@ fun ProdejObsah(
             // chybové karty (čas, výsledek prodeje, připravenost) jsou nad pruhy; čas je vždy první
             KartaCasu(uiState.cas, uiState.nastaveniCasu, akce.cas)
             StavovaKarta(uiState, akce)
+            // karta QR nad pruhy: jde o peníze zákazníka a blokuje prodej; pruhy trvají i dny, frontu hlásí i chip
+            QrKarty(uiState, akce.qr)
             Pruhy(uiState, akce)
             zaplaceneQr()
-            QrKarty(uiState, akce.qr)
             pripominka()
             PosledniTrzba(uiState, akce)
             if (povoleno) Kosik(uiState, akce)
         }
         if (povoleno) {
             // částka a předvolby hned pod ní (i při prázdném košíku): nad předvolbami nezůstává volné místo
-            CastkaText(uiState.celkem, modifier = Modifier.fillMaxWidth())
+            // „Část hotově“ na řádku částky: vlastní řádek by vzal místo pruhům a košíku (docs/50 kap. 3)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(rozmery.mezera),
+            ) {
+                CastHotove(uiState, akce.qr)
+                CastkaProdeje(uiState.celkem, Modifier.weight(1f))
+            }
             if (padVidet) {
                 Predvolby(uiState, akce)
                 Cislovnik(uiState.prodejDostupny, akce)
             }
             HlavniAkce(uiState, akce)
-            CastHotove(uiState, akce.qr, podKosikem = false)
         }
     }
     if (menu) {
@@ -287,7 +295,7 @@ private fun Lista(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, onMen
     }
 }
 
-internal const val FONT_JEDNORADKOVA_LISTA = 1.15f
+private const val FONT_JEDNORADKOVA_LISTA = 1.15f
 
 /** Karty, které nahrazují číselník, a karty výsledku prodeje (`Selhal`, `Nejasny`). */
 @Composable
@@ -447,7 +455,6 @@ private fun Kosik(uiState: ProdejUiState, akce: ProdejAkce) {
     // žije v posuvné horní oblasti (weight 1): přibývání položek nehýbe předvolbami, číselníkem ani akcemi dole
     Column(modifier = Modifier.fillMaxWidth()) {
         KosikRadky(uiState, akce)
-        CastHotove(uiState, akce.qr, podKosikem = true)
     }
 }
 
@@ -665,7 +672,22 @@ private fun JedenRadekZkousky(text: String) {
     )
 }
 
+/** Celková částka vedle „Část hotově“: vždy jeden řádek, zmenší se jen dlouhá částka při velkém písmu. */
+@Composable
+private fun CastkaProdeje(castka: Halere, modifier: Modifier) {
+    val styl = MaterialTheme.typography.displaySmall
+    BasicText(
+        text = formatKc(castka),
+        style = styl.copy(color = LocalContentColor.current, fontWeight = FontWeight.Bold, textAlign = TextAlign.End),
+        maxLines = 1,
+        softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = MIN_PISMO_CASTKY, maxFontSize = styl.fontSize),
+        modifier = modifier,
+    )
+}
+
 private val MIN_PISMO_ZKOUSKA = 8.sp
+private val MIN_PISMO_CASTKY = 8.sp
 
 private const val PREDVOLBY_RAD = 2
 private val PRIJATO_PREDVOLBY = listOf(100L, 200L, 500L, 1_000L)

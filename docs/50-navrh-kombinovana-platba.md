@@ -110,7 +110,7 @@ transakce(poCommitu = poRezervaci / prepocitejPropadleQr) {
 
 | | Kde | Hodnocení |
 |---|---|---|
-| **A (doporučeno)** | Textové „Část hotově“ pod velkými tlačítky → sheet s číselníkem | Běžný prodej se nezpomalí (`36` kap. 2.6). |
+| **A (doporučeno)** | Textové „Část hotově“ na řádku částky → sheet s číselníkem | Běžný prodej se nezpomalí (`36` kap. 2.6). |
 | B | Volba až na QR obrazovce | Číslo je už přidělené, změna částky znamená novou rezervaci. |
 | C | Dotaz při každém stisku QR | Krok navíc u každé QR platby. |
 
@@ -124,8 +124,8 @@ Zbytek QR  150 Kč
 
 - Jen celé Kč, `0 < hotově < celkem`; haléře nese QR. QR část nejvýš 9 999 999,99 Kč.
 - Při neplatném vstupu je tlačítko neaktivní a důvod je pod polem.
-- „Část hotově“ je vidět, je-li QR zapnutá, a aktivní za podmínek tlačítka QR při celku nad 1 Kč (číselník při psaní neposkakuje). Ustoupí, dokud je vidět karta QR nebo připomínka hotovosti. Při písmu nad 115 % a ve zkoušce je v posuvné části pod košíkem, jinak by na košík nezbylo místo.
-- Připomínka převzaté hotovosti dočasně schová předvolby a číselník (jako karta času), aby byla vidět celá; vrátí se po „Rozumím“.
+- „Část hotově“ je vidět, je-li QR zapnutá, a aktivní za podmínek tlačítka QR při celku nad 1 Kč (číselník při psaní neposkakuje). Ustoupí, dokud je vidět karta QR nebo připomínka hotovosti. Stojí na řádku částky (vlastní řádek pod tlačítky by vzal místo pruhům a košíku); částka se kvůli němu zmenší jen tehdy, když by se nevešla na jeden řádek.
+- Připomínka převzaté hotovosti dočasně schová předvolby a číselník (jako karta času), aby byla vidět celá; vrátí se po „Rozumím“. Číselník ustoupí i kartě nejasného a nepřevzatého výsledku. Karta QR je nad pruhy fronty a certifikátu.
 - Dál stejná cesta jako QR: ověření účtu na QR část, `rezervujQr(…, castHotove)`. `qrOkamzita` se nemění.
 - Zpět rozpad zahodí, košík zůstane. Spropitné UI dnes nemá, je mimo rozsah.
 

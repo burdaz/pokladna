@@ -149,6 +149,7 @@ class KombinovanaPlatbaTokTest {
         s.relace.zrusQrProdejHotove(CISLO, hotove, VlastnikVysledku.QR)
         assertEquals(TypOperace.QR_PRODEJ_HOTOVE, assertIs<StavProdeje.Nejasny>(s.stav.stavProdeje).typ)
         assertEquals(2, s.stav.kosik.single().mnozstvi, "do ověření košík zůstává")
+        assertEquals(false, s.stav.ciselnikVidet, "zakázaný číselník uvolní místo kartě")
         // dokud není jasno, nejde prodat ani zrušit nic dalšího (ani z dialogu otevřeného dřív)
         s.prodej.hotove()
         s.prodej.zeptejSeNaZruseniQr(karta)
