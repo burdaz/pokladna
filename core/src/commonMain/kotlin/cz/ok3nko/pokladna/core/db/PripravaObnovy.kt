@@ -72,7 +72,7 @@ internal class PripravaObnovy(
         try {
             // první přístup k driveru: Android až tady soubor otevře a zmigruje
             check(SpravaVerze.userVersion(d) == schema.verze) { "Příprava obnovy: verze schématu" }
-            if (sprava.provedena != null) OtiskSchematu.vynut(d, schema.verze, schema.otisky)
+            if (sprava.provedena != null) overPoMigraci(d)
             val db = pokladnaDb(d)
             val zapis = ZapisDb(d, db, u.tovarna::obnovPragmy, BranaDb(Odkladani(u.upravy, s) { v.ted }))
             val vysledek = zapis.zapisovaTransakce { uprav(d, v) }
@@ -81,6 +81,13 @@ internal class PripravaObnovy(
         } finally {
             runCatching { d.close() }.onFailure { log?.w { "Zavření kopie obnovy selhalo: ${it::class.simpleName}" } }
         }
+    }
+
+    /** Výsledek migrace kopie před jakoukoli úpravou: otisk aktuální verze, `quick_check`, `foreign_key_check`. */
+    private fun overPoMigraci(d: SqlDriver) {
+        OtiskSchematu.vynut(d, schema.verze, schema.otisky)
+        if (!PragmySchematu.quickCheckOk(d)) throw KontrolaZalohyException("integrity")
+        if (!PragmySchematu.ciziKliceOk(d)) throw KontrolaZalohyException("fk")
     }
 
     /** Po zavření kopie: `fsync` souboru `.tmp`, aby se výměna nikdy nezapsala před daty. */

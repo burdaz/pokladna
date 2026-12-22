@@ -116,13 +116,20 @@ internal class ZalozeniDb(
     override fun predMigraci(driver: SqlDriver, z: Long, na: Long) {
         // otisk zmrazené vydané verze před snímkem a migrací (docs/32 kap. 5.3); driver je stále otevřený.
         // Android helper při selhání `onConfigure` háček opakuje (O5) → kontrola proběhne 2× (výsledek stejný)
-        if (otisky != null && z in otisky) OtiskSchematu.vynut(driver, z, otisky)
+        val sOtiskem = otisky != null && z in otisky
+        if (otisky != null && sOtiskem) OtiskSchematu.vynut(driver, z, otisky)
         snimek = when (kryti) {
             null -> throw MigraceException(z, na, IllegalStateException("Migrace bez snímku"))
+
             is Snimek.PredMigraci -> kryti.snimkovac.snimek(driver, z).nazev
-            Snimek.ZeZalohy -> SNIMEK_ZALOHA
+
+            // cizí soubor: bez otisku výchozí verze se nemigruje (kontrola se nesmí přeskočit)
+            Snimek.ZeZalohy -> if (sOtiskem) SNIMEK_ZALOHA else throw bezOtisku(z, na)
         }
     }
+
+    private fun bezOtisku(z: Long, na: Long) =
+        MigraceException(z, na, IllegalStateException("Migrace zálohy bez otisku verze"))
 
     override fun zaloz(driver: SqlDriver) {
         if (!povolitZalozeni) throw ZalozeniZakazanoException()

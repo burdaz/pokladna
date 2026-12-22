@@ -93,7 +93,6 @@
     <string name="restore_err_too_big">Záloha překračuje povolené limity, obnovit ji nejde.</string>
     <string name="restore_err_format">Tohle není záloha této aplikace, nebo je soubor poškozený.</string>
     <string name="restore_err_newer">Záloha je z novější verze aplikace. Nejdřív ji aktualizujte.</string>
-    <string name="restore_err_older">Záloha je ze starší verze aplikace, kterou už tato verze neumí obnovit.</string>
     <string name="restore_err_environment">Záloha je z jiného prostředí (zkušebního × ostrého provozu) a sem se obnovit nedá.</string>
     <string name="restore_err_check">Záloha neprošla kontrolou obsahu a obnovit ji nejde. Pošlete log podpoře.</string>
     <string name="restore_err_no_cash_register">Záloha je z telefonu, ve kterém pokladna nebyla nastavena. Není v ní co obnovit.</string>

@@ -22,7 +22,10 @@ class SnimekZeZalohyJvmTest {
         // ve správě schématu jen deklarace typu a větev s názvem pro audit, žádná výchozí hodnota
         val sprava = soubory.single { it.name == "SpravaSchematu.kt" }.readText()
         assertEquals(
-            listOf("data object ZeZalohy : Snimek", "Snimek.ZeZalohy -> SNIMEK_ZALOHA"),
+            listOf(
+                "data object ZeZalohy : Snimek",
+                "Snimek.ZeZalohy -> if (sOtiskem) SNIMEK_ZALOHA else throw bezOtisku(z, na)",
+            ),
             sprava.lines().map { it.trim() }.filter { "ZeZalohy" in it && !it.startsWith("*") },
         )
     }
@@ -35,5 +38,26 @@ class SnimekZeZalohyJvmTest {
         val sprava = ZalozeniDb(parametry(), verze = FALESNA_VERZE, migrace = { _, _, _ -> error("nemá běžet") })
         ocekavejChybu("Migrace bez snímku") { otevriDb(platforma.tovarna(adresar), s, sprava).close() }
         assertContentEquals(pred, platforma.cti(cesta(adresar, s.nazev)))
+    }
+
+    /** Kopie ze zálohy bez otisků nebo s verzí, kterou otisky neznají, se nemigruje (kontrola se nepřeskočí). */
+    @Test
+    fun zalohaBezOtiskuVerzeNemigruje() = vAdresari { adresar ->
+        pripravDb(adresar) { t -> t.trzba() }
+        val s = SouborDb(EetEnvironment.PLAYGROUND)
+        val pred = platforma.cti(cesta(adresar, s.nazev))
+        for (otisky in listOf(null, OTISKY - VERZE_KODU)) {
+            val sprava = ZalozeniDb(
+                parametry(),
+                kryti = Snimek.ZeZalohy,
+                verze = FALESNA_VERZE,
+                migrace = { _, _, _ -> error("nemá běžet") },
+                otisky = otisky,
+            )
+            val e = ocekavejVyjimku<MigraceException> { otevriDb(platforma.tovarna(adresar), s, sprava).close() }
+            assertEquals(VERZE_KODU to FALESNA_VERZE, e.z to e.na)
+            assertEquals("Migrace zálohy bez otisku verze", e.cause?.message)
+            assertContentEquals(pred, platforma.cti(cesta(adresar, s.nazev)))
+        }
     }
 }

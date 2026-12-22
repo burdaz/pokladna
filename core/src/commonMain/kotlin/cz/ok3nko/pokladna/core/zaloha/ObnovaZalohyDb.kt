@@ -11,10 +11,12 @@ import cz.ok3nko.pokladna.core.db.PripravaObnovy
 import cz.ok3nko.pokladna.core.db.RegistrDb
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.SchemaKodu
+import cz.ok3nko.pokladna.core.db.SchemaNeodpovidaException
 import cz.ok3nko.pokladna.core.db.SouborDb
 import cz.ok3nko.pokladna.core.db.VstupPripravy
 import cz.ok3nko.pokladna.core.db.Zaznam
 import cz.ok3nko.pokladna.core.db.kodDb
+import cz.ok3nko.pokladna.core.db.sqliteKod
 import cz.ok3nko.pokladna.core.platform.Hodiny
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -391,12 +393,33 @@ internal class ObnovaZalohyDb(
         is CasovyLimitCteniException -> ObnovaVysledek.CasovyLimit
 
         else -> {
-            log?.w { "Obnova selhala: ${e::class.simpleName}" }
+            log?.w { "Obnova selhala: ${popisChyby(e)}" }
             ObnovaVysledek.Chyba(e::class.simpleName ?: "?")
         }
     }
 
+    /** Chyba pro log: jen typy výjimek, kód SQLite, kód kontroly a počty rozdílů schématu; nikdy text výjimky. */
+    private fun popisChyby(e: Exception): String {
+        val retez = generateSequence<Throwable>(e) { it.cause }.take(MAX_PRICIN).toList()
+        // korutiny na JVM výjimku kopírují a originál dají jako příčinu: stejný typ za sebou se neopakuje
+        val typy = retez.map { it::class.simpleName ?: "?" }
+            .fold(emptyList<String>()) { v, t -> if (v.lastOrNull() == t) v else v + t }.joinToString(" < ")
+        val kod = retez.firstNotNullOfOrNull(::sqliteKod)?.let { ", SQLite $it" }.orEmpty()
+        val detail = when (e) {
+            is KontrolaZalohyException -> ", kontrola ${e.kontrola}"
+
+            is SchemaNeodpovidaException -> e.neshoda.let {
+                ", chybí ${it.chybi.size}, navíc ${it.navic.size}, změněno ${it.zmenene.size}"
+            }
+
+            else -> ""
+        }
+        return typy + kod + detail
+    }
+
     private companion object {
+        /** Nejvýš tolik výjimek z řetězu příčin v logu. */
+        const val MAX_PRICIN = 5
         const val REZERVA = 10L * 1024 * 1024
         const val HLAVICKA_B = 20
         const val VERZE_ZAPISU = 18

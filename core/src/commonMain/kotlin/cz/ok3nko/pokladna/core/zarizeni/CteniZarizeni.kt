@@ -55,7 +55,8 @@ internal sealed interface CteniZ {
  * každá výjimka kromě zrušení → [CteniZ.Necitelne]. Volá se jen z `nactiVolbuZ` pod zámkem záznamu.
  *
  * @param otisky povolené otisky schématu podle verze: čte se odložená DB každé známé verze (docs/48 kap. 4.1), jiná
- *   `user_version` → `NEZNAME_SCHEMA`. Čtené tabulky mají ve všech známých verzích stejné sloupce.
+ *   `user_version` → `NEZNAME_SCHEMA`. Čtené tabulky mají ve všech známých verzích stejné sloupce. **Při každé nové
+ *   verzi schématu přidat test čtení odložené DB všech vydaných verzí.**
  */
 internal class CteniZarizeni(
     private val u: UlozisteDb,
