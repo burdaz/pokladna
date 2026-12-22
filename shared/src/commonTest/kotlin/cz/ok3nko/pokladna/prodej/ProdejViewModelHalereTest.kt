@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.prodej
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
+import cz.ok3nko.pokladna.jadro.PripominkaHotovosti
 import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.predvolby.NactenePredvolby
@@ -122,5 +123,27 @@ class ProdejViewModelHalereTest {
         s.pridej(2_450)
         s.vm.qr()
         assertEquals(Halere(2_450), s.prodej.rezervujVolani.single().second)
+    }
+
+    /** Texty po „Jen zrušit QR“ (docs/50 kap. 4.2) musí mluvit o stejné částce jako tlačítko Hotově. */
+    @Test
+    fun doplatekPrevzateHotovostiSediSTlacitkemHotove() = testVm {
+        // celkem, převzato, tlačítko Hotově, doplatek (0 = větu o dobrání vynechat)
+        val pripady = listOf(
+            listOf(25_000L, 10_000L, 25_000L, 15_000L),
+            listOf(25_050L, 10_000L, 25_100L, 15_100L),
+            listOf(25_049L, 10_000L, 25_000L, 15_000L),
+            listOf(25_050L, 25_000L, 25_100L, 100L),
+            listOf(25_049L, 25_000L, 25_000L, 0L),
+        )
+        for ((celkem, prevzato, tlacitko, zbyva) in pripady) {
+            val s = sestav()
+            s.pridej(celkem)
+            val hotove = Halere(prevzato)
+            assertEquals(Halere(tlacitko), s.stav.celkemHotove, "celkem $celkem")
+            assertEquals(s.stav.celkemHotove, celyNakupHotove(Halere(celkem - prevzato), hotove), "celkem $celkem")
+            val ocekavany = Halere(zbyva).takeIf { zbyva > 0 }
+            assertEquals(ocekavany, doplatek(PripominkaHotovosti(hotove, Halere(celkem))), "celkem $celkem")
+        }
     }
 }
