@@ -7,13 +7,16 @@ import android.os.Bundle
 import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
 import cz.ok3nko.pokladna.zkouska.ZkusebniProces
+import kotlinx.coroutines.launch
 
 /**
  * Zkušební část aplikace (docs/45 kap. 3): neexportovaná, v procesu `:zkouska`, ve stejné úloze nad [MainActivity]
- * (bez `taskAffinity`, `launchMode` a `NEW_TASK`). Zkoušku nikdo sám nespouští; vstup z UI vznikne až v T3.
+ * (bez `taskAffinity`, `launchMode` a `NEW_TASK`). Spouští ji jen `PrepinacZkousky` na výslovnou volbu obsluhy.
  *
  * Spuštění přijme jen podle pravidla `rozhodniSpusteni` (čerstvý proces: bez uloženého stavu a spuštění staré nejvýš
  * 30 s, existující značka), jinak se otevře ostrá část a tento proces skončí. Po zabití procesu, pádu a restartu
@@ -44,9 +47,13 @@ class ZkusebniActivity : ComponentActivity() {
         // jako MainActivity: Navigation Compose bere intent jako deep link; vlastní extras jsou už přečtené
         setIntent(Intent(Intent.ACTION_MAIN))
         if (!ZkusebniProces.prijmiSpusteni(application, savedInstanceState != null, cas, nova)) {
-            otevriOstrouCast()
+            // obnovení z uloženého stavu (po zabití procesu) není neúspěšný start
+            otevriOstrouCast(nezacala = savedInstanceState == null)
             return
         }
+        // Zpět na první obrazovce = dialog konce; navigace si Zpět bere sama, dokud má kam
+        onBackPressedDispatcher.addCallback(this) { ZkusebniProces.konec()?.pozadej() }
+        lifecycleScope.launch { ZkusebniProces.konec()?.ukonceno?.collect { if (it) otevriOstrouCast() } }
         setContent { App() }
     }
 
@@ -67,11 +74,13 @@ class ZkusebniActivity : ComponentActivity() {
     }
 
     /** Otevře ostrou část ve stejné úloze (existující [MainActivity] se jen vynese dopředu) a ukončí zkoušku. */
-    private fun otevriOstrouCast() {
+    private fun otevriOstrouCast(nezacala: Boolean = false) {
+        if (ukoncuje) return
         ukoncuje = true
         startActivity(
             Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(ZkusebniProces.EXTRA_NEZACALA, nezacala),
         )
         finish()
     }

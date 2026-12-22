@@ -25,6 +25,7 @@ fun NastaveniRoute(
     onUdajePokladny: () -> Unit,
     onCertifikat: () -> Unit,
     onOAplikaci: () -> Unit,
+    onZkouska: (() -> Unit)?,
     viewModel: NastaveniViewModel = koinViewModel(),
     // zkouška: test spojení v ní není, jeho ViewModel se ani nevytváří (docs/45 kap. 3.3)
     test: TestSpojeniViewModel? = if (LocalZkusebni.current) null else koinViewModel(),
@@ -60,5 +61,6 @@ fun NastaveniRoute(
         akceTestu = akceTestu,
         akceLimitu = akceLimitu,
         oznameni = { if (oznameni != null) RadekOznameni(oznameni) },
+        onZkouska = onZkouska,
     )
 }

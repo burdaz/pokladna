@@ -24,6 +24,7 @@ fun OnboardingRoute(
     onEvidenceNebezi: () -> Unit,
     oprava: Boolean = false,
     onCertifikat: () -> Unit = {},
+    onZkouska: (() -> Unit)? = null,
     viewModel: OnboardingViewModel = koinViewModel(),
     certVm: CertifikatViewModel = koinViewModel(),
 ) {
@@ -82,6 +83,13 @@ fun OnboardingRoute(
                 certVm.zahod()
                 soubor.zahod()
                 onDale()
+            },
+            onZkouska = onZkouska?.takeIf { !oprava }?.let { otevri ->
+                {
+                    certVm.zahod()
+                    soubor.zahod()
+                    otevri()
+                }
             },
             onEic = viewModel::zmenEic,
             onIdJednotky = viewModel::zmenIdJednotky,

@@ -36,6 +36,7 @@ import cz.ok3nko.pokladna.uctenka.ZdrojTextuUctenky
 import cz.ok3nko.pokladna.uctenka.sdilejUctenku
 import cz.ok3nko.pokladna.vratka.VratkaViewModel
 import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniViewModel
+import cz.ok3nko.pokladna.zkouska.VstupZkouskyViewModel
 import org.jetbrains.compose.resources.getString
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -86,6 +87,7 @@ internal val appModule = module {
         val texty = get<ZdrojTextuUctenky>()
         UctenkaViewModel(params.get(), get(), get(), { texty.nacti() }, { sdilejUctenku(it) }, getOrNull())
     }
+    viewModel { VstupZkouskyViewModel(get(), get(), get()) }
     viewModel { VratkaViewModel(get(), get(), get(), get(), getOrNull(), getOrNull()) }
     viewModel { params -> StornoViewModel(params.get(), get(), get(), get(), getOrNull(), getOrNull()) }
     viewModel { StavEetViewModel(get(), get(), get(), getOrNull(), get()) }

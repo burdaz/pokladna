@@ -57,7 +57,10 @@ class TrasyZkouskyTest {
         val zkouska = vetev.substringAfter("if (koinInject<SestaveniInfo>().jeZkusebni) {", "")
             .substringBefore("} else {")
         assertTrue("RozhodnutiZarizeniHost()" in zkouska, vetev)
-        assertTrue("ObnovaHostitel(" !in zkouska && "navigate(" !in zkouska, zkouska)
+        assertTrue("ObnovaHostitel(" !in zkouska, zkouska)
+        // jediná navigace: konec zkoušky → Export („Uložit seznam“)
+        val cile = Regex("""navigate\((\w+)""").findAll(zkouska).map { it.groupValues[1] }.toList()
+        assertEquals(listOf("Export"), cile)
         assertEquals(1, Regex("ObnovaHostitel\\(").findAll(vetev).count())
         assertTrue("ObnovaHostitel(" in vetev.substringAfter("} else {"), vetev)
     }

@@ -4,6 +4,70 @@
     <!-- pruh nad celou aplikací -->
     <string name="zk_banner">ZKUŠEBNÍ REŽIM – tržby se neevidují</string>
 
+    <string name="zk_banner_end">Ukončit</string>
+
+    <!-- rozcestník první obrazovky a krok Certifikát -->
+    <string name="zk_cross_title">Máte certifikát finanční správy (soubor .p12)?</string>
+    <string name="zk_cross_live">Ano, začít naostro</string>
+    <string name="zk_cross_backup">Mám zálohu</string>
+    <string name="zk_cross_try">Jen vyzkoušet (bez certifikátu)</string>
+    <string name="zk_cross_try_note">Tržby se neevidují. Pro skutečný prodej nepoužívejte.</string>
+    <string name="zk_cert_try">Nemám certifikát, jen vyzkoušet</string>
+    <string name="zk_settings_hint">Vyzkoušejte si pokladnu nanečisto. Zkušební prodeje se nikam neodesílají.</string>
+
+    <!-- vstup do zkoušky -->
+    <string name="zk_entry_title">Zkušební režim</string>
+    <string name="zk_entry_text">Zkušební prodeje se neposílají finanční správě a nejsou zaevidované. Ze zkušebního režimu je nejde odeslat ani později. Nepoužívejte je pro skutečný prodej: za nezaslání tržby hrozí pokuta až 500 000 Kč (§ 24 zákona č. 180/2026 Sb.).</string>
+    <string name="zk_entry_no_real_data">Ve zkoušce nezadávejte skutečné údaje.</string>
+    <string name="zk_entry_while_live">Během zkoušky na tomto telefonu neprodáváte. Přijde-li zákazník, nejdřív zkoušku ukončete.</string>
+    <plurals name="zk_entry_waiting">
+        <item quantity="one">Čeká %1$d ostrá tržba, odesílá se dál na pozadí.</item>
+        <item quantity="few">Čekají %1$d ostré tržby, odesílají se dál na pozadí.</item>
+        <item quantity="many">Čeká %1$d ostré tržby, odesílá se dál na pozadí.</item>
+        <item quantity="other">Čeká %1$d ostrých tržeb, odesílají se dál na pozadí.</item>
+    </plurals>
+    <string name="zk_entry_stuck">Ostré tržby se teď neodesílají nebo čekají příliš dlouho (%1$d). Nejdřív to vyřešte, lhůta běží.</string>
+    <string name="zk_entry_deferred_db">Odložená databáze ostré evidence může obsahovat neodeslané tržby. Nejdřív to vyřešte.</string>
+    <string name="zk_entry_open_eet">Stav EET</string>
+    <string name="zk_entry_notif_off">Oznámení jsou vypnutá. Během zkoušky se nedozvíte, že ostrá tržba zůstala neodeslaná.</string>
+    <string name="zk_entry_agree">Rozumím. V tomto režimu nebudu přijímat skutečné platby.</string>
+    <string name="zk_entry_start">Spustit zkoušku</string>
+    <string name="zk_entry_start_anyway">Přesto vyzkoušet</string>
+    <string name="zk_entry_blocked_qr">Nejdřív dokončete nebo zrušte QR platbu.</string>
+    <string name="zk_entry_blocked_qr_unknown">Nejde zjistit, zda čeká QR platba. Zkontrolujte ji na obrazovce prodeje.</string>
+    <string name="zk_entry_blocked_sale">Nejdřív ověřte poslední prodej.</string>
+    <string name="zk_entry_blocked_evidence">Ostrá evidence teď neběží, zkoušku nejde spustit. Nejdřív vyřešte evidenci, zkouška ji nenahradí.</string>
+    <string name="zk_entry_open_qr">Otevřít QR</string>
+    <string name="zk_entry_open_sale">Otevřít prodej</string>
+    <string name="zk_entry_err_process">Předchozí zkouška se ještě nezavřela. Zkuste to za chvíli znovu.</string>
+    <string name="zk_entry_err_marker">Zkoušku nejde spustit, do telefonu se nedá zapisovat. Uvolněte místo a zkuste to znovu.</string>
+    <string name="zk_entry_err_start">Zkoušku se nepodařilo spustit. Ostrých tržeb se to netýká.</string>
+
+    <!-- návrat do ostrého provozu -->
+    <string name="zk_back_title">ZKOUŠKA SKONČILA. TEĎ JSTE V OSTRÉM PROVOZU.</string>
+    <string name="zk_back_text">Každý další prodej je skutečný a odešle se finanční správě. Prodej zadaný omylem, bez skutečné platby, hned stornujte v Historii.</string>
+    <string name="zk_back_money">Přijali jste během zkoušky skutečné peníze? Tyto tržby nejsou zaevidované. Vraťte se do zkoušky, uložte si jejich seznam a co nejdřív je zadejte v ostrém provozu jako nové prodeje. Takto zadané budou zaevidované pozdě a s časem zadání; pokutu to nevylučuje. Seznam si uschovejte jako doklad skutečného času. Po potvrzení se už ke zkušebním prodejům nevrátíte.</string>
+    <string name="zk_back_live">Rozumím, prodávám naostro</string>
+    <string name="zk_back_resume">Zpět do zkoušky</string>
+    <string name="zk_back_new_title">ZKOUŠKA SKONČILA</string>
+    <string name="zk_back_new_text">Ostrá pokladna ještě není nastavená. Můžete pokračovat ve zkoušce, nebo ji nastavit; k tomu potřebujete certifikát finanční správy (soubor .p12).</string>
+    <string name="zk_back_new_live">Ukončit zkoušku a nastavit ostrou pokladnu</string>
+    <string name="zk_back_new_resume">Pokračovat ve zkoušce</string>
+    <string name="zk_back_not_started">Zkoušku se nepodařilo spustit. Ostrých tržeb se to netýká. Zkuste to znovu, případně restartujte telefon.</string>
+
+    <!-- připomínka před prodejem a konec zkoušky -->
+    <string name="zk_remind_title">Tohle není ostrý provoz</string>
+    <string name="zk_remind_text">Skutečnou tržbu takto nezaevidujete.</string>
+    <string name="zk_remind_continue">Pokračovat ve zkoušce</string>
+    <string name="zk_end_title">Ukončit zkoušku?</string>
+    <string name="zk_end_summary">Zkušebních prodejů a storen: %1$d, celkem %2$s.</string>
+    <string name="zk_end_period">Od %1$s do %2$s.</string>
+    <string name="zk_end_none">Ve zkoušce nevznikl žádný prodej.</string>
+    <string name="zk_end_unknown">Počet zkušebních prodejů se nepodařilo zjistit.</string>
+    <string name="zk_end_money">Přijali jste během zkoušky skutečné peníze? Tyto tržby nejsou zaevidované. Uložte si jejich seznam, po návratu do ostrého provozu už nebude dostupný.</string>
+    <string name="zk_end_save">Uložit seznam</string>
+    <string name="zk_end_confirm">Ukončit zkoušku</string>
+
     <!-- Prodej -->
     <string name="zk_chip">Zkouška – neodesílá se</string>
     <string name="zk_sale_cash">ZKOUŠKA – HOTOVĚ  %1$s</string>

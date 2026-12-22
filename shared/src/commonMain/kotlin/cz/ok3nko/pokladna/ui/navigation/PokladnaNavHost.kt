@@ -51,6 +51,10 @@ import cz.ok3nko.pokladna.uzaverka.UzaverkaRoute
 import cz.ok3nko.pokladna.uzaverka.UzaverkySeznamRoute
 import cz.ok3nko.pokladna.vratka.VratkaRoute
 import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniHost
+import cz.ok3nko.pokladna.zkouska.KonecZkouskyDialog
+import cz.ok3nko.pokladna.zkouska.PrepinacZkousky
+import cz.ok3nko.pokladna.zkouska.RozcestnikObsah
+import cz.ok3nko.pokladna.zkouska.VstupZkouskyRoute
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -135,6 +139,7 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
         if (koinInject<SestaveniInfo>().jeZkusebni) {
             // zkouška: obnova v ní není (docs/45 kap. 3.7), tedy ani výzva k importu certifikátu po obnově
             RozhodnutiZarizeniHost()
+            KonecZkouskyDialog(onUlozitSeznam = { navController.navigate(Export()) { launchSingleTop = true } })
         } else {
             ObnovaHostitel(
                 onCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
@@ -152,6 +157,12 @@ private fun PokladnaGraf(navController: NavHostController) {
     val zkusebni = sestaveni.jeZkusebni
     val naCertifikat: () -> Unit = { navController.naTrasu(Certifikat, zkusebni) }
     val naProdejce: () -> Unit = { navController.naTrasu(Prodejce, zkusebni) }
+    // jen ostrý provoz na Androidu; jinde se zkouška nenabízí
+    val naZkousku: (() -> Unit)? = if (koinInject<PrepinacZkousky>().dostupny) {
+        { navController.naTrasu(VstupZkousky, zkusebni) }
+    } else {
+        null
+    }
     NavHost(navController = navController, startDestination = Start) {
         composable<Start> {
             StartRoute(
@@ -175,21 +186,32 @@ private fun PokladnaGraf(navController: NavHostController) {
             HlidacVstupuObnovy(VstupObnovy.OTAZKA, onStart = { navController.naStart() })
             val startVm = koinViewModel<StartViewModel>()
             val scope = rememberCoroutineScope()
-            ObnovaOtazkaObsah(
-                // po návratu z nastavení už pokladna (bez tržeb) existovat může: obnova je dál možná jako z karty
-                // Záloha, jinak by hlídač trasy obsluhu bez vysvětlení poslal na Prodej
-                onObnovit = {
-                    scope.launch {
-                        val zalozena = startVm.pokladnaExistuje()
-                        if (navController.currentDestination?.hasRoute<ObnovaOtazka>() == true) {
-                            navController.navigate(Obnova(zKarty = zalozena)) { launchSingleTop = true }
-                        }
+            // po návratu z nastavení už pokladna (bez tržeb) existovat může: obnova je dál možná jako z karty
+            // Záloha, jinak by hlídač trasy obsluhu bez vysvětlení poslal na Prodej
+            val onObnovit: () -> Unit = {
+                scope.launch {
+                    val zalozena = startVm.pokladnaExistuje()
+                    if (navController.currentDestination?.hasRoute<ObnovaOtazka>() == true) {
+                        navController.navigate(Obnova(zKarty = zalozena)) { launchSingleTop = true }
                     }
-                },
-                // otázka zůstává v zásobníku: po omylem zvoleném „Začít znovu“ se na ni jde vrátit tlačítkem Zpět
-                onZacitZnovu = {
-                    navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) { launchSingleTop = true }
-                },
+                }
+            }
+            // otázka zůstává v zásobníku: po omylem zvoleném „Začít znovu“ se na ni jde vrátit tlačítkem Zpět
+            val onZacit: () -> Unit = {
+                navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) { launchSingleTop = true }
+            }
+            if (naZkousku != null) {
+                RozcestnikObsah(onNaostro = onZacit, onZaloha = onObnovit, onZkusit = naZkousku)
+            } else {
+                ObnovaOtazkaObsah(onObnovit = onObnovit, onZacitZnovu = onZacit)
+            }
+        }
+        trasa<VstupZkousky>(zkusebni) {
+            VstupZkouskyRoute(
+                onZpet = { navController.popBackStack() },
+                onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
+                onQr = { poradCis -> navController.navigate(QrPlatba(poradCis)) { launchSingleTop = true } },
+                onProdej = { navController.naProdej() },
             )
         }
         trasa<Obnova>(zkusebni) { entry ->
@@ -239,6 +261,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                     krok = krok,
                     oprava = trasa.zpetPoDokonceni,
                     onCertifikat = { navController.naCertifikatPoUdajich() },
+                    onZkouska = naZkousku,
                     onZpet = zpet,
                     onDale = {
                         if (trasa.zpetPoDokonceni) {
@@ -405,6 +428,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onProdejce = naProdejce,
                 onUdajePokladny = { if (!zkusebni) navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },
                 onCertifikat = naCertifikat,
+                onZkouska = naZkousku,
                 onOAplikaci = { navController.navigate(OAplikaci) { launchSingleTop = true } },
                 onOtevritDiagnostiku = {
                     if (sestaveni.jeLadici) navController.navigate(Diagnostika) { launchSingleTop = true }

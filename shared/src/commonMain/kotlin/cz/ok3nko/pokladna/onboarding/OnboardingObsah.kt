@@ -103,6 +103,7 @@ import cz.ok3nko.pokladna.resources.onb_warn_unit_unassigned
 import cz.ok3nko.pokladna.resources.onb_warn_unsent
 import cz.ok3nko.pokladna.resources.tag_retry
 import cz.ok3nko.pokladna.resources.tag_retry_failed
+import cz.ok3nko.pokladna.resources.zk_cert_try
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
@@ -143,6 +144,8 @@ class OnboardingAkce(
     val onPotvrdNeuplnou: (Boolean) -> Unit = {},
     val onZmenOdpoved: () -> Unit = {},
     val onZaloz: () -> Unit = {},
+    /** „Nemám certifikát, jen vyzkoušet“ (docs/45 kap. 3.5); `null` = zkouška se nenabízí. */
+    val onZkouska: (() -> Unit)? = null,
 ) {
     companion object {
         val Zadne = OnboardingAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -330,6 +333,7 @@ private fun CertifikatKrok(
     }
     FormularP12(cert, nazevSouboru, chybaSouboru, akce.onVybratP12, akce.onNactiP12)
     if (!produkce) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_cert_skip_warning))
+    akce.onZkouska?.let { SekundarniAkce(stringResource(Res.string.zk_cert_try), it) }
 }
 
 @Composable

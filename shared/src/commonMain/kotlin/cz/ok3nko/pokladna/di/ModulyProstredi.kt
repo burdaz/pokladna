@@ -28,6 +28,11 @@ import cz.ok3nko.pokladna.pozadi.StavPopredi
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.StavStartu
+import cz.ok3nko.pokladna.ui.formaty.formatDatum
+import cz.ok3nko.pokladna.zkouska.KonecZkousky
+import cz.ok3nko.pokladna.zkouska.KonecZkouskyViewModel
+import cz.ok3nko.pokladna.zkouska.PrepinacZkousky
+import cz.ok3nko.pokladna.zkouska.PripominkaZkousky
 import cz.ok3nko.pokladna.zkouska.ZdrojeUkazkovychDatCore
 import cz.ok3nko.pokladna.zkouska.dokonciUkazkovaData
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.koin.core.Koin
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import kotlin.time.Duration.Companion.seconds
@@ -59,6 +65,8 @@ internal class PlatformaPozadi(
     val pozadi: PlanovacPozadi,
     val verzeAplikace: () -> Int,
     val produkcePovolena: Boolean,
+    /** Vstup do zkoušky a návrat; mimo ostrý provoz na Androidu [cz.ok3nko.pokladna.zkouska.PrepinacNedostupny]. */
+    val prepinacZkousky: PrepinacZkousky,
 )
 
 /**
@@ -173,6 +181,10 @@ internal val modulZkusebni: Module = module {
     single<SpravaKlicu> { ZkusebniSpravaKlicu }
     single<FabrikaEet> { FabrikaEet { planovac, verze -> ParametryEet.bezOdesilani(planovac, verze) } }
     single { SESTAVOVAC_QR_UKAZKA }
+    // řádný konec a připomínka před prodejem (docs/45 kap. 3.4, 3.5)
+    single { KonecZkousky() }
+    single { PripominkaZkousky(dnes = { formatDatum(get<Hodiny>().ted()) }) }
+    viewModel { KonecZkouskyViewModel(get(), get(), { get<RelaceDb>().zavriKvuliKonci() }) }
 }
 
 /**
@@ -197,6 +209,7 @@ internal fun modulPlatformyPozadi(platforma: PlatformaPozadi): Module = module {
     single<Hodiny> { platforma.hodiny }
     single<StavPopredi> { platforma.stavPopredi }
     single<PlanovacPozadi> { platforma.pozadi }
+    single<PrepinacZkousky> { platforma.prepinacZkousky }
 }
 
 /** Spustí plánování v popředí po startu grafu (jen při `Povoleno`; volá platformní start). */

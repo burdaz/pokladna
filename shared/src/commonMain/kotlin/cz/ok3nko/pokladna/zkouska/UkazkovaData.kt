@@ -31,6 +31,11 @@ internal const val UKAZKA_ID_JEDNOTKY = 11
 internal const val UKAZKA_MEZNI_DOBA_MS = 3_000L
 internal const val UKAZKA_PRODEJCE = "UKÁZKA – zkušební stánek"
 internal const val UKAZKA_ADRESA = "Ukázková 1, Praha"
+
+/**
+ * Vzorové číslo z převodní tabulky ČNB; může patřit skutečnému cizímu účtu. Do SPAYD se nikdy nedostane: zkušební graf
+ * sestavuje QR jen přes `QrPlatba::ukazka` (hlídá `GrafyProvozuTest`).
+ */
 internal const val UKAZKA_UCET = "19-2000145399/0800"
 
 /** Tři ukázkové předvolby (název, cena v haléřích). */

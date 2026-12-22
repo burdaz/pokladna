@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.OtevreniVysledek
@@ -52,7 +53,9 @@ internal class NotifikaceEvidence(
             nm.createNotificationChannel(
                 NotificationChannel(KANAL_EVIDENCE, t.kanal, NotificationManager.IMPORTANCE_DEFAULT),
             )
+            // běžící zkoušku ukončí a vynese ostrou část (docs/45 kap. 3.5); ostrá Activity se jen vynese dopředu
             val spusteni = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                ?.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             val akce = spusteni?.let {
                 val priznaky = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                 PendingIntent.getActivity(context, id, it, priznaky)

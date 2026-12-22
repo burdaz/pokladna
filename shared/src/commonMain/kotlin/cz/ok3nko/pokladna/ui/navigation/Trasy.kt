@@ -116,11 +116,15 @@ data class Obnova(val zKarty: Boolean = false)
 @Serializable
 data object Diagnostika
 
+/** Vstup do zkoušky (docs/45 kap. 3.5): z rozcestníku, kroku Certifikát a Nastavení ostré pokladny. */
+@Serializable
+data object VstupZkousky
+
 /**
  * Trasy, které zkušební graf nemá (docs/45 kap. 3.3, 3.7): Onboarding (údaje pokladny, certifikát, test spojení),
- * správa certifikátu, obnova ze zálohy a údaje prodejce (na zkušebním výtisku je vždy prodejce „UKÁZKA“, skutečné
- * údaje se do zkoušky nezadávají); diagnostika má navíc vlastní podmínku `jeLadici`. V grafu je podmiňuje
- * [trasaDostupna], navigaci na ně `naTrasu` v `PokladnaNavHost`.
+ * správa certifikátu, obnova ze zálohy, vstup do zkoušky a údaje prodejce (na zkušebním výtisku je vždy prodejce
+ * „UKÁZKA“, skutečné údaje se do zkoušky nezadávají); diagnostika má navíc vlastní podmínku `jeLadici`. V grafu je
+ * podmiňuje [trasaDostupna], navigaci na ně `naTrasu` v `PokladnaNavHost`.
  */
 internal val TRASY_BEZ_ZKOUSKY: Set<KClass<*>> =
     setOf(
@@ -130,6 +134,7 @@ internal val TRASY_BEZ_ZKOUSKY: Set<KClass<*>> =
         Diagnostika::class,
         ObnovaOtazka::class,
         Obnova::class,
+        VstupZkousky::class,
     )
 
 /** Smí být [trasa] v grafu daného provozu? Mimo zkoušku vždy (její vlastní podmínky řeší `PokladnaNavHost`). */

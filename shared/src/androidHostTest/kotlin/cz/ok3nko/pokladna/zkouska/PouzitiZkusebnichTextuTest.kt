@@ -1,8 +1,11 @@
 package cz.ok3nko.pokladna.zkouska
 
+import cz.ok3nko.pokladna.di.prepinacProProvoz
+import cz.ok3nko.pokladna.prostredi.Provoz
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -51,7 +54,44 @@ class PouzitiZkusebnichTextuTest {
         val app = zdroj("ui/PokladnaApp.kt")
         assertTrue("?.jeZkusebni == true" in app)
         assertTrue("LocalZkusebni provides zkusebni" in app && "PokladnaTheme(zkusebni = zkusebni)" in app)
-        assertTrue("ZkusebniPruh()" in app)
+        assertTrue("ZkusebniPruh(onUkoncit = konec::pozadej)" in app)
+        // ostrá navigace jen za bránou návratu ze zkoušky (docs/45 kap. 3.5)
+        val vyskyty = app.lines().map { it.trim() }.filter { "PokladnaNavHost()" in it }
+        assertEquals(listOf("BranaNavratu { PokladnaNavHost() }"), vyskyty)
+    }
+
+    /**
+     * Brána zjišťuje existenci ostré pokladny čerstvě při každém návratu (docs/45 kap. 3.5): `produceState` až za
+     * větví bez značky (ostrý provoz ho nepočítá) a bez `StartViewModel`, jehož stav se po založení pokladny
+     * nepřepočítá. Bez komentářů a bílých znaků, aby test nebyl křehký na formátování.
+     */
+    @Test
+    fun branaZjistujeZalozeniPokladnyCerstve() {
+        val kod = zdroj("zkouska/BranaNavratu.kt")
+            .replace(Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL), "")
+            .replace(Regex("""//[^\n]*"""), "")
+            .replace(Regex("""\s+"""), "")
+        assertTrue("StartViewModel" !in kod && "koinViewModel" !in kod)
+        val vetevBezZnacky = kod.indexOf("if(znacka==StavZnacky.NENI){")
+        val konecVetve = kod.indexOf("return}", vetevBezZnacky)
+        val produce = kod.indexOf("produceState<Boolean?>(")
+        assertTrue(vetevBezZnacky >= 0 && konecVetve > vetevBezZnacky, "větev bez značky")
+        assertTrue(produce > konecVetve, "produceState až za návratem z větve bez značky")
+        val volani = kod.indexOf("ostraPokladnaZalozena(zdroj)")
+        assertTrue(volani > produce && kod.indexOf("}", produce) > volani, "volání uvnitř produceState")
+        assertEquals(1, Regex("""ostraPokladnaZalozena\(zdroj\)""").findAll(kod).count())
+    }
+
+    /** Přepínač podle provozu; ostrou platformu na hostiteli složit nejde, napojení se proto čte ze zdroje. */
+    @Test
+    fun prepinacZkouskyDostaneJenOstryProvoz() {
+        val prepinace = Provoz.entries.associateWith { prepinacProProvoz(it) { FakeOperaceZkousky() } }
+        assertTrue(prepinace.getValue(Provoz.OSTRY) is PrepinacZkouskyOstry)
+        assertSame(PrepinacNedostupny, prepinace.getValue(Provoz.VYVOJ))
+        assertSame(PrepinacNedostupny, prepinace.getValue(Provoz.ZKUSEBNI))
+        // platforma bere přepínač právě odtud
+        val di = File("src/androidMain/kotlin/cz/ok3nko/pokladna/di/PokladnaDi.android.kt").readText()
+        assertTrue("prepinacZkousky = prepinacProProvoz(provoz) {" in di)
     }
 
     private companion object {
@@ -69,6 +109,10 @@ class PouzitiZkusebnichTextuTest {
         val PODMINKY = listOf(
             "prodej/ProdejRoute.kt" to
                 "if (!zkusebni) { PruhKlicCertifikatu(onImportovatCertifikat) ZaplaceneQrKarty() }",
+            // každá cesta k prodeji jde přes připomínku „Tohle není ostrý provoz“ (docs/45 kap. 3.4)
+            "prodej/ProdejRoute.kt" to "onHotove = { brana.pust(viewModel::hotove) }",
+            "prodej/ProdejRoute.kt" to "onQr = { brana.pust(viewModel::qr) }",
+            "prodej/ProdejRoute.kt" to "onDokoncit = { cislo -> brana.pust { viewModel.dokonciQr(cislo) } }",
             "prodej/ProdejPruhy.kt" to "if (!LocalZkusebni.current) StavovyPruh(",
             "staveet/StavEetRoute.kt" to "if (zkusebni) null else rememberOznameni()",
             "staveet/StavEetRoute.kt" to "if (!zkusebni) PruhKlicCertifikatu(",
