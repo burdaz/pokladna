@@ -174,8 +174,9 @@ fun StavovyPruh(
 
                 celyKlikaci -> Text(
                     text = "›",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.clearAndSetSemantics {},
+                    style = MaterialTheme.typography.headlineSmall,
+                    // Nahoře: z vysokého pruhu bývá na malém displeji vidět jen první řádek.
+                    modifier = Modifier.align(Alignment.Top).clearAndSetSemantics {},
                 )
 
                 else -> TlacitkoPruhu(akce.orEmpty(), onAkce ?: {}, b.text)

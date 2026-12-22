@@ -316,6 +316,7 @@ Odchylky a doplnění proti kap. 1–8:
 - Prodej po zrušení tlačítka, písmo 1,0: žlutý pruh (20 dní předem) má jeden řádek a pod ním zbývá místo, červený (4 dny) je vidět celý, u prošlého je vidět „neprodávejte“ i šipka a zbytek textu po posunutí. Ťuknutí na červený a prošlý pruh otevře Certifikát.
 - Prodej, písmo 1,3: z každého pruhu je bez posunutí vidět jen první řádek.
 - Prodej, písmo 2,0: nad částkou nezbývá místo na žádný pruh ani košík. Je to starší vlastnost rozvržení, samostatný úkol.
+- Šipka je po průchodu posunutá k prvnímu řádku a zvětšená jako v Nastavení (nález oponenta); tato poslední úprava na emulátoru viděná není.
 - Stav EET a Nastavení (platný a prošlý certifikát) prošly před zrušením tlačítka.
 - **Neověřeno:** opakovaná chyba 8 (pruh, karta, odstavec v Detailu a cíle ťuknutí; playground ji neumí vyvolat, autor to přijal), souběh prošlého certifikátu s chybějícím klíčem, červený stav ve Stavu EET a v Nastavení, čtečka obrazovky.
 
