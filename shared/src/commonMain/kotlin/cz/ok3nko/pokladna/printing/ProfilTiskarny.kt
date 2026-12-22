@@ -27,7 +27,7 @@ data class ProfilTiskarny(
     val sirkaBodu: Int = SIRKA_58,
     val znakuNaRadek: Int = ZNAKU_58,
     val paketB: Int = if (druh == DruhPripojeni.BLE) PAKET_BLE else PAKET_SPP,
-    /** Po každém bloku. U BLE se zápisem s odezvou ji první zkušební tisk srovná z výchozí hodnoty na 0. */
+    /** Po každém bloku. U BLE se výchozí hodnota srovná podle typu zápisu ([sCilem]). */
     val prodlevaMs: Int = if (druh == DruhPripojeni.BLE) PRODLEVA_BLE else PRODLEVA_SPP,
     /** Čekání navíc před zavřením spojení: pomalé tiskárně může konec výtisku ještě ležet v bufferu. */
     val dotiskNavicMs: Int = 0,
@@ -47,6 +47,18 @@ data class ProfilTiskarny(
     val zmerenoBps: Int? = null,
 ) {
     override fun toString() = "ProfilTiskarny(druh=$druh, rezim=$rezim, overeno=$overeno)"
+
+    /**
+     * Profil s jiným cílem BLE zápisu (zjištěným, nebo přepnutým v průvodci): není ověřený a výchozí prodleva se
+     * řídí typem zápisu. Prodleva, kterou nastavila obsluha, zůstává.
+     */
+    fun sCilem(cil: BleCil): ProfilTiskarny {
+        val prodleva = if (prodlevaMs == vychoziProdleva(ble)) vychoziProdleva(cil) else prodlevaMs
+        return copy(ble = cil, overeno = false, prodlevaMs = prodleva)
+    }
+
+    /** Zápis s odezvou řídí tok sám, prodleva by ho jen zdržovala. */
+    private fun vychoziProdleva(cil: BleCil?) = if (cil?.sOdezvou == true) 0 else PRODLEVA_BLE
 
     companion object {
         const val VERZE = 1
@@ -82,7 +94,8 @@ interface UlozisteTiskarny {
 
     /**
      * Načte, změní a uloží pod jedním zámkem s [uloz] a [zapomen], aby se souběžná změna z UI nepřepsala.
-     * Chybějící profil nebo `null` ze [zmena] = beze změny (`true`); `false` = zápis se nepodařil.
+     * Chybějící profil nebo `null` ze [zmena] = beze změny (`true`); `false` = zápis se nepodařil. Zámek má platit
+     * i mezi procesy: soubor sdílí pokladna se zkušebním režimem.
      */
     suspend fun uprav(zmena: (ProfilTiskarny) -> ProfilTiskarny?): Boolean
 

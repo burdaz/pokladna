@@ -33,6 +33,22 @@ class ProfilTiskarnyTest {
     }
 
     @Test
+    fun zmenaCileSrovnaJenVychoziProdlevu() {
+        val sOdezvou = ble.ble!!
+        val bez = sOdezvou.copy(sOdezvou = false)
+        val novy = ble.copy(ble = null, prodlevaMs = ProfilTiskarny.PRODLEVA_BLE, overeno = true)
+        val prvni = novy.sCilem(sOdezvou)
+        assertEquals(0, prvni.prodlevaMs)
+        assertFalse(prvni.overeno)
+        // průvodce přepne na zápis bez odezvy a zpět
+        assertEquals(ProfilTiskarny.PRODLEVA_BLE, prvni.sCilem(bez).prodlevaMs)
+        assertEquals(0, prvni.sCilem(bez).sCilem(sOdezvou).prodlevaMs)
+        // volba obsluhy zůstane
+        assertEquals(50, novy.copy(prodlevaMs = 50).sCilem(sOdezvou).prodlevaMs)
+        assertEquals(50, prvni.copy(prodlevaMs = 50).sCilem(bez).prodlevaMs)
+    }
+
+    @Test
     fun neplatnyProfilSePoznaPredZapisem() {
         assertTrue(FormatProfilu.jePlatny(ble))
         assertFalse(FormatProfilu.jePlatny(testProfil().copy(adresa = "aa:bb:cc:dd:ee:ff")))

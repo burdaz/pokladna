@@ -216,21 +216,18 @@ class TiskovaSluzba(
         val blok = Odesilac.blok(profil.paketB, ok.maxZapisB)
         log?.i { "Tisk: spojeno (blok=$blok, zabezpecene=${anoNe(ok.zabezpecene)})" }
         var p = profil
-        val zjisteny = ok.zjistenyBle
-        // bez cíle by se nedalo ověřit, kam se tiskne
-        if (p.druh == DruhPripojeni.BLE && zjisteny == null) return chyba(u, ChybaTisku.NEKOMPATIBILNI)
-        if (p.druh == DruhPripojeni.BLE && zjisteny != p.ble) {
-            // D10: účtenka jen na ověřený cíl
-            if (u.zadani is ZadaniTisku.Uctenka) {
-                uprav(p) { it.copy(overeno = false) }
-                return chyba(u, ChybaTisku.NEOVERENO)
+        if (p.druh == DruhPripojeni.BLE) {
+            // bez cíle by se nedalo ověřit, kam se tiskne
+            val zjisteny = ok.zjistenyBle ?: return chyba(u, ChybaTisku.NEKOMPATIBILNI)
+            if (zjisteny != p.ble) {
+                // D10: účtenka jen na ověřený cíl
+                if (u.zadani is ZadaniTisku.Uctenka) {
+                    uprav(p) { it.copy(overeno = false) }
+                    return chyba(u, ChybaTisku.NEOVERENO)
+                }
+                p = p.sCilem(zjisteny)
+                uprav(p) { it.sCilem(zjisteny) }
             }
-            // zápis s odezvou řídí tok sám: výchozí prodleva by jen zdržovala; pozdější volbu obsluhy neměnit
-            val bezProdlevy = p.ble == null && zjisteny?.sOdezvou == true &&
-                p.prodlevaMs == ProfilTiskarny.PRODLEVA_BLE
-            val prodleva = if (bezProdlevy) 0 else p.prodlevaMs
-            p = p.copy(ble = zjisteny, overeno = false, prodlevaMs = prodleva)
-            uprav(p) { it.copy(ble = zjisteny, overeno = false, prodlevaMs = prodleva) }
         }
         val odesilac = Odesilac(ok.spojeni, blok, p.prodlevaMs, cas) { u.zrusit.value }
         priprav(u, p, odesilac)?.let { return it }
