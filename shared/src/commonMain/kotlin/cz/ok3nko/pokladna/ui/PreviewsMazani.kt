@@ -42,6 +42,7 @@ private val prehled = PrehledMazani(
     mimoUzaverku = 14,
     odlozeneDb = 1,
     poObnove = true,
+    castka = Halere(123_456_700),
 )
 
 private val navrh = NavrhRoku(prehled, T0, "trzby_2027_cz.ok3nko.pokladna_export-000012_v1.csv")

@@ -4,6 +4,7 @@ import cz.ok3nko.pokladna.core.mazani.MazaniVysledek
 import cz.ok3nko.pokladna.core.mazani.PrehledMazani
 import cz.ok3nko.pokladna.core.mazani.PrekazkaMazani
 import cz.ok3nko.pokladna.core.mazani.SmazanyRok
+import cz.ok3nko.pokladna.core.model.Halere
 import kotlinx.coroutines.CompletableDeferred
 
 fun prehledMazani(
@@ -11,7 +12,7 @@ fun prehledMazani(
     prekazky: Set<PrekazkaMazani> = emptySet(),
     odmitnute: Int = 0,
     odlozeneDb: Int = 0,
-) = PrehledMazani(rok, prekazky, odmitnute, 10, 12, 0, 0, odlozeneDb, false)
+) = PrehledMazani(rok, prekazky, odmitnute, 10, 12, 0, 0, odlozeneDb, false, Halere(250_000))
 
 fun smazanyRok(rok: Int = 2027) = SmazanyRok(rok, 10, 12, 1_832_000_000, "trzby_$rok.csv", "3fa81c0e")
 

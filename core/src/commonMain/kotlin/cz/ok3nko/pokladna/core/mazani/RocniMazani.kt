@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.mazani
 
 import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.model.Halere
 
 /** Co brání smazání roku (docs/48 kap. 2); každou překážku nezávisle ověřuje i trigger `udalost_rocni_mazani`. */
 enum class PrekazkaMazani {
@@ -35,7 +36,8 @@ enum class PrekazkaMazani {
 /**
  * Podklad obrazovky mazání roku [rok]; nic neopravňuje. [prevedeStoren] = storna z pozdějších let, která ztratí vazbu
  * na prodej; [mimoUzaverku] = tržby roku v žádné uzávěrce; [odlozeneDb] = počet odložených DB (`-1` = nezjištěno);
- * [poObnove] = pokladna byla obnovena ze zálohy.
+ * [poObnove] = pokladna byla obnovena ze zálohy; [castka] = součet `celk_trzba` mazaných tržeb (rok podle čísla
+ * dokladu, storna záporně).
  */
 class PrehledMazani(
     val rok: Int,
@@ -47,6 +49,7 @@ class PrehledMazani(
     val mimoUzaverku: Int,
     val odlozeneDb: Int,
     val poObnove: Boolean,
+    val castka: Halere,
 ) {
     override fun toString() = "PrehledMazani(rok=$rok, prekazky=$prekazky)"
 }
