@@ -24,6 +24,7 @@ import cz.ok3nko.pokladna.resources.qr_card_finish
 import cz.ok3nko.pokladna.resources.qr_card_title
 import cz.ok3nko.pokladna.resources.qr_lost_arrived
 import cz.ok3nko.pokladna.resources.qr_lost_decline_confirm
+import cz.ok3nko.pokladna.resources.qr_lost_decline_storage_full
 import cz.ok3nko.pokladna.resources.qr_lost_decline_text
 import cz.ok3nko.pokladna.resources.qr_lost_decline_title
 import cz.ok3nko.pokladna.resources.qr_lost_not_arrived
@@ -277,6 +278,7 @@ internal fun textHlasky(h: HlaskaQr): StringResource = when (h) {
     HlaskaQr.Obsazeno -> Res.string.qr_msg_busy
     HlaskaQr.NedostupnaVProdukci -> Res.string.qr_production_unavailable
     is HlaskaQr.ZruseniSelhalo -> textZruseni(h.plneUloziste)
+    HlaskaQr.OdmitnutiPlneUloziste -> Res.string.qr_lost_decline_storage_full
     is HlaskaQr.Chyba -> textChybyRes(h.chyba)
 }
 

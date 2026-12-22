@@ -70,8 +70,10 @@ import cz.ok3nko.pokladna.resources.error_restart_series
 import cz.ok3nko.pokladna.resources.error_storage_full
 import cz.ok3nko.pokladna.resources.error_time
 import cz.ok3nko.pokladna.resources.history_open
+import cz.ok3nko.pokladna.resources.komb_res_storage_full
 import cz.ok3nko.pokladna.resources.komb_unclear_text
 import cz.ok3nko.pokladna.resources.komb_unclear_title
+import cz.ok3nko.pokladna.resources.qr_lost_storage_full
 import cz.ok3nko.pokladna.resources.qr_unclear_text
 import cz.ok3nko.pokladna.resources.sale_cash
 import cz.ok3nko.pokladna.resources.sale_confirm_cash
@@ -347,7 +349,7 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
         } else {
             KartaBlokace(
                 titulek = stringResource(Res.string.sale_failed_title),
-                text = textChyby(uiState.chyba ?: ChybaProdeje.CHYBA),
+                text = stringResource(textSelhani(s.typ, uiState.chyba ?: ChybaProdeje.CHYBA)),
             ) {
                 SekundarniAkce(text = stringResource(Res.string.common_understood), onClick = akce.onZahodChybu)
                 if (s.vysledek is ProdejVysledek.DbNedostupna) HlaseniALog()
@@ -764,8 +766,16 @@ private fun VolbaPrijato(text: String, vybrano: Boolean, onClick: () -> Unit) {
     }
 }
 
-@Composable
-internal fun textChyby(c: ChybaProdeje): String = stringResource(textChybyRes(c))
+/**
+ * Text neúspěšné operace v Prodeji. Při plném úložišti se u už zaplacené QR a u převzaté hotovosti musí zopakovat
+ * tatáž volba na kartě (ne nový prodej) a zákazník znovu neplatí.
+ */
+internal fun textSelhani(typ: TypOperace, c: ChybaProdeje): StringResource = when {
+    c != ChybaProdeje.PLNE_ULOZISTE -> textChybyRes(c)
+    typ == TypOperace.QR_PRODEJ_HOTOVE -> Res.string.komb_res_storage_full
+    typ == TypOperace.PROPADLA_ZAEVIDOVANA -> Res.string.qr_lost_storage_full
+    else -> textChybyRes(c)
+}
 
 internal fun textChybyRes(c: ChybaProdeje): StringResource = when (c) {
     ChybaProdeje.ZARIZENI_CEKA -> Res.string.error_device_waiting

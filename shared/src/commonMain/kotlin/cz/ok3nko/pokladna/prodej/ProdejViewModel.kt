@@ -737,7 +737,10 @@ class ProdejViewModel(
         viewModelScope.launch {
             when (val o = relace.odmitniPropadlouQr(k.poradCis)) {
                 is Odpoved.Obsazeno -> hlaska(HlaskaQr.Obsazeno)
-                is Odpoved.Hotova -> if (o.hodnota !is ProdejVysledek.Ok) hlaska(HlaskaQr.Chyba(o.hodnota.naChybu()))
+
+                is Odpoved.Hotova -> if (o.hodnota !is ProdejVysledek.Ok) {
+                    hlaska(o.hodnota.naChybu().naHlaskuOdmitnuti())
+                }
             }
         }
     }

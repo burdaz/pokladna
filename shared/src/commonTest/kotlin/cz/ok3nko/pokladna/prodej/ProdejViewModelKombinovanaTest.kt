@@ -9,11 +9,18 @@ import cz.ok3nko.pokladna.jadro.PripominkaHotovosti
 import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.QrRezervace
 import cz.ok3nko.pokladna.jadro.StavProdeje
+import cz.ok3nko.pokladna.jadro.TypOperace
 import cz.ok3nko.pokladna.jadro.VlastnikVysledku
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.predvolby.NactenePredvolby
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.error_generic
+import cz.ok3nko.pokladna.resources.error_storage_full
+import cz.ok3nko.pokladna.resources.komb_res_storage_full
+import cz.ok3nko.pokladna.resources.qr_lost_decline_storage_full
+import cz.ok3nko.pokladna.resources.qr_lost_storage_full
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -21,6 +28,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -144,6 +152,54 @@ class ProdejViewModelKombinovanaTest {
         s.vm.zrusQr()
         assertEquals(listOf("2710000004"), j.prodej.zrusena)
         assertNull(s.vm.uiState.value.pripominkaHotovosti)
+    }
+
+    /** Plné úložiště u karet QR: text vede ke stejné volbě na kartě a karta i košík zůstávají. */
+    @Test
+    fun plneUlozisteUKaretQrVedeKeStejneVolbe() = testVm {
+        val plno = ProdejVysledek.Chyba("x", plneUloziste = true)
+        val s = sKombinaci()
+        s.jadro.prodej.hotovostZaQr = plno
+        s.vm.zeptejSeNaZruseniQr(s.karta())
+        s.vm.prodatZaHotove()
+        assertEquals(Res.string.komb_res_storage_full, s.textSelhani())
+        assertNotNull(s.vm.uiState.value.nedokoncenaQr)
+        assertEquals(2, s.vm.uiState.value.kosik.single().mnozstvi)
+
+        val j = FakeJadro()
+        j.upozorneniFlow.value =
+            listOf(UpozorneniPriOtevreni.PropadlaQrPoRestartu("2710000004", 1_700_000_000L, 15_000L, 25_000L))
+        j.prodej.hotovostZaQr = plno
+        j.prodej.zaevidujPropadlou = plno
+        j.prodej.odmitniPropadlou = plno
+        val p = sestav(j)
+        val k = p.vm.uiState.value.propadleQr.single()
+        p.vm.zeptejSeNaPropadlou(k)
+        p.vm.zaevidujPropadlou()
+        assertEquals(Res.string.qr_lost_storage_full, p.textSelhani())
+        p.vm.zeptejSeNaNeprislou(k)
+        p.vm.prodatPropadlouZaHotove()
+        assertEquals(Res.string.komb_res_storage_full, p.textSelhani())
+        p.vm.zeptejSeNaNeprislou(k)
+        p.vm.potvrdNeprislou()
+        assertEquals(Res.string.qr_lost_decline_storage_full, textHlasky(assertNotNull(p.vm.uiState.value.qrHlaska)))
+        assertEquals(k, p.vm.uiState.value.propadleQr.single())
+        assertTrue(p.potvrzeni.isEmpty())
+    }
+
+    /** Prodej z košíku a ostatní chyby mají dál obecný text. */
+    @Test
+    fun textSelhaniOstatnich() {
+        val plno = ChybaProdeje.PLNE_ULOZISTE
+        assertEquals(Res.string.error_storage_full, textSelhani(TypOperace.PRODEJ_HOTOVE, plno))
+        for (typ in listOf(TypOperace.QR_PRODEJ_HOTOVE, TypOperace.PROPADLA_ZAEVIDOVANA)) {
+            assertEquals(Res.string.error_generic, textSelhani(typ, ChybaProdeje.CHYBA))
+        }
+    }
+
+    private fun S.textSelhani() = vm.uiState.value.let {
+        val selhal = assertIs<StavProdeje.Selhal>(it.stavProdeje)
+        textSelhani(selhal.typ, assertNotNull(it.chyba))
     }
 
     @Test

@@ -15,6 +15,7 @@ import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.jadro.PripominkaHotovosti
+import cz.ok3nko.pokladna.jadro.TypOperace
 import cz.ok3nko.pokladna.obnova.datumACas
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_back
@@ -139,7 +140,7 @@ internal fun KartaSelhaniHotovosti(vysledek: ProdejVysledek<Any?>, chyba: ChybaP
         text = if (vysledek is ProdejVysledek.RestartRady) {
             MistoZkousky.KOMB_NEULOZENO_RESTART.text()
         } else {
-            textChyby(chyba ?: ChybaProdeje.CHYBA)
+            stringResource(textSelhani(TypOperace.QR_PRODEJ_HOTOVE, chyba ?: ChybaProdeje.CHYBA))
         },
     ) {
         PrimaryActionButton(stringResource(Res.string.common_understood), onRozumim)

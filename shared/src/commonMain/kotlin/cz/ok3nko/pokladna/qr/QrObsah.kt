@@ -5,6 +5,7 @@ package cz.ok3nko.pokladna.qr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +34,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -52,6 +55,8 @@ import cz.ok3nko.pokladna.resources.error_environment_closed
 import cz.ok3nko.pokladna.resources.error_generic
 import cz.ok3nko.pokladna.resources.error_not_configured
 import cz.ok3nko.pokladna.resources.error_paid_before_restart
+import cz.ok3nko.pokladna.resources.komb_paid_storage_full
+import cz.ok3nko.pokladna.resources.komb_res_storage_full
 import cz.ok3nko.pokladna.resources.komb_time_note
 import cz.ok3nko.pokladna.resources.komb_unclear_text
 import cz.ok3nko.pokladna.resources.komb_unclear_title
@@ -105,6 +110,8 @@ import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -165,12 +172,20 @@ private fun Vysledek(stav: QrUiState, akce: QrAkce, posun: ScrollState) {
     // poloha v posouvaném sloupci, známá až po rozložení
     var zacatek by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(stav.hlaska, stav.nejasny, stav.probiha) {
-        // Po operaci se rezervace načítá znovu a QR se na okamžik schová. Karta se pak posune o jeho výšku, takže
-        // nestačí první poloha: posun ji sleduje, dokud se obsah nad kartou neustálí.
-        if (!stav.probiha) snapshotFlow { zacatek }.filterNotNull().collectLatest { posun.animateScrollTo(it) }
+        if (stav.probiha) return@LaunchedEffect
+        // Po operaci se rezervace načítá znovu a QR se na okamžik schová; jeho návrat kartu odsune, takže první
+        // poloha nestačí. Posun ji sleduje při každé změně obsahu nad ní, dokud obsluha sama neposune prstem.
+        val sledovani = launch {
+            snapshotFlow { zacatek }.filterNotNull().collectLatest { posun.animateScrollTo(it) }
+        }
+        posun.interactionSource.interactions.first { it is DragInteraction.Start }
+        sledovani.cancel()
     }
     Column(
-        modifier = Modifier.onPlaced { zacatek = it.positionInParent().y.roundToInt() },
+        // výsledek přijde bez dotyku karty: čtečka obrazovky ho má přečíst sama
+        modifier = Modifier
+            .onPlaced { zacatek = it.positionInParent().y.roundToInt() }
+            .semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
     ) {
         stav.hlaska?.let { Hlaska(it, stav, akce) }
@@ -325,7 +340,7 @@ private fun Hlaska(h: HlaskaZaplaceno, stav: QrUiState, akce: QrAkce) {
     val nadpisHotovosti = MistoZkousky.KOMB_NEULOZENO_NADPIS.klic(zkusebni)
     KartaBlokace(
         titulek = stringResource(if (hotovost) nadpisHotovosti else titulekHlasky(stav.hlaskaZruseni)),
-        text = stringResource(if (hotovost) textHlaskyHotovosti(h, zkusebni) else textHlasky(h, zkusebni)),
+        text = stringResource(textVysledku(h, hotovost, kombinace = stav.castHotove != null, zkusebni)),
     ) {
         SekundarniAkce(stringResource(Res.string.common_back), akce.onZavriHlasku)
     }
@@ -335,8 +350,19 @@ private fun Hlaska(h: HlaskaZaplaceno, stav: QrUiState, akce: QrAkce) {
 internal fun titulekHlasky(zruseni: Boolean): StringResource =
     if (zruseni) Res.string.qr_msg_title else Res.string.qr_res_title
 
+/**
+ * Text výsledku: [hotovost] = prodej převzaté hotovosti, [kombinace] = platba má hotovou část (při plném úložišti
+ * u „Zaplaceno“ zákazník neplatí znovu ani převod, ani hotovost).
+ */
+internal fun textVysledku(h: HlaskaZaplaceno, hotovost: Boolean, kombinace: Boolean, zkusebni: Boolean) = when {
+    hotovost -> textHlaskyHotovosti(h, zkusebni)
+    kombinace && h == HlaskaZaplaceno.PLNE_ULOZISTE -> Res.string.komb_paid_storage_full
+    else -> textHlasky(h, zkusebni)
+}
+
 /** Prodej hotovosti nic neříká o potvrzené platbě ani o „Zaplaceno“ (docs/50 kap. 5). */
 private fun textHlaskyHotovosti(h: HlaskaZaplaceno, zkusebni: Boolean): StringResource = when (h) {
+    HlaskaZaplaceno.PLNE_ULOZISTE -> Res.string.komb_res_storage_full
     HlaskaZaplaceno.RESTART_RADY -> MistoZkousky.KOMB_NEULOZENO_RESTART.klic(zkusebni)
     HlaskaZaplaceno.NEVEROHODNY_CAS -> Res.string.komb_time_note
     else -> textHlasky(h, zkusebni)
