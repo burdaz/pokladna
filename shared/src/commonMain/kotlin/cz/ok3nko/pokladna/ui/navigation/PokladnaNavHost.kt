@@ -307,6 +307,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onExport = { navController.navigate(Export()) { launchSingleTop = true } },
                 onDetailPosledni = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
                 onImportovatCertifikat = naCertifikat,
+                onExportRoku = { rok -> navController.navigate(Export(rok)) { launchSingleTop = true } },
             )
         }
         composable<Historie> { entry ->
@@ -418,6 +419,10 @@ private fun PokladnaGraf(navController: NavHostController) {
                     // existující Historie se nahradí novou s filtrem Odmitnuto (Stav EET ↔ Historie nenarůstá)
                     navController.popBackStack<Historie>(inclusive = true)
                     navController.navigate(Historie(ChipHistorie.ODMITNUTO)) { launchSingleTop = true }
+                },
+                onCekajici = {
+                    navController.popBackStack<Historie>(inclusive = true)
+                    navController.navigate(Historie(ChipHistorie.CEKA)) { launchSingleTop = true }
                 },
             )
         }

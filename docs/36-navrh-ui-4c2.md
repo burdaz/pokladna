@@ -238,7 +238,7 @@ Bez PINu potvrzovací dialog s větou specifickou pro akci, výchozí fokus „Z
    - `ProdejRelace.zahaj` povolí start z cizího `Selhal` (storno přepíše chybovou kartu prodeje; košík zůstane);
    - proces zabitý během storna: po obnovení obrazovky příznak „storno odesláno“ v `SavedStateHandle` a dohledání přes `posledniTrzba()`;
    - dohledané storno (po `Chyba`) nemá varování `PuvodniOdmitnuta` ani odkaz na původní tržbu (`HotovaTrzba` nenese vazbu; zpřísnění dohledání i u vratky bez vazby až s vazbou v `HotovaTrzba` – požadavek na core);
-   - karta opakované chyby 8 (`Ceka.opakovana8`) v Detailu (dnes jen souhrnný pruh v Prodeji);
+   - karta opakované chyby 8 (`Ceka.opakovana8`) v Detailu (dnes jen souhrnný pruh v Prodeji) – řeší `49`;
    - sjednotit text odmítnutí bez kódu („FS odpověď bez kódu“ v Detailu vs. „FS zprávu odmítla (SOAP Fault)“ na Potvrzení);
    - odkaz z karty blokace `EIC` v Historii rovnou na Údaje pokladny;
    - Historie s více než 200 načtenými řádky: tichá obnova po `zmeny` zkrátí seznam na 200 (data se neztrácí, posuv skočí) – ponechat konec seznamu za novým kurzorem, nebo obnovovat po stránkách;
@@ -257,7 +257,7 @@ Bez PINu potvrzovací dialog s větou specifickou pro akci, výchozí fokus „Z
 - **Jedna tržba:** `fronta.znovuZaradit(id)` už sám zařadí a spustí `RUCNE` zpracování; **bez** `RucniOdeslani` a cooldownu v UI. `Ok` → „Čeká ve frontě“ (stav živě ze `stavTrzby`); `NeniCo` → obnovit; `Zavreno`, `Chyba`.
 - **Hromadně** ([REQ 19]): dialog s počtem a textem: „Odešlou se stejná data. **Pokud FS opakovaně odmítne (kód 2, 3, 7), odesílání se zablokuje (`SYSTEMOVA`) i pro ostatní tržby**, dokud blokaci neuvolníte nebo neaktualizujete aplikaci.“ **U kódu 6 se odesílání zablokuje (EIČ), dokud neopravíte EIČ nebo blokaci neuvolníte** (`Blokace.EIC`; kontrolor-eet, review U3). Postup uvolnění: Stav EET → karta blokace → `uvolnitBlokaci(SYSTEMOVA)`; karta blokace je i v Historii a platí stejně pro `SYSTEMOVA` i `EIC`. Dialog jednotlivého „Zařadit znovu“ varuje stejně: „Opakované odmítnutí může zablokovat odesílání i ostatních tržeb (blokaci uvolníte ve Stavu EET).“ Zpráva po zařazení při aktivní blokaci dodá „Odesílání je zablokované – viz Stav EET.“ Test: `znovuZaraditVse` + opakovaný kód → blokace viditelná a uvolnitelná; `kontrolor-eet` v C2.
 - Kódy 3 a 6: stejná data neprojdou (D1). Náprava s opravenými daty je [Q 7]; v 4c-2 ne.
-- Opakovaná chyba 8 (`Ceka.opakovana8`): karta „FS tržbu opakovaně nezpracoval“ → podpora.
+- Opakovaná chyba 8 (`Ceka.opakovana8`): karta „FS tržbu opakovaně nezpracovala“ s postupem pro obsluhu (`49` kap. 3).
 
 ---
 

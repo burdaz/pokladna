@@ -148,7 +148,7 @@ Stavy v portálu: Připravuje se, Ke stažení, K dokončení, Platný, Expirova
 ### 2.7 Obnova – princip
 - Obnovu lze provést **ručně**, vydáním nového certifikátu v portálu, nebo **automaticky z pokladny přes API CA EET**. (ZAD s. 3–4)
 - Žádost se podepisuje privátním klíčem **platného** obnovovaného certifikátu. Nový certifikát dostane **nový klíčový pár**, který opět generuje CA. Obsah položek se převezme z původního certifikátu. Expirovaný nebo zneplatněný certifikát obnovit nelze. (CP s. 6)
-- Obnova musí proběhnout před koncem platnosti. **FS doporučuje 2–3 týdny předem.** (ZAD s. 5)
+- Obnova musí proběhnout před koncem platnosti. **FS doporučuje 2–3 týdny předem.** (ZAD s. 5) Doporučení platí pro **automatizovanou** obnovu; u ruční výměny je stejný předstih naše doporučení (`49`).
 
 ---
 
@@ -216,7 +216,7 @@ Poznámka: příklad `validFrom` v YAML používá mezeru místo `T`, takže neo
 ### 3.6 Sekvence (ZAD s. 7) a naše robustní varianta
 Oficiální postup: `POST /request/renew` → opakovaně `GET …/status` podle `pollAfterSeconds` nebo `Retry-After`, dokud je stav INPROCESS → při ISSUED `POST …/claim-download` → po uložení p12 a hesla `POST …/ack-download`.
 
-**[naše] Implementace s ohledem na offline provoz:**
+**[naše] Implementace s ohledem na offline provoz** – **nerealizuje se** (autor 22. 12. 2026, `49`); popis API a sekvence zůstává jako podklad:
 1. Plánovač (WorkManager, podmínka síť) spustí obnovu **21 dní** před `notAfter`, při neúspěchu denně opakuje. Uživatele varuje od T−14 dní a důrazně od T−3 dní.
 2. Nejdřív zavolá `GET /request/not-finished`. Pokud existuje rozpracovaná žádost, pokračuje v ní a nezakládá novou. `reqId` si ukládá perzistentně **před** dalším krokem.
 3. Zavolá `renew`, pak polluje `status`. Při 429 nebo 5xx použije exponenciální backoff. Při 401 je pravděpodobně problém s časem zařízení, s certifikátem nebo jeho revokací.
