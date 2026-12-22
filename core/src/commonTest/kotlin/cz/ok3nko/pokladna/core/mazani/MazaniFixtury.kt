@@ -183,6 +183,19 @@ internal fun TestDb.prijatyProdej(rok: Int, den: Int = 10): Long {
     return id
 }
 
+/**
+ * Rok 2026 celý, 2027 s přijatým prodejem, stornem k prodeji z 2026 (čeká) a posledním přijatým prodejem. Vrací id
+ * čekajícího storna.
+ */
+internal fun TestDb.dvaRoky(): Long {
+    val b = celyRok(2026)
+    prijatyProdej(2027)
+    val s = stornoV(b, -1_000, 2027, zacatekRoku(2027) + 11 * DEN)
+    ukonci(pokus(s), StavPokusu.NEDORUCENO, DuvodPokusu.TIMEOUT)
+    prijatyProdej(2027, den = 12)
+    return s
+}
+
 /** Ověřený úplný export roku; [overeny] = `false` skončí otiskem. Vrací id. */
 internal fun TestDb.exportRoku(rok: Int, overeny: Boolean = true): Long {
     val vytvoreno = zacatekRoku(rok + 1) + 20 * DEN

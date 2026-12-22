@@ -37,14 +37,7 @@ class MazaniSchemaV2Test {
     private val y = 2026
     private val cas = zacatekRoku(2027) + 30 * DEN
 
-    /** Rok 2026 celý, 2027 s přijatým prodejem, stornem k prodeji z 2026 (čeká) a posledním přijatým prodejem. */
-    private fun zaklad(t: TestDb) {
-        val b = t.celyRok(y)
-        t.prijatyProdej(2027)
-        val s = t.stornoV(b, -1_000, 2027, zacatekRoku(2027) + 11 * DEN)
-        t.ukonci(t.pokus(s), StavPokusu.NEDORUCENO, DuvodPokusu.TIMEOUT)
-        t.prijatyProdej(2027, den = 12)
-    }
+    private fun zaklad(t: TestDb) = t.dvaRoky()
 
     private fun sZakladem(blok: (TestDb) -> Unit) = poMigraciV1(napln = ::zaklad, blok = blok)
 
