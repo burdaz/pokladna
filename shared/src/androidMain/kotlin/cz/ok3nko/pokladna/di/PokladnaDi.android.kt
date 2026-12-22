@@ -22,6 +22,16 @@ import cz.ok3nko.pokladna.pozadi.PlanovacPozadiLog
 import cz.ok3nko.pokladna.pozadi.PlanovacWorkManager
 import cz.ok3nko.pokladna.pozadi.StavPoprediAndroid
 import cz.ok3nko.pokladna.pozadi.StavPoprediZkousky
+import cz.ok3nko.pokladna.printing.KreslicRastruAndroid
+import cz.ok3nko.pokladna.printing.SppTransport
+import cz.ok3nko.pokladna.printing.StavBluetoothAndroid
+import cz.ok3nko.pokladna.printing.TiskPlatformy
+import cz.ok3nko.pokladna.printing.TiskovaSluzba
+import cz.ok3nko.pokladna.printing.TransportTisku
+import cz.ok3nko.pokladna.printing.UlozisteTiskarnySoubor
+import cz.ok3nko.pokladna.printing.VydavatelTiskuJadro
+import cz.ok3nko.pokladna.printing.ZamekTiskuSoubor
+import cz.ok3nko.pokladna.printing.nactiTextyZkusebniStranky
 import cz.ok3nko.pokladna.prostredi.DruhProcesu
 import cz.ok3nko.pokladna.prostredi.Provoz
 import cz.ok3nko.pokladna.prostredi.StavStartu
@@ -30,6 +40,7 @@ import cz.ok3nko.pokladna.prostredi.vstupyPojistky
 import cz.ok3nko.pokladna.prostredi.vyzadujHlavniProces
 import cz.ok3nko.pokladna.uctenka.PdfUctenky
 import cz.ok3nko.pokladna.uctenka.PdfUctenkyAndroid
+import cz.ok3nko.pokladna.uctenka.ZdrojTextuUctenky
 import cz.ok3nko.pokladna.zkouska.OperaceZkousky
 import cz.ok3nko.pokladna.zkouska.OperaceZkouskyAndroid
 import cz.ok3nko.pokladna.zkouska.PrepinacNedostupny
@@ -75,7 +86,8 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
                 }
                 // platforma (observer popředí) vzniká jen při Povoleno
                 if (stav is StavStartu.Povoleno) {
-                    val moduly = listOf(modulNastaveniCasu()) + dodatecneModuly
+                    val tisk = modulTisku(app, proces = if (stav.overene.jeZkusebni) "zkouska" else "pokladna")
+                    val moduly = listOf(modulNastaveniCasu(), tisk) + dodatecneModuly
                     includes(
                         platformniModulPovoleno(
                             stav,
@@ -96,6 +108,38 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
     }
     return stav
 }
+
+/**
+ * Tisk (docs/47 kap. 3): jen Android, v hlavním i zkušebním procesu, vzniká až při prvním použití. Profil a zámek
+ * v `noBackupFilesDir` jsou oběma procesům společné, [proces] odliší jen rozepsaný soubor profilu.
+ */
+private fun modulTisku(app: Application, proces: String): Module = module {
+    single {
+        val logger = getOrNull<Logger>()
+        val transporty = listOf<TransportTisku>(SppTransport(app, logger))
+        val uloziste = UlozisteTiskarnySoubor(app.noBackupFilesDir, proces, logger = logger)
+        val jadro = get<ZdrojJadra>()
+        val texty = get<ZdrojTextuUctenky>()
+        TiskPlatformy(
+            sluzba = TiskovaSluzba(
+                transporty = transporty,
+                uloziste = uloziste,
+                zamek = ZamekTiskuSoubor(app.noBackupFilesDir),
+                kreslic = KreslicRastruAndroid(),
+                vydavatel = VydavatelTiskuJadro(jadro) { texty.nacti() },
+                podminky = StavBluetoothAndroid(app),
+                textyStranky = { nactiTextyZkusebniStranky(nazevVerze(app)) },
+                logger = logger,
+            ),
+            uloziste = uloziste,
+            transporty = transporty,
+        )
+    }
+}
+
+/** `versionName` z PackageInfo pro zkušební stránku. */
+private fun nazevVerze(app: Application): String =
+    app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
 
 /** Úklid kopií exportu starších 24 h při startu (vedle `logovani.uklidExporty`); mimo hlavní vlákno, chyba do logu. */
 private fun uklidExportuNaPozadi(koin: Koin) {

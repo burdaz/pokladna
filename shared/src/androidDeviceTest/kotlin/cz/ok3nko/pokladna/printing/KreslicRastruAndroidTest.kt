@@ -1,0 +1,55 @@
+package cz.ok3nko.pokladna.printing
+
+import cz.ok3nko.pokladna.core.uctenka.Radek
+import cz.ok3nko.pokladna.core.uctenka.Uctenka
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class KreslicRastruAndroidTest {
+    private val kreslic = KreslicRastruAndroid()
+
+    private val uctenka = Uctenka(
+        listOf(
+            Radek.Nadpis("Stánek U Řeky"),
+            Radek.Text("Příliš žluťoučký kůň"),
+            Radek.Oddelovac,
+            Radek.Hodnota("Celkem", "180,00", tucne = true),
+        ),
+    )
+
+    @Test
+    fun vyskaAVelikostPruhu() {
+        for (sirka in listOf(ProfilTiskarny.SIRKA_58, ProfilTiskarny.SIRKA_80)) {
+            val plan = kreslic.plan(uctenka, sirka)
+            assertTrue(plan.vyska > 0)
+            assertEquals(sirka / 8 * PRUH, plan.pruh(0, PRUH).size)
+            assertEquals(sirka / 8 * plan.vyska, plan.pruh(0, plan.vyska).size)
+            assertTrue(plan.pruh(0, plan.vyska).any { it != 0.toByte() })
+        }
+    }
+
+    @Test
+    fun pruhyPoCastechDajiCelek() {
+        val plan = kreslic.plan(uctenka, ProfilTiskarny.SIRKA_58)
+        val casti = (0 until plan.vyska step PRUH)
+            .map { plan.pruh(it, minOf(PRUH, plan.vyska - it)) }
+            .fold(ByteArray(0)) { a, b -> a + b }
+        assertArrayEquals(plan.pruh(0, plan.vyska), casti)
+    }
+
+    @Test
+    fun diakritikaSeKresli() {
+        fun rastr(text: String): ByteArray {
+            val plan = kreslic.plan(Uctenka(listOf(Radek.Text(text))), ProfilTiskarny.SIRKA_58)
+            return plan.pruh(0, plan.vyska)
+        }
+        assertFalse(rastr("Ř").contentEquals(rastr("R")))
+    }
+
+    private companion object {
+        const val PRUH = 24
+    }
+}

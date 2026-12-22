@@ -18,8 +18,12 @@
 #       v každé 9 domén exclude path=".", žádné include, platform-specific-params (bundleId, teamId = konstanta
 #       TEAM_ID v kontrola-manifestu.py, contentVersion=0)
 #   M8  allowlist uses-permission (INTERNET, ACCESS_NETWORK_STATE, WAKE_LOCK, RECEIVE_BOOT_COMPLETED,
-#       POST_NOTIFICATIONS, <appId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION se signature; Bluetooth až s tiskem)
+#       POST_NOTIFICATIONS, BLUETOOTH_CONNECT, BLUETOOTH_SCAN,
+#       <appId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION se signature)
 #       + denylist (FOREGROUND_SERVICE*, *LOCATION*, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, SCHEDULE_EXACT_ALARM, USE_EXACT_ALARM, QUERY_ALL_PACKAGES, SYSTEM_ALERT_WINDOW)
+#   M8b (docs/47 kap. 10.3) BLUETOOTH_SCAN jen s usesPermissionFlags přesně neverForLocation (0x10000); SCAN ani
+#       CONNECT nikdy s maxSdkVersion; platí pro všechny tagy uses-permission*
+#   M8c uses-feature android.hardware.bluetooth* jen s required=false
 #   M9  provider FileKitu: FILE_PROVIDER_PATHS -> xml/filekit_file_paths jen s cache-path export-logu/ a uctenky/ (každá nejvýš jednou)
 #   M10 (zdroje) žádné setForeground(, setForegroundAsync( ani getForegroundInfo v `<modul>/src/**/*.kt|*.java`
 #       kromě testových sad (`src/*Test`, `src/test`, `src/testDebug`; vč. jvmCommon, který jde přes srcDir do

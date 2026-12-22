@@ -40,6 +40,8 @@ import cz.ok3nko.pokladna.resources.data_row_values
 import cz.ok3nko.pokladna.resources.nav_diagnostics
 import cz.ok3nko.pokladna.resources.presets_row_hint
 import cz.ok3nko.pokladna.resources.presets_row_title
+import cz.ok3nko.pokladna.resources.printer_row_hint
+import cz.ok3nko.pokladna.resources.printer_title
 import cz.ok3nko.pokladna.resources.seller_row_hint
 import cz.ok3nko.pokladna.resources.seller_row_title
 import cz.ok3nko.pokladna.resources.settings_return_limit_err_invalid
@@ -81,6 +83,8 @@ fun NastaveniObsah(
     oznameni: @Composable () -> Unit = {},
     /** Zkušební režim (docs/45 kap. 3.5); `null` = nenabízí se. */
     onZkouska: (() -> Unit)? = null,
+    /** Nastavení › Tiskárna (i ve zkoušce); `null` = platforma netiskne. */
+    onTiskarna: (() -> Unit)? = null,
 ) {
     val rozmery = PokladnaTheme.rozmery
     val zkusebni = LocalZkusebni.current
@@ -102,6 +106,7 @@ fun NastaveniObsah(
                 onClick = onPredvolby,
             )
             if (!zkusebni) RadkyPokladny(uiState, onProdejce, onUdajePokladny, onCertifikat)
+            RadekTiskarny(onTiskarna)
             oznameni()
             LimitVratky(uiState, akceLimitu)
             // test spojení ověřovacím módem (U10b): PG i PRODUKCE (tam do fáze 5 „zavřeno“)
@@ -127,6 +132,16 @@ fun NastaveniObsah(
             )
         }
     }
+}
+
+@Composable
+private fun RadekTiskarny(onClick: (() -> Unit)?) {
+    if (onClick == null) return
+    RadekNastaveni(
+        titulek = stringResource(Res.string.printer_title),
+        popis = stringResource(Res.string.printer_row_hint),
+        onClick = onClick,
+    )
 }
 
 /**

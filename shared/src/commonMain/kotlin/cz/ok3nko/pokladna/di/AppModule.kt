@@ -12,6 +12,7 @@ import cz.ok3nko.pokladna.log.SdileniLoguAkce
 import cz.ok3nko.pokladna.log.SdileniLoguViewModel
 import cz.ok3nko.pokladna.log.sdilejLog
 import cz.ok3nko.pokladna.nastaveni.NastaveniViewModel
+import cz.ok3nko.pokladna.nastaveni.tiskarna.TiskarnaViewModel
 import cz.ok3nko.pokladna.onboarding.OnboardingViewModel
 import cz.ok3nko.pokladna.overeni.TestSpojeniViewModel
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniViewModel
@@ -102,4 +103,6 @@ internal val appModule = module {
     viewModelOf(::NastaveniViewModel)
     viewModelOf(::SpravaPredvolbyViewModel)
     viewModelOf(::SdileniLoguViewModel)
+    // `TiskPlatformy` registruje jen platforma, která tisk umí; jinde se obrazovka neotevře a ViewModel nevznikne
+    viewModel { TiskarnaViewModel(get(), get(named("aplikace"))) }
 }
