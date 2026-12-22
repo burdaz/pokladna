@@ -2,12 +2,14 @@
 
 package cz.ok3nko.pokladna.core.fronta
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.konfigurace.FakeSpravaKlicu
 import cz.ok3nko.pokladna.core.konfigurace.InfoCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.t
 import cz.ok3nko.pokladna.core.model.Spoustec
+import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -121,5 +123,69 @@ class PrahyCertifikatuTest {
         val s = c.stav()
         assertTrue(Blokace.CERT_NEPOUZITELNY in s.blokace)
         assertNull(s.konecCertifikatu)
+    }
+
+    /** `platny_od` v budoucnu s koncem do 30 dnů: pásmo i blokace zároveň, přednost řeší UI (docs/49 kap. 2.2). */
+    @Test
+    fun platnyOdVBudoucnuSBlizkymKoncem() = sCore { a ->
+        val f = FrontaTest(a)
+        val od = f.hodiny.cas + 7_200
+        val konec = f.hodiny.cas + 20 * den
+        val c = f.otevri(trzeb = 1, cert = false, priprava = certifikat(od, konec))
+        val s = c.stav()
+        assertTrue(Blokace.CERT_NEPOUZITELNY in s.blokace)
+        assertEquals(KonecCertifikatu(PasmoCertifikatu.BRZY, konec), s.konecCertifikatu)
+    }
+
+    /** Už jednou odeslaná čekající tržba: přepočet po posunu hodin změní pásmo, znovu ji neodešle. */
+    @Test
+    fun prepocetPoPosunuHodinNezvysiPocetOdeslani() = sCore { a ->
+        val f = FrontaTest(a)
+        f.odesilac.skript(docasna(8))
+        val konec = f.hodiny.cas + 30 * den + 10
+        val c = f.otevri(trzeb = 1, cert = false, priprava = certifikat(1_700_000_000, konec))
+        realne { c.fronta.zpracuj(Spoustec.PLAN) }
+        assertEquals(1, f.odesilac.pocet)
+        assertNull(c.stav().konecCertifikatu)
+        f.hodiny.cas += 10 // pásmo se mění, backoff tržby (≥ 1 min) ještě neuplynul
+        assertEquals(PasmoCertifikatu.BRZY, c.stav().konecCertifikatu?.pasmo)
+        assertEquals(1, c.stav().cekajici)
+        assertEquals(1, f.odesilac.pocet)
+    }
+
+    /** `aktivni()` nečte trezor (docs/49 kap. 2.1): ani v PRODUKCI, kde čtení trezoru selhává. */
+    @Test
+    fun aktivniNecekaNaTrezor() = sCore { a ->
+        val f = FrontaTest(a, EetEnvironment.PRODUKCE)
+        val konec = f.hodiny.cas + 20 * den
+        val c = f.otevri(
+            trzeb = 0,
+            cert = false,
+            nastaveni = NastaveniFronty(pasivni = true),
+            priprava = certifikat(1_700_000_000, konec),
+        )
+        val trezor = f.o.trezor
+        trezor.stavyVysledek = Trezor.Nedostupny(1)
+        trezor.casFsVysledek = Trezor.Nedostupny(1)
+        val pred = trezor.cteniStavu to trezor.cteniCasuFs
+        assertEquals(PasmoCertifikatu.BRZY, c.aktivniPasmo())
+        assertEquals(pred, trezor.cteniStavu to trezor.cteniCasuFs)
+    }
+
+    /** Čas FS už načtený z trezoru do paměti se pro pásmo použije i při hodinách pozadu. */
+    @Test
+    fun aktivniBereNactenyCasFs() = sCore { a ->
+        val f = FrontaTest(a, EetEnvironment.PRODUKCE)
+        val konec = f.hodiny.cas + 20 * den
+        val c = f.otevri(
+            trzeb = 0,
+            cert = false,
+            nastaveni = NastaveniFronty(pasivni = true),
+            priprava = certifikat(1_700_000_000, konec),
+        )
+        f.hodiny.cas -= 30 * den // podle hodin telefonu zbývá 50 dnů
+        assertNull(c.aktivniPasmo())
+        realne { c.stavRady.nactiJednou() }
+        assertEquals(PasmoCertifikatu.BRZY, c.aktivniPasmo())
     }
 }

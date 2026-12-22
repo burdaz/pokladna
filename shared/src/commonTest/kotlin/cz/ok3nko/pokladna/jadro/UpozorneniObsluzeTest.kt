@@ -2,6 +2,7 @@
 
 package cz.ok3nko.pokladna.jadro
 
+import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.cas.PasmoCasu
 import cz.ok3nko.pokladna.core.cas.StavCasu
@@ -87,5 +88,44 @@ class UpozorneniObsluzeTest {
         val p = fronta(klid.copy(blokace = setOf(Blokace.EIC), cekajici = 2, po24h = 2, opakovana8 = 2))
         assertEquals(0, p.opakovana8)
         assertEquals(2, p.po24h)
+        // blokace, která se v pruhu neukazuje, nesmí nechat prázdný pruh
+        val skryta = klid.copy(blokace = setOf(Blokace.PROSTREDI_NEPOVOLENO), opakovana8 = 2)
+        assertTrue(pruhy(skryta).isEmpty())
+    }
+
+    @Test
+    fun certifikatPredUpozornenimiZOtevreni() {
+        val u = UpozorneniPriOtevreni.TrezorNedostupny(1)
+        val vstup = VstupPripravenosti(
+            ZdraviDb.OK,
+            false,
+            listOf(u),
+            StavCasu.NEOVERENO,
+            klid.copy(konecCertifikatu = brzy),
+            true,
+        )
+        assertEquals(
+            listOf(PruhProdeje.Certifikat(brzy), PruhProdeje.Upozorneni(u)),
+            pripravenostProdeje(vstup).pruhy,
+        )
+    }
+
+    /** Pruh 24 h se vynechá jen tehdy, když opakovaná 8 pokrývá všechny tržby přes 24 h. */
+    @Test
+    fun hraniceSlouceniSPruhem24h() {
+        assertEquals(0, fronta(klid.copy(cekajici = 2, po24h = 1, opakovana8 = 2)).po24h)
+        assertEquals(3, fronta(klid.copy(cekajici = 3, po24h = 3, opakovana8 = 2)).po24h)
+        // bez opakované 8 pruh 24 h zůstává
+        assertEquals(1, fronta(klid.copy(cekajici = 1, po24h = 1)).po24h)
+    }
+
+    /** Zkouška (docs/49 kap. 4): náhradní fronta nedá ani pruh certifikátu, ani opakovanou chybu 8. */
+    @Test
+    fun zkouskaNicNeukaze() {
+        val s = ZkusebniFronta().stav.value
+        assertNull(s.konecCertifikatu)
+        assertNull(s.blizkyKonecCertifikatu())
+        assertEquals(0, s.opakovana8KZobrazeni())
+        assertTrue(pruhy(s).isEmpty())
     }
 }
