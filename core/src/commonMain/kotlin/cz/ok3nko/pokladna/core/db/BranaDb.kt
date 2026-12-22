@@ -103,12 +103,15 @@ internal class BranaDb(private val odkladani: Odkladani) {
     suspend fun pockejNaOperace(limit: Duration = LIMIT_CEKANI): Boolean =
         withTimeoutOrNull(limit) { pocitadlo.first { it <= 0 } } != null
 
-    /** Výjimka s CORRUPT/NOTADB → [hlasPoskozeni]; výjimka se vždy předá dál. */
+    /**
+     * Výjimka s CORRUPT/NOTADB → [hlasPoskozeni]; výjimka se vždy předá dál. Rozhoduje i potlačená výjimka: chybu
+     * ukončení transakce připojuje [ZapisDb.zapisovaTransakce] k původní výjimce bloku.
+     */
     fun <T> hlidej(blok: () -> T): T = try {
         blok()
     } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
         // jen rozpozná poškození a výjimku předá dál beze změny (i zrušení a Error)
-        if (jeKorupce(t)) hlasPoskozeni(DuvodPoskozeni.SQLITE_CORRUPT)
+        if (jeKorupce(t) || t.suppressedExceptions.any(::jeKorupce)) hlasPoskozeni(DuvodPoskozeni.SQLITE_CORRUPT)
         throw t
     }
 
@@ -205,7 +208,7 @@ internal class ZapisDb(
         var posledni = emptyList<NeshodaPragmy>()
         repeat(2) { pokus ->
             val r: Vysledek<T> = brana.hlidej {
-                db.transactionWithResult {
+                transakceSPuvodniVyjimkou {
                     val n = neshody(d)
                     if (n.isEmpty()) Vysledek.Hotovo(db.blok()) else Vysledek.Neshoda(n)
                 }
@@ -225,6 +228,26 @@ internal class ZapisDb(
             }
         }
         throw NeshodaPragmatZapisException(posledni)
+    }
+
+    /**
+     * Transakce, ze které vždy vyjde **původní** výjimka bloku; chyba ukončení se k ní připojí jako potlačená.
+     * SQLDelight 2.4.1 ji jinak nahradí chybou ukončení: po SQLITE_FULL nebo IOERR vrátí transakci sám SQLite
+     * a následný `ROLLBACK` skončí „cannot rollback - no transaction is active“, takže by se ztratil kód příčiny.
+     */
+    private fun <T> transakceSPuvodniVyjimkou(blok: () -> T): T {
+        var puvodni: Throwable? = null
+        val vysledek = runCatching {
+            db.transactionWithResult {
+                // výjimku si jen zapamatuje, transakce se vrátí beze změny
+                runCatching(blok).onFailure { puvodni = it }.getOrThrow()
+            }
+        }
+        puvodni?.let { p ->
+            vysledek.exceptionOrNull()?.let { if (it !== p) p.addSuppressed(it) }
+            throw p
+        }
+        return vysledek.getOrThrow() // i chyba BEGIN nebo COMMIT
     }
 
     private sealed interface Vysledek<out T> {
