@@ -12,12 +12,14 @@
 # U vyjmenovaných se tato podmínka nekontroluje.
 # Zůstane vždy: hlavní kopie, zamčený worktree (běžící session), worktree s běžícím procesem nebo s buildem
 # mladším než hodina. Celý worktree zůstane i s necommitnutými, nesledovanými nebo neznámými ignorovanými
-# soubory (např. local.properties), bez větve, nebo když má v docs/zdroje něco, co hlavní kopie nemá stejné
-# (soubory se jen porovnají, obsah se nevypisuje). Když některá kontrola selže, worktree zůstane.
+# soubory, bez větve, nebo když má v docs/zdroje něco, co hlavní kopie nemá stejné. androidApp/local.properties
+# (kopíruje se do každého worktree) nevadí, jen když je bajtově shodný s hlavní kopií. Soubory se jen
+# porovnají, obsah se nevypisuje. Když některá kontrola selže, worktree zůstane.
 set -u
 export LC_ALL=C GIT_OPTIONAL_LOCKS=0
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
 DNI="${DNI:-3}"
+LP=androidApp/local.properties
 NL=$'\n'
 
 SLOZKY=()   # složky s buildem, plní slozky()
@@ -85,6 +87,10 @@ obsah() {
   if ! git -C "$w" symbolic-ref -q HEAD >/dev/null; then DUVOD="není na větvi"; return; fi
   if ! s="$(git -C "$w" status --porcelain --untracked-files=all --ignored=matching)"; then DUVOD="git status selhal"; return; fi
   if printf '%s\n' "$s" | grep -v '^!!' | grep -q .; then DUVOD="necommitnuté nebo nesledované soubory"; return; fi
+  # Kopie z .worktreeinclude: nevadí jen běžný soubor bajtově shodný s hlavní kopií (cmp -s nic nevypíše).
+  if [ -f "$w/$LP" ] && [ ! -L "$w/$LP" ] && cmp -s -- "$HLAVNI/$LP" "$w/$LP"; then
+    s="$(printf '%s\n' "$s" | grep -vxF -- "!! $LP")"
+  fi
   jine="$(printf '%s\n' "$s" | sed -n 's/^!! //p' \
     | grep -vE '^(([^/]+/)?build/|\.gradle/|\.kotlin/|\.venv/|docs/zdroje/|(.*/)?\.DS_Store|(.*/)?__pycache__/)$' | head -3 | tr '\n' ' ')"
   if [ -n "$jine" ]; then DUVOD="ignorované soubory navíc: $jine"; return; fi
@@ -197,11 +203,11 @@ samotest() {
   echo b > "$t/venku/build/venku"
   git config user.name test; git config user.email test@example.invalid; git config commit.gpgsign false
   printf 'build/\n.gradle/\n.kotlin/\n.venv/\n/docs/zdroje/\n/.claude/worktrees/\nlocal.properties\n' > .gitignore
-  mkdir -p core docs tools/claude && cp "$puvodni" tools/claude/uklid-worktrees.sh || return 1
+  mkdir -p core docs androidApp tools/claude && cp "$puvodni" tools/claude/uklid-worktrees.sh || return 1
   s="$t/repo/tools/claude/uklid-worktrees.sh"; chmod +x "$s"
-  echo k > core/k; echo d > docs/d; git add .; git commit -qm a
-  mkdir -p docs/zdroje/pod; echo z > docs/zdroje/z; echo n > docs/zdroje/navic; echo n > docs/zdroje/pod/navic
-  for n in sloucony stary novy zmeneny navic zdroje zdrojenovy cerstvy zamceny odpojeny proces odkaz verzovany zavod prazdny; do
+  echo k > core/k; echo d > docs/d; echo a > androidApp/a; git add .; git commit -qm a
+  mkdir -p docs/zdroje/pod; echo z > docs/zdroje/z; echo n > docs/zdroje/navic; echo n > docs/zdroje/pod/navic; echo tajne-hlavni > "$LP"
+  for n in sloucony stary novy zmeneny navic zdroje zdrojenovy cerstvy zamceny odpojeny proces odkaz verzovany zavod shodny odlisny prazdny; do
     w=".claude/worktrees/$n"; git worktree add -q -b "v/$n" "$w" || return 1
     mkdir -p "$w/docs/zdroje"; echo z > "$w/docs/zdroje/z"
     if [ "$n" != prazdny ]; then mkdir -p "$w/core/build"; echo b > "$w/core/build/b"; fi
@@ -211,6 +217,7 @@ samotest() {
   cd .claude/worktrees || return 1
   echo x >> zmeneny/core/k; echo x > navic/local.properties; echo jine > zdroje/docs/zdroje/z; echo muj > zdrojenovy/docs/zdroje/muj
   ln -s "$t/venku" odkaz/modul
+  for n in shodny navic; do cp "../../$LP" "$n/$LP"; done; echo tajne-jine > "odlisny/$LP"   # navic má i local.properties v kořeni
   git -C verzovany add -f core/build/b; git -C verzovany commit -qm b
   git -C odpojeny checkout -q --detach
   git config branch.v/sloucony.remote .; git config branch.v/sloucony.merge refs/heads/smazana
@@ -224,13 +231,13 @@ samotest() {
   pocet_buildu() { find "$w" -path '*/core/build/b' | wc -l | tr -d ' '; }
 
   v="$("$s")"
-  over "výpis nic nemaže" '[ "$(pocet_buildu)" = 14 ]'
+  over "výpis nic nemaže" '[ "$(pocet_buildu)" = 16 ]'
   over "výpis: smazaná vzdálená větev" 'echo "$v" | grep -q "^ke smazání sloucony: .*(vzdálená větev smazaná)"'
   over "výpis: nedávno používaný zůstává" 'echo "$v" | grep -q "^ponechat   novy: nedávno"'
   over "výpis: žádná složka ani evidovaný worktree nechybí" \
     '[ -z "$(for n in $(ls "$w") mimo chybi; do echo "$v" | grep -qE "[ /]$n(:| \()" || echo "$n"; done)" ]'
   "$s" buildy >/dev/null
-  over "bez --ano se nemaže" '[ "$(pocet_buildu)" = 14 ]'
+  over "bez --ano se nemaže" '[ "$(pocet_buildu)" = 16 ]'
   "$s" --ano >/dev/null 2>&1; over "--ano bez režimu odmítnuto" "[ $? -eq 2 ]"
   "$s" buildy --ano ../x >/dev/null 2>&1; over "cesta místo názvu odmítnuta" "[ $? -eq 2 ]"
   "$s" buildy --ano neni >/dev/null 2>&1; over "neexistující název odmítnut" "[ $? -eq 2 ]"
@@ -242,34 +249,39 @@ samotest() {
 
   printf '#!/bin/sh\nexit 1\n' > "$t/bin/find"; chmod +x "$t/bin/find"
   PATH="$t/bin:$PATH" "$s" buildy --ano >/dev/null 2>&1; rm "$t/bin/find"
-  over "selhání find: vše zůstává" '[ "$(pocet_buildu)" = 14 ]'
+  over "selhání find: vše zůstává" '[ "$(pocet_buildu)" = 16 ]'
   printf '#!/bin/sh\ncase "$*" in *logs/HEAD*) exit 1 ;; esac\nexec /usr/bin/find "$@"\n' > "$t/bin/find"; chmod +x "$t/bin/find"
   v="$(PATH="$t/bin:$PATH" "$s" 2>/dev/null)"; rm "$t/bin/find"
   over "selhání find při zjišťování stáří: zůstává" 'echo "$v" | grep -q "^ponechat   stary: nejde zjistit poslední změnu"'
   printf '#!/bin/sh\nexit 0\n' > "$t/bin/lsof"; chmod +x "$t/bin/lsof"
   PATH="$t/bin:$PATH" "$s" buildy --ano >/dev/null 2>&1; rm "$t/bin/lsof"
-  over "prázdný lsof: vše zůstává" '[ "$(pocet_buildu)" = 14 ]'
-  over "předchozí případy nic nesmazaly" '[ "$(pocet_buildu)" = 14 ] && [ -d "$w/stary" ]'
+  over "prázdný lsof: vše zůstává" '[ "$(pocet_buildu)" = 16 ]'
+  over "předchozí případy nic nesmazaly" '[ "$(pocet_buildu)" = 16 ] && [ -d "$w/stary" ]'
 
   # du běží mezi první kontrolou a mazáním: napodobí session, která se spustí právě tehdy
   printf '#!/bin/sh\ngit -C "%s" worktree lock .claude/worktrees/zavod 2>/dev/null\nexec /usr/bin/du "$@"\n' "$t/repo" > "$t/bin/du"; chmod +x "$t/bin/du"
   v="$(PATH="$t/bin:$PATH" "$s" buildy --ano zavod)"; rm "$t/bin/du"
-  over "zámek vzniklý těsně před mazáním" '[ "$(pocet_buildu)" = 14 ] && echo "$v" | grep -q "^ponechat   zavod: zamčený"'
+  over "zámek vzniklý těsně před mazáním" '[ "$(pocet_buildu)" = 16 ] && echo "$v" | grep -q "^ponechat   zavod: zamčený"'
   git -C "$t/repo" worktree unlock .claude/worktrees/zavod
 
   "$s" buildy --ano navic zamceny proces cerstvy odkaz verzovany >/dev/null
-  over "vyjmenované: smazány jen povolené buildy" '[ ! -e "$w/navic/core/build" ] && [ ! -e "$w/odkaz/core/build" ] && [ "$(pocet_buildu)" = 12 ]'
+  over "vyjmenované: smazány jen povolené buildy" '[ ! -e "$w/navic/core/build" ] && [ ! -e "$w/odkaz/core/build" ] && [ "$(pocet_buildu)" = 14 ]'
   over "build za symbolickým odkazem zůstal" '[ -f "$t/venku/build/venku" ]'
   "$s" worktrees > "$t/vypis"
-  over "výpis celých nabízí jen čisté" 'grep -q "worktrees --ano prazdny sloucony stary zavod$" "$t/vypis"'
+  over "výpis celých nabízí jen čisté" 'grep -q "worktrees --ano prazdny shodny sloucony stary zavod$" "$t/vypis"'
+  over "odlišný local.properties: ponechat, bez výpisu obsahu" \
+    'grep -q "^ponechat   odlisny: ignorované soubory navíc: $LP" "$t/vypis" && ! grep -q tajne "$t/vypis"'
+  over "shodný local.properties neomlouvá jiný ignorovaný soubor" 'grep -q "^ponechat   navic: ignorované soubory navíc: local.properties $" "$t/vypis"'
+  mv "$t/repo/$LP" "$t/lp"; v="$("$s" worktrees shodny 2>&1)"; mv "$t/lp" "$t/repo/$LP"
+  over "local.properties chybí v hlavní kopii: ponechat" 'echo "$v" | grep -q "^ponechat   shodny: ignorované"'
   "$s" worktrees --ano $(ls "$w" | grep -vE '^(cizi|novy)$') >/dev/null
-  over "celé odebrány jen čisté" '[ "$(ls "$w" | tr "\n" " ")" = "cerstvy cizi navic novy odkaz odpojeny proces verzovany zamceny zdroje zdrojenovy zmeneny " ] || { ls "$w"; false; }'
+  over "celé odebrány jen čisté" '[ "$(ls "$w" | tr "\n" " ")" = "cerstvy cizi navic novy odkaz odlisny odpojeny proces verzovany zamceny zdroje zdrojenovy zmeneny " ] || { ls "$w"; false; }'
   over "podklad jen ve worktree zůstal" '[ -f "$w/zdrojenovy/docs/zdroje/muj" ]'
   over "větev odebraného zůstala" 'git -C "$t/repo" rev-parse -q --verify v/sloucony >/dev/null'
   "$s" buildy --ano >/dev/null
   over "buildy: zůstal nový, čerstvý, zamčený, s procesem a verzovaný" \
     '[ "$(cd "$w" && find . -path "*/core/build/b" | cut -d/ -f2 | sort | tr "\n" " ")" = "cerstvy novy proces verzovany zamceny " ]'
-  over "zdrojáky a ignorované soubory zůstaly" '[ -f "$w/navic/local.properties" ] && [ -f "$w/zdroje/docs/zdroje/z" ] && [ "$(tail -1 "$w/zmeneny/core/k")" = x ] && [ -f "$t/repo/docs/zdroje/navic" ]'
+  over "zdrojáky a ignorované soubory zůstaly" '[ -f "$w/navic/local.properties" ] && [ -f "$w/odlisny/$LP" ] && [ -f "$t/repo/$LP" ] && [ -f "$w/zdroje/docs/zdroje/z" ] && [ "$(tail -1 "$w/zmeneny/core/k")" = x ] && [ -f "$t/repo/docs/zdroje/navic" ]'
 
   # Selhání mktemp: samotest musí skončit a v aktuální složce nic nesmazat
   printf '#!/bin/sh\nexit 1\n' > "$t/bin/mktemp"; chmod +x "$t/bin/mktemp"
