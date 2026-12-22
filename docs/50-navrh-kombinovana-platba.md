@@ -177,7 +177,7 @@ Vlastní texty, protože se nic neruší:
 ### 4.5 Obnova ze zálohy
 
 - **Karta po obnově** zná jen celkovou částku. Zaevidovat funguje. Dialog Neevidovat doplní: „Jen pokud jste část převzali hotově a není zaevidovaná, ani na starém telefonu, zaevidujte ji prodejem Hotově.“
-- **`restore_warning_qr`** rozliší tři případy: QR přišla (nový QR prodej jen na nezaevidovanou část) / nepřišla (hotovost vrátit nebo prodat Hotově) / nabídne-li se karta, použít jen ji.
+- **`restore_warning_qr`** rozliší tři případy: QR přišla (co starý telefon nezaevidoval: QR část novým QR prodejem, převzatá hotovost Hotově) / nepřišla (hotovost vrátit nebo prodat Hotově) / nabídne-li se karta, použít jen ji.
 
 ### 4.6 QR peníze dorazí po zrušení
 
@@ -197,7 +197,7 @@ Prodej i QR obrazovka sledují stejný stav relace. Nová operace jde spustit z 
 
 - **Vlastník rozhoduje jen o automatické navigaci a o převzetí `Selhal`.** Karty `Nejasny` a `Hotovo` v Prodeji zůstávají pro každého vlastníka jako dnes (`ProdejObsah.kt:301–316`), aby šel stav vyřešit i po opuštění QR obrazovky. Jinak by `Nejasny` blokoval prodej až do restartu aplikace.
 - **Košík** vyprázdní vždy Prodej, porovnáním původního čísla s vazbou (`ProdejViewModel.kt:320`).
-- **Potvrzení času** na QR obrazovce dnes vždy opakuje Zaplaceno (`QrPlatbaViewModel.kt:252–259`). Musí si pamatovat a zopakovat **tutéž** operaci, jinak se místo 100 Kč zaeviduje 250 Kč. Operaci držet odděleně od `hlaska`, kterou sběrač v `init` může zavřít dřív, než opakování proběhne; zavření hlášky nebo jiná volba (Zaplaceno, Zrušit) ji zahodí. Zavření samotného dialogu času ji nezahodí: karta času zůstává a říká, co se po potvrzení zopakuje. V Prodeji se po potvrzení času nic samo neopakuje, obsluha akci spustí znovu.
+- **Potvrzení času** na QR obrazovce dnes vždy opakuje Zaplaceno (`QrPlatbaViewModel.kt:252–259`). Musí si pamatovat a zopakovat **tutéž** operaci, jinak se místo 100 Kč zaeviduje 250 Kč. Operaci držet odděleně od `hlaska`, kterou sběrač v `init` může zavřít dřív, než opakování proběhne; zavření hlášky nebo jiná volba (Zaplaceno, potvrzené zrušení) ji zahodí. Pouhé otevření dialogu zrušení ne, protože karta času zůstává. Zavření samotného dialogu času ji nezahodí: karta času zůstává a říká, co se po potvrzení zopakuje. V Prodeji se po potvrzení času nic samo neopakuje, obsluha akci spustí znovu.
 - **Hlášky nové operace** mají vlastní nadpis a text. `RestartRady` nesmí ukázat „Platba je potvrzená“ (`qr_res_restart`) ani skrýt Zrušit (`zrusitSkryto`): „Prodej se neuložil. Nejdřív zvolte číslo zařízení, pak platbu vyřešte na kartě.“
 
 ## 6. Testy
@@ -249,6 +249,7 @@ Celkem asi 750 řádků kódu a 800 řádků testů. `Otevreni.kt`, `PokladnaCor
 
 - **Export** neobsahuje vazbu hotovostní tržby na propadlé číslo, je jen v auditu. Mimo tento PR.
 - **Storno celé kombinace vrácené hotově** UI nedovolí (`PREVYSUJE_CAST`, `StornoViewModel.kt:494`): každá část se vrací svým způsobem.
+- **Rezervace ze starší kopie DB přes přelom roku:** Zaplaceno porovná s trezorem i řadu rezervace a vrátí `RestartRady`, `zrusQrProdejHotove` kontroluje jen řadu nového čísla a projde. Hotovost tak mohla být zaevidovaná už v ztracené kopii. Velmi vzácné, neřeší se.
 - **Zaokrouhlení hotovosti** v prodeji (U9) není hotové. Dnes se týká jen předvoleb se starší haléřovou cenou, jinak UI haléře zadat nedovolí.
 
 ## 9. Rozhodnutí autora (22. 12. 2026: všude A)
