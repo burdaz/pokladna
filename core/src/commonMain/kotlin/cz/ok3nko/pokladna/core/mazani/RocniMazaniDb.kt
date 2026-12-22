@@ -14,6 +14,7 @@ import cz.ok3nko.pokladna.core.export.NazvyExportu
 import cz.ok3nko.pokladna.core.export.Sloupec
 import cz.ok3nko.pokladna.core.export.nevyrizenaQr
 import cz.ok3nko.pokladna.core.export.zastaraly
+import cz.ok3nko.pokladna.core.model.Halere
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
@@ -187,6 +188,7 @@ internal class RocniMazaniDb(private val core: PokladnaCore) : RocniMazani {
             mimoUzaverku = t.mimo_uzaverku.toInt(),
             odlozeneDb = odlozene,
             poObnove = udalostQueries.idPosledniObnovy().executeAsOne() > 0L,
+            castka = Halere(requireNotNull(t.castka)), // `coalesce` NULL nevrátí
         )
     }
 

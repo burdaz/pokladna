@@ -417,7 +417,9 @@ SELECT count(*) AS pocet,
   count(CASE WHEN t.stav_eet = 'CEKA' THEN 1 END) AS ceka,
   count(CASE WHEN t.stav_eet = 'ODMITNUTA' THEN 1 END) AS odmitnute,
   count(CASE WHEN t.dat_trzby >= :bezici THEN 1 END) AS v_bezicim_roce,
-  count(CASE WHEN t.id > :uzavrenoDo THEN 1 END) AS mimo_uzaverku
+  count(CASE WHEN t.id > :uzavrenoDo THEN 1 END) AS mimo_uzaverku,
+  -- součet mazaných tržeb (stejná množina jako smazatRokMazani; storno má celk_trzba záporné)
+  coalesce(sum(t.celk_trzba), 0) AS castka
 FROM cislo_dokladu c JOIN trzba t ON t.porad_cis = c.porad_cis WHERE c.rok = :rok;
 
 -- Storna z pozdějších let k prodejům roku (N11 je převede) a storna v roce k prodeji pozdějšího roku (překážka)

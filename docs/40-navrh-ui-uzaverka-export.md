@@ -331,7 +331,8 @@ zahaj(prikaz, cil) → PotvrditUdaje ─Zrušit→ Klid
 > UI mazání, texty a překážky určuje `48` kap. 11; bez PIN, zato s čerstvou kopií exportu v toku mazání.
 
 - `OVERENO` je jediný stav, ze kterého PR D nabídne mazání (`35` 8.1 bod 5). `POTVRZENO` nestačí.
-- Karta roku má místo pro „Smazat rok z telefonu…“ (v EX1 se nezobrazí). Dialog PR D:
+- Doplněno v PR 4 (22. 12. 2026, `48` kap. 19): vstup „Smazat tržby roku … z aplikace…“ je na kartě nejstaršího ukončeného roku, mazání má vlastní obrazovku a pod kartami zůstává řádek o smazaných rocích. Relevantní export se v kap. 4.1 řadí podle id, ne podle času vzniku; zastaralý neúplný export nabídne opakování téhož.
+- Původní požadavek na dialog:
   - opsaný rok a varování `35` 8.6;
   - **znovu řekne, že „Ověřeno“ neznamená „uloženo mimo telefon“** (bz N3);
   - nikdy nepoužije text „smazáno z telefonu“.

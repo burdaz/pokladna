@@ -85,6 +85,18 @@ class DetailViewModelTest {
     }
 
     @Test
+    fun smazanaTrzbaPriTicheObnoveZmizi() = testVm {
+        val j = jadroSOdmitnutou()
+        val v = vm(j)
+        assertNotNull(v.uiState.value.detail)
+        // roční mazání: tržba v evidenci není, snímek nesmí zůstat na obrazovce
+        j.historie.detaily.remove(5)
+        j.historie.zmenyFlow.tryEmit(Unit)
+        assertNull(v.uiState.value.detail)
+        assertEquals(ChybaHistorie.NENALEZENO, v.uiState.value.chyba)
+    }
+
+    @Test
     fun odmitnutaBezKoduZustaneNull() = testVm {
         val j = FakeJadro()
         j.historie.detaily[5] = detail(radek(5, stav = StavEet.ODMITNUTA), StavEetTrzby.Odmitnuta(null, null, Lhuta.OK))

@@ -115,6 +115,9 @@ class PouzitiZkusebnichTextuTest {
             "prodej/ProdejRoute.kt" to "onQrSCasti = { hotove -> brana.pust { viewModel.qr(hotove) } }",
             "prodej/ProdejRoute.kt" to "onDokoncit = { cislo -> brana.pust { viewModel.dokonciQr(cislo) } }",
             "prodej/ProdejPruhy.kt" to "if (!LocalZkusebni.current) StavovyPruh(",
+            // roční mazání zkouška nemá (docs/48 kap. 10)
+            "jadro/Jadro.kt" to "mazaniProUi(zkusebni, core.mazani)",
+            "export/ExportObsah.kt" to "vstupMazani(karta, nejstarsiRok, uvaznuti, LocalZkusebni.current)",
             // věta o připomenutí exportu jen v ostré pokladně
             "export/ExportObsah.kt" to "pripominkaPlati = !uiState.playground && !LocalZkusebni.current",
             "staveet/StavEetRoute.kt" to "if (zkusebni) null else rememberOznameni()",

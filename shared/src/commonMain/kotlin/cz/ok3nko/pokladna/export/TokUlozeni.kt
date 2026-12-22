@@ -146,6 +146,9 @@ class TokUlozeni(
     private val stavFlow = MutableStateFlow<StavToku>(StavToku.Klid)
     val stav: StateFlow<StavToku> = stavFlow.asStateFlow()
 
+    /** Příkaz posledního toku (i po zrušeném výběru umístění), s doplněným id založeného exportu. */
+    val posledniPrikaz: PrikazExportu? get() = prikaz
+
     private val neulozenoFlow = MutableStateFlow(false)
 
     /** Obsluha zrušila systémový výběr: „Neuloženo“ (info, zavře [zavriNeulozeno]). */
