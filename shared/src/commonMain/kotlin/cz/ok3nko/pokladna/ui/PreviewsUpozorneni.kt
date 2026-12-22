@@ -1,4 +1,4 @@
-@file:Suppress("MagicNumber") // sada @Preview upozornění obsluze (docs/49), i velké písmo
+@file:Suppress("MagicNumber") // sada @Preview upozornění obsluze (docs/49): 360 dp, i velké písmo
 
 package cz.ok3nko.pokladna.ui
 
@@ -23,40 +23,55 @@ import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 private const val KONEC = 1_800_000_000L
 
 @Composable
-private fun Obal(pismo: Float = 1f, obsah: @Composable () -> Unit) {
+private fun Obal(pismo: Float, obsah: @Composable () -> Unit) {
     PokladnaTheme {
-        CompositionLocalProvider(LocalDensity provides Density(2.75f, pismo), content = obsah)
+        val hustota = Density(LocalDensity.current.density, pismo)
+        CompositionLocalProvider(LocalDensity provides hustota, content = obsah)
     }
 }
 
-@Preview
+/** Všechny tři pruhy s tlačítkem pod textem: certifikát, blokace a opakovaná chyba 8. */
 @Composable
-private fun UpozorneniProdejPreview() = Obal {
+private fun PruhyProdej(pismo: Float) = Obal(pismo) {
+    val prosly = KonecCertifikatu(PasmoCertifikatu.NEPOUZITELNY, KONEC)
     ProdejPruhy(
         listOf(
-            PruhProdeje.Fronta(null, 0, 0, 0, 2),
+            PruhProdeje.Fronta(Blokace.CERT_NEPOUZITELNY, 0, 0, 0, 2, konecCertifikatu = prosly),
             PruhProdeje.Certifikat(KonecCertifikatu(PasmoCertifikatu.VELMI_BRZY, KONEC)),
         ),
         onZavriUpozorneni = {},
     )
 }
 
-@Preview
 @Composable
-private fun UpozorneniProslyCertifikatPreview() = Obal(pismo = 1.5f) {
-    val konec = KonecCertifikatu(PasmoCertifikatu.NEPOUZITELNY, KONEC)
-    ProdejPruhy(
-        listOf(PruhProdeje.Fronta(Blokace.CERT_NEPOUZITELNY, 0, 0, 0, 0, konecCertifikatu = konec)),
-        onZavriUpozorneni = {},
-    )
-}
-
-@Preview
-@Composable
-private fun UpozorneniStavEetPreview() = Obal {
+private fun PruhStavEet(pismo: Float) = Obal(pismo) {
     val fronta = StavFronty(
         AktivitaFronty.Necinna, 2, 0, 2, 0, 0, 2, null, emptySet(), null, null, null,
         konecCertifikatu = KonecCertifikatu(PasmoCertifikatu.BRZY, KONEC),
     )
     StavEetObsah(StavEetUiState(fronta = fronta, chip = ChipFronty.CekaPres24h(2)), StavEetAkce.Zadne)
 }
+
+@Preview(widthDp = 360)
+@Composable
+private fun UpozorneniProdejPreview() = PruhyProdej(1f)
+
+@Preview(widthDp = 360)
+@Composable
+private fun UpozorneniProdejVetsiPismoPreview() = PruhyProdej(1.3f)
+
+@Preview(widthDp = 360)
+@Composable
+private fun UpozorneniProdejNejvetsiPismoPreview() = PruhyProdej(2f)
+
+@Preview(widthDp = 360)
+@Composable
+private fun UpozorneniStavEetPreview() = PruhStavEet(1f)
+
+@Preview(widthDp = 360)
+@Composable
+private fun UpozorneniStavEetVetsiPismoPreview() = PruhStavEet(1.3f)
+
+@Preview(widthDp = 360)
+@Composable
+private fun UpozorneniStavEetNejvetsiPismoPreview() = PruhStavEet(2f)

@@ -178,8 +178,10 @@ private fun AktivniCertifikatUdaje(aktivni: AktivniCertifikat) {
             when (aktivni.pasmo) {
                 null -> Unit
 
-                PasmoCertifikatu.BRZY, PasmoCertifikatu.VELMI_BRZY ->
-                    StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.cert_current_soon))
+                PasmoCertifikatu.BRZY, PasmoCertifikatu.VELMI_BRZY -> StavovyPruh(
+                    if (aktivni.pasmo == PasmoCertifikatu.BRZY) UrovenStavu.VAROVANI else UrovenStavu.CHYBA,
+                    stringResource(Res.string.cert_current_soon),
+                )
 
                 PasmoCertifikatu.NEPOUZITELNY ->
                     StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.cert_current_expired))

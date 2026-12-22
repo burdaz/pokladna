@@ -24,7 +24,6 @@ import cz.ok3nko.pokladna.core.fronta.PasmoCertifikatu
 import cz.ok3nko.pokladna.overeni.AkceTestu
 import cz.ok3nko.pokladna.overeni.StavTestu
 import cz.ok3nko.pokladna.overeni.TestSpojeniKarta
-import cz.ok3nko.pokladna.prodej.datumACas
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.about_row_hint
 import cz.ok3nko.pokladna.resources.about_title
@@ -57,6 +56,7 @@ import cz.ok3nko.pokladna.resources.zk_settings_hint
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
+import cz.ok3nko.pokladna.ui.formaty.datumACas
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
@@ -178,10 +178,11 @@ private fun RadekCertifikatu(p: PrehledNastaveni, onClick: () -> Unit) {
         titulek = stringResource(Res.string.cert_row_title),
         popis = popis,
         onClick = onClick,
-        uroven = when (pasmo) {
-            null -> null
-            PasmoCertifikatu.BRZY -> UrovenStavu.VAROVANI
-            PasmoCertifikatu.VELMI_BRZY, PasmoCertifikatu.NEPOUZITELNY -> UrovenStavu.CHYBA
+        uroven = when {
+            p.klicChybi -> UrovenStavu.CHYBA
+            pasmo == null -> null
+            pasmo == PasmoCertifikatu.BRZY -> UrovenStavu.VAROVANI
+            else -> UrovenStavu.CHYBA
         },
     )
 }

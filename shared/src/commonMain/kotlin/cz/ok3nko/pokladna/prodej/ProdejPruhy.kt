@@ -72,6 +72,7 @@ import cz.ok3nko.pokladna.resources.time_open_settings
 import cz.ok3nko.pokladna.resources.time_warning
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
+import cz.ok3nko.pokladna.ui.formaty.datumACas
 import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
@@ -162,10 +163,9 @@ internal fun PruhCertifikatu(konec: KonecCertifikatu, onVymenit: () -> Unit) {
         },
         akce = stringResource(Res.string.cert_end_action),
         onAkce = onVymenit,
+        akcePodTextem = true,
     )
 }
-
-internal fun datumACas(epochS: Long): String = formatDatum(epochS) + " " + formatCas(epochS)
 
 @Composable
 private fun PruhFronty(p: PruhProdeje.Fronta, onCertifikat: () -> Unit, onStavEet: () -> Unit) {
@@ -177,6 +177,7 @@ private fun PruhFronty(p: PruhProdeje.Fronta, onCertifikat: () -> Unit, onStavEe
             textBlokaceSPoznamkou(p.blokace, p.podpisAutomatPo, p.konecCertifikatu),
             akce = if (importovat) stringResource(Res.string.cert_import_action) else null,
             onAkce = if (importovat) onCertifikat else null,
+            akcePodTextem = true,
         )
     }
     if (p.odmitnute > 0) {
@@ -196,6 +197,7 @@ private fun PruhFronty(p: PruhProdeje.Fronta, onCertifikat: () -> Unit, onStavEe
             stringResource(Res.string.repeated8_strip, p.opakovana8),
             akce = if (akce) stringResource(Res.string.repeated8_action) else null,
             onAkce = if (akce) onStavEet else null,
+            akcePodTextem = true,
         )
     }
     if (p.vBudoucnosti > 0) {

@@ -131,7 +131,10 @@ fun ZkusebniPruh(modifier: Modifier = Modifier, onUkoncit: () -> Unit = {}) {
     }
 }
 
-/** Stavový pruh: ikona + text + volitelná akce; nahoře obrazovky nebo v seznamu pruhů. */
+/**
+ * Stavový pruh: ikona + text + volitelná akce; nahoře obrazovky nebo v seznamu pruhů. [akcePodTextem] dá tlačítko
+ * pod text vpravo: u dlouhého textu a popisku by vedle sebe na úzkém telefonu text nebyl čitelný (docs/49).
+ */
 @Composable
 fun StavovyPruh(
     uroven: UrovenStavu,
@@ -139,6 +142,7 @@ fun StavovyPruh(
     modifier: Modifier = Modifier,
     akce: String? = null,
     onAkce: (() -> Unit)? = null,
+    akcePodTextem: Boolean = false,
 ) {
     val b = barvy(uroven)
     Surface(
@@ -147,22 +151,25 @@ fun StavovyPruh(
         contentColor = b.text,
         shape = MaterialTheme.shapes.small,
     ) {
-        Row(
-            modifier = Modifier.padding(PokladnaTheme.rozmery.mezera),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
-        ) {
-            Text(text = b.ikona, style = MaterialTheme.typography.titleMedium)
-            Text(text = text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            if (akce != null && onAkce != null) {
-                TextButton(
-                    onClick = onAkce,
-                    modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
-                ) {
-                    Text(text = akce, style = MaterialTheme.typography.labelMedium, color = b.text)
-                }
+        Column(modifier = Modifier.padding(PokladnaTheme.rozmery.mezera)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
+            ) {
+                Text(text = b.ikona, style = MaterialTheme.typography.titleMedium)
+                Text(text = text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                if (!akcePodTextem) TlacitkoPruhu(akce, onAkce, b.text)
             }
+            if (akcePodTextem) TlacitkoPruhu(akce, onAkce, b.text, Modifier.align(Alignment.End))
         }
+    }
+}
+
+@Composable
+private fun TlacitkoPruhu(akce: String?, onAkce: (() -> Unit)?, barva: Color, modifier: Modifier = Modifier) {
+    if (akce == null || onAkce == null) return
+    TextButton(onClick = onAkce, modifier = modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin)) {
+        Text(text = akce, style = MaterialTheme.typography.labelMedium, color = barva)
     }
 }
 
