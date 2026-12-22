@@ -1,6 +1,6 @@
 # 50 – Návrh: kombinovaná platba hotově + QR (REQ 22)
 
-Stav: **implementováno ve větvi `feat/kombinovana-platba` (automatické testy hotové), čeká na průchod na emulátoru a PR.** Schváleno autorem 22. 12. 2026, všude varianta A včetně rizika z kap. 2.5 (návrh nad `main` c512e44c; kap. 1 popisuje stav před realizací). Navazuje na `06` kap. 5.1–5.2, `25` kap. 5.1–5.4, `36` kap. 2.6, 5.3, 5.4 a 10.1, `43` kap. 2.4.
+Stav: **implementováno ve větvi `feat/kombinovana-platba` (automatické testy a průchod na emulátoru hotové, kap. 6), čeká na PR.** Schváleno autorem 22. 12. 2026, všude varianta A včetně rizika z kap. 2.5 (návrh nad `main` c512e44c; kap. 1 popisuje stav před realizací). Navazuje na `06` kap. 5.1–5.2, `25` kap. 5.1–5.4, `36` kap. 2.6, 5.3, 5.4 a 10.1, `43` kap. 2.4.
 
 ## 0. Shrnutí
 
@@ -124,7 +124,8 @@ Zbytek QR  150 Kč
 
 - Jen celé Kč, `0 < hotově < celkem`; haléře nese QR. QR část nejvýš 9 999 999,99 Kč.
 - Při neplatném vstupu je tlačítko neaktivní a důvod je pod polem.
-- „Část hotově“ je vidět, je-li QR zapnutá, a aktivní za podmínek tlačítka QR při celku nad 1 Kč (číselník při psaní neposkakuje).
+- „Část hotově“ je vidět, je-li QR zapnutá, a aktivní za podmínek tlačítka QR při celku nad 1 Kč (číselník při psaní neposkakuje). Ustoupí, dokud je vidět karta QR nebo připomínka hotovosti. Při písmu nad 115 % a ve zkoušce je v posuvné části pod košíkem, jinak by na košík nezbylo místo.
+- Připomínka převzaté hotovosti dočasně schová předvolby a číselník (jako karta času), aby byla vidět celá; vrátí se po „Rozumím“.
 - Dál stejná cesta jako QR: ověření účtu na QR část, `rezervujQr(…, castHotove)`. `qrOkamzita` se nemění.
 - Zpět rozpad zahodí, košík zůstane. Spropitné UI dnes nemá, je mimo rozsah.
 
@@ -224,6 +225,14 @@ Compose UI testy projekt nemá: testují se ViewModely, dialogy ručně.
 | ručně (emulátor) | Všechny dialogy; Zaplaceno → účtenka a storno hotové části; zabití aplikace na QR; zkušební režim |
 
 Kritické testy core píše `tester` (opus). Před PR iOS testy lokálně.
+
+### 6.1 Průchod na emulátoru (22. 12. 2026, Android API 37)
+
+- **PLAYGROUND (debug):** zadání s hranicemi (prázdné, hotově = celek), QR, dialogy Zaplaceno, Zpět a Zrušit; Zaplaceno 40 + 100 Kč = jedna tržba na 140 Kč s jedním POK, účtenka s rozpadem; storno hotové části (−40 Kč) z Detailu; „Jen zrušit QR“ s připomínkou; „Prodat jen za 40 Kč hotově“; zabití aplikace na QR → karta Nedokončená QR a její dialog. Tržby i storno FS (test) přijala.
+- **Písmo 130 % a 200 %:** zadání a dialog zrušení jdou celé projít posunem.
+- **Zkušební režim (release podepsaný ladicím klíčem):** upozornění „Tohle není ostrý provoz“, ukázkový QR, zkušební texty obou dialogů, prodej hotové části.
+- **Nálezy opravené při průchodu:** uříznuté karty a košík bez místa kvůli tlačítku „Část hotově“ (kap. 3), nevystředěný dvouřádkový popisek, červená výzva v prázdném zadání.
+- **Jen automatické testy:** propadlá QR po restartu řady, dialog klonu, obnova ze zálohy, nevěrohodný čas, chyby DB; tmavý režim a iOS UI neprocházeny.
 
 ## 7. Rozdělení, rozsah, dokumentace
 
