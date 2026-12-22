@@ -105,6 +105,9 @@ class FakeExport : Export {
     /** Je-li nastaveno, `odloz` před zápisem čeká. */
     var branaOdloz: CompletableDeferred<Unit>? = null
 
+    /** Výjimka z `odloz` (po zaznamenání volání). */
+    var vyjimkaOdloz: Throwable? = null
+
     override suspend fun pripominky(): ExportVysledek<List<RocniExport>> {
         volani += "pripominky"
         vyjimka?.let { throw it }
@@ -119,6 +122,7 @@ class FakeExport : Export {
     override suspend fun odloz(rok: Int): ExportVysledek<Unit> {
         volani += "odloz:$rok"
         branaOdloz?.await()
+        vyjimkaOdloz?.let { throw it }
         val p = pripominkyVysledek
         if (odlozVysledek is ExportVysledek.Ok && p is ExportVysledek.Ok) {
             pripominkyVysledek = ExportVysledek.Ok(p.hodnota.filter { it.rok != rok })

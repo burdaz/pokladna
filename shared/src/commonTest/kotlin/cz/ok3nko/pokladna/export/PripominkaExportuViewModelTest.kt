@@ -229,6 +229,148 @@ class PripominkaExportuViewModelTest {
         assertEquals(PripominkaExportu(2027, 0), vm.pripominka.value)
     }
 
+    /** Změna fronty během odkládání spustí čtení; to po úspěšném odložení nesmí odložený ani další rok vrátit. */
+    @Test
+    fun cteniSpusteneZmenouFrontyBehemOdkladaniSeZahodi() = testVm {
+        val j = jadro(rok(2027), rok(2028))
+        val vm = vm(j)
+        val odlozeni = CompletableDeferred<Unit>()
+        val cteni = CompletableDeferred<Unit>()
+        j.export.branaOdloz = odlozeni
+        vm.odloz(2027)
+        j.export.branaPripominky = cteni
+        val pred = j.nacteni()
+        j.cekajicich(1)
+        assertEquals(pred + 1, j.nacteni())
+        odlozeni.complete(Unit)
+        assertNull(vm.pripominka.value)
+        cteni.complete(Unit)
+        assertNull(vm.pripominka.value)
+        // po odložení změny nic ani nečtou
+        j.export.branaPripominky = null
+        j.cekajicich(2)
+        bezici.oznamZmenu()
+        assertEquals(pred + 1, j.nacteni())
+        assertNull(vm.pripominka.value)
+    }
+
+    @Test
+    fun zmenaPoctuTrzebBehemOdkladaniAkceNepovoli() = testVm {
+        val j = jadro(rok(2027, nepotvrzene = 2))
+        val brana = CompletableDeferred<Unit>()
+        j.export.branaOdloz = brana
+        val vm = vm(j)
+        vm.odloz(2027)
+        j.export.pripominkyVysledek = roky(rok(2027, nepotvrzene = 1))
+        j.cekajicich(1)
+        assertEquals(PripominkaExportu(2027, 1, odklada = true), vm.pripominka.value)
+        brana.complete(Unit)
+        assertNull(vm.pripominka.value)
+    }
+
+    @Test
+    fun opakovaneOdlozeniPoNeuspechuSmazeChybuAProjde() = testVm {
+        val j = jadro(rok(2027))
+        j.export.odlozVysledek = ExportVysledek.Chyba("X")
+        val vm = vm(j)
+        vm.odloz(2027)
+        val brana = CompletableDeferred<Unit>()
+        j.export.branaOdloz = brana
+        j.export.odlozVysledek = ExportVysledek.Ok(Unit)
+        vm.odloz(2027)
+        assertEquals(PripominkaExportu(2027, 0, odklada = true), vm.pripominka.value)
+        brana.complete(Unit)
+        assertNull(vm.pripominka.value)
+        assertEquals(listOf("odloz:2027", "odloz:2027"), j.odlozeni())
+    }
+
+    @Test
+    fun vyjimkaZOdlozeniPovoliAkceALogNemaJejiText() = testVm {
+        val log = mutableListOf<String>()
+        val j = jadro(rok(2027))
+        val logger = Logger(StaticConfig(logWriterList = listOf(ZachytLogu(log))), "Test")
+        val vm = PripominkaExportuViewModel(FakeZdroj(j), bezici, logger)
+        j.export.vyjimkaOdloz = IllegalStateException("content://secret 12345")
+        vm.odloz(2027)
+        assertEquals(PripominkaExportu(2027, 0, chybaOdlozeni = true), vm.pripominka.value)
+        val vsechno = log.joinToString("\n")
+        assertTrue("IllegalStateException" in vsechno, vsechno)
+        assertFalse("secret" in vsechno, vsechno)
+        assertFalse("12345" in vsechno, vsechno)
+        j.export.vyjimkaOdloz = null
+        vm.odloz(2027)
+        assertNull(vm.pripominka.value)
+    }
+
+    /** Neúspěšný zápis do staré databáze se v nové (se stejným rokem) neukáže jako chyba. */
+    @Test
+    fun neuspechZapisuStarehoJadraSeVNovemNeukaze() = testVm {
+        val j1 = jadro(rok(2027))
+        val j2 = jadro(rok(2027, nepotvrzene = 5))
+        val brana = CompletableDeferred<Unit>()
+        j1.export.branaOdloz = brana
+        j1.export.odlozVysledek = ExportVysledek.Chyba("X")
+        val zdroj = FakeZdroj(j1)
+        val vm = PripominkaExportuViewModel(zdroj, bezici)
+        vm.odloz(2027)
+        zdroj.stavFlow.value = StavJadra.Otevreno(j2)
+        brana.complete(Unit)
+        assertEquals(PripominkaExportu(2027, 5), vm.pripominka.value)
+        assertEquals(emptyList(), j2.odlozeni())
+    }
+
+    @Test
+    fun vymenaJadraPoOdlozeniUkazeStavNoveDatabaze() = testVm {
+        val zdroj = FakeZdroj(jadro(rok(2027)))
+        val vm = PripominkaExportuViewModel(zdroj, bezici)
+        vm.odloz(2027)
+        assertNull(vm.pripominka.value)
+        zdroj.stavFlow.value = StavJadra.Otevreno(jadro(rok(2027)))
+        assertEquals(PripominkaExportu(2027, 0), vm.pripominka.value)
+    }
+
+    /** Každý druh pruhu fronty, času a upozornění: kritické připomenutí skryjí, ostatní ne. */
+    @Test
+    fun vsechnyDruhyPruhu() {
+        val kriticke = listOf(
+            fronta(blokace = Blokace.EIC),
+            fronta(po48h = 1),
+            fronta(opakovana8 = 1),
+            PruhProdeje.CasVarovani(null, NapovedaCasu.Zadna),
+            PruhProdeje.CasPosledniMereni(900, NapovedaCasu.Zadna),
+            PruhProdeje.CasKriticke(900, NapovedaCasu.Zadna),
+            PruhProdeje.CasPotvrzen,
+        ) + listOf(
+            UpozorneniPriOtevreni.OdlozeneDb(listOf("x.db")),
+            UpozorneniPriOtevreni.PoskozeniNepotvrzeno(true),
+            UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false),
+            UpozorneniPriOtevreni.OdchylkaPoPotvrzeniCasu,
+        ).map { PruhProdeje.Upozorneni(it) }
+        val ostatni = listOf(fronta(), fronta(odmitnute = 1), fronta(po24h = 1)) + listOf(
+            UpozorneniPriOtevreni.PrerusenePokusy(1),
+            UpozorneniPriOtevreni.Migrace(1, 2, "snimek"),
+            UpozorneniPriOtevreni.NedokoncenaQr("2710000001", 1_800_000_000, 100, 100),
+            UpozorneniPriOtevreni.PropadlaQrPoRestartu("2710000001", 1_800_000_000, 100, 100),
+            UpozorneniPriOtevreni.ZaplacenaQrPoObnove("2710000001", 100, 1_800_000_000),
+            UpozorneniPriOtevreni.TrezorNedostupny(1, dlouhodobe = true, blokuje = false),
+            UpozorneniPriOtevreni.ZnackaNezapsana(false),
+        ).map { PruhProdeje.Upozorneni(it) }
+        kriticke.forEach { assertFalse(pripominkaNerusi(ui(it), PruhKlice.SKRYTO), it.toString()) }
+        ostatni.forEach { assertTrue(pripominkaNerusi(ui(it), PruhKlice.SKRYTO), it.toString()) }
+        // jeden kritický mezi nekritickými stačí
+        assertFalse(pripominkaNerusi(ui(ostatni.first(), kriticke.last()), PruhKlice.SKRYTO))
+    }
+
+    @Test
+    fun volnaAProbihajiciRelaceAKazdaKartaPripravenosti() {
+        listOf(StavProdeje.Volny, StavProdeje.Probiha()).forEach {
+            assertTrue(pripominkaNerusi(ui().copy(stavProdeje = it), PruhKlice.SKRYTO), it.toString())
+        }
+        KartaProdeje.entries.forEach {
+            assertFalse(pripominkaNerusi(ui(karta = it), PruhKlice.SKRYTO), it.name)
+        }
+    }
+
     @Test
     fun zkousceAPlatformeBezExportuSeNenabizi() {
         assertTrue(pripominkaNabizena(zkusebni = false, exportDostupny = true))

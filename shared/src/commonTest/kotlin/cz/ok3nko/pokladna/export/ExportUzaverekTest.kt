@@ -9,6 +9,7 @@ import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.testVm
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
@@ -22,7 +23,9 @@ import kotlin.test.assertTrue
 class ExportUzaverekTest {
     private val j = FakeJadro().apply { uzaverky.ulozene += TestovaciTovarny.uzaverka(id = 1) }
     private val soubory = FakeSouboryExportu()
-    private val bezici = BeziciExporty()
+    private var bezici = BeziciExporty()
+
+    private fun jePotvrzeni(volani: String) = volani.startsWith("potvrd") || volani.startsWith("overUlozeny")
 
     private fun vm(handle: SavedStateHandle = SavedStateHandle()): ExportViewModel {
         val zdroj = FakeZdroj(j)
@@ -94,7 +97,7 @@ class ExportUzaverekTest {
         vm.tok.umisteniVybrano(TestoveUmisteni)
         assertEquals(VysledekToku.Ulozeno, assertIs<StavToku.Hotovo>(vm.tok.stav.value).vysledek)
         assertContentEquals(j.export.obsah, soubory.zapsane.single())
-        assertTrue(j.export.volani.none { it.startsWith("potvrd") || it.startsWith("overUlozeny") })
+        assertTrue(j.export.volani.none(::jePotvrzeni))
     }
 
     @Test
@@ -144,5 +147,41 @@ class ExportUzaverekTest {
         obnoveny.tok.umisteniVybrano(TestoveUmisteni)
         assertEquals(VysledekToku.Ulozeno, assertIs<StavToku.Hotovo>(obnoveny.tok.stav.value).vysledek)
         assertEquals(2, j.export.volani.count { it == "zapisUzaverky" })
+        assertTrue(j.export.volani.none(::jePotvrzeni), j.export.volani.toString())
+    }
+
+    /** Smrt procesu během zápisu: nic se neopakuje ani nepotvrdí. */
+    @Test
+    fun smrtProcesuBehemZapisuNicNeopakujeAniNepotvrdi() = testVm {
+        val handle = SavedStateHandle()
+        soubory.branaZapis = CompletableDeferred()
+        val prvni = vm(handle)
+        prvni.exportujUzaverky(CilAkce.ULOZIT)
+        prvni.tok.pokracuj()
+        prvni.tok.launcherSpusten()
+        prvni.tok.umisteniVybrano(TestoveUmisteni)
+
+        // nový proces = prázdný `BeziciExporty`
+        bezici = BeziciExporty()
+        val obnoveny = vm(handle)
+        val chyba = assertIs<StavToku.Chyba>(obnoveny.tok.stav.value)
+        assertEquals(ChybaToku.Preruseno, chyba.chyba)
+        assertEquals(PrikazExportu.Uzaverky, chyba.prikaz)
+        assertEquals(1, j.export.volani.count { it == "zapisUzaverky" })
+        assertEquals(1, soubory.pocetZapisu)
+        assertTrue(j.export.volani.none(::jePotvrzeni), j.export.volani.toString())
+    }
+
+    @Test
+    fun poSdileniSeAniPoObnoveNeptaANicNepotvrdi() = testVm {
+        val handle = SavedStateHandle()
+        val prvni = vm(handle)
+        prvni.exportujUzaverky(CilAkce.SDILET)
+        prvni.tok.pokracuj()
+        // i kdyby „Ano“ přišlo (karta ho nenabízí), uzávěrky se v `core` nepotvrzují
+        prvni.tok.potvrdSdileni(ano = true)
+
+        assertEquals(StavToku.Klid, vm(handle).tok.stav.value)
+        assertTrue(j.export.volani.none(::jePotvrzeni), j.export.volani.toString())
     }
 }
