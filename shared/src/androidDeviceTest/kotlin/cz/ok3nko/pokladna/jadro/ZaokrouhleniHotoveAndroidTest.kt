@@ -96,7 +96,7 @@ class ZaokrouhleniHotoveAndroidTest {
         val core = assertIs<OtevreniVysledek.Ok>(PokladnaCore.otevri(parametry)).core
         val zmena = core.konfigurace.zalozPokladnu(
             volba = null,
-            udaje = UdajePokladny("CZ12345678", 1, "MOBIL-TEST", 2_000),
+            udaje = UdajePokladny("CZ00000019", 1, "MOBIL-TEST", 2_000),
             z = 0,
             onboarding = OdpovediOnboardingu(drivePouzivano = false, rucne = RucniVylouceni()),
             potvrzenaVarovani = VarovaniUdaju.entries.toSet(),

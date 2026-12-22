@@ -125,25 +125,28 @@ class ProdejViewModelHalereTest {
         assertEquals(Halere(2_450), s.prodej.rezervujVolani.single().second)
     }
 
+    private class Doplaceni(val celkem: Long, val prevzato: Long, val tlacitko: Long, val doplatek: Long?)
+
     /** Texty po „Jen zrušit QR“ (docs/50 kap. 4.2) musí mluvit o stejné částce jako tlačítko Hotově. */
     @Test
     fun doplatekPrevzateHotovostiSediSTlacitkemHotove() = testVm {
-        // celkem, převzato, tlačítko Hotově, doplatek (0 = větu o dobrání vynechat)
         val pripady = listOf(
-            listOf(25_000L, 10_000L, 25_000L, 15_000L),
-            listOf(25_050L, 10_000L, 25_100L, 15_100L),
-            listOf(25_049L, 10_000L, 25_000L, 15_000L),
-            listOf(25_050L, 25_000L, 25_100L, 100L),
-            listOf(25_049L, 25_000L, 25_000L, 0L),
+            Doplaceni(celkem = 25_000, prevzato = 10_000, tlacitko = 25_000, doplatek = 15_000),
+            Doplaceni(celkem = 25_050, prevzato = 10_000, tlacitko = 25_100, doplatek = 15_100),
+            Doplaceni(celkem = 25_049, prevzato = 10_000, tlacitko = 25_000, doplatek = 15_000),
+            Doplaceni(celkem = 25_050, prevzato = 25_000, tlacitko = 25_100, doplatek = 100),
+            // nic nezbývá, věta o dobrání se vynechá
+            Doplaceni(celkem = 25_049, prevzato = 25_000, tlacitko = 25_000, doplatek = null),
         )
-        for ((celkem, prevzato, tlacitko, zbyva) in pripady) {
+        for (d in pripady) {
             val s = sestav()
-            s.pridej(celkem)
-            val hotove = Halere(prevzato)
-            assertEquals(Halere(tlacitko), s.stav.celkemHotove, "celkem $celkem")
-            assertEquals(s.stav.celkemHotove, celyNakupHotove(Halere(celkem - prevzato), hotove), "celkem $celkem")
-            val ocekavany = Halere(zbyva).takeIf { zbyva > 0 }
-            assertEquals(ocekavany, doplatek(PripominkaHotovosti(hotove, Halere(celkem))), "celkem $celkem")
+            s.pridej(d.celkem)
+            val hotove = Halere(d.prevzato)
+            val popis = "celkem ${d.celkem}, převzato ${d.prevzato}"
+            assertEquals(Halere(d.tlacitko), s.stav.celkemHotove, popis)
+            assertEquals(s.stav.celkemHotove, celyNakupHotove(Halere(d.celkem - d.prevzato), hotove), popis)
+            val doplatek = doplatek(PripominkaHotovosti(hotove, Halere(d.celkem)))
+            assertEquals(d.doplatek?.let { Halere(it) }, doplatek, popis)
         }
     }
 }
