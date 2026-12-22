@@ -341,13 +341,13 @@ class PripominkaExportuViewModelTest {
             PruhProdeje.CasKriticke(900, NapovedaCasu.Zadna),
             PruhProdeje.CasPotvrzen,
         ) + listOf(
-            UpozorneniPriOtevreni.OdlozeneDb(listOf("x.db")),
             UpozorneniPriOtevreni.PoskozeniNepotvrzeno(true),
             UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false),
             UpozorneniPriOtevreni.OdchylkaPoPotvrzeniCasu,
             UpozorneniPriOtevreni.TrezorNedostupny(1, dlouhodobe = true, blokuje = false),
         ).map { PruhProdeje.Upozorneni(it) }
         val ostatni = listOf(fronta(), fronta(odmitnute = 1), fronta(po24h = 1)) + listOf(
+            UpozorneniPriOtevreni.OdlozeneDb(listOf("x.db")),
             UpozorneniPriOtevreni.PrerusenePokusy(1),
             UpozorneniPriOtevreni.Migrace(1, 2, "snimek"),
             UpozorneniPriOtevreni.NedokoncenaQr("2710000001", 1_800_000_000, 100, 100),
@@ -396,8 +396,9 @@ class PripominkaExportuViewModelTest {
     fun neskryvajiPripominku() {
         val ok = PruhKlice.SKRYTO
         assertTrue(pripominkaNerusi(ui(), ok))
-        // odmítnuté tržby trvají: pruh by zmizel navždy
+        // odmítnuté tržby a odložená databáze trvají: pruh by zmizel navždy
         assertTrue(pripominkaNerusi(ui(fronta(odmitnute = 2)), ok))
+        assertTrue(pripominkaNerusi(upozorneni(UpozorneniPriOtevreni.OdlozeneDb(listOf("x.db"))), ok))
         assertTrue(pripominkaNerusi(ui(fronta(po24h = 2)), ok))
         assertTrue(pripominkaNerusi(upozorneni(UpozorneniPriOtevreni.PrerusenePokusy(1)), ok))
         assertTrue(pripominkaNerusi(ui(), PruhKlice.NEZJISTENO))
@@ -413,7 +414,6 @@ class PripominkaExportuViewModelTest {
         assertFalse(pripominkaNerusi(ui(fronta(opakovana8 = 1)), ok))
         assertFalse(pripominkaNerusi(ui(PruhProdeje.CasKriticke(600, NapovedaCasu.Zadna)), ok))
         assertFalse(pripominkaNerusi(ui(PruhProdeje.CasVarovani(600, NapovedaCasu.Zadna)), ok))
-        assertFalse(pripominkaNerusi(upozorneni(UpozorneniPriOtevreni.OdlozeneDb(listOf("x.db"))), ok))
         assertFalse(pripominkaNerusi(upozorneni(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false)), ok))
         assertFalse(pripominkaNerusi(ui(), PruhKlice.KLIC_CHYBI))
         assertFalse(pripominkaNerusi(ui(), PruhKlice.BEZ_CERTIFIKATU))

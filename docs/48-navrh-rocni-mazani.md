@@ -405,7 +405,7 @@ Po smrti procesu se nic neopakuje, návrh se zahodí. **Nikde se neříká „sm
 
 `core` je hotové (`pripominky()`, `odloz()`, `zapisUzaverky()`) a `shared` má příkaz `PrikazExportu.Uzaverky`. **Chybí volající:** `pripominky()` nikdo z UI nevolá a uzávěrky nemají tlačítko.
 
-- Platí `40` kap. 5: vlastní `PripominkaExportuViewModel`, načtení v ON_RESUME a po návratu z Exportu, jeden pruh pro nejstarší rok, jen není-li kritická karta.
+- Platí `40` kap. 5: vlastní `PripominkaExportuViewModel`, načtení v ON_RESUME a po návratu z Exportu, jeden pruh pro nejstarší rok, jen není-li kritická karta. Odložená DB ho neskrývá, jinak by telefon po poškození databáze export už nikdy nepřipomněl (změna proti návrhu, autor 22. 12. 2026).
 - Pruh nedávat do `PruhProdeje` ani `ProdejViewModel`, ale jako samostatný composable pod `ProdejPruhy` (menší střet s `feat/upozorneni-obsluze`).
 - Týká se jen exportu, na mazání aplikace neupozorňuje. Tlačítko „Exportovat uzávěrky“ patří nahoru na obrazovku Export (`40` kap. 4.1, 4.4).
 
