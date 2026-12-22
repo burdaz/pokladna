@@ -413,8 +413,18 @@ Po smrti procesu se nic neopakuje, návrh se zahodí. **Nikde se neříká „sm
 
 - **Soubor se nezmenší, ale přestane růst:** uvolněné stránky se použijí znovu, strop je zhruba dva roky dat. Jednorázově přibude snímek před migrací (kap. 3.3). `auto_vacuum` ani `secure_delete` nepřidávat.
 - **Záloha se zmenší hned.** Má strop 64 MiB ZIP a 512 MiB DB (`K/zaloha/ManifestZalohy.kt:10-11`), bez mazání by na něj velká pokladna mohla narazit.
-- U částečného indexu `trzba_storna` ověřit plánem dotazu, že ho kontrola cizího klíče použije; jinak by mazání bylo kvadratické.
-- **Cíl 15 s pro 50 000 tržeb na Androidu 12 je neověřený** (`MereniMazaniTest`). Nevyjde-li, nedělit na víc transakcí, jen upravit text průběhu.
+- Kontrola cizího klíče čte částečný index `trzba_storna`, ne celou tabulku (`MazaniSchemaV2Test.ciziKlicStornaCteCastecnyIndex`). Mazání proto není kvadratické.
+- **Naměřeno 22. 12. 2026** (`MereniMazaniTest`, surový tok mazání, cíl byl 15 s pro 50 000 tržeb):
+
+| Prostředí | Tržeb | Migrace 1 → 2 | Smazání roku |
+|---|---|---|---|
+| JVM, Mac | 10 000 (DB 16,4 MB) | 87 ms | 187 ms |
+| JVM, Mac | 50 000 (DB 82,8 MB) | 535 ms | 1,73 s, z toho tržby 1,29 s |
+| simulátor iOS | 10 000 | 79 ms | 245 ms |
+| simulátor iOS | 50 000 | 365 ms | 1,27 s |
+| emulátor Android 12 (API 31) | 50 000 | neuvedeno | asi 2,4 s |
+
+- Ověření oprávnění v triggeru trvalo při 50 000 tržbách 55 ms. Po smazání bylo volných 9 657 z 20 714 stránek (JVM). **Skutečný telefon změřený není**, emulátor a simulátor běží na procesoru Macu.
 - iOS: `beginBackgroundTask`; při ukončení se transakce vrátí.
 
 ## 13. Odchylky od `35` kap. 8
@@ -470,6 +480,15 @@ Kritické (opus; JVM, iOS, Android API 31):
 - **Fronta:** storno po N11 má bajtově shodné `data_xml`; při odeslání nové UUID a `dat_odesl`, `prvni_zaslani=false`, nebo `true`, pokud zařízení ještě neopustilo. Totéž pro storno čekající kvůli kódu 4.
 
 Upravit stávající: `MigraceTest`, `MigraceDoplnekTest`, `OtevreniDbTest`, `OtevreniDoplnekTest`, `OtevreniPokladnyTest`, `PoruchyOtevreniTest`, `SchemaNeodpovidaTest`, `VypisyDoplnekTest`, `PriznakKontrolaTest`, `ZaznamNeshodyTest` (falešná verze 2); `SchemaV1DoplnekTest`, `StornoSchemaTest`, `StornoTest`, `HistorieTest`, `ExportDeterminismusTest` (vkládají `ROCNI_MAZANI` přímo); `Schema1DbJvmTest`, `MapaTriggeruTest`, `ZlatySeznam`, `KontrolaHodinTest`.
+
+V návrhu chyběly a při implementaci se upravily také:
+
+- `VycetCheckTest.kodyUdalostiProjdou`: vkládá každý typ události, `ROCNI_MAZANI` teď hlídá vlastní trigger;
+- `ObnovaStarsiVerzeTest.chybaMigraceNezmeniProvozniDb`: podvržená migrace vynechávala skutečný krok 1 → 2;
+- `ObnovaVstupJvmTest.platnyRucneSestavenyZipProjde` a tři testy `ZipPodvrhyTest`: manifest měl pevné `schema = 1`, ale DB fixtury je ve verzi kódu. Obnova neshodu odmítla správně, chyba byla v testech;
+- `AndroidZarizeniTest`: porovnával schéma se zlatým seznamem v1.
+
+Navíc proti seznamu: `MazaniFrontaTest`, `ValidatorMazaniTest`, `MazaniSchemaV2Test`, `MazaniJenVBalikuJvmTest` (mazací dotazy volá jen `RocniMazaniDb`; nahrazuje pravidlo kontroly SQL z kap. 3.3, které se nepřidalo).
 
 Ručně na emulátoru API 31: aktualizace z v0.1.0 s daty, obnova zálohy v1; průchod mazáním v playgroundu **až po 1. 1. 2027**. Na Motorole jen aktualizace, předtím uložit zálohu.
 

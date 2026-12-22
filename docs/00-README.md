@@ -55,6 +55,7 @@ Stav podkladů: **16. 12. 2026** (fáze 3 hotová pro Android včetně PR 7; fá
 | `44-navrh-vymena-certifikatu.md` | **výměna certifikátu, údaje pokladny a oznámení v Nastavení** (schváleno 19. 12. 2026): tři samostatná PR |
 | `45-navrh-testovaci-rezim.md` | **zkušební režim ve vydané aplikaci** (v3, schváleno 19. 12. 2026): prodej bez certifikátu v odděleném procesu, vlastní DB, nic neodesílá; mění R22 a M2; T1 a T2 hotové, T3 (vstup, konec, návrat) hotové 20. 12. 2026 včetně průchodu na emulátoru, bez merge |
 | `46-navrh-naprava-odmitnute.md` | **návrh opravy a odeslání odmítnuté tržby** (v1, 20. 12. 2026; **odloženo (autor 20. 12. 2026), kap. 0 = co FS skutečně odmítá**): stejné číslo, opravená Data v neměnném auditu, bez změny schématu; tři PR |
+| `48-navrh-rocni-mazani.md` | **návrh ročního mazání tržeb a připomenutí exportu** (v2.1, schváleno 22. 12. 2026, Q1 B, Q2–Q4 A): schéma v2 (první migrace vydané DB), audit `ROCNI_MAZANI` jako oprávnění, služba `RocniMazani`, pravidlo validátoru zálohy, naměřené časy (kap. 12); PR 3 = `core`, PR 4 = UI |
 | `zdroje/oficialni/eet.gov.cz/` | originály z eet.gov.cz (PDF, XSD, WSDL, vzorové zprávy, CA certifikáty, testovací .p12) |
 | `zdroje/oficialni/txt/` | textové převody PDF (pdftotext), vhodné pro grep |
 | `zdroje/oficialni/rozbalene/` | rozbalené `caeetapi_jwt.yml` (OpenAPI CA EET) a testovací certifikáty pro playground |

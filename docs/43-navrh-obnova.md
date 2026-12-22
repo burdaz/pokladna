@@ -201,6 +201,7 @@ Zdroj se otevírá jen pro čtení a nikdy se nemění.
 | Případ | Chování |
 |---|---|
 | Tatáž Data už v `trzba` nebo `doslani.*` | vynechat, náhled ukáže počet |
+| **Tržba z roku ≤ poslední smazaný** (`48` kap. 4.3) | duplicitu nejde poznat, řádek už neexistuje. Nikdy tiše nezařadit k odeslání; zda vynechat s vysvětlením, nebo se zeptat, rozhodne návrh Z2 |
 | **Stejné `porad_cis`, jiná Data** | **nepřevzít**, ukázat jako kolizi k ručnímu řešení |
 | Jiné prostředí | odmítnout celý zdroj |
 | **Jiné EIČ** | výchozí odmítnout; převzít jen po výslovném „Změnilo se mi EIČ, jde o téhož poplatníka“. FS může vrátit varování 1 |
@@ -371,7 +372,7 @@ Stav po Z3b: `obnova.vylouceno` (jen PRODUKCE; `rok:Z` ze zálohy a Z pokladny z
 | R9 | Poškozená DB nejde přečíst vůbec | stav `NEUPLNY`, poslední záloha, uložení souboru k ruční analýze |
 | R10 | FS by zprávu s `false` bez předchozí odmítl | `PlaygroundIT` před Z2b; zdroje to nenaznačují |
 | R11 | Podstrčený soubor se smyšlenými tržbami pod vlastním EIČ: obsluha je může potvrdit i po náhledu a odeslání do FS je nevratné | přijato po opatření: povinný náhled s počtem, součty, obdobím a varováním při jiné jednotce nebo pokladně |
-| R13 | Pravidla `cislo_bez_trzby` a `neverohodny_cas_id` (max id) by po ročním mazání tržeb (`35`, PR D, dnes neexistuje) odmítla legitimní zálohy | PR D je musí upravit spolu se zlatou zálohou (`ZlataZalohaV1`) |
+| R13 | Pravidla `cislo_bez_trzby` a `neverohodny_cas_id` (max id) by po ročním mazání tržeb odmítla legitimní zálohy | **vyřešeno `48`:** čísla se mažou s tržbami, nejvyšší `rowid` čísla zůstává a `VACUUM INTO` ho zachová, pravidla se proto neměnila; uvolnilo se jen `qr_restart_vazba` pro smazané roky a přibylo `rocni_mazani` (`ZalohaPoMazaniTest`, `ValidatorMazaniTest`) |
 | R12 | Zahlcení velkým nebo složitým souborem (do 64 MiB a 60 s) | přijato: jen nepohodlí, data se nemění |
 
 ## 8. Rozhodnutí autora (19. 12. 2026)
