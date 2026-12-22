@@ -11,7 +11,8 @@ CREATE TABLE udalost (
   detail TEXT
 );
 
--- OVERENI_SPOJENI: O12 (docs/16 kap. 13); ROCNI_MAZANI: audit ročního mazání, oprávnění výjimky N11 v trzba_data_nemenna
+-- OVERENI_SPOJENI: O12 (docs/16 kap. 13); ROCNI_MAZANI: audit ročního mazání, oprávnění stráží mazání a výjimky N11
+-- v trzba_vazba_nemenna (docs/48)
 -- NESHODA_SCHEMATU: audit po nápravě neshody otisku schématu (docs/32 kap. 5.6, rozhodnutí autora 16. 12. 2026)
 CREATE TRIGGER udalost_typ_i BEFORE INSERT ON udalost
 WHEN new.typ IS NULL OR new.typ NOT IN (
@@ -327,6 +328,24 @@ INSERT INTO udalost (cas, typ, detail) VALUES (:cas, 'CERTIFIKAT_IMPORT', :detai
 
 zapsatAktivaciCertifikatu:
 INSERT INTO udalost (cas, typ, detail) VALUES (:cas, 'CERTIFIKAT_AKTIVACE', :detail);
+
+-- Roční mazání (docs/48 kap. 8): typ pevně v SQL, volá jen mazani/RocniMazaniDb.kt. Audit je oprávnění mazat, všechny
+-- podmínky a oba tvary hlídá udalost_rocni_mazani.
+zapsatRocniMazani:
+INSERT INTO udalost (cas, typ, detail) VALUES (:cas, 'ROCNI_MAZANI', :detail);
+
+-- Poslední smazaný rok (docs/48 kap. 6), NULL = nemazalo se; číslo tohoto ani staršího roku už nesmí vzniknout
+smazanyRok:
+SELECT max(CAST(substr(detail, 12, 4) AS INTEGER)) AS rok FROM udalost
+WHERE typ = 'ROCNI_MAZANI' AND substr(detail, 1, 11) = 'hotovo;rok=';
+
+-- Smazané roky s exportem, který je jejich dokladem (nejnovější ověřený před mazáním)
+smazaneRoky:
+SELECT u.cas, e.id AS export_id, e.rok, e.verze_formatu, e.pocet_trzeb, e.pocet_cisel, e.otisk_sha256
+FROM udalost u JOIN export_dat e ON e.id = (SELECT max(x.id) FROM export_dat x WHERE x.overeno IS NOT NULL
+  AND x.rok = CAST(substr(u.detail, 12, 4) AS INTEGER) AND x.udalost_max < u.id)
+WHERE u.typ = 'ROCNI_MAZANI' AND substr(u.detail, 1, 11) = 'hotovo;rok='
+ORDER BY u.id;
 
 -- Fronta (docs/28 kap. 5.1; review PR 6 op 2 = bz 4): audit BLOKACE cíleně – bez okna, aby blokace nevypadla
 -- počtem dalších auditů (pokusy pri_blokaci). Audity daného pokusu po zásahu (detail '…;pokus=<id>;…'):

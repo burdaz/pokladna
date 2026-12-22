@@ -49,6 +49,11 @@ internal class VstupyHodin(
      * odlehlý rok vyžádá nové potvrzení. Automatické kotvy (`zdroj=FS`) se sem nepočítají.
      */
     val rokPotvrzenDo: Int? = null,
+    /**
+     * Poslední smazaný rok (audit `hotovo`, docs/48 kap. 6); `null` = nemazalo se. Číslo tohoto ani staršího roku už
+     * nesmí vzniknout, hodiny v něm proto nejde potvrdit.
+     */
+    val smazanyRok: Int? = null,
 )
 
 /** Verdikt kontroly hodin. */
@@ -155,13 +160,16 @@ internal object KontrolaHodin {
     /** Zásah pravidla 3–6; [kotva] = potvrditelné pravidlo 3 nebo 5 (jen vlastní čísla), které může splnit kotva. */
     private class Zasah(val verdikt: VerdiktHodin.Neverohodne, val kotva: Boolean)
 
-    /** Pravidla 1 a 2 – nepotvrditelná, před 2a. */
+    /** Pravidla 1, 2 a rok smazaný ročním mazáním – nepotvrditelná, před 2a. */
     private fun predOdchylkou(ted: Long, rok: Int, v: VstupyHodin): VerdiktHodin.Neverohodne? = when {
         rok !in ROK_MIN..ROK_MAX ->
             VerdiktHodin.Neverohodne(DuvodNeverohodnehoCasu.ROK_MIMO_ROZSAH, rok.toLong(), false)
 
         ted < v.minCasKodu ->
             VerdiktHodin.Neverohodne(DuvodNeverohodnehoCasu.PRED_VERZI_APLIKACE, v.minCasKodu, false)
+
+        v.smazanyRok != null && rok <= v.smazanyRok ->
+            VerdiktHodin.Neverohodne(DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM, v.smazanyRok + 1L, false)
 
         else -> null
     }

@@ -397,3 +397,13 @@ SELECT count(*) FROM cislo_dokladu WHERE stav = 'PROPADLO' AND uzavren >= :od AN
 -- Přehled za období (docs/35 kap. 6.1)
 pocetPropadlychVObdobi:
 SELECT count(*) FROM cislo_dokladu WHERE stav = 'PROPADLO' AND uzavren >= :od AND uzavren < :doExkl;
+
+-- Roční mazání (docs/48 kap. 8): volá jen mazani/, v pořadí rezervace → tržby (Trzba.sq) → čísla → audit → řady
+smazatRezervaceMazani:
+DELETE FROM rezervace_qr WHERE porad_cis IN (SELECT c.porad_cis FROM cislo_dokladu c WHERE c.rok = :rok);
+
+smazatCislaMazani:
+DELETE FROM cislo_dokladu WHERE rok = :rok;
+
+smazatRadyMazani:
+DELETE FROM ciselna_rada WHERE rok = :rok;
