@@ -35,6 +35,7 @@ class MapaTriggeruTest {
             PravidloValidatoru.DATA_XML,
             PravidloValidatoru.CERTIFIKAT_ALIAS,
             PravidloValidatoru.CISLO_ROK,
+            PravidloValidatoru.ROCNI_MAZANI,
         )
         for ((trigger, radek) in MapaTriggeru.RADKY) {
             when (radek) {

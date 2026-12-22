@@ -92,6 +92,9 @@ internal interface ZdrojDetekce {
 
     /** Čeká volba Z po obnově ze zálohy (`nastaveni` `obnova.ceka_volba`, docs/43 kap. 2.4). */
     fun obnovaCeka(): Boolean = false
+
+    /** Poslední rok smazaný ročním mazáním (docs/48 kap. 6); `null` = nemazalo se. */
+    fun smazanyRok(): Int? = null
 }
 
 /** [ZdrojDetekce] nad [PokladnaDb]; čtení přes [BranaDb.hlidej] (CORRUPT → poškození). */
@@ -111,6 +114,8 @@ internal class ZdrojDetekceDb(private val db: PokladnaDb, private val brana: Bra
 
     override fun obnovaCeka(): Boolean =
         brana.hlidej { db.konfiguraceQueries.nastaveni(PripravaObnovy.KLIC_CEKA_VOLBA).executeAsOneOrNull() != null }
+
+    override fun smazanyRok(): Int? = brana.hlidej { db.udalostQueries.smazanyRok().executeAsOne().rok?.toInt() }
 }
 
 /** `situace` rozhodnutí [DuvodRozhodnuti.OBNOVA]: konstantní, rozhodnutí nezávisí na žádném vstupu detekce. */
@@ -309,7 +314,10 @@ internal class KrokZarizeni(
             }
         }
         val radyDb = zdroj.radyOd(rok).associate { (r, zz, posledni) -> (r to zz) to posledni }
-        val rozdily = DetekceZarizeni.porovnejRadu(stavy, radyDb, z, rok)
+        // řady smazaného roku trezor zná a DB ne: není to restart řady, prodej v něm zastaví kontrola hodin
+        val smazany = zdroj.smazanyRok()
+        val porovnavane = if (smazany == null) stavy else stavy.filter { it.rok > smazany }
+        val rozdily = DetekceZarizeni.porovnejRadu(porovnavane, radyDb, z, rok)
         if (rozdily.isEmpty()) return null
         return RozhodnutiZarizeni(
             DuvodRozhodnuti.RESTART_RADY,

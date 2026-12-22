@@ -4,6 +4,7 @@ import app.cash.sqldelight.Transacter
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.model.Doplnek
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.prodej.DataTrzby
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
@@ -138,6 +139,38 @@ class PlnyDiskTest {
         c.uvolniDisk()
         assertEquals(r.poradCis, c.prodej.zaplacenoQr(r.poradCis, h(4_500), h(0)).ok().poradCis)
         assertEquals(1L, c.driver.dotazLong("SELECT count(*) FROM trzba"))
+        overInvariantRady(c.driver)
+    }
+
+    /**
+     * Haléřová částka při plném úložišti: opakovaný prodej převzaté hotovosti eviduje přesně ji a prodej Hotově
+     * zaokrouhlený celek (250,50 → 251 Kč) s jedinou položkou zaokrouhlení, z neúspěšných pokusů nezbude nic.
+     */
+    @Test
+    fun hotovostPoUvolneniMistaMaSpravnouCastku() = sCore { adresar ->
+        val c = Otevirac(adresar).prodejni()
+        val r = c.prodej.rezervujQr(listOf(pol(cena = 25_050)), h(25_050), h(10_000)).ok()
+        c.driver.pripravPlnyDisk()
+        var plny = true
+        c.sestavData = { p, porad, t, celk ->
+            if (plny) c.driver.zaplnDisk()
+            DataTrzby.sestav(p, porad, t, celk)
+        }
+        suspend fun hotove() = c.prodej.prodejHotove(listOf(pol(cena = 25_050)), h(25_100), Doplnek.Zaokrouhleni)
+        repeat(2) {
+            assertTrue(assertIs<ProdejVysledek.Chyba>(c.prodej.zrusQrProdejHotove(r.poradCis)).plneUloziste)
+            assertTrue(assertIs<ProdejVysledek.Chyba>(hotove()).plneUloziste)
+        }
+        assertEquals(r.poradCis, c.prodej.otevrenaRezervace().ok()?.poradCis)
+        plny = false
+        c.uvolniDisk()
+        c.prodej.zrusQrProdejHotove(r.poradCis).ok()
+        assertEquals(10_000L, c.driver.dotazLong("SELECT sum(celk_trzba) FROM trzba"))
+        assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM polozka"))
+        hotove().ok()
+        assertEquals(35_100L, c.driver.dotazLong("SELECT sum(celk_trzba) FROM trzba"))
+        assertEquals(25_100L, c.driver.dotazLong("SELECT sum(cena_celkem) FROM polozka"))
+        assertEquals(2L, c.driver.dotazLong("SELECT count(*) FROM polozka"))
         overInvariantRady(c.driver)
     }
 

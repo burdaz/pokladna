@@ -139,5 +139,11 @@ sealed interface ChybaPoleProdejce {
     /** IČO nemá 8 číslic. */
     data object Format : ChybaPoleProdejce
 
+    /**
+     * Vyplněné IČO má 8 číslic, ale neprojde kontrolní číslicí (mod 11). Prázdné IČO `core` přijímá; povinnost
+     * hlídá jen formulář (docs/51 kap. 2), ukázková data zkoušky ho nemají.
+     */
+    data object KontrolniCislice : ChybaPoleProdejce
+
     data class Ucet(val chyba: ChybaUctu) : ChybaPoleProdejce
 }

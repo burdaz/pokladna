@@ -16,6 +16,7 @@ import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.PredvolbaId
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.core.prodej.zaokrouhlenaHotovost
 import cz.ok3nko.pokladna.core.qr.QrPlatba
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
 import cz.ok3nko.pokladna.jadro.ChipFronty
@@ -134,11 +135,14 @@ data class ProdejUiState(
      */
     val hotoveZakazano: Boolean get() = rezervaceKosiku != null && nedokoncenaQr?.poradCis == rezervaceKosiku
 
+    /** K úhradě hotově: [celkem] na celé Kč (pravidlo `core`); QR se platí přesně [celkem]. */
+    val celkemHotove: Halere get() = zaokrouhlenaHotovost(celkem)
+
     /** Hotově i QR stojí, dokud karta času blokuje (hotovost se nesmí převzít dřív, docs/29 kap. 4.3). */
-    val lzeHotove: Boolean get() = prodejDostupny && celkem.hodnota > 0 && !hotoveZakazano && !cas.blokuje
+    val lzeHotove: Boolean get() = prodejDostupny && celkemHotove.hodnota > 0 && !hotoveZakazano && !cas.blokuje
 
     val lzePotvrditHotove: Boolean
-        get() = lzeHotove && (prijato == null || prijato.hodnota >= celkem.hodnota)
+        get() = lzeHotove && (prijato == null || prijato.hodnota >= celkemHotove.hodnota)
 
     /** QR na celek i na část; dokud existuje nedokončená nebo propadlá QR, nový QR nelze (`RezervaceExistuje`). */
     val lzeQr: Boolean
@@ -158,7 +162,7 @@ data class ProdejUiState(
         get() = !cas.blokuje && !nejasny && (pripominkaHotovosti == null || nedokoncenaQr != null)
 
     /** Vrácené drobné, jen je-li zadáno přijato. */
-    val vratit: Halere? get() = prijato?.let { Halere(maxOf(0L, it.hodnota - celkem.hodnota)) }
+    val vratit: Halere? get() = prijato?.let { Halere(maxOf(0L, it.hodnota - celkemHotove.hodnota)) }
 }
 
 /**
@@ -527,8 +531,8 @@ class ProdejViewModel(
         if (!s.lzePotvrditHotove) return
         val polozky = polozkyKosiku()
         lokalni.update { it.copy(sheetOtevren = false) }
-        // celkem je vždy součet položek (core to vyžaduje)
-        relace.prodejHotove(polozky, soucet(polozky))
+        // součet položek na celé Kč; rozdíl doplní core jako položku „Zaokrouhlení“
+        relace.prodejHotove(polozky, zaokrouhlenaHotovost(soucet(polozky)))
     }
 
     private fun polozkyKosiku(): List<NovaPolozka> = radky(lokalni.value).map { r ->

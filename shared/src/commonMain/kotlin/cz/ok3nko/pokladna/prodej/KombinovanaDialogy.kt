@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.core.prodej.zaokrouhlenaHotovost
 import cz.ok3nko.pokladna.jadro.PripominkaHotovosti
 import cz.ok3nko.pokladna.obnova.datumACas
 import cz.ok3nko.pokladna.resources.Res
@@ -40,9 +41,13 @@ import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Doplatek po „Jen zrušit QR“ lze vyčíslit jen u celku v celých korunách (Prodej hotovost nezaokrouhluje). */
-internal fun doplatek(p: PripominkaHotovosti): Halere? = Halere(p.celkem.hodnota - p.castHotove.hodnota)
-    .takeIf { p.celkem.hodnota % HALERU_V_KC == 0L }
+/** Celý nákup po „Jen zrušit QR“ za hotové: stejná částka jako na tlačítku Hotově (250,50 → 251 Kč). */
+internal fun celyNakupHotove(castkaQr: Halere, castHotove: Halere): Halere =
+    zaokrouhlenaHotovost(Halere(castkaQr.hodnota + castHotove.hodnota))
+
+/** Doplatek k převzaté hotovosti; `null` = nic (250 z 250,49 Kč: haléře zmizí zaokrouhlením). */
+internal fun doplatek(p: PripominkaHotovosti): Halere? =
+    Halere(zaokrouhlenaHotovost(p.celkem).hodnota - p.castHotove.hodnota).takeIf { it.hodnota > 0 }
 
 /** Čas přidělení čísla; není-li z dneška, i s datem (samotný čas by vypadal jako dnešní). */
 internal fun casPrideleni(pridelen: Long, nyni: Long = epochSecondsNow()): String =
@@ -71,7 +76,7 @@ internal fun KombZruseniDialog(
             Text(stringResource(Res.string.komb_today_time))
         }
         SekundarniAkce(stringResource(Res.string.komb_cancel_only), onZrusit)
-        Poznamka(MistoZkousky.KOMB_JEN_ZRUSIT.text(formatKc(Halere(castkaQr.hodnota + castHotove.hodnota))))
+        Poznamka(MistoZkousky.KOMB_JEN_ZRUSIT.text(formatKc(celyNakupHotove(castkaQr, castHotove))))
         SekundarniAkce(stringResource(Res.string.komb_sell_cash, formatKc(castHotove)), onProdat)
         Poznamka(MistoZkousky.KOMB_PRODAT.text(formatKc(castkaQr)))
         SekundarniAkce(stringResource(Res.string.common_back), onZpet)
@@ -117,14 +122,14 @@ private fun Poznamka(text: String) = Text(text, style = MaterialTheme.typography
 @Composable
 internal fun KartaPripominky(p: PripominkaHotovosti, onRozumim: () -> Unit) {
     val hotove = formatKc(p.castHotove)
-    val celkem = formatKc(p.celkem)
+    val celkem = formatKc(zaokrouhlenaHotovost(p.celkem))
     val zbytek = doplatek(p)
     KartaBlokace(
         titulek = stringResource(Res.string.komb_reminder_title),
         text = if (zbytek != null) {
             MistoZkousky.KOMB_PRIPOMINKA.text(hotove, celkem, formatKc(zbytek))
         } else {
-            MistoZkousky.KOMB_PRIPOMINKA_HALERE.text(hotove, celkem)
+            MistoZkousky.KOMB_PRIPOMINKA_BEZ_DOPLATKU.text(hotove, celkem)
         },
         uroven = UrovenStavu.VAROVANI,
     ) {

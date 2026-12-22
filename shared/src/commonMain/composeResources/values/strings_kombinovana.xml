@@ -31,7 +31,7 @@
     <string name="komb_cancel_unknown">Pokud jste převzali hotovost, vraťte ji, nebo zadejte celý nákup znovu a prodejte ho Hotově.</string>
     <string name="komb_reminder_title">Převzatá hotovost</string>
     <string name="komb_reminder">Převzali jste %1$s? Vraťte je, nebo prodejte celý nákup za %2$s tlačítkem Hotově a doberte %3$s. Není-li nákup v košíku, ťukněte na Rozumím a zadejte ho znovu.</string>
-    <string name="komb_reminder_halers">Převzali jste %1$s? Vraťte je, nebo prodejte celý nákup za %2$s tlačítkem Hotově a doberte zbytek do částky na tlačítku. Není-li nákup v košíku, ťukněte na Rozumím a zadejte ho znovu.</string>
+    <string name="komb_reminder_settled">Převzali jste %1$s? Vraťte je, nebo prodejte celý nákup za %2$s tlačítkem Hotově. Není-li nákup v košíku, ťukněte na Rozumím a zadejte ho znovu.</string>
     <string name="komb_card_text">Doklad č. %1$s: QR %2$s · hotově %3$s (celkem %4$s), číslo přiděleno: %5$s. Vyřešte hned: pokud zákazník platbu odeslal, zvolte Dokončit a Zaplaceno.</string>
 
     <!-- propadlá QR po restartu řady (kap. 4.3) -->
@@ -66,7 +66,7 @@
     <string name="zk_komb_res_title">Zkušební prodej se neuložil</string>
     <string name="zk_komb_res_restart">Zkušební prodej se neuložil. Nejdřív zvolte číslo zařízení, pak zkušební platbu vyřešte na kartě.</string>
     <string name="zk_komb_reminder">Zkouška: hotovost %1$s byste vrátili, nebo prodali celý nákup za %2$s a dobrali %3$s.</string>
-    <string name="zk_komb_reminder_halers">Zkouška: hotovost %1$s byste vrátili, nebo prodali celý nákup za %2$s a dobrali zbytek do částky na tlačítku Hotově.</string>
+    <string name="zk_komb_reminder_settled">Zkouška: hotovost %1$s byste vrátili, nebo prodali celý nákup za %2$s tlačítkem Hotově.</string>
     <string name="zk_komb_card_text">Zkušební doklad č. %1$s: QR %2$s · hotově %3$s (celkem %4$s), číslo přiděleno: %5$s. Nic se neplatí.</string>
     <string name="zk_komb_lost_text">Zkušební QR č. %1$s: QR %2$s · hotově %3$s (celkem %4$s). Nic se neplatí, doklad už nelze dokončit pod původním číslem.</string>
     <string name="zk_komb_lost_question">Zkušební platba %1$s a hotově %2$s?</string>

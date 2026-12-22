@@ -57,7 +57,7 @@
 | **7d1** (PR 7) | `RelaceDb`, skutečné služby, REQ 10, REQ 11; **jediný vlastník** `ModulyProstredi.kt`, `RelacePokladny.kt` | **7a** (`32` kap. 0.5); běží souběžně s U-PR (ty jeho soubory nemění) | PR 7 (`32`) | dle `32` |
 | **7d2** (PR 7) | pozadí Android | 7d1, 7c, 7b | PR 7 (`32`) | dle `32` |
 | **U8** QR | QR, kombinovaná, nedokončená a propadlá rezervace | U7, U2, C3, #75, REQ 21 | designer, **kontrolor-eet**, **bezpecak**, tester opus | 3,5 d |
-| **U9** haléře | haléřová částka, `Doplnek.Zaokrouhleni` | C0 (REQ 2, 6) | designer, **kontrolor-eet**, tester | 1,5 d |
+| **U9** haléře | haléřová částka, `Doplnek.Zaokrouhleni`. **Zaokrouhlení hotovosti hotovo ve větvi** `fix/zaokrouhleni-hotove` (schváleno 22. 12. 2026): `JadroCore` předává doplněk vždy, tlačítko Hotově a „Přijato → Vrátit“ počítají se zaokrouhlenou částkou, součet a QR zůstávají přesné; součet do 0,49 Kč jen QR. Zadávání haléřů v číselníku a předvolbách není | C0 (REQ 2, 6) | designer, **kontrolor-eet**, tester | 1,5 d |
 | **U10a** onboarding – zařízení | volba Z, klon, `RESTART_RADY` + QR | **7a, 7c, 7d2** (U10a zakládá produkční DB; `22` kap. 15, `32` kap. 0.5), 7d1 (REQ 11), U2, U8, C1 (REQ 4) | designer, **kontrolor-eet**, **bezpecak**, tester opus | 3 d |
 | **U10b** onboarding – ověření | test ověřovacím módem, účet, prodejce, datum | U10a, C4, U7 | designer, **kontrolor-eet**, bezpecak (diff), tester | 2 d |
 
@@ -105,7 +105,7 @@ Start  ──► Onboarding(PRODUKCE: ODPOVEDNOST → ZARIZENI → CERTIFIKAT �
 |---|---|---|---|---|
 | Pomůcka „přijato → vrátit“ | přepínač | vypnuto | `nastaveni` (allowlist) | bez PINu [D] |
 | Okamžitá platba (PT:IP) | přepínač | zapnuto | `qr.okamzita` (`NastaveniQr`) | bez PINu [D] |
-| EIČ na účtence | přepínač | vypnuto | `uctenka.eic` | text: „U fyzické osoby může být EIČ rodné číslo.“ |
+| EIČ na účtence | – | – | – | **zrušeno**, EIČ se netiskne nikdy (`34` kap. 9.3, `51` UV0) |
 | Výchozí popis zboží | text | „Zboží“ | **jediný zdroj `prodejce.vychozi_popis`** | klíč `prodej.vychozi_popis` se nezavádí; `NastaveniProdeje.vychoziPopis` čte z prodejce |
 | Limit vratky bez dokladu | celé Kč | 1 000 Kč | `nastaveni` klíč `vratka.limit_bez_dokladu` | bez PINu; 1 Kč – 1 000 000 Kč |
 | Údaje prodejce a účet | podobrazovka | – | `prodejce` | U7 |
@@ -311,7 +311,7 @@ QR černé na bílém, tichá zóna 4 moduly, maximální velikost; pod ním z t
 ←  Nastavení
 PRODEJ     Pomůcka „přijato → vrátit“ [ ○ ] · Výchozí popis: Zboží › · Předvolby ›
 QR PLATBA  Účet pro QR  CZ65 … 5399 › · Okamžitá platba (PT:IP) [ ● ]
-ÚČTENKA    Údaje prodejce › · EIČ na účtence [ ○ ]  (u FO může být rodné číslo)
+ÚČTENKA    Údaje prodejce ›
 ZABEZPEČENÍ PIN vypnut › · Mezní doba odezvy 6 s ›
 Diagnostika (jen testovací build) ›
 ```
@@ -465,7 +465,7 @@ Původní znění otázek:
 | 11 | 7d1 | znovu otevřít relaci (`Poskozena`, `ChybaIo`) |
 | 12 | C1 | údaje prodávajícího = REQ 16 |
 | 13, 14 | C0 | testovací továrny; `StavFronty.prepocteno` |
-| **15** | C1 | `PokladnaCore.nastaveni`: `Flow` + **jen typované zápisy z allowlistu klíčů** (`pomucka_vraceni`, `qr.okamzita`, `uctenka.eic`); žádný obecný zápis; interní klíče core se nevystavují; validace i při obnově; popis zboží jen `prodejce.vychozi_popis` |
+| **15** | C1 | `PokladnaCore.nastaveni`: `Flow` + **jen typované zápisy z allowlistu klíčů** (`pomucka_vraceni`, `qr.okamzita`; `uctenka.eic` zrušen, `51` UV0); žádný obecný zápis; interní klíče core se nevystavují; validace i při obnově; popis zboží jen `prodejce.vychozi_popis` |
 | **16** | C1 | `PokladnaCore.prodejce`: `nacti`, `uloz(UdajeProdejce, potvrzeniUctu)` s limity `34` kap. 3.2, `Iban.parsuj`, audit `ZMENA_PRODEJCE` (starý i nový účet: kód banky + 4 číslice, [Q 4]); odmítne při otevřené rezervaci; `toString` maskuje |
 | **17** | C2 | `historie.seznam(filtr, kurzor)`, `detail(id)` (položky, rozpad, `zbytekKStornu`, vazby, detail pokusů) |
 | **18** | PR B | `PokladnaCore.uctenky: UctenkyService` nad `EvidenceUctenekDb` |

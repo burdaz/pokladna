@@ -128,6 +128,8 @@ class PouzitiZkusebnichTextuTest {
             "uzaverka/UzaverkaSoucty.kt" to "if (LocalZkusebni.current) return val r = radkyFronty(f)",
             "uzaverka/DetailUzaverkyObsah.kt" to "if (!LocalZkusebni.current) FrontaDetailu(u)",
             "historie/DetailObsah.kt" to "if (!LocalZkusebni.current) Pokusy(",
+            // zkouška: prodejce „UKÁZKA“ IČO nemá, upozornění by mátlo (docs/51 kap. 8.3)
+            "uctenka/UctenkaObsah.kt" to "if (uiState.chybiIco && !LocalZkusebni.current)",
             "historie/HistorieObsah.kt" to "if (LocalZkusebni.current) { ChipZkousky(modifier) return }",
             // ukázková data dostanou skutečný provoz procesu (bez nich by zkouška nezačala)
             "di/ModulyProstredi.kt" to "dokonciUkazkovaData( provoz = overene.provoz,",

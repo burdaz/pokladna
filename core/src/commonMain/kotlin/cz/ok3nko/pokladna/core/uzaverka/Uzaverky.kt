@@ -93,7 +93,7 @@ sealed interface UzaverkaVysledek<out T> {
     /** Existuje otevřená QR rezervace [poradCis]: číslo by jinak propadlo mimo uzávěrku. */
     data class OtevrenaRezervace(val poradCis: String) : UzaverkaVysledek<Nothing>
 
-    /** Od návrhu přibyla tržba nebo uzávěrka: načtěte návrh znovu. */
+    /** Od návrhu přibyla tržba nebo uzávěrka, nebo se změnily součty (roční mazání): načtěte návrh znovu. */
     data object Neaktualni : UzaverkaVysledek<Nothing>
 
     data class NeplatnyVstup(val pole: List<String>) : UzaverkaVysledek<Nothing>
@@ -122,8 +122,9 @@ interface Uzaverky {
     suspend fun navrh(limitDoslani: Duration? = null): UzaverkaVysledek<NavrhUzaverky>
 
     /**
-     * Uzavře směnu: v jedné zápisové transakci přepočítá rozsah a součty a uloží je. Jiný rozsah než v [navrh] =
-     * [UzaverkaVysledek.Neaktualni]. Hotovost v pokladně ([hotovostPocatek], [hotovostKonec]) je nepovinná.
+     * Uzavře směnu: v jedné zápisové transakci přepočítá rozsah a součty a uloží je. Jiný rozsah, počty
+     * nebo částky než v [navrh] = [UzaverkaVysledek.Neaktualni] (stavy EET se měnit smí). Hotovost v pokladně
+     * ([hotovostPocatek], [hotovostKonec]) je nepovinná.
      */
     suspend fun uzavri(
         navrh: NavrhUzaverky,

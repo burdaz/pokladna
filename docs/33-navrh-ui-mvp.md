@@ -240,7 +240,7 @@ class ProdejRelace(relace: RelacePokladny, scope: CoroutineScope) {
 7. **Dohledaná tržba má `varovani` prázdné** (`ProdejServiceImpl.kt:292`): Potvrzení řekne „Varování k této tržbě nejsou k dispozici“.
 8. Odeslání zařazuje `core` po commitu; UI jen pozoruje.
 
-`NovaPolozka`: `mnozstviTisicin = ks × 1000`, `cenaCelkem = ks × cena` (celé Kč × 100 haléřů, jen celá množství); `celkem` = součet. **Důvod „jen celé Kč“:** `ValidaceProdeje.kt:34` vyžaduje `suma + doplněk == celkem`, takže haléřový prodej s `Doplnek.Zaokrouhleni` by skončil `SoucetPolozek`; haléře až po [REQ 2]. „Přijato → Vrátit“ je jen odečtení zobrazené v sheetu (žádná doménová logika).
+`NovaPolozka`: `mnozstviTisicin = ks × 1000`, `cenaCelkem = ks × cena` (celé Kč × 100 haléřů, jen celá množství); `celkem` = součet. **Důvod „jen celé Kč“:** `ValidaceProdeje.kt:34` vyžaduje `suma + doplněk == celkem`, takže haléřový prodej s `Doplnek.Zaokrouhleni` by skončil `SoucetPolozek`; haléře až po [REQ 2] (**vyřešeno v U9**, `36`: `celkem` je zaokrouhlená hotovost a doplněk se předává vždy). „Přijato → Vrátit“ je jen odečtení zobrazené v sheetu (žádná doménová logika).
 
 ---
 

@@ -347,7 +347,8 @@ class ValidatorEvidenceTest {
         val podvrhy = listOf(
             typy, prostrediAZ, casy, rada, rezervace, trzbaACislo, storna, stavyTrzby, pokusy, ostatni, produkce,
         )
-        val kryta = (podvrhy.flatten() + ValidatorOpravyTest.PODVRHY).map { it.pravidlo }.toSet()
+        val kryta = (podvrhy.flatten() + ValidatorOpravyTest.PODVRHY + ValidatorMazaniTest.PODVRHY)
+            .map { it.pravidlo }.toSet()
         val vyjimky = setOf("db_info", "pokladna_jedna", "certifikat_aktivni")
         val vsechna = PravidloValidatoru.entries.map { it.kod }.toSet() - "trzba_prostredi_z" // validátor ho nespouští
         assertEquals(emptySet(), vsechna - kryta - vyjimky, "pravidla bez podvrženého souboru")

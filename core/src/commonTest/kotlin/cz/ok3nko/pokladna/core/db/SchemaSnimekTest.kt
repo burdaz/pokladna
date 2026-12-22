@@ -16,10 +16,10 @@ class SchemaSnimekTest {
     @Test
     fun objektyOdpovidajiZlatemuSeznamu() = sCerstvouDb { d ->
         val skutecne = snimekSchematu(d).map { it.klic }
-        if (skutecne != ZLATY_SEZNAM_V1) {
+        if (skutecne != ZLATY_SEZNAM) {
             fail(
-                "Schéma neodpovídá zlatému seznamu.\nChybí: ${ZLATY_SEZNAM_V1 - skutecne.toSet()}\n" +
-                    "Navíc: ${skutecne - ZLATY_SEZNAM_V1.toSet()}\nSkutečný stav:\n" +
+                "Schéma neodpovídá zlatému seznamu.\nChybí: ${ZLATY_SEZNAM - skutecne.toSet()}\n" +
+                    "Navíc: ${skutecne - ZLATY_SEZNAM.toSet()}\nSkutečný stav:\n" +
                     skutecne.joinToString("\n") { "    \"$it\"," },
             )
         }

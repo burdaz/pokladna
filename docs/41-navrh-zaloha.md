@@ -47,7 +47,7 @@
 | Tržby, položky, čísla, rezervace, pokusy, varování, fronta | DB, 18 tabulek (`databases/1.sql:2–292`) v `noBackupFilesDir/pokladna` (`db/UlozisteAndroid.kt:9`) | **ano** | fronta = `trzba.stav_eet = 'CEKA'`, nemá vlastní tabulku |
 | Uzávěrky, vydané účtenky, historie exportů, audit | `uzaverka`, `vydana_uctenka`, `export_dat`, `udalost` | **ano** | `35` kap. 11 |
 | Předvolby, prodejce (vč. IBAN), pokladna (EIČ, Z) | `predvolba`, `prodejce`, `pokladna` (`1.sql:79–165`) | **ano** | IBAN, jméno a EIČ obsluha potvrdí |
-| Nastavení: `qr.okamzita`, `vratka.limit_bez_dokladu`, `uctenka.eic`, `pripominka_exportu.<rok>`, značka kontroly po migraci | `nastaveni` (`1.sql:76`; `qr/NastaveniQr.kt:6`, `nastaveni/NastaveniPokladny.kt:53`, `vydani/EvidenceUctenekDb.kt:179`, `export/ExportDb.kt:379`) | **ano** | všechno nastavení aplikace je tady |
+| Nastavení: `qr.okamzita`, `vratka.limit_bez_dokladu`, `pripominka_exportu.<rok>`, značka kontroly po migraci | `nastaveni` (`1.sql:76`; `qr/NastaveniQr.kt:6`, `nastaveni/NastaveniPokladny.kt:53`, `export/ExportDb.kt:379`) | **ano** | všechno nastavení aplikace je tady |
 | Nastavení mimo DB | **neexistuje**: v produkčních zdrojích není `SharedPreferences`, DataStore ani `NSUserDefaults` | – | – |
 | Veřejný certifikát (DER, subjekt, alias) | `certifikat` (`1.sql:2`) | **ano** | historie pokusů na něj odkazuje |
 | **Privátní klíč** | AndroidKeyStore, nevyexportovatelný | **ne** | nový import `.p12` nebo nový certifikát z DIS+ |
