@@ -787,6 +787,19 @@ Výchozí stav: tiskárna je spárovaná přes Classic jako „PTP-II“, adresa
 - PT2b smí běžet souběžně s PT3 jen tehdy, když se nedotkne obrazovky Účtenka.
 - PT4 sahá do stejných souborů jako PT3, proto až po něm.
 
+### 13.1 Upřesnění při realizaci PT1
+
+Kde se kód liší od kap. 4–8, platí toto:
+
+- **`mozneRozpracovano`** se zapíše jako `true` už před prvním pruhem dat a zruší se až po dotisku nebo po čistém zrušení. Pokryje i ukončení procesu uprostřed tisku.
+- **Nulová výplň** má vždy délku pro nejširší pruh (832 bodů) + 1 B: šířka v profilu se od přerušení mohla změnit.
+- **`ESC *` 8 bodů** má svisle třetinovou hustotu: pruh má 24 řádků a tři řádky rastru tvoří jeden bod. Svislé rozlišení je třetinové; poměr stran ověří S5.
+- **Profil** má navíc `dotiskNavicMs` (čekání před zavřením spojení, krok průvodce „Useknuté, chybí konec“). `ProfilTiskarny.sCilem` mění BLE cíl, zruší ověření a srovná výchozí prodlevu podle typu zápisu; použije ho i průvodce.
+- **`UlozisteTiskarny.uprav`** mění profil pod zámkem, který má platit i mezi procesy. `uloz` odmítne profil, který by nešel načíst (`FormatProfilu.jePlatny`).
+- **BLE cíl:** `VyberCharakteristiky.vyber` drží uložený cíl, dokud ho tiskárna nabízí včetně typu zápisu. BLE spojení bez cíle = `NEKOMPATIBILNI`. Nový cíl ze zkušební stránky je vždy neověřený.
+- **Smlouva transportu** (`PripojeniTisku`): `zapis` i `zavri` musí jít zrušit; chyby spojení nejsou `RuntimeException`, tu služba bere jako chybu programu (`JINA`).
+- **`zmerenoBps`** je u SPP horní odhad: zápis může skončit už v bufferu telefonu. Ověří S5.
+
 ## 14. Rozhodnutí (TI) – shrnutí
 
 | # | Rozhodnutí | Stav |
