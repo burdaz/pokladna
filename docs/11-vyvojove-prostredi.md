@@ -286,6 +286,8 @@ git commit -m "chore(build): přegenerovat verification-metadata" gradle/verific
 ```bash
 tools/claude/gradle.sh :shared:testAndroidHostTest :shared:iosSimulatorArm64Test --rerun   # commonTest na JVM hostu i iOS simulátoru
 tools/claude/gradle.sh :shared:linkDebugFrameworkIosSimulatorArm64                          # iOS framework
+tools/claude/gradle.sh :shared:connectedAndroidDeviceTest                                    # zařízení: i celý tok ročního mazání
+# Celý tok ročního mazání nad skutečným core (docs/48 kap. 19): iOS simulátor lokálně, Android jen na zařízení.
 tools/claude/gradle.sh :androidApp:dependencies --configuration debugRuntimeClasspath      # graf závislostí Androidu
 ```
 
