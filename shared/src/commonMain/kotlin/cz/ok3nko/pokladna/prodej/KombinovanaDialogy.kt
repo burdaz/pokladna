@@ -15,7 +15,6 @@ import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.jadro.PripominkaHotovosti
-import cz.ok3nko.pokladna.jadro.TypOperace
 import cz.ok3nko.pokladna.obnova.datumACas
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_back
@@ -38,6 +37,7 @@ import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Doplatek po „Jen zrušit QR“ lze vyčíslit jen u celku v celých korunách (Prodej hotovost nezaokrouhluje). */
@@ -134,13 +134,13 @@ internal fun KartaPripominky(p: PripominkaHotovosti, onRozumim: () -> Unit) {
 
 /** Selhání prodeje převzaté hotovosti v Prodeji: vlastní nadpis, po restartu řady nic o potvrzené platbě. */
 @Composable
-internal fun KartaSelhaniHotovosti(vysledek: ProdejVysledek<Any?>, chyba: ChybaProdeje?, onRozumim: () -> Unit) {
+internal fun KartaSelhaniHotovosti(vysledek: ProdejVysledek<Any?>, text: StringResource, onRozumim: () -> Unit) {
     KartaBlokace(
         titulek = MistoZkousky.KOMB_NEULOZENO_NADPIS.text(),
         text = if (vysledek is ProdejVysledek.RestartRady) {
             MistoZkousky.KOMB_NEULOZENO_RESTART.text()
         } else {
-            stringResource(textSelhani(TypOperace.QR_PRODEJ_HOTOVE, chyba ?: ChybaProdeje.CHYBA))
+            stringResource(text)
         },
     ) {
         PrimaryActionButton(stringResource(Res.string.common_understood), onRozumim)

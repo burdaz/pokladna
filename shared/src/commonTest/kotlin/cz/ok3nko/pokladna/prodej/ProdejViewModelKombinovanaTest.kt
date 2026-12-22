@@ -18,6 +18,7 @@ import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.error_generic
 import cz.ok3nko.pokladna.resources.error_storage_full
+import cz.ok3nko.pokladna.resources.komb_lost_storage_full
 import cz.ok3nko.pokladna.resources.komb_res_storage_full
 import cz.ok3nko.pokladna.resources.qr_lost_decline_storage_full
 import cz.ok3nko.pokladna.resources.qr_lost_storage_full
@@ -181,7 +182,7 @@ class ProdejViewModelKombinovanaTest {
         assertEquals(Res.string.qr_lost_storage_full, p.textSelhani())
         p.vm.zeptejSeNaNeprislou(k)
         p.vm.prodatPropadlouZaHotove()
-        assertEquals(Res.string.komb_res_storage_full, p.textSelhani())
+        assertEquals(Res.string.komb_lost_storage_full, p.textSelhani())
         p.vm.zeptejSeNaNeprislou(k)
         p.vm.potvrdNeprislou()
         assertEquals(Res.string.qr_lost_decline_storage_full, textHlasky(assertNotNull(p.vm.uiState.value.qrHlaska)))
@@ -193,15 +194,15 @@ class ProdejViewModelKombinovanaTest {
     @Test
     fun textSelhaniOstatnich() {
         val plno = ChybaProdeje.PLNE_ULOZISTE
-        assertEquals(Res.string.error_storage_full, textSelhani(TypOperace.PRODEJ_HOTOVE, plno))
+        assertEquals(Res.string.error_storage_full, textSelhani(TypOperace.PRODEJ_HOTOVE, plno, propadla = false))
         for (typ in listOf(TypOperace.QR_PRODEJ_HOTOVE, TypOperace.PROPADLA_ZAEVIDOVANA)) {
-            assertEquals(Res.string.error_generic, textSelhani(typ, ChybaProdeje.CHYBA))
+            assertEquals(Res.string.error_generic, textSelhani(typ, ChybaProdeje.CHYBA, propadla = true))
         }
     }
 
     private fun S.textSelhani() = vm.uiState.value.let {
-        val selhal = assertIs<StavProdeje.Selhal>(it.stavProdeje)
-        textSelhani(selhal.typ, assertNotNull(it.chyba))
+        assertNotNull(it.chyba)
+        textSelhani(it, assertIs<StavProdeje.Selhal>(it.stavProdeje))
     }
 
     @Test

@@ -45,7 +45,8 @@
     <string name="komb_res_restart">Prodej se neuložil. Nejdřív zvolte číslo zařízení, pak platbu vyřešte na kartě.</string>
     <!-- plné úložiště: „Zaplaceno“ u kombinace a prodej převzaté hotovosti (QR obrazovka i karty v Prodeji) -->
     <string name="komb_paid_storage_full">V telefonu došlo místo, tržba zatím není uložená. Zákazník nemá znovu platit převodem ani hotově a QR platbu nerušte. Uvolněte místo a stiskněte Zaplaceno znovu.</string>
-    <string name="komb_res_storage_full">V telefonu došlo místo, tržba za hotové nevznikla. Zákazník nemá znovu platit převodem ani hotově a QR platbu samotnou nerušte. Uvolněte místo a zopakujte stejnou volbu, prodej jen za hotové.</string>
+    <string name="komb_res_storage_full">V telefonu došlo místo, tržba za hotové nevznikla. Zákazník nemá znovu platit převodem ani hotově. Uvolněte místo, stiskněte znovu Zrušit a zvolte prodej jen za hotové. Nevolte Jen zrušit QR.</string>
+    <string name="komb_lost_storage_full">V telefonu došlo místo, tržba za hotové nevznikla. Zákazník nemá znovu platit převodem ani hotově. Uvolněte místo, stiskněte znovu Platba nepřišla a zvolte prodej jen za hotové.</string>
     <string name="komb_time_note">Prodej za hotové se uloží až po vyřešení času. QR platba zůstává otevřená; po potvrzení času se prodej za hotové zopakuje.</string>
     <string name="komb_unclear_title">Nejde ověřit prodej za hotové</string>
     <string name="komb_unclear_text">Nejde ověřit, zda se prodej za hotové uložil. Neprodávejte znovu, dokud to neověříte.</string>

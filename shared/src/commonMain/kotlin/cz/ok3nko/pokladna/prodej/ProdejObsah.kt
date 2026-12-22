@@ -72,6 +72,7 @@ import cz.ok3nko.pokladna.resources.error_restart_series
 import cz.ok3nko.pokladna.resources.error_storage_full
 import cz.ok3nko.pokladna.resources.error_time
 import cz.ok3nko.pokladna.resources.history_open
+import cz.ok3nko.pokladna.resources.komb_lost_storage_full
 import cz.ok3nko.pokladna.resources.komb_res_storage_full
 import cz.ok3nko.pokladna.resources.komb_unclear_text
 import cz.ok3nko.pokladna.resources.komb_unclear_title
@@ -355,11 +356,11 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
         }
 
         is StavProdeje.Selhal -> if (s.typ == TypOperace.QR_PRODEJ_HOTOVE) {
-            KartaSelhaniHotovosti(s.vysledek, uiState.chyba, akce.onZahodChybu)
+            KartaSelhaniHotovosti(s.vysledek, textSelhani(uiState, s), akce.onZahodChybu)
         } else {
             KartaBlokace(
                 titulek = stringResource(Res.string.sale_failed_title),
-                text = stringResource(textSelhani(s.typ, uiState.chyba ?: ChybaProdeje.CHYBA)),
+                text = stringResource(textSelhani(uiState, s)),
             ) {
                 SekundarniAkce(text = stringResource(Res.string.common_understood), onClick = akce.onZahodChybu)
                 if (s.vysledek is ProdejVysledek.DbNedostupna) HlaseniALog()
@@ -778,14 +779,23 @@ private fun VolbaPrijato(text: String, vybrano: Boolean, onClick: () -> Unit) {
 
 /**
  * Text neúspěšné operace v Prodeji. Při plném úložišti se u už zaplacené QR a u převzaté hotovosti musí zopakovat
- * tatáž volba na kartě (ne nový prodej) a zákazník znovu neplatí.
+ * tatáž volba na kartě (ne nový prodej) a zákazník znovu neplatí. Cestu k prodeji hotovosti text jmenuje podle karty:
+ * [propadla] = „Platba nepřišla“, jinak „Zrušit“ na kartě Nedokončená QR.
  */
-internal fun textSelhani(typ: TypOperace, c: ChybaProdeje): StringResource = when {
+internal fun textSelhani(typ: TypOperace, c: ChybaProdeje, propadla: Boolean): StringResource = when {
     c != ChybaProdeje.PLNE_ULOZISTE -> textChybyRes(c)
+    typ == TypOperace.QR_PRODEJ_HOTOVE && propadla -> Res.string.komb_lost_storage_full
     typ == TypOperace.QR_PRODEJ_HOTOVE -> Res.string.komb_res_storage_full
     typ == TypOperace.PROPADLA_ZAEVIDOVANA -> Res.string.qr_lost_storage_full
     else -> textChybyRes(c)
 }
+
+/** Neúspěch [s] v Prodeji; propadlou QR pozná podle čísla mezi jejími kartami (po neúspěchu zůstávají). */
+internal fun textSelhani(uiState: ProdejUiState, s: StavProdeje.Selhal): StringResource = textSelhani(
+    typ = s.typ,
+    c = uiState.chyba ?: ChybaProdeje.CHYBA,
+    propadla = uiState.propadleQr.any { it.poradCis == s.hotovost?.poradCis },
+)
 
 internal fun textChybyRes(c: ChybaProdeje): StringResource = when (c) {
     ChybaProdeje.ZARIZENI_CEKA -> Res.string.error_device_waiting
