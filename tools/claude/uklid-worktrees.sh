@@ -88,7 +88,7 @@ obsah() {
   if ! s="$(git -C "$w" status --porcelain --untracked-files=all --ignored=matching)"; then DUVOD="git status selhal"; return; fi
   if printf '%s\n' "$s" | grep -v '^!!' | grep -q .; then DUVOD="necommitnuté nebo nesledované soubory"; return; fi
   # Kopie z .worktreeinclude: nevadí jen běžný soubor bajtově shodný s hlavní kopií (cmp -s nic nevypíše).
-  if [ -f "$w/$LP" ] && [ ! -L "$w/$LP" ] && cmp -s -- "$HLAVNI/$LP" "$w/$LP"; then
+  if [ -f "$w/$LP" ] && [ ! -L "$w/$LP" ] && [ ! -L "$HLAVNI/$LP" ] && cmp -s -- "$HLAVNI/$LP" "$w/$LP"; then
     s="$(printf '%s\n' "$s" | grep -vxF -- "!! $LP")"
   fi
   jine="$(printf '%s\n' "$s" | sed -n 's/^!! //p' \
@@ -274,6 +274,10 @@ samotest() {
   over "shodný local.properties neomlouvá jiný ignorovaný soubor" 'grep -q "^ponechat   navic: ignorované soubory navíc: local.properties $" "$t/vypis"'
   mv "$t/repo/$LP" "$t/lp"; v="$("$s" worktrees shodny 2>&1)"; mv "$t/lp" "$t/repo/$LP"
   over "local.properties chybí v hlavní kopii: ponechat" 'echo "$v" | grep -q "^ponechat   shodny: ignorované"'
+  mv "$t/repo/$LP" "$t/lp"; ln -s "$w/shodny/$LP" "$t/repo/$LP"; v="$("$s" worktrees shodny 2>&1)"; rm "$t/repo/$LP"; mv "$t/lp" "$t/repo/$LP"
+  over "local.properties v hlavní kopii je odkaz do worktree: ponechat" 'echo "$v" | grep -q "^ponechat   shodny: ignorované"'
+  mv "$w/shodny/$LP" "$t/lp"; ln -s "$t/repo/$LP" "$w/shodny/$LP"; v="$("$s" worktrees shodny 2>&1)"; rm "$w/shodny/$LP"; mv "$t/lp" "$w/shodny/$LP"
+  over "local.properties ve worktree je odkaz: ponechat" 'echo "$v" | grep -q "^ponechat   shodny: ignorované"'
   "$s" worktrees --ano $(ls "$w" | grep -vE '^(cizi|novy)$') >/dev/null
   over "celé odebrány jen čisté" '[ "$(ls "$w" | tr "\n" " ")" = "cerstvy cizi navic novy odkaz odlisny odpojeny proces verzovany zamceny zdroje zdrojenovy zmeneny " ] || { ls "$w"; false; }'
   over "podklad jen ve worktree zůstal" '[ -f "$w/zdrojenovy/docs/zdroje/muj" ]'
