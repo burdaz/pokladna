@@ -220,6 +220,22 @@ class QrPlatbaViewModelTest {
         assertEquals(listOf<UdalostQr>(UdalostQr.Potvrzeni(8)), s.udalosti)
     }
 
+    /** Posun ke kartě (`QrObsah`) řídí `maVysledek`: platí pro hlášku i nejasný výsledek a zavřením hlášky končí. */
+    @Test
+    fun kartaSVysledkemVyvolaPosun() = testVm {
+        val s = sestav()
+        assertFalse(s.vm.uiState.value.maVysledek)
+        s.jadro.prodej.zaplaceno = ProdejVysledek.Chyba("x", plneUloziste = true)
+        s.vm.potvrdZaplaceno()
+        assertTrue(s.vm.uiState.value.maVysledek)
+        assertFalse(s.vm.uiState.value.probiha) // posouvá se až po doběhnutí operace
+        s.vm.zavriHlasku()
+        assertFalse(s.vm.uiState.value.maVysledek)
+        s.jadro.prodej.vyjimkaPriZaplaceno = IllegalStateException("x")
+        s.vm.potvrdZaplaceno()
+        assertTrue(s.vm.uiState.value.nejasny && s.vm.uiState.value.maVysledek)
+    }
+
     /** Neúspěšné zrušení: vlastní text podle příčiny a nikdy titulek „Zaplaceno se nepodařilo“. */
     @Test
     fun neuspesneZruseniMaVlastniTextATitulek() = testVm {

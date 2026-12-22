@@ -3,6 +3,7 @@
 package cz.ok3nko.pokladna.qr
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,11 +20,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -90,8 +99,11 @@ import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /** Akce QR obrazovky (volá ViewModel, navigace přichází z NavHostu). */
 class QrAkce(
@@ -121,31 +133,48 @@ class QrAkce(
 @Composable
 fun QrObsah(stav: QrUiState, akce: QrAkce, modifier: Modifier = Modifier) {
     val rozmery = PokladnaTheme.rozmery
+    val posun = rememberScrollState()
     Column(
         modifier = modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = rozmery.okraj),
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
         ObrazovkaHlavicka(stringResource(Res.string.qr_title), akce.onZpet)
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            modifier = Modifier.weight(1f).verticalScroll(posun),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
             if (stav.test) StavovyPruh(UrovenStavu.VAROVANI, MistoZkousky.QR_PRUH.text())
             Telo(stav, akce)
-            stav.hlaska?.let { Hlaska(it, stav, akce) }
-            if (stav.nejasny) {
-                KartaBlokace(
-                    titulek = stringResource(Res.string.qr_unclear_title),
-                    text = stringResource(Res.string.qr_unclear_text),
-                ) {
-                    PrimaryActionButton(stringResource(Res.string.qr_verify_again), akce.onOverZnovu)
-                }
-            }
+            if (stav.maVysledek) Vysledek(stav, akce, posun)
         }
         Akce(stav, akce)
     }
     stav.dialog?.let { Dialogy(it, stav, akce) }
     stav.cas.dialog?.let { DialogPotvrzeniCasu(it, akce.cas) }
+}
+
+/** Karty výsledku pod QR kódem; na malém displeji jsou mimo obrazovku, proto se obsah posune k jejich začátku. */
+@Composable
+private fun Vysledek(stav: QrUiState, akce: QrAkce, posun: ScrollState) {
+    // poloha v posouvaném sloupci, známá až po rozložení
+    var zacatek by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(stav.hlaska, stav.nejasny, stav.probiha) {
+        if (!stav.probiha) posun.animateScrollTo(snapshotFlow { zacatek }.filterNotNull().first())
+    }
+    Column(
+        modifier = Modifier.onPlaced { zacatek = it.positionInParent().y.roundToInt() },
+        verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
+    ) {
+        stav.hlaska?.let { Hlaska(it, stav, akce) }
+        if (stav.nejasny) {
+            KartaBlokace(
+                titulek = stringResource(Res.string.qr_unclear_title),
+                text = stringResource(Res.string.qr_unclear_text),
+            ) {
+                PrimaryActionButton(stringResource(Res.string.qr_verify_again), akce.onOverZnovu)
+            }
+        }
+    }
 }
 
 @Composable

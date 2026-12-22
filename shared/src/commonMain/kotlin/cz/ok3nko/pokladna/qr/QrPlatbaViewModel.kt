@@ -112,6 +112,9 @@ data class QrUiState(
 ) {
     val lzeJednat: Boolean get() = qr != null && rezervace != null && !probiha && !nejasny
 
+    /** Pod QR kódem je karta s výsledkem; UI k ní obsah posune. */
+    val maVysledek: Boolean get() = hlaska != null || nejasny
+
     /**
      * Obrazovka nemá co ukázat (načítání, chyba čtení, zavřené jádro, rezervace už není): Zpět nabídne „Zpět do
      * prodeje“. Otevřená rezervace zůstane a převezme ji karta „Nedokončená QR“ v Prodeji.
