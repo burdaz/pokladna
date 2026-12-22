@@ -26,12 +26,29 @@ import cz.ok3nko.pokladna.resources.eet_counts
 import cz.ok3nko.pokladna.resources.evidence_generic
 import cz.ok3nko.pokladna.resources.evidence_title
 import cz.ok3nko.pokladna.resources.export_block_unconfirmed
+import cz.ok3nko.pokladna.resources.export_dialog_closures
 import cz.ok3nko.pokladna.resources.export_dialog_personal
 import cz.ok3nko.pokladna.resources.export_playground_banner
 import cz.ok3nko.pokladna.resources.export_state_running
 import cz.ok3nko.pokladna.resources.export_title
 import cz.ok3nko.pokladna.resources.history_eet_pending
 import cz.ok3nko.pokladna.resources.history_title
+import cz.ok3nko.pokladna.resources.komb_advice
+import cz.ok3nko.pokladna.resources.komb_cancel_only_note
+import cz.ok3nko.pokladna.resources.komb_cancel_text
+import cz.ok3nko.pokladna.resources.komb_cancel_text_card
+import cz.ok3nko.pokladna.resources.komb_card_text
+import cz.ok3nko.pokladna.resources.komb_leave
+import cz.ok3nko.pokladna.resources.komb_lost_decline_text
+import cz.ok3nko.pokladna.resources.komb_lost_question
+import cz.ok3nko.pokladna.resources.komb_lost_text
+import cz.ok3nko.pokladna.resources.komb_paid_title
+import cz.ok3nko.pokladna.resources.komb_qr_below
+import cz.ok3nko.pokladna.resources.komb_reminder
+import cz.ok3nko.pokladna.resources.komb_reminder_halers
+import cz.ok3nko.pokladna.resources.komb_res_restart
+import cz.ok3nko.pokladna.resources.komb_res_title
+import cz.ok3nko.pokladna.resources.komb_sell_note
 import cz.ok3nko.pokladna.resources.menu_export
 import cz.ok3nko.pokladna.resources.qr_account
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm_text
@@ -88,12 +105,28 @@ import cz.ok3nko.pokladna.resources.zk_confirm_storno
 import cz.ok3nko.pokladna.resources.zk_confirm_vratka
 import cz.ok3nko.pokladna.resources.zk_eet_explain
 import cz.ok3nko.pokladna.resources.zk_export_banner
+import cz.ok3nko.pokladna.resources.zk_export_closures
 import cz.ok3nko.pokladna.resources.zk_export_incomplete_only
 import cz.ok3nko.pokladna.resources.zk_export_personal
 import cz.ok3nko.pokladna.resources.zk_export_title
 import cz.ok3nko.pokladna.resources.zk_export_unconfirmed
 import cz.ok3nko.pokladna.resources.zk_history_eet
 import cz.ok3nko.pokladna.resources.zk_history_title
+import cz.ok3nko.pokladna.resources.zk_komb_advice
+import cz.ok3nko.pokladna.resources.zk_komb_cancel_only_note
+import cz.ok3nko.pokladna.resources.zk_komb_cancel_text
+import cz.ok3nko.pokladna.resources.zk_komb_card_text
+import cz.ok3nko.pokladna.resources.zk_komb_leave
+import cz.ok3nko.pokladna.resources.zk_komb_lost_decline_text
+import cz.ok3nko.pokladna.resources.zk_komb_lost_question
+import cz.ok3nko.pokladna.resources.zk_komb_lost_text
+import cz.ok3nko.pokladna.resources.zk_komb_paid_title
+import cz.ok3nko.pokladna.resources.zk_komb_qr_below
+import cz.ok3nko.pokladna.resources.zk_komb_reminder
+import cz.ok3nko.pokladna.resources.zk_komb_reminder_halers
+import cz.ok3nko.pokladna.resources.zk_komb_res_restart
+import cz.ok3nko.pokladna.resources.zk_komb_res_title
+import cz.ok3nko.pokladna.resources.zk_komb_sell_note
 import cz.ok3nko.pokladna.resources.zk_qr_account
 import cz.ok3nko.pokladna.resources.zk_qr_already_done
 import cz.ok3nko.pokladna.resources.zk_qr_banner
@@ -178,6 +211,24 @@ internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: Stri
     QR_ULOZIT(Res.string.qr_lost_warning_title, Res.string.zk_qr_save_title),
     QR_POPIS_KODU(Res.string.qr_code_description, Res.string.zk_qr_code_description),
 
+    /** Kombinovaná platba (docs/50): texty o penězích (strings_kombinovana.xml). */
+    KOMB_POD_CASTKOU(Res.string.komb_qr_below, Res.string.zk_komb_qr_below),
+    KOMB_ZAPLACENO_NADPIS(Res.string.komb_paid_title, Res.string.zk_komb_paid_title),
+    KOMB_RADA(Res.string.komb_advice, Res.string.zk_komb_advice),
+    KOMB_ODCHOD(Res.string.komb_leave, Res.string.zk_komb_leave),
+    KOMB_ZRUSENI(Res.string.komb_cancel_text, Res.string.zk_komb_cancel_text),
+    KOMB_ZRUSENI_KARTA(Res.string.komb_cancel_text_card, Res.string.zk_komb_cancel_text),
+    KOMB_JEN_ZRUSIT(Res.string.komb_cancel_only_note, Res.string.zk_komb_cancel_only_note),
+    KOMB_PRODAT(Res.string.komb_sell_note, Res.string.zk_komb_sell_note),
+    KOMB_NEULOZENO_NADPIS(Res.string.komb_res_title, Res.string.zk_komb_res_title),
+    KOMB_NEULOZENO_RESTART(Res.string.komb_res_restart, Res.string.zk_komb_res_restart),
+    KOMB_PRIPOMINKA(Res.string.komb_reminder, Res.string.zk_komb_reminder),
+    KOMB_PRIPOMINKA_HALERE(Res.string.komb_reminder_halers, Res.string.zk_komb_reminder_halers),
+    KOMB_KARTA(Res.string.komb_card_text, Res.string.zk_komb_card_text),
+    KOMB_KARTA_PROPADLA(Res.string.komb_lost_text, Res.string.zk_komb_lost_text),
+    KOMB_PRISLA(Res.string.komb_lost_question, Res.string.zk_komb_lost_question),
+    KOMB_PROPADLA(Res.string.komb_lost_decline_text, Res.string.zk_komb_lost_decline_text),
+
     /** Karty chyb Startu: jeden text (docs/45 kap. 3.3, ostrých tržeb se zkouška netýká). */
     START_NADPIS(Res.string.evidence_title, Res.string.zk_start_nadpis),
     START_CHYBA(Res.string.evidence_generic, Res.string.zk_start_chyba),
@@ -229,6 +280,7 @@ internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: Stri
     EXPORT_NADPIS(Res.string.export_title, Res.string.zk_export_title),
     EXPORT_PRUH(Res.string.export_playground_banner, Res.string.zk_export_banner),
     EXPORT_OSOBNI(Res.string.export_dialog_personal, Res.string.zk_export_personal),
+    EXPORT_UZAVERKY(Res.string.export_dialog_closures, Res.string.zk_export_closures),
     EXPORT_STAV_ROKU(Res.string.export_state_running, Res.string.zk_export_incomplete_only),
     EXPORT_NEPOTVRZENE(Res.string.export_block_unconfirmed, Res.string.zk_export_unconfirmed),
 

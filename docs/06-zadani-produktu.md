@@ -55,7 +55,7 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 
 | Verze | Funkce |
 |---|---|
-| v1.x | lokální katalog zboží (kategorie, oblíbené); přímé odeslání e-mailu přes SMTP (vlastní účet prodejce); obnova certifikátu přes API CA EET |
+| v1.x | lokální katalog zboží (kategorie, oblíbené); přímé odeslání e-mailu přes SMTP (vlastní účet prodejce) |
 | v2 | WooCommerce: synchronizace katalogu, prodej zboží z e-shopu, zápis prodeje zpět (sklad) |
 | v2 | Air Bank: automatické párování QR plateb, primárně čtením notifikací aplikace My Air na stejném telefonu |
 | později | více zařízení na provozovnu, karetní platby (SoftPOS), podpora plátců DPH |
@@ -82,7 +82,7 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 2. Zákazník zaplatí a ukáže potvrzení.
 3. **Zaplaceno** → vznikne tržba (`dat_trzby` = okamžik potvrzení) a pokračuje se jako v 5.1. **Zrušit** → tržba nevznikne; přidělené číslo propadne a eviduje se jako propadlé (`ZRUSENO` při zrušení v témže běhu, `NEDOKONCENO` po pádu aplikace, zjištěném klonu nebo restartu řady; `25` kap. 5.3).
 4. Varianta: zákazník platí část hotově a část QR. Výsledkem je **jedna tržba s celkovou částkou** (metodika FS); způsob platby se ukládá jen lokálně. QR nese **jen část placenou převodem** (celkem − hotově); při „Zaplaceno“ se kontroluje, že rozpad sedí (`16` kap. 6.3).
-5. Číslo (VS) se přidělí při zobrazení QR a QR rezervace je neměnná. **Změna částky = zrušit a nová rezervace** (nové číslo i částka v QR). Po pádu aplikace se rezervace nezneplatní, aplikace nabídne „Nedokončená QR platba č. X, Y Kč“ k dokončení nebo zrušení (jen rezervace z dřívějšího spuštění; rezervace z aktuálního běhu se jako nedokončená nehlásí). **Zrušení kombinované platby** po převzetí hotovosti by nechalo hotovost neevidovanou: aplikace na to upozorní a nabídne prodej hotově na hotovostní část (nová tržba), nebo vrácení hotovosti zákazníkovi (`25` kap. 5.3 T2b).
+5. Číslo (VS) se přidělí při zobrazení QR a QR rezervace je neměnná. **Změna částky = zrušit a nová rezervace** (nové číslo i částka v QR). Po pádu aplikace se rezervace nezneplatní, aplikace nabídne „Nedokončená QR platba č. X, Y Kč“ k dokončení nebo zrušení (jen rezervace z dřívějšího spuštění; rezervace z aktuálního běhu se jako nedokončená nehlásí). **Zrušení kombinované platby** po převzetí hotovosti by nechalo hotovost neevidovanou: aplikace na to upozorní a nabídne prodej hotově na hotovostní část (nová tržba), nebo vrácení hotovosti zákazníkovi (`25` kap. 5.3 T2b, `50`).
 
 **Právní poznámka:** okamžikem tržby je vydání platebního příkazu zákazníkem (§ 16 odst. 2 ZoET). Potvrzení „Zaplaceno“ po předložení odeslané platby to prakticky splňuje. Ověření připsání na účet je čistě kontrola prodejce.
 
@@ -289,7 +289,7 @@ Zbývá:
 
 6. Obsah předvoleb položek (pro konkrétní stánek).
 7. Obsah notifikace My Air (pro v2).
-8. ~~Dotazy na FS z `00-README.md`~~ – rozhodnuto v `26` (výklad nejasností, 14. 12. 2026); obnovu certifikátu na testu ověříme sami ve fázi 5 (`26` D9).
+8. ~~Dotazy na FS z `00-README.md`~~ – rozhodnuto v `26` (výklad nejasností, 14. 12. 2026); obnova certifikátu přes API se nedělá (autor 22. 12. 2026, `26` D9).
 
 ## 17. Akceptační kritéria MVP (výběr)
 

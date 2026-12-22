@@ -33,6 +33,8 @@ import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
 import cz.ok3nko.pokladna.core.qr.QrKoder
 import cz.ok3nko.pokladna.core.qr.VysledekQr
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
+import cz.ok3nko.pokladna.export.PripominkaExportu
+import cz.ok3nko.pokladna.export.PripominkaExportuObsah
 import cz.ok3nko.pokladna.jadro.ChipFronty
 import cz.ok3nko.pokladna.jadro.HotovaTrzba
 import cz.ok3nko.pokladna.jadro.KartaProdeje
@@ -124,6 +126,7 @@ private fun prodej(
     nastaveniCasu: NastaveniCasuUi = NastaveniCasuUi.Zadne,
     predvolbyVse: Boolean = false,
 ) = ProdejUiState(
+    qrZapnuto = true, // jako v aplikaci, jinak náhledy ukážou víc místa, než je
     predvolbyNactene = true,
     nastaveniCasu = nastaveniCasu,
     predvolbyVse = predvolbyVse,
@@ -212,6 +215,28 @@ private fun ProdejMnohoPredvoleb360x800Preview() = Obal {
 private fun ProdejMnohoPredvoleb360x800Pismo130Preview() = Obal(tmave = true, pismo = 1.3f) {
     ProdejObsah(prodej("90", predvolby = MNOHO_PREDVOLEB), true, ProdejAkce.Zadne)
 }
+
+@Composable
+private fun ProdejSPripominkou(chyba: Boolean = false) = ProdejObsah(
+    prodej(predvolby = MNOHO_PREDVOLEB),
+    true,
+    ProdejAkce.Zadne,
+    pripominka = { PripominkaExportuObsah(PripominkaExportu(2027, 0, chybaOdlozeni = chyba), {}, {}, {}) },
+)
+
+// Připomenutí ročního exportu (docs/40 kap. 5) se má při běžném písmu vejít nad částku bez posuvu.
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejPripominka360x800Preview() = Obal { ProdejSPripominkou() }
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejPripominka360x800Pismo130Preview() = Obal(pismo = 1.3f) { ProdejSPripominkou() }
+
+// Hláška o neúspěšném odložení musí být vidět i při větším písmu.
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejPripominkaChyba360x800Pismo130Preview() = Obal(pismo = 1.3f) { ProdejSPripominkou(chyba = true) }
 
 @Preview(widthDp = 360, heightDp = 800)
 @Composable

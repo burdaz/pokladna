@@ -45,7 +45,18 @@ class UctenkyServiceTest {
         assertTrue(s.contains("Včelařství Novák"))
         assertTrue(s.contains("Med květový 500 g"))
         assertFalse(s.contains("KOPIE"))
+        assertFalse(v.jeKopie)
         assertEquals(1, fake.pocetZapisu)
+    }
+
+    /** Kopie podle evidence (U3): druhé vydání kanálem tisku i nouzové vydání nesou `jeKopie`. */
+    @Test
+    fun jeKopieVeVydaneUctence() = runTest {
+        val t = fake.trzba()
+        assertFalse(vydej(t, KanalUctenky.TISK).jeKopie)
+        assertTrue(vydej(t, KanalUctenky.TISK).jeKopie)
+        fake.zapis = VysledekUctenky.Chyba("X")
+        assertTrue(vydej(fake.trzba(), KanalUctenky.TISK).jeKopie)
     }
 
     @Test
@@ -192,7 +203,7 @@ class UctenkyServiceTest {
 
     @Test
     fun toStringBezCitlivychUdaju() {
-        val v = VydanaUctenka(SestaveniUctenky.sestav(vydani(), TEXTY), 2, true)
+        val v = VydanaUctenka(SestaveniUctenky.sestav(vydani(), TEXTY), 2, true, false)
         assertFalse(v.toString().contains("Novák"))
         assertFalse(NahledVydani(true, false, "Med").toString().contains("Med"))
     }

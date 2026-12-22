@@ -8,6 +8,7 @@ import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.db.ChybaSouboruException
 import cz.ok3nko.pokladna.core.db.CteciDb
+import cz.ok3nko.pokladna.core.db.FALESNA_VERZE
 import cz.ok3nko.pokladna.core.db.KontrolaZalohyException
 import cz.ok3nko.pokladna.core.db.NazevSouboru
 import cz.ok3nko.pokladna.core.db.Otevirac
@@ -16,6 +17,7 @@ import cz.ok3nko.pokladna.core.db.SnimekZalohy
 import cz.ok3nko.pokladna.core.db.SouborDb
 import cz.ok3nko.pokladna.core.db.TestDb
 import cz.ok3nko.pokladna.core.db.UpravySouboruDb
+import cz.ok3nko.pokladna.core.db.VERZE_KODU
 import cz.ok3nko.pokladna.core.db.cekejNa
 import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.odlozProdukci
@@ -113,7 +115,7 @@ class ZalohaTest {
         val m = ManifestZalohy.parse(obsah.manifest)
         assertEquals("PLAYGROUND", m.prostredi)
         assertEquals("PLNY", m.rezim)
-        assertEquals(1L, m.schema)
+        assertEquals(VERZE_KODU, m.schema)
         assertEquals(obsah.db.bajtu, m.dbBajtu)
         assertEquals(obsah.db.sha256, m.dbSha256)
         assertEquals(TrezorStavZalohy.CHYBI, m.trezorStav)
@@ -292,15 +294,15 @@ class ZalohaTest {
         try {
             val u = c.uloziste
             val spravny = CteciDb(u.otevriJenProCteni(snimek.nazev)).use { it.otiskObsahu() }
-            assertEquals(1L, SnimekZalohy.over(u, snimek.nazev, pg, RezimDb.PLNY, spravny).schema)
-            val e = assertFailsWith<KontrolaZalohyException> {
-                SnimekZalohy.over(u, snimek.nazev, pg, RezimDb.PLNY, "trzba=1/1")
-            }
+            fun over(otisk: String, p: EetEnvironment = pg, verze: Long = VERZE_KODU) =
+                SnimekZalohy.over(u, snimek.nazev, p, RezimDb.PLNY, otisk, verze)
+            assertEquals(VERZE_KODU, over(spravny).schema)
+            val e = assertFailsWith<KontrolaZalohyException> { over("trzba=1/1") }
             assertEquals("obsah", e.kontrola)
-            val e2 = assertFailsWith<KontrolaZalohyException> {
-                SnimekZalohy.over(u, snimek.nazev, EetEnvironment.PRODUKCE, RezimDb.PLNY, spravny)
-            }
+            val e2 = assertFailsWith<KontrolaZalohyException> { over(spravny, EetEnvironment.PRODUKCE) }
             assertEquals("prostredi", e2.kontrola)
+            val e3 = assertFailsWith<KontrolaZalohyException> { over(spravny, verze = FALESNA_VERZE) }
+            assertEquals("verze", e3.kontrola)
         } finally {
             snimek.uklid()
         }
@@ -317,7 +319,9 @@ class ZalohaTest {
         if (!platforma.porusCiziKlic("$adresar/${snimek.nazev}")) return@sCore
         val u = platforma.uloziste(adresar)
         val otisk = CteciDb(u.otevriJenProCteni(snimek)).use { it.otiskObsahu() }
-        val e = assertFailsWith<KontrolaZalohyException> { SnimekZalohy.over(u, snimek, pg, RezimDb.PLNY, otisk) }
+        val e = assertFailsWith<KontrolaZalohyException> {
+            SnimekZalohy.over(u, snimek, pg, RezimDb.PLNY, otisk, VERZE_KODU)
+        }
         assertEquals("fk", e.kontrola)
     }
 

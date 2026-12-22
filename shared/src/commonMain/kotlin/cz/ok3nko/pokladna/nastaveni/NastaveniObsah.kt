@@ -20,14 +20,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import cz.ok3nko.pokladna.core.fronta.PasmoCertifikatu
 import cz.ok3nko.pokladna.overeni.AkceTestu
 import cz.ok3nko.pokladna.overeni.StavTestu
 import cz.ok3nko.pokladna.overeni.TestSpojeniKarta
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.about_row_hint
 import cz.ok3nko.pokladna.resources.about_title
+import cz.ok3nko.pokladna.resources.cert_row_expired
 import cz.ok3nko.pokladna.resources.cert_row_hint
 import cz.ok3nko.pokladna.resources.cert_row_key_missing
+import cz.ok3nko.pokladna.resources.cert_row_soon
 import cz.ok3nko.pokladna.resources.cert_row_title
 import cz.ok3nko.pokladna.resources.cert_row_valid
 import cz.ok3nko.pokladna.resources.common_cancel
@@ -37,6 +40,8 @@ import cz.ok3nko.pokladna.resources.data_row_values
 import cz.ok3nko.pokladna.resources.nav_diagnostics
 import cz.ok3nko.pokladna.resources.presets_row_hint
 import cz.ok3nko.pokladna.resources.presets_row_title
+import cz.ok3nko.pokladna.resources.printer_row_hint
+import cz.ok3nko.pokladna.resources.printer_title
 import cz.ok3nko.pokladna.resources.seller_row_hint
 import cz.ok3nko.pokladna.resources.seller_row_title
 import cz.ok3nko.pokladna.resources.settings_return_limit_err_invalid
@@ -52,6 +57,8 @@ import cz.ok3nko.pokladna.resources.zk_entry_title
 import cz.ok3nko.pokladna.resources.zk_settings_hint
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
+import cz.ok3nko.pokladna.ui.components.UrovenStavu
+import cz.ok3nko.pokladna.ui.formaty.datumACas
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
@@ -76,6 +83,8 @@ fun NastaveniObsah(
     oznameni: @Composable () -> Unit = {},
     /** Zkušební režim (docs/45 kap. 3.5); `null` = nenabízí se. */
     onZkouska: (() -> Unit)? = null,
+    /** Nastavení › Tiskárna (i ve zkoušce); `null` = platforma netiskne. */
+    onTiskarna: (() -> Unit)? = null,
 ) {
     val rozmery = PokladnaTheme.rozmery
     val zkusebni = LocalZkusebni.current
@@ -97,6 +106,7 @@ fun NastaveniObsah(
                 onClick = onPredvolby,
             )
             if (!zkusebni) RadkyPokladny(uiState, onProdejce, onUdajePokladny, onCertifikat)
+            RadekTiskarny(onTiskarna)
             oznameni()
             LimitVratky(uiState, akceLimitu)
             // test spojení ověřovacím módem (U10b): PG i PRODUKCE (tam do fáze 5 „zavřeno“)
@@ -124,6 +134,16 @@ fun NastaveniObsah(
     }
 }
 
+@Composable
+private fun RadekTiskarny(onClick: (() -> Unit)?) {
+    if (onClick == null) return
+    RadekNastaveni(
+        titulek = stringResource(Res.string.printer_title),
+        popis = stringResource(Res.string.printer_row_hint),
+        onClick = onClick,
+    )
+}
+
 /**
  * Údaje prodejce, pokladny a certifikát. Ve zkoušce (docs/45 kap. 3.3) nejsou: pokladna je ukázková a prodejce na
  * zkušebním výtisku je vždy „UKÁZKA“.
@@ -147,17 +167,38 @@ private fun RadkyPokladny(
         } ?: stringResource(Res.string.data_row_hint),
         onClick = onUdajePokladny,
     )
+    RadekCertifikatu(uiState.prehled, onCertifikat)
+}
+
+/** Řádek Certifikát; blížící se konec nebo prošlý certifikát mění text a barvu (docs/49 kap. 2.2). */
+@Composable
+private fun RadekCertifikatu(p: PrehledNastaveni, onClick: () -> Unit) {
+    val konec = p.certifikatDo
+    val pasmo = p.certifikatPasmo.takeIf { !p.klicChybi && konec != null }
+    val popis = when {
+        // záznam certifikátu bez klíče (po obnově): platnost by tvrdila, že je vše v pořádku
+        p.klicChybi -> stringResource(Res.string.cert_row_key_missing)
+
+        konec == null -> stringResource(Res.string.cert_row_hint)
+
+        pasmo == PasmoCertifikatu.NEPOUZITELNY -> stringResource(Res.string.cert_row_expired)
+
+        pasmo == PasmoCertifikatu.VELMI_BRZY -> stringResource(Res.string.cert_row_soon, datumACas(konec))
+
+        pasmo == PasmoCertifikatu.BRZY -> stringResource(Res.string.cert_row_soon, formatDatum(konec))
+
+        else -> stringResource(Res.string.cert_row_valid, formatDatum(konec))
+    }
     RadekNastaveni(
         titulek = stringResource(Res.string.cert_row_title),
-        popis = if (uiState.prehled.klicChybi) {
-            // záznam certifikátu bez klíče (po obnově): platnost by tvrdila, že je vše v pořádku
-            stringResource(Res.string.cert_row_key_missing)
-        } else {
-            uiState.prehled.certifikatDo?.let {
-                stringResource(Res.string.cert_row_valid, formatDatum(it))
-            } ?: stringResource(Res.string.cert_row_hint)
+        popis = popis,
+        onClick = onClick,
+        uroven = when {
+            p.klicChybi -> UrovenStavu.CHYBA
+            pasmo == null -> null
+            pasmo == PasmoCertifikatu.BRZY -> UrovenStavu.VAROVANI
+            else -> UrovenStavu.CHYBA
         },
-        onClick = onCertifikat,
     )
 }
 
@@ -234,13 +275,20 @@ private fun textChyby(c: ChybaLimitu) = when (c) {
 
 /** Řádek nastavení: titulek, popis a šipka; celý řádek je cíl (≥ 64 dp). */
 @Composable
-internal fun RadekNastaveni(titulek: String, popis: String, onClick: () -> Unit) {
+internal fun RadekNastaveni(titulek: String, popis: String, onClick: () -> Unit, uroven: UrovenStavu? = null) {
     val rozmery = PokladnaTheme.rozmery
+    val schema = MaterialTheme.colorScheme
+    val stavy = PokladnaTheme.stavy
+    val (pozadi, text) = when (uroven) {
+        UrovenStavu.VAROVANI -> stavy.varovaniKontejner to stavy.naVarovaniKontejner
+        UrovenStavu.CHYBA -> schema.errorContainer to schema.onErrorContainer
+        else -> schema.surfaceVariant to schema.onSurfaceVariant
+    }
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().heightIn(min = rozmery.hlavniAkceVyska),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = pozadi,
+        contentColor = text,
         shape = MaterialTheme.shapes.medium,
     ) {
         Row(

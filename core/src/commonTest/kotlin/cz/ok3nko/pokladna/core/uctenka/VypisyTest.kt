@@ -31,6 +31,6 @@ class VypisyTest {
     @Test
     fun vydaniAVysledky() {
         val u = SestaveniUctenky.sestav(vydani(), TEXTY)
-        overBezCitlivych(VydanaUctenka(u, 1, true), NahledVydani(false, true, "Med květový"))
+        overBezCitlivych(VydanaUctenka(u, 1, true, false), NahledVydani(false, true, "Med květový"))
     }
 }

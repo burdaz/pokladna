@@ -78,6 +78,7 @@ UI=core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruIos.kt
 LOG=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/ExportLogu.kt
 PD=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/ParametryDb.kt
 ST=core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/platform/SouborTrezoru.android.kt
+UT=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnySoubor.kt
 AZ=core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/platform/AndroidZarizeniTrezor.kt
 
 : > "$tmp/povoleno.txt"
@@ -219,6 +220,30 @@ ocekavej 0 "Z12 deleteEntry v AndroidZarizeniTrezor.kt" "$(vzorekCesta "$AZ" 'ks
 ocekavej 1 "Z12 deleteEntry v trezoru v jiné cestě" "$(vzorekCesta core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/platform/Jiny.kt 'ks.deleteEntry(a)')"
 ocekavej 1 "Z12 delete() v AndroidZarizeniTrezor.kt" "$(vzorekCesta "$AZ" 'File(a).delete()')"
 ocekavej 1 "Z12 deleteDatabase v AndroidZarizeniTrezor.kt" "$(vzorekCesta "$AZ" 'context.deleteDatabase(n)')"
+# PT2a: profil tiskárny (docs/47 kap. 7.3) – jen přesná cesta a přesné tvary
+ocekavej 0 "Z12 tmp.renameTo(soubor) v profilu tiskárny" "$(vzorekCesta "$UT" 'if (!tmp.renameTo(soubor)) return false')"
+ocekavej 0 "Z12 soubor.delete() v profilu tiskárny" "$(vzorekCesta "$UT" 'if (!soubor.delete()) return')"
+ocekavej 0 "Z12b FileOutputStream(tmp) v profilu tiskárny" "$(vzorekCesta "$UT" 'java.io.FileOutputStream(tmp).use { it.fd.sync() }')"
+ocekavej 1 "Z12 soubor.renameTo(tmp) v profilu tiskárny" "$(vzorekCesta "$UT" 'soubor.renameTo(tmp)')"
+ocekavej 1 "Z12 tmp.renameTo(jiny) v profilu tiskárny" "$(vzorekCesta "$UT" 'tmp.renameTo(jiny)')"
+ocekavej 1 "Z12 tmp.delete() v profilu tiskárny" "$(vzorekCesta "$UT" 'tmp.delete()')"
+ocekavej 1 "Z12 jiny.delete() v profilu tiskárny" "$(vzorekCesta "$UT" 'jiny.delete()')"
+ocekavej 1 "Z12 File(a).delete() v profilu tiskárny" "$(vzorekCesta "$UT" 'File(a).delete()')"
+ocekavej 1 "Z12 soubor.delete(x) v profilu tiskárny" "$(vzorekCesta "$UT" 'soubor.delete(x)')"
+ocekavej 1 "Z12 soubor.deleteRecursively() v profilu tiskárny" "$(vzorekCesta "$UT" 'soubor.deleteRecursively()')"
+ocekavej 1 "Z12 soubor.deleteOnExit() v profilu tiskárny" "$(vzorekCesta "$UT" 'soubor.deleteOnExit()')"
+ocekavej 1 "Z12 context.deleteDatabase(n) v profilu tiskárny" "$(vzorekCesta "$UT" 'context.deleteDatabase(n)')"
+ocekavej 1 "Z12 Files.deleteIfExists(p) v profilu tiskárny" "$(vzorekCesta "$UT" 'Files.deleteIfExists(p)')"
+ocekavej 1 "Z12b FileOutputStream(soubor) v profilu tiskárny" "$(vzorekCesta "$UT" 'FileOutputStream(soubor)')"
+ocekavej 1 "Z12b FileOutputStream(File(x)) v profilu tiskárny" "$(vzorekCesta "$UT" 'FileOutputStream(File(x))')"
+ocekavej 1 "Z12b soubor.writeBytes(b) v profilu tiskárny" "$(vzorekCesta "$UT" 'soubor.writeBytes(b)')"
+ocekavej 1 "Z12b RandomAccessFile(soubor, rw) v profilu tiskárny" "$(vzorekCesta "$UT" 'RandomAccessFile(soubor, "rw")')"
+ocekavej 1 "Z12 tmp.renameTo(soubor) v jiném souboru printing" "$(vzorekCesta "shared/src/androidMain/kotlin/cz/ok3nko/pokladna/printing/Jiny.kt" 'tmp.renameTo(soubor)')"
+ocekavej 1 "Z12 soubor.delete() v jiném souboru printing" "$(vzorekCesta "shared/src/androidMain/kotlin/cz/ok3nko/pokladna/printing/Jiny.kt" 'soubor.delete()')"
+ocekavej 1 "Z12 FileOutputStream(tmp).use { } v jiném souboru printing" "$(vzorekCesta "shared/src/androidMain/kotlin/cz/ok3nko/pokladna/printing/Jiny.kt" 'FileOutputStream(tmp).use { }')"
+ocekavej 1 "Z12 tmp.renameTo(soubor) pod jiným kořenem" "$(vzorekCesta "x/$UT" 'tmp.renameTo(soubor)')"
+ocekavej 1 "Z12 soubor.delete() pod jiným kořenem" "$(vzorekCesta "x/$UT" 'soubor.delete()')"
+ocekavej 1 "Z12 FileOutputStream(tmp).use { } pod jiným kořenem" "$(vzorekCesta "x/$UT" 'FileOutputStream(tmp).use { }')"
 ocekavej 1 "Z12 REPLACE_EXISTING"        "$(vzorek A.kt 'Files.move(a, b, StandardCopyOption.REPLACE_EXISTING)')"
 ocekavej 1 "Z12 ATOMIC_MOVE"             "$(vzorek A.kt 'Files.move(a, b, ATOMIC_MOVE)')"
 ocekavej 1 "Z12 removeItemAtPath"        "$(vzorek A.kt 'fm.removeItemAtPath(c, null)')"
@@ -386,12 +411,13 @@ ocekavej 1 "Z15c BEGIN"                  "$(vzorekCesta $K/prodej/A.kt 'd.x("BEG
 ocekavej 1 "Z15c SAVEPOINT"              "$(vzorekCesta $K/prodej/A.kt 'd.x("SAVEPOINT sp")')"
 ocekavej 0 "Z15c v db/"                  "$(vzorekCesta $K/db/A.kt 'd.x("UPDATE ciselna_rada SET posledni = 1"); d.x("BEGIN")')"
 ocekavej 0 "Z15c SELECT a release"       "$(vzorekCesta $K/prodej/A.kt 'val s = "SELECT * FROM trzba"; val b = "release"; val r = "Rollback selhal"')"
-# Z15d: driver.execute/executeQuery jen v db/ (výjimky PokladnaCore.kt, CteniZarizeni.kt)
+# Z15d: driver.execute/executeQuery jen v db/ (výjimka CteniZarizeni.kt); PokladnaCore.kt smí driver jen držet
 ocekavej 1 "Z15d driver.execute v prodej/" "$(vzorekCesta $K/prodej/A.kt 'driver.execute(null, sql, 0)')"
 ocekavej 1 "Z15d execute(null, …) jiným jménem" "$(vzorekCesta $K/rada/A.kt 'd.execute(null, sql, 0)')"
 ocekavej 1 "Z15d executeQuery v shared"  "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'd.executeQuery(null, sql, m, 0)')"
 ocekavej 0 "Z15d v db/"                  "$(vzorekCesta $K/db/A.kt 'driver.execute(null, sql, 0)')"
-ocekavej 0 "Z15d PokladnaCore allowlist" "$(vzorekCesta $K/PokladnaCore.kt 'driver.executeQuery(null, sql, m, 0)')"
+ocekavej 1 "Z15d executeQuery v PokladnaCore" "$(vzorekCesta $K/PokladnaCore.kt 'driver.executeQuery(null, sql, m, 0)')"
+ocekavej 0 "Z15d driver v PokladnaCore"  "$(vzorekCesta $K/PokladnaCore.kt 'internal val driver: SqlDriver = o.driver')"
 # Z16: transakce jen v ZapisDb (BranaDb.kt) a migracích (SpravaSchematu.kt)
 ocekavej 1 "Z16 .transaction{ v prodej/" "$(vzorekCesta $K/prodej/A.kt 'db.transaction{ x() }')"
 ocekavej 1 "Z16 transactionWithResult (" "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'db.transactionWithResult (false) { x() }')"

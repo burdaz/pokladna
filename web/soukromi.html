@@ -33,6 +33,8 @@
       <li><a href="#uklada">Co aplikace ukládá a kam</a></li>
       <li><a href="#komunikuje">Komu aplikace údaje posílá</a></li>
       <li><a href="#export">Export a záloha</a></li>
+      <li><a href="#tiskarna">Tiskárna</a></li>
+      <li><a href="#zkouska">Zkušební režim</a></li>
       <li><a href="#nedela">Co aplikace nedělá</a></li>
       <li><a href="#log">Záznam pro hledání chyb (log)</a></li>
       <li><a href="#kontakt">Kontakt</a></li>
@@ -43,8 +45,8 @@
   <main id="hlavni" class="text">
     <!-- PRIVACY.md: začátek -->
     <h1>Zásady ochrany osobních údajů – Stánková pokladna</h1>
-    <p><em>Platné od verze 0.2, poslední změna 19. 12. 2026.</em></p>
-    <p>Aplikace <strong>neposílá žádná data autorovi ani třetím stranám</strong> a nemá žádný server. S údaji, které do ní zadáte, pracuje jen ve vašem telefonu. Sama odesílá ven jen tržby, protože to ukládá zákon, a zprávy testu spojení, obojí Finanční správě. Export, zálohu a záznam pro hledání chyb uložíte nebo pošlete z telefonu jen vy. Autorem aplikace je OK3NKO (ok3nko.cz).</p>
+    <p><em>Platné od verze 0.2, poslední změna 22. 12. 2026.</em></p>
+    <p>Aplikace <strong>neposílá žádná data autorovi ani třetím stranám</strong> a nemá žádný server. S údaji, které do ní zadáte, pracuje jen ve vašem telefonu. Sama odesílá ven jen tržby, protože to ukládá zákon, a zprávy testu spojení, obojí Finanční správě, a účtenky, když o tisk požádáte, na tiskárnu, kterou si vyberete. Export, zálohu, záznam pro hledání chyb a PDF účtenky uložíte nebo pošlete z telefonu jen vy. Autorem aplikace je OK3NKO (ok3nko.cz).</p>
 
     <section id="uklada">
       <h2>Co aplikace ukládá a kam</h2>
@@ -60,9 +62,10 @@
 
     <section id="komunikuje">
       <h2>Komu aplikace údaje posílá</h2>
-      <p>Jen <strong>Finanční správě ČR</strong>, podle zákona č. 180/2026 Sb. o evidenci tržeb. U každé tržby odešle EIČ, číslo evidenční jednotky, označení pokladny, pořadové číslo, datum a čas a částku, k tomu technické číslo zprávy, čas odeslání a údaj, zda jde o první pokus. Zprávu podepíše vaším certifikátem. Jeho veřejná část je ve zprávě obsažená a nese EIČ a označení, které jste certifikátu dali v DIS+. Položky prodeje, číslo účtu ani jméno z nastavení se neposílají. Spojení je šifrované. Jako u každého spojení vidí Finanční správa i vaši IP adresu.</p>
+      <p><strong>Finanční správě ČR</strong>, podle zákona č. 180/2026 Sb. o evidenci tržeb. U každé tržby odešle EIČ, číslo evidenční jednotky, označení pokladny, pořadové číslo, datum a čas a částku, k tomu technické číslo zprávy, čas odeslání a údaj, zda jde o první pokus. Zprávu podepíše vaším certifikátem. Jeho veřejná část je ve zprávě obsažená a nese EIČ a označení, které jste certifikátu dali v DIS+. Položky prodeje, číslo účtu ani jméno z nastavení se neposílají. Spojení je šifrované. Jako u každého spojení vidí Finanční správa i vaši IP adresu.</p>
       <p>Test spojení v Nastavení pošle Finanční správě zkušební zprávu se stejnými druhy údajů, která se jako tržba nezaeviduje.</p>
       <p><strong>QR platba:</strong> aplikace zobrazí kód s číslem účtu, částkou, číslem dokladu a zprávou pro příjemce. Přečte ho telefon zákazníka a platbu provede jeho banka. Aplikace s bankou nekomunikuje.</p>
+      <p>Účtenku pošle tiskárně, kterou si vyberete (oddíl Tiskárna).</p>
     </section>
 
     <section id="export">
@@ -70,9 +73,22 @@
       <p>Soubory s exportem a zálohou vznikají, <strong>jen když o ně požádáte</strong>, a z telefonu se dostanou jen tak, že je sami uložíte na zvolené místo nebo pošlete přes sdílení. <strong>Nejsou šifrované</strong>, přečte je každý, kdo je získá.</p>
       <ul>
         <li><strong>Export tržeb (CSV)</strong> obsahuje EIČ, evidenční jednotku a označení pokladny, prodeje a storna s položkami, částkami, časy a čísly dokladů, i zrušené QR platby, stav odeslání a identifikátory zpráv EET včetně POK.</li>
+        <li><strong>Export uzávěrek (CSV)</strong> obsahuje u každé uzávěrky čas, součty a počty prodejů, stav odeslání a hotovost v pokladně včetně rozdílu, pokud jste ji zadali.</li>
         <li><strong>Záloha (ZIP)</strong> je úplná kopie databáze: všechno z exportu a navíc jméno, adresa, IČO, číslo účtu, nastavení, záznam událostí a veřejná část certifikátu. Soukromý klíč certifikátu ani heslo k souboru <code>.p12</code> v ní nejsou.</li>
       </ul>
+      <p>Zálohu můžete v novém telefonu obnovit. Aplikace si soubor zkopíruje a zkontroluje jen v telefonu a dočasnou kopii po obnovení, zrušení nebo při příštím spuštění smaže.</p>
       <p>Při sdílení vznikne v úložišti aplikace kopie. Je-li starší než 24 hodin, aplikace ji smaže při příštím spuštění, při otevření obrazovky Export a záloha nebo při dalším sdílení. Soubory, které jste uložili nebo poslali, aplikace smazat neumí; kam je uložíte a kdo se k nim dostane, záleží na vás a na zvolené službě.</p>
+      <p>Účtenka v PDF vznikne, jen když ji chcete poslat nebo uložit. Kopii v úložišti aplikace starší než 24 hodin aplikace smaže při příštím spuštění nebo při vytvoření další účtenky.</p>
+    </section>
+
+    <section id="tiskarna">
+      <h2>Tiskárna</h2>
+      <p>Vyberete-li v Nastavení tiskárnu, aplikace si v telefonu uloží její Bluetooth adresu, název a nastavení tisku. Tyto údaje nepatří do zálohy telefonu ani do zálohy z aplikace. Seznam spárovaných a okolních zařízení Bluetooth aplikace jen zobrazí k výběru a neukládá ho. Oprávnění „Zařízení v okolí“ používá jen k nalezení tiskárny a připojení k ní, nikdy k určení polohy. Při tisku pošle tiskárně obsah účtenky: údaje prodávajícího, položky, částky, číslo dokladu a stav evidence s POK. Přenos přes Bluetooth nemusí být šifrovaný. Tiskárnu sdílí pokladna i zkušební režim: konec zkoušky ji nesmaže, „Zapomenout tiskárnu“ ji smaže pro obojí.</p>
+    </section>
+
+    <section id="zkouska">
+      <h2>Zkušební režim</h2>
+      <p>Volba „Jen vyzkoušet“ otevře aplikaci ve zkušebním režimu, který <strong>nic neodesílá</strong>, ani Finanční správě, a nepodepisuje. Zkušební prodeje, předvolby a popisy zboží zůstanou v telefonu do začátku další zkoušky, která je smaže. Místní záznam pro hledání chyb a soubory, které jste uložili nebo poslali (export, PDF výtisku), ani vybranou tiskárnu konec zkoušky nesmaže. Ve zkoušce nezadávejte skutečné údaje.</p>
     </section>
 
     <section id="nedela">
@@ -80,7 +96,7 @@
       <ul>
         <li>neměří, jak ji používáte, a neobsahuje reklamu;</li>
         <li>neposílá autorovi hlášení o pádech;</li>
-        <li>sama nesdílí data s nikým kromě Finanční správy.</li>
+        <li>sama nesdílí data s nikým kromě Finanční správy a tiskárny, kterou si vyberete.</li>
       </ul>
       <p>Oznámení, například že tržba čeká na odeslání, vytváří telefon sám. Neobsahují částky, čísla dokladů ani EIČ.</p>
       <p>Nainstalujete-li aplikaci z obchodu Google Play, zpracovává Google údaje o instalaci podle vlastních zásad. Autorovi může ukázat souhrnné statistiky a technické údaje o pádech z telefonů, jejichž majitelé sdílení těchto údajů v Androidu povolili. Aplikace sama k tomu nic nepřidává.</p>
@@ -100,9 +116,11 @@
 
     <section id="english" lang="en">
       <h2>Privacy policy (English)</h2>
-      <p>The app <strong>sends no data to the author or third parties</strong> and has no server. It is developed by OK3NKO (ok3nko.cz). It communicates only with the <strong>Czech Financial Administration</strong>, as required by Act No. 180/2026 Coll.: for each sale it sends your tax ID (EIČ, which for individuals usually contains the birth number), business unit number, cash register ID, receipt number, date and time, and amount, plus a technical message number, the time of sending and whether it is the first attempt, signed with your certificate (which carries your tax ID and the label you gave it). Connection tests send a similar message that is not registered as a sale. Items, bank account and name are not sent. The connection is encrypted; the Administration sees your IP address, as with any connection.</p>
+      <p>The app <strong>sends no data to the author or third parties</strong> and has no server. It is developed by OK3NKO (ok3nko.cz). Apart from printing receipts on a printer you select (see below), it communicates only with the <strong>Czech Financial Administration</strong>, as required by Act No. 180/2026 Coll.: for each sale it sends your tax ID (EIČ, which for individuals usually contains the birth number), business unit number, cash register ID, receipt number, date and time, and amount, plus a technical message number, the time of sending and whether it is the first attempt, signed with your certificate (which carries your tax ID and the label you gave it). Connection tests send a similar message that is not registered as a sale. Items, bank account and name are not sent. The connection is encrypted; the Administration sees your IP address, as with any connection.</p>
       <p>Sales, closures, an event log, seller details (name, address, company ID, bank account for QR payments) and settings are stored <strong>only on your phone</strong>. The private key of your certificate is kept in Android Keystore and cannot be exported; the <code>.p12</code> file and its password are not stored. The database is excluded from Android backup and device transfer. The app never deletes sales by itself; uninstalling it or clearing its data deletes everything, including sales not yet sent. Data already received by the Administration cannot be deleted by the app.</p>
-      <p>Exports and backups are created only when you ask for them and leave the phone only when you save or share them. They are <strong>not encrypted</strong>. A CSV export contains your tax ID, business unit number and cash register ID, sales and refunds with items, amounts, times and receipt numbers, cancelled QR payments, sending status and message identifiers including confirmation codes. A backup (ZIP) is a full copy of the database, including your name, address, company ID, bank account, settings, event log and the public part of the certificate, but not its private key or the <code>.p12</code> password. A copy made for sharing that is older than 24 hours is deleted when the app next starts, when you open the export and backup screen, or when you share again. The app cannot delete files you saved or sent.</p>
+      <p>Exports and backups are created only when you ask for them and leave the phone only when you save or share them. They are <strong>not encrypted</strong>. A CSV export contains your tax ID, business unit number and cash register ID, sales and refunds with items, amounts, times and receipt numbers, cancelled QR payments, sending status and message identifiers including confirmation codes. A CSV export of closures contains the time, sales totals and counts, and sending status of each closure, and the cash in the till including any difference, if you entered it. A backup (ZIP) is a full copy of the database, including your name, address, company ID, bank account, settings, event log and the public part of the certificate, but not its private key or the <code>.p12</code> password. A copy made for sharing that is older than 24 hours is deleted when the app next starts, when you open the export and backup screen, or when you share again. The app cannot delete files you saved or sent.</p>
+      <p><strong>Printer.</strong> If you select a printer, the app stores its Bluetooth address, name and print settings on the phone; they are excluded from phone and app backups. Paired and nearby Bluetooth devices are only listed for selection and are not stored; the "Nearby devices" permission is never used to determine your location. When you print, the receipt content (seller details, items, amounts, receipt number, registration status and confirmation code) is sent to the printer over Bluetooth, which may be unencrypted. The printer is shared by the register and trial mode; ending a trial does not remove it, "Forget printer" removes it for both.</p>
+      <p>Trial mode ("Just try it") sends nothing, not even to the Financial Administration. Trial sales, presets and item names stay on the phone until the next trial starts and deletes them; the local log and files you saved or shared (export, PDF printout) and the selected printer are not deleted when a trial ends. Do not enter real data in a trial.</p>
       <p>No analytics, ads or crash reporting to the author. If you install the app from Google Play, Google processes installation data under its own policy and may show the author aggregate statistics and crash details from users who agreed to share them in Android.</p>
       <p>A local diagnostic log (times, receipt numbers, results, error types and, after a crash, the app version and code location; at most 2.5 MB; passwords, keys, e-mails, account numbers, tax IDs and messages are not logged, and recognised patterns are masked as a precaution, which cannot be fully guaranteed) leaves the phone only when you share it yourself. The shared file also contains the app and Android version, phone model and time zone.</p>
       <p>Contact: <a href="https://github.com/burdaz/pokladna/issues">GitHub issues</a>. <strong>Issues are public</strong>: do not post your tax ID, account number, receipts, the log or screenshots showing them. For personal data matters only, write privately to <a href="mailto:pokladna@ok3nko.cz">pokladna@ok3nko.cz</a>; your message is used only to handle your request.</p>

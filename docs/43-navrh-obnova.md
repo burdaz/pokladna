@@ -333,7 +333,7 @@ Odhad je hrubý, v jednotkách `40` (EX1a = 3 d). Kalendář určí hlavně revi
 | Historie všech pokusů doslání | stačí poslední a počet |
 | Rozpoznání zálohy obnovené jinde, prohlížení bez obnovy | bez serveru nejde; varování, `41` kap. 4.2 |
 | iOS, šifrování, zálohy nad 64 MiB | mimo rozsah Z1 |
-| Obnova ze zálohy starší verze schématu (`StarsiSchema`) a příprava migrace v kroku 5 | v1 je jediná verze, žádná v2 k ověření; vrátí se s první verzí schématu 2 (zásah do `SpravaSchematu` a validátoru) |
+| Obnova ze zálohy starší verze schématu a příprava migrace v kroku 5 | v Z1 byla v1 jediná verze; **doplněno** podle `48` kap. 4.1, výsledek `StarsiSchema` zanikl |
 
 **Podmínka Z3c:** `RelaceDb` musí po **každém** výsledku obnovy (i po zrušení a chybě, `ObnovaVysledek.NelzeObnovit.instanceZavrena`) zahodit jádro (`PokladnaCore`) a otevřít ho znovu, protože obnova od kroku 4 instanci zavírá. Zaplacené QR po obnově (`obnova.zaplacene_qr`) se vyřizují `ProdejService.zaevidujQrPoObnove` / `odmitniQrPoObnove` (jedna transakce: nové číslo, `dat_trzby` = čas stisku, částky a položky, audit `OPRAVA_PLATBY` s prefixem `obnova;`, rozhodnuto autorem 19. 12. 2026, kap. 8; `QR_PO_RESTARTU` trigger dovoluje jen `NEDOKONCENO`, prefix není oprávnění ke změně platby).
 
