@@ -95,7 +95,7 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 - V historii u tržby → **Storno** (chráněno PINem, pokud je nastaven).
 - Vznikne nová tržba se zápornou částkou a vlastním `porad_cis`. Lokálně se odkáže na původní tržbu (FS vazbu nevyžaduje).
 - Částečná vratka: storno zadané částky.
-- Storno lze vystavit i k tržbě, kterou FS **odmítla** (`ODMITNUTA`): odešle se hned, aplikace varuje a vede k nápravě originálu (rozhodnuto 14. 12. 2026, P3 A; `25` kap. 5.5). Zbývající částka ke stornu = `celk_trzba` původní tržby včetně spropitného + součet dosavadních storen. Zaokrouhlení na celé Kč (polovina od nuly, záporná částka symetricky) jen u vratky hotově.
+- Storno lze vystavit i k tržbě, kterou FS **odmítla** (`ODMITNUTA`): odešle se hned, aplikace varuje a vede k nápravě originálu (rozhodnuto 14. 12. 2026, P3 A; `25` kap. 5.5). Zbývající částka ke stornu = `celk_trzba` původní tržby včetně spropitného + součet dosavadních storen. Zaokrouhlení na celé Kč (polovina od nuly, záporná částka symetricky) jen u vratky hotově s položkami; UI vrací bez položek, proto hotově předvyplní zbytek dolů na celé Kč a haléře nabídne převodem (`36` kap. 4.2 bod 3).
 - Neuskutečněný prodej (QR nezaplaceno) se neeviduje jako tržba; číslo propadne, viz 5.2.
 
 ### 5.5 Výpadek sítě

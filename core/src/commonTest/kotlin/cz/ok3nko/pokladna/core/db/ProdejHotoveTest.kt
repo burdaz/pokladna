@@ -106,7 +106,7 @@ class ProdejHotoveTest {
         assertEquals(
             listOf("8200|8200|1", "8200|8200|1", "8100|8100|1", "8100|8100|1"),
             c.driver.radky(
-                "SELECT celk_trzba, castka_hotove, data_xml LIKE '%celk_trzba%' || (celk_trzba / 100) || '.00%' " +
+                "SELECT celk_trzba, castka_hotove, data_xml LIKE '%celk_trzba=\"' || (celk_trzba / 100) || '.00\"%' " +
                     "FROM trzba ORDER BY id",
                 3,
             ),
