@@ -22,7 +22,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.LockSupport
 import kotlin.test.AfterTest
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -206,7 +205,7 @@ class SluzbaSppTest {
         advanceTimeBy(1)
         p.dokudNeskonci()
         p.overChybu(ChybaTisku.PRERUSENO, zapsano = true)
-        assertTrue(s.zavren)
+        dokud("zavřený socket") { s.zavren }
         assertEquals(true, p.uloziste.nacti()?.mozneRozpracovano)
         cekejNaIo()
         p.overDalsiTisk(dalsi)
@@ -223,7 +222,7 @@ class SluzbaSppTest {
         p.dokudNeskonci()
         p.overChybu(ChybaTisku.NEDOSTUPNA, zapsano = false)
         assertEquals(0, p.vydavatel.volani)
-        assertTrue(s.zavren)
+        dokud("zavřený socket") { s.zavren }
         p.overDalsiTisk(dalsi)
     }
 
@@ -257,7 +256,7 @@ class SluzbaSppTest {
         advanceTimeBy(1)
         p.dokudNeskonci()
         p.overChybu(ChybaTisku.NEDOSTUPNA, zapsano = false)
-        assertTrue(s.zavren)
+        dokud("zavřený socket") { s.zavren }
         assertEquals(1, sockety.size, "po timeoutu se nezabezpečený socket nezkouší")
         p.overDalsiTisk(dalsi)
     }
@@ -270,11 +269,11 @@ class SluzbaSppTest {
         val p = Prostredi(this, prvni, druhy, dalsi)
         p.spust()
         dokud("druhý connect stojí") { druhy.stoji == Misto.CONNECT }
-        assertTrue(prvni.zavren)
+        dokud("zavřený socket") { prvni.zavren }
         advanceTimeBy(PRIPOJENI_MS + 1)
         p.dokudNeskonci()
         p.overChybu(ChybaTisku.NEDOSTUPNA, zapsano = false)
-        assertTrue(druhy.zavren)
+        dokud("zavřený socket") { druhy.zavren }
         p.overDalsiTisk(dalsi)
     }
 
@@ -289,7 +288,7 @@ class SluzbaSppTest {
         p.dokudNeskonci()
         assertEquals(0, testScheduler.currentTime)
         p.overChybu(ChybaTisku.ZRUSENO, zapsano = false)
-        assertTrue(s.zavren)
+        dokud("zavřený socket") { s.zavren }
         assertEquals(1, sockety.size)
         p.overDalsiTisk(dalsi)
     }
@@ -306,7 +305,7 @@ class SluzbaSppTest {
         p.dokudNeskonci()
         cekejNaIo()
         p.overChybu(ChybaTisku.ZRUSENO, zapsano = false)
-        assertTrue(s.zavren)
+        dokud("zavřený socket") { s.zavren }
         assertEquals(0, s.zapisu)
         p.overDalsiTisk(dalsi)
     }
@@ -325,7 +324,7 @@ class SluzbaSppTest {
         p.sluzba.zrus()
         p.dokudNeskonci()
         p.overChybu(ChybaTisku.ZRUSENO, zapsano = false)
-        assertTrue(s.zavren)
+        dokud("zavřený socket") { s.zavren }
         assertEquals(0, s.zapisu)
         assertEquals(0, p.vydavatel.volani)
         p.overDalsiTisk(dalsi)
@@ -344,7 +343,7 @@ class SluzbaSppTest {
         runCurrent()
         assertTrue(uloha.isCompleted)
         assertEquals(null, vysledek)
-        assertTrue(s.zavren)
+        dokud("zavřený socket") { s.zavren }
     }
 
     // --- zavření
@@ -368,32 +367,39 @@ class SluzbaSppTest {
     }
 
     /**
-     * Známá chyba produkčního kódu (po opravě odstranit @Ignore): `blokujici` volá při zrušení `close` přímo na
-     * vlákně, které ruší. Zaseklé `close` tak zablokuje službu natrvalo (stav, zámek), limit 5 s ho nezachytí.
+     * `close` při zrušení nesmí běžet na vlákně, které ruší: zaseklé by zablokovalo službu natrvalo (stav, zámek),
+     * limit 5 s by ho nezachytil.
      */
-    @Ignore
     @Test
     fun zaseklyClosePoWatchdoguNeblokujeSluzbu() = runTest {
         val s = Socket(setOf(Misto.WRITE, Misto.CLOSE), visiOdZapisu = 2)
-        val p = Prostredi(this, s)
+        val dalsi = Socket()
+        val p = Prostredi(this, s, dalsi)
         p.spust()
         dokud("zápis stojí") { s.stoji == Misto.WRITE }
         advanceTimeBy(Odesilac.WATCHDOG_MS + 1)
         dokud("close") { s.closeBlokujeSluzbu || s.stoji == Misto.CLOSE }
         assertFalse(s.closeBlokujeSluzbu, "close běží na vlákně služby")
+        advanceTimeBy(ZAVRENI_MS + 1)
+        p.dokudNeskonci()
+        p.overChybu(ChybaTisku.PRERUSENO, zapsano = true)
+        p.overDalsiTisk(dalsi)
     }
 
-    /** Známá chyba produkčního kódu (po opravě odstranit @Ignore): totéž při timeoutu a zrušení připojení. */
-    @Ignore
+    /** Totéž při timeoutu a zrušení připojení. */
     @Test
     fun zaseklyClosePriZruseniConnectNeblokujeSluzbu() = runTest {
         val s = Socket(setOf(Misto.CONNECT, Misto.CLOSE))
-        val p = Prostredi(this, s)
+        val dalsi = Socket()
+        val p = Prostredi(this, s, dalsi)
         p.spust()
         dokud("connect stojí") { s.stoji == Misto.CONNECT }
         p.sluzba.zrus()
         dokud("close") { s.closeBlokujeSluzbu || s.stoji == Misto.CLOSE }
         assertFalse(s.closeBlokujeSluzbu, "close běží na vlákně služby")
+        p.dokudNeskonci()
+        p.overChybu(ChybaTisku.ZRUSENO, zapsano = false)
+        p.overDalsiTisk(dalsi)
     }
 
     private companion object {

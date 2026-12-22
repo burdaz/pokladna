@@ -24,18 +24,19 @@ internal interface SocketSpp {
 }
 
 /**
- * Blokující [blok] na vláknu [this]. Zrušení volajícího nečeká na jeho konec: zavolá [uvolni] (zavření socketu), které
- * blokující volání přeruší. [uvolni] se zavolá i tehdy, když [blok] uspěl, ale výsledek zrušení zahodilo.
+ * Blokující [blok] na vláknu [this]. Zrušení volajícího nečeká na jeho konec: spustí [uvolni] (zavření socketu), které
+ * blokující volání přeruší. I [uvolni] běží na vláknu [this], protože se samo může zaseknout. Spustí se i tehdy, když
+ * [blok] uspěl, ale výsledek zrušení zahodilo.
  */
 private suspend fun CoroutineScope.blokujici(uvolni: () -> Unit, blok: () -> Unit) {
     currentCoroutineContext().ensureActive()
     suspendCancellableCoroutine { pokracovani ->
-        pokracovani.invokeOnCancellation { uvolni() }
+        pokracovani.invokeOnCancellation { launch { uvolni() } }
         launch {
             if (!pokracovani.isActive) return@launch
             try {
                 blok()
-                pokracovani.resume(Unit) { _, _, _ -> uvolni() }
+                pokracovani.resume(Unit) { _, _, _ -> launch { uvolni() } }
             } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
                 // výjimku dostane volající; po zrušení se zahodí
                 pokracovani.resumeWithException(e)
@@ -81,7 +82,8 @@ internal suspend fun pripojSpp(io: CoroutineScope, novy: (Boolean) -> SocketSpp,
         } catch (e: SecurityException) {
             return VysledekPripojeni.Chyba(e::class.simpleName ?: "SecurityException")
         } finally {
-            if (!predano) socket?.zavriTise(log)
+            // další pokus až po zavření; po zrušení se na zavření nečeká (`join` hned skončí)
+            if (!predano) socket?.let { s -> io.launch { s.zavriTise(log) }.join() }
         }
     }
     currentCoroutineContext().ensureActive()
