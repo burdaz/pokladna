@@ -58,7 +58,8 @@ class TiskovaSluzba(
 
         /** Úloha skončila a zbývá jí jen zapsat koncový stav; další smí začít, až ve [stav] opravdu je. */
         val dokonceno = MutableStateFlow(false)
-        var zapsano = false
+        var vydana: VydanaUctenka? = null
+        val zapsano get() = vydana?.zaznamenano == true
         var faze = "kontrola"
     }
 
@@ -124,7 +125,7 @@ class TiskovaSluzba(
 
     private fun trzba(z: ZadaniTisku) = if (z is ZadaniTisku.Uctenka) ", trzba=${z.trzbaId.hodnota}" else ""
 
-    private fun chyba(u: Uloha, druh: ChybaTisku) = StavTisku.Chyba(u.zadani, druh, u.zapsano)
+    private fun chyba(u: Uloha, druh: ChybaTisku) = StavTisku.Chyba(u.zadani, druh, u.zapsano, u.vydana)
 
     @Suppress("ReturnCount") // jedna kontrola = jeden návrat
     private suspend fun prubeh(u: Uloha): StavTisku {
@@ -296,7 +297,7 @@ class TiskovaSluzba(
     /** Výjimka zápisu = `null` (ZAPIS_VYDANI). */
     private suspend fun vydej(u: Uloha, z: ZadaniTisku.Uctenka): VysledekUctenky<VydanaUctenka>? = try {
         vydavatel.vydej(z.trzbaId, z.popisSortimentu).also {
-            if (it is VysledekUctenky.Ok) u.zapsano = it.hodnota.zaznamenano
+            if (it is VysledekUctenky.Ok) u.vydana = it.hodnota
         }
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
         log?.w { "Tisk: vydání selhalo (${e::class.simpleName})" }
@@ -310,7 +311,7 @@ class TiskovaSluzba(
     }
 
     private fun hotovo(u: Uloha, v: VydanaUctenka, dobaMs: Long) =
-        StavTisku.Hotovo(u.zadani, kopie = v.jeKopie, nouzove = !v.zaznamenano, dobaMs = dobaMs)
+        StavTisku.Hotovo(u.zadani, kopie = v.jeKopie, nouzove = !v.zaznamenano, dobaMs = dobaMs, vydana = v)
 
     /** Tiskne se vydaná účtenka, ne náhled; proti limitu se už neporovnává. */
     private fun obsah(uctenka: ObsahUctenky, p: ProfilTiskarny): ObsahTisku = when (p.rezim) {

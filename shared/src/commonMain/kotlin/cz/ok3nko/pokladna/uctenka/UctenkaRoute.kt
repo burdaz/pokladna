@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.uctenka
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
@@ -30,6 +31,10 @@ fun UctenkaRoute(
         viewModel.poNavratu()
         bluetooth?.obnov()
     }
+    // stav Bluetooth se mohl od posledního čtení změnit; až podle čerstvého se pozná, že chyba pominula
+    val poChybe = uiState.tisk.prubeh is PrubehUctenky.Chyba
+    LaunchedEffect(poChybe) { if (poChybe) bluetooth?.obnov() }
+    LaunchedEffect(bluetooth?.stav) { bluetooth?.let { viewModel.poZmeneBluetooth(it.stav) } }
     val akce = remember(viewModel) {
         UctenkaAkce(
             onZpet = onZpet,

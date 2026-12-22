@@ -15,11 +15,11 @@ import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.printing.ChybaTisku
+import cz.ok3nko.pokladna.printing.StavBluetoothUi
 import cz.ok3nko.pokladna.printing.StavTisku
 import cz.ok3nko.pokladna.printing.TiskPlatformy
 import cz.ok3nko.pokladna.printing.TiskovaSluzba
 import cz.ok3nko.pokladna.printing.ZadaniTisku
-import cz.ok3nko.pokladna.printing.stejne
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,6 +83,10 @@ data class UctenkaUiState(
     val chybaVystupu: ChybaVystupu? = null,
     val tisk: TiskUctenky = TiskUctenky(),
 ) {
+    /** „Bude označeno KOPIE“: ne během tisku (může vyjíždět originál) a ne podruhé vedle chyby, která to už říká. */
+    val upozornitNaKopii: Boolean
+        get() = dalsiVydaniJeKopie && !tisk.tiskne && (tisk.prubeh as? PrubehUctenky.Chyba)?.vydaniZapsano != true
+
     override fun toString() = "UctenkaUiState(faze=$faze, bezi=$bezi)"
 }
 
@@ -129,6 +133,7 @@ class UctenkaViewModel(
     /** Popis sortimentu zadaný při prvním vydání; předává se i dalším vydáním (core ho u nich ignoruje). */
     private var popisVydani: String? = null
     private var nacitani: Job? = null
+    private var cteniTiskarny: Job? = null
 
     /** DISPLEJ už byl zapsán (nebo nouzově vydán): opakované načtení ho nezapisuje znovu. */
     private var displejVydan = false
@@ -155,7 +160,11 @@ class UctenkaViewModel(
     /** Načte tržbu a vydá účtenku na displej; také „Zkusit znovu“ po chybě. */
     fun nacti() {
         nacitani?.cancel()
-        stav.update { UctenkaUiState(dalsiVydaniJeKopie = it.dalsiVydaniJeKopie, tisk = it.tisk) }
+        stav.update {
+            // varování patří i k výsledku tisku, který se zobrazuje dál
+            val nouzovyTisk = it.nouzove && it.tisk.prubeh != PrubehUctenky.Nic
+            UctenkaUiState(dalsiVydaniJeKopie = it.dalsiVydaniJeKopie, tisk = it.tisk, nouzove = nouzovyTisk)
+        }
         nacitani = viewModelScope.launch { zachyt { nactiPrubeh() } }
     }
 
@@ -177,13 +186,8 @@ class UctenkaViewModel(
     private fun zadejTisk(sluzba: TiskovaSluzba, zadani: ZadaniTisku.Uctenka) {
         stav.update { it.copy(chybaVystupu = null) }
         nastavPrubeh(PrubehUctenky.Pripojovani)
-        if (sluzba.tiskni(zadani)) return
-        val bezici = sluzba.stav.value
-        if (zadani.stejne(bezici.zadani)) {
-            naStavTisku(bezici)
-        } else {
-            nastavPrubeh(PrubehUctenky.CiziUloha(bezici.zadani == ZadaniTisku.ZkusebniStranka))
-        }
+        // jiná úloha běží, nebo právě skončila (pak se průběh jen vrátí na začátek)
+        if (!sluzba.tiskni(zadani)) naStavTisku(sluzba.stav.value)
     }
 
     fun zrusTisk() {
@@ -194,17 +198,34 @@ class UctenkaViewModel(
 
     private fun nactiTiskarnu() {
         val t = tisk ?: return
-        viewModelScope.launch {
-            var overena = false
-            zachyt({ }) { overena = t.uloziste.nacti()?.overeno == true }
-            stav.update { s ->
-                // po zkušebním tisku v Nastavení už hláška o chybějící nebo neověřené tiskárně neplatí
-                val zastarala = overena && (s.tisk.prubeh as? PrubehUctenky.Chyba)?.druh in CHYBY_NASTAVENI
-                val prubeh = if (zastarala) PrubehUctenky.Nic else s.tisk.prubeh
-                val dostupnost = if (overena) DostupnostTisku.OVERENA else DostupnostTisku.BEZ_OVERENE
-                s.copy(tisk = TiskUctenky(dostupnost, prubeh))
+        cteniTiskarny?.cancel()
+        cteniTiskarny = viewModelScope.launch {
+            if (!prectiTiskarnu(t)) {
+                // Nastavení › Tiskárna vrací nepotvrzené zrychlení až po svém zavření, tedy i po tomto čtení
+                delay(DRUHE_CTENI_TISKARNY_MS)
+                prectiTiskarnu(t)
             }
         }
+    }
+
+    /** `true` = tiskárna je ověřená. */
+    private suspend fun prectiTiskarnu(t: TiskPlatformy): Boolean {
+        var overena = false
+        zachyt({ }) { overena = t.uloziste.nacti()?.overeno == true }
+        stav.update { s ->
+            // po zkušebním tisku v Nastavení už hláška o chybějící nebo neověřené tiskárně neplatí
+            val zastarala = overena && (s.tisk.prubeh as? PrubehUctenky.Chyba)?.druh in CHYBY_NASTAVENI
+            val prubeh = if (zastarala) PrubehUctenky.Nic else s.tisk.prubeh
+            val dostupnost = if (overena) DostupnostTisku.OVERENA else DostupnostTisku.BEZ_OVERENE
+            s.copy(tisk = TiskUctenky(dostupnost, prubeh))
+        }
+        return overena
+    }
+
+    /** Obsluha povolila oprávnění nebo zapnula Bluetooth: hláška o nich už neplatí. Tisk se sám nespouští. */
+    internal fun poZmeneBluetooth(bluetooth: StavBluetoothUi) {
+        val chyba = stav.value.tisk.prubeh as? PrubehUctenky.Chyba ?: return
+        if (chyba.druh.pominula(bluetooth)) uzavriTisk()
     }
 
     private fun nastavPrubeh(p: PrubehUctenky) = stav.update { it.copy(tisk = it.tisk.copy(prubeh = p)) }
@@ -214,22 +235,26 @@ class UctenkaViewModel(
         if (p == null) {
             // cizí úloha skončila; vlastní zobrazený výsledek zůstává
             val t = stav.value.tisk
-            if (t.tiskne || t.prubeh is PrubehUctenky.CiziUloha) nastavPrubeh(PrubehUctenky.Nic)
+            val cizi = t.prubeh is PrubehUctenky.CiziUloha
+            if (t.tiskne || cizi) nastavPrubeh(PrubehUctenky.Nic)
+            // cizí úloha mohla ověření tiskárny změnit
+            if (cizi) nactiTiskarnu()
             return
         }
+        val vydana = when (s) {
+            is StavTisku.Hotovo -> s.vydana
+            is StavTisku.Chyba -> s.vydana
+            else -> null
+        }
+        nastavPrubeh(p)
+        if (vydana == null) return
+        // displej ukazuje přesně to, co šlo na papír (jako u PDF)
         stav.update {
-            val novy = it.copy(tisk = it.tisk.copy(prubeh = p))
-            when (p) {
-                is PrubehUctenky.Hotovo -> novy.copy(
-                    nouzove = p.nouzove,
-                    dalsiVydaniJeKopie = it.dalsiVydaniJeKopie || !p.nouzove,
-                )
-
-                is PrubehUctenky.Chyba ->
-                    novy.copy(dalsiVydaniJeKopie = it.dalsiVydaniJeKopie || p.vydaniZapsano)
-
-                else -> novy
-            }
+            it.copy(
+                uctenka = vydana.uctenka,
+                nouzove = !vydana.zaznamenano,
+                dalsiVydaniJeKopie = it.dalsiVydaniJeKopie || vydana.zaznamenano,
+            )
         }
     }
 
@@ -342,7 +367,7 @@ class UctenkaViewModel(
                         faze = FazeUctenky.HOTOVO,
                         uctenka = v.hodnota.uctenka,
                         // nouzový tisk mohl doběhnout dřív (nový ViewModel téže tržby)
-                        nouzove = !v.hodnota.zaznamenano || (it.tisk.prubeh as? PrubehUctenky.Hotovo)?.nouzove == true,
+                        nouzove = !v.hodnota.zaznamenano || it.nouzove,
                         neplatnyPopis = false,
                     )
                 }
@@ -442,6 +467,8 @@ class UctenkaViewModel(
     private companion object {
         /** Stejný limit jako název položky (`core`, docs/34 kap. 9.1); přesné pravidlo hlídá core. */
         const val MAX_POPIS = 100
+
+        const val DRUHE_CTENI_TISKARNY_MS = 500L
 
         /** Chyby tisku, které řeší Nastavení › Tiskárna. */
         val CHYBY_NASTAVENI = setOf(ChybaTisku.NEOVERENO, ChybaTisku.BEZ_TISKARNY)

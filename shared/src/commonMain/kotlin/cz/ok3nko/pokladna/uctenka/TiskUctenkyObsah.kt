@@ -112,9 +112,10 @@ private fun ChybaUctenky(
         ChybaTisku.BT_VYPNUTY -> bluetooth?.let { PlnaAkce(stringResource(Res.string.printer_bt_on), it::zapnout) }
 
         // bez ověřené tiskárny je „Nastavit tiskárnu“ už dole
-        ChybaTisku.NEOVERENO, ChybaTisku.BEZ_TISKARNY -> if (dostupnost == DostupnostTisku.OVERENA) {
-            SekundarniAkce(stringResource(Res.string.receipt_screen_printer_setup), akce.onTiskarna)
-        }
+        ChybaTisku.NEOVERENO, ChybaTisku.BEZ_TISKARNY, ChybaTisku.NEKOMPATIBILNI ->
+            if (dostupnost == DostupnostTisku.OVERENA) {
+                SekundarniAkce(stringResource(Res.string.receipt_screen_printer_setup), akce.onTiskarna)
+            }
 
         else -> Unit
     }
@@ -123,7 +124,7 @@ private fun ChybaUctenky(
     }
 }
 
-/** Po chybě, kterou nespraví jen oprávnění, zapnutí Bluetooth ani Nastavení, je hlavní tlačítko „Zkusit znovu“. */
+/** Jen po chybě, kterou může spravit nový pokus, je hlavní tlačítko „Zkusit znovu“. */
 private fun PrubehUctenky.zkusitZnovu(): Boolean = this is PrubehUctenky.Chyba && druh !in BEZ_OPAKOVANI
 
 private val BEZ_OPAKOVANI = setOf(
@@ -131,6 +132,10 @@ private val BEZ_OPAKOVANI = setOf(
     ChybaTisku.BT_VYPNUTY,
     ChybaTisku.NEOVERENO,
     ChybaTisku.BEZ_TISKARNY,
+    ChybaTisku.BT_NEPODPOROVAN,
+    ChybaTisku.NEPODPOROVANO_PLATFORMOU,
+    ChybaTisku.LIMIT,
+    ChybaTisku.PRILIS_DLOUHA,
 )
 
 /**

@@ -142,7 +142,7 @@ private fun ColumnScope.Hotovo(uiState: UctenkaUiState, akce: UctenkaAkce, bluet
         uiState.uctenka?.let { UctenkaNahled(it) }
     }
     uiState.chybaVystupu?.let { StavovyPruh(UrovenStavu.CHYBA, stringResource(textChyby(it, LocalZkusebni.current))) }
-    if (uiState.dalsiVydaniJeKopie) {
+    if (uiState.upozornitNaKopii) {
         Text(stringResource(Res.string.receipt_screen_next_copy), style = MaterialTheme.typography.bodyMedium)
     }
     TlacitkaVystupu(uiState, akce)

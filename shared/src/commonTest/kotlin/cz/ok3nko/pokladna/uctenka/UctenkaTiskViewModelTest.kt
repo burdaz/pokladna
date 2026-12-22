@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.uctenka
 
 import cz.ok3nko.pokladna.core.uctenka.KanalUctenky
+import cz.ok3nko.pokladna.core.uctenka.NahledVydani
 import cz.ok3nko.pokladna.core.uctenka.VydanaUctenka
 import cz.ok3nko.pokladna.core.uctenka.VysledekUctenky
 import cz.ok3nko.pokladna.jadro.FakeJadro
@@ -19,6 +20,7 @@ import cz.ok3nko.pokladna.printing.FakeUloziste
 import cz.ok3nko.pokladna.printing.FakeVydavatel
 import cz.ok3nko.pokladna.printing.FakeZamek
 import cz.ok3nko.pokladna.printing.ProfilTiskarny
+import cz.ok3nko.pokladna.printing.StavBluetoothUi
 import cz.ok3nko.pokladna.printing.StavTisku
 import cz.ok3nko.pokladna.printing.TiskPlatformy
 import cz.ok3nko.pokladna.printing.TiskovaSluzba
@@ -35,6 +37,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** Tisk z obrazovky Účtenka (docs/47 kap. 8) se skutečnou `TiskovaSluzba` nad fake porty. */
@@ -46,13 +49,14 @@ class UctenkaTiskViewModelTest {
         val vydavatel = FakeVydavatel()
         val jadro = FakeJadro()
         val pdf = FakePdfUctenky()
+        val podminky = FakePodminky()
         val sluzba = TiskovaSluzba(
             transporty = listOf(transport),
             uloziste = uloziste,
             zamek = FakeZamek(),
             kreslic = FakeKreslic(),
             vydavatel = vydavatel,
-            podminky = FakePodminky(),
+            podminky = podminky,
             textyStranky = { testTextyStranky() },
             scope = scope,
             cas = scope.testTimeSource,
@@ -232,5 +236,99 @@ class UctenkaTiskViewModelTest {
         vm.poslatPdf()
         assertEquals(PrubehUctenky.Nic, vm.prubeh)
         assertEquals(StavTisku.Necinny, t.sluzba.stav.value)
+    }
+
+    /** Displej po tisku ukazuje vytištěnou účtenku (mezitím mohl přijít POK), ne tu z otevření. */
+    @Test
+    fun poTiskuJeNaDisplejiVytistenaUctenka() = testVm {
+        val t = sestav()
+        val vytistena = VydanaUctenka(testUctenka(), 2, zaznamenano = true, jeKopie = false)
+        t.vydavatel.vysledek = { VysledekUctenky.Ok(vytistena) }
+        val vm = t.vm()
+        vm.vytiskni()
+        advanceUntilIdle()
+        assertSame(vytistena.uctenka, vm.uiState.value.uctenka)
+    }
+
+    @Test
+    fun prerusenyNouzovyTiskVaruje() = testVm {
+        val t = sestav()
+        val nouzova = VydanaUctenka(testUctenka(), null, zaznamenano = false, jeKopie = true)
+        t.vydavatel.vysledek = { VysledekUctenky.Ok(nouzova) }
+        t.transport.spojeni.priZapisu = { poradi, _ -> if (poradi == 1) throw IllegalArgumentException() }
+        val vm = t.vm()
+        vm.vytiskni()
+        advanceUntilIdle()
+        val s = vm.uiState.value
+        assertEquals(PrubehUctenky.Chyba(ChybaTisku.JINA, vydaniZapsano = false), s.tisk.prubeh)
+        assertTrue(s.nouzove)
+        assertFalse(s.dalsiVydaniJeKopie)
+        assertSame(nouzova.uctenka, s.uctenka)
+    }
+
+    @Test
+    fun chybaBluetoothSeUzavreAzKdyzPomine() = testVm {
+        val t = sestav()
+        val vm = t.vm()
+        t.podminky.chyba = ChybaTisku.CHYBI_OPRAVNENI
+        vm.vytiskni()
+        advanceUntilIdle()
+        vm.poZmeneBluetooth(StavBluetoothUi.CHYBI_OPRAVNENI)
+        assertIs<PrubehUctenky.Chyba>(vm.prubeh)
+        vm.poZmeneBluetooth(StavBluetoothUi.VYPNUTY)
+        assertEquals(PrubehUctenky.Nic, vm.prubeh)
+        t.podminky.chyba = ChybaTisku.BT_VYPNUTY
+        vm.vytiskni()
+        advanceUntilIdle()
+        vm.poZmeneBluetooth(StavBluetoothUi.VYPNUTY)
+        assertIs<PrubehUctenky.Chyba>(vm.prubeh)
+        vm.poZmeneBluetooth(StavBluetoothUi.ZAPNUTY)
+        assertEquals(PrubehUctenky.Nic, vm.prubeh)
+        assertEquals(StavTisku.Necinny, t.sluzba.stav.value)
+        assertEquals(0, t.vydavatel.volani, "tisk se sám nespustí")
+    }
+
+    @Test
+    fun zapnuteBluetoothNezavreJinouChybu() = testVm {
+        val t = sestav()
+        t.podminky.chyba = ChybaTisku.BT_NEPODPOROVAN
+        val vm = t.vm()
+        vm.vytiskni()
+        advanceUntilIdle()
+        vm.poZmeneBluetooth(StavBluetoothUi.ZAPNUTY)
+        assertIs<PrubehUctenky.Chyba>(vm.prubeh)
+    }
+
+    /** Upozornění na KOPII mlčí během tisku originálu i vedle chyby, která totéž už říká. */
+    @Test
+    fun upozorneniNaKopiiNeniBehemTisku() = testVm {
+        val t = sestav()
+        val brana = t.zadrz()
+        t.vm().vytiskni()
+        t.jadro.uctenky.nahled = VysledekUctenky.Ok(NahledVydani(true, false, null))
+        val druhy = t.vm()
+        assertTrue(druhy.uiState.value.dalsiVydaniJeKopie)
+        assertFalse(druhy.uiState.value.upozornitNaKopii)
+        brana.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(druhy.uiState.value.upozornitNaKopii)
+        val poChybe = UctenkaUiState(
+            dalsiVydaniJeKopie = true,
+            tisk = TiskUctenky(prubeh = PrubehUctenky.Chyba(ChybaTisku.PRERUSENO, vydaniZapsano = true)),
+        )
+        assertFalse(poChybe.upozornitNaKopii)
+    }
+
+    /** Nastavení vrací nepotvrzené zrychlení až po svém zavření. */
+    @Test
+    fun overeniVraceneTesnePoNavratuSeNacte() = testVm {
+        val t = sestav(profil = testProfil(overeno = false))
+        val vm = t.vm()
+        advanceUntilIdle()
+        vm.poNavratu()
+        t.uloziste.profil = testProfil()
+        assertEquals(DostupnostTisku.BEZ_OVERENE, vm.uiState.value.tisk.dostupnost)
+        advanceUntilIdle()
+        assertEquals(DostupnostTisku.OVERENA, vm.uiState.value.tisk.dostupnost)
     }
 }

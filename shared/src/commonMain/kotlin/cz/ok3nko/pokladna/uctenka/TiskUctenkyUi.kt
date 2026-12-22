@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.uctenka
 
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.printing.ChybaTisku
+import cz.ok3nko.pokladna.printing.StavBluetoothUi
 import cz.ok3nko.pokladna.printing.StavTisku
 import cz.ok3nko.pokladna.printing.ZadaniTisku
 
@@ -42,6 +43,13 @@ data class TiskUctenky(
     val tiskne: Boolean
         get() = prubeh is PrubehUctenky.Pripojovani || prubeh is PrubehUctenky.Odesilani ||
             prubeh is PrubehUctenky.Dotisk
+}
+
+/** Chyba, kterou obsluha mezitím odstranila povolením oprávnění nebo zapnutím Bluetooth. */
+internal fun ChybaTisku.pominula(bluetooth: StavBluetoothUi): Boolean = when (this) {
+    ChybaTisku.CHYBI_OPRAVNENI -> bluetooth != StavBluetoothUi.CHYBI_OPRAVNENI
+    ChybaTisku.BT_VYPNUTY -> bluetooth == StavBluetoothUi.ZAPNUTY
+    else -> false
 }
 
 /**
