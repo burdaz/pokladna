@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -26,10 +27,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import cz.ok3nko.pokladna.core.mazani.PrehledMazani
 import cz.ok3nko.pokladna.export.DruhTextuExportu
@@ -108,6 +113,7 @@ import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.datumACas
 import cz.ok3nko.pokladna.ui.formaty.formatKc
+import cz.ok3nko.pokladna.ui.formaty.formatPocet
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -221,7 +227,7 @@ private fun Duvod(rok: Int, duvod: DuvodNelze, akce: MazaniAkce) {
 
         DuvodNelze.CekajiciTrzby -> stringResource(Res.string.delete_block_waiting)
 
-        is DuvodNelze.OdmitnuteTrzby -> stringResource(Res.string.delete_block_rejected, duvod.pocet)
+        is DuvodNelze.OdmitnuteTrzby -> stringResource(Res.string.delete_block_rejected, formatPocet(duvod.pocet))
 
         DuvodNelze.OtevrenaQr -> stringResource(Res.string.delete_block_open_qr)
 
@@ -240,9 +246,11 @@ private fun Duvod(rok: Int, duvod: DuvodNelze, akce: MazaniAkce) {
             SekundarniAkce(stringResource(Res.string.export_go_eet), akce.onStavEet)
         }
 
-        DuvodNelze.DalsiProdej, DuvodNelze.OtevrenaQr, DuvodNelze.NevyrizenaQr ->
+        DuvodNelze.OtevrenaQr, DuvodNelze.NevyrizenaQr ->
             SekundarniAkce(stringResource(Res.string.export_go_sale), akce.onProdej)
 
+        // „Po dalším prodeji“ bez tlačítka Prodej: text říká, ať se kvůli mazání neprodává
+        DuvodNelze.DalsiProdej,
         DuvodNelze.NeniVEvidenci, DuvodNelze.Neukonceny, is DuvodNelze.NejdrivStarsi, DuvodNelze.QrVNovemRoce,
         DuvodNelze.StornoPozdejsiho,
         -> Unit
@@ -298,12 +306,17 @@ private fun Kopie(prehled: PrehledMazani, problem: ProblemMazani?, tok: StavToku
     if (tok is StavToku.VybratUmisteni && tok.spusteno) {
         SekundarniAkce(stringResource(Res.string.export_action_choose), akce.onVybratZnovu)
     }
-    Text16(stringResource(Res.string.delete_year_counts, prehled.pocetTrzeb, prehled.pocetCisel))
+    Text16(
+        stringResource(Res.string.delete_year_counts, formatPocet(prehled.pocetTrzeb), formatPocet(prehled.pocetCisel)),
+    )
     Text16(stringResource(Res.string.delete_year_copy_first))
     OdlozeneDb(prehled.odlozeneDb)
     // ještě před kopií: po uzavření směny by v ní nebyl stejný obsah
     if (prehled.mimoUzaverku > 0) {
-        StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.delete_year_no_closure, prehled.mimoUzaverku))
+        StavovyPruh(
+            UrovenStavu.VAROVANI,
+            stringResource(Res.string.delete_year_no_closure, formatPocet(prehled.mimoUzaverku)),
+        )
     }
     if (prehled.poObnove) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.delete_year_restored))
     val popisek = if (problem == ProblemMazani.NovyExport) {
@@ -325,7 +338,7 @@ private fun Souhrn(rok: Int, f: FazeMazani.Souhrn, akce: MazaniAkce) {
     val p = f.navrh.prehled
     Vysledek(UrovenStavu.OK, stringResource(Res.string.delete_summary_checked))
     Text(
-        stringResource(Res.string.delete_year_counts, p.pocetTrzeb, p.pocetCisel),
+        stringResource(Res.string.delete_year_counts, formatPocet(p.pocetTrzeb), formatPocet(p.pocetCisel)),
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
     )
@@ -341,7 +354,7 @@ private fun Souhrn(rok: Int, f: FazeMazani.Souhrn, akce: MazaniAkce) {
 @Composable
 private fun Hotovo(f: FazeMazani.Hotovo, akce: MazaniAkce) {
     val s = f.smazany
-    Vysledek(UrovenStavu.OK, stringResource(Res.string.delete_year_done, s.rok, s.pocetTrzeb))
+    Vysledek(UrovenStavu.OK, stringResource(Res.string.delete_year_done, s.rok, formatPocet(s.pocetTrzeb)))
     if (f.exportyZnovu) StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.delete_year_done_others))
     Text16(stringResource(Res.string.delete_traces))
     PlnaAkce(stringResource(Res.string.delete_year_back), akce.onZpet)
@@ -350,41 +363,19 @@ private fun Hotovo(f: FazeMazani.Hotovo, akce: MazaniAkce) {
 /** Potvrzení opsáním roku (Q4 A): výchozí fokus „Zrušit“, obsah roluje, „Smazat“ až po shodě. */
 @Composable
 internal fun DialogSmazani(uiState: MazaniUiState, f: FazeMazani.Souhrn, akce: MazaniAkce) {
-    val rok = uiState.rok
-    val p = f.navrh.prehled
     val fokusZrusit = remember { FocusRequester() }
     AlertDialog(
+        // bez `imePadding` zůstanou na malém displeji tlačítka pod klávesnicí
+        modifier = Modifier.imePadding(),
         onDismissRequest = akce.onZavritDialog,
-        title = { Text(stringResource(Res.string.delete_year_title, rok)) },
+        title = { Text(stringResource(Res.string.delete_year_title, uiState.rok)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
             ) {
-                Text(stringResource(Res.string.delete_year_body, p.pocetTrzeb, p.pocetCisel, rok))
-                Text(
-                    stringResource(
-                        Res.string.delete_year_proof,
-                        f.navrh.nazevSouboru,
-                        datumACas(f.navrh.kontrolovano),
-                    ),
-                )
-                Text(stringResource(Res.string.delete_year_refunds, rok))
-                if (p.prevedeStoren > 0) Text(stringResource(Res.string.delete_year_converted, p.prevedeStoren))
-                Text(stringResource(Res.string.delete_year_law))
-                if (p.mimoUzaverku > 0) Text(stringResource(Res.string.delete_year_no_closure, p.mimoUzaverku))
-                if (p.odlozeneDb > 0) Text(stringResource(Res.string.delete_year_deferred, p.odlozeneDb))
-                if (p.odlozeneDb < 0) Text(stringResource(Res.string.delete_year_deferred_unknown))
-                if (p.poObnove) Text(stringResource(Res.string.delete_year_restored))
-                OutlinedTextField(
-                    value = uiState.opsano,
-                    onValueChange = akce.onOpsat,
-                    label = { Text(stringResource(Res.string.delete_year_type, rok)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    textStyle = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                VarovaniDialogu(uiState.rok, f)
+                PoleRoku(uiState, akce.onOpsat)
             }
         },
         confirmButton = {
@@ -402,5 +393,46 @@ internal fun DialogSmazani(uiState: MazaniUiState, f: FazeMazani.Souhrn, akce: M
                 modifier = Modifier.focusRequester(fokusZrusit).heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
             ) { Text(stringResource(Res.string.common_cancel)) }
         },
+    )
+}
+
+@Composable
+private fun VarovaniDialogu(rok: Int, f: FazeMazani.Souhrn) {
+    val p = f.navrh.prehled
+    Text(stringResource(Res.string.delete_year_body, formatPocet(p.pocetTrzeb), formatPocet(p.pocetCisel), rok))
+    Text(stringResource(Res.string.delete_year_proof, f.navrh.nazevSouboru, datumACas(f.navrh.kontrolovano)))
+    Text(stringResource(Res.string.delete_year_refunds, rok))
+    if (p.prevedeStoren > 0) {
+        Text(stringResource(Res.string.delete_year_converted, formatPocet(p.prevedeStoren)))
+    }
+    Text(stringResource(Res.string.delete_year_law))
+    if (p.mimoUzaverku > 0) {
+        Text(stringResource(Res.string.delete_year_no_closure, formatPocet(p.mimoUzaverku)))
+    }
+    if (p.odlozeneDb > 0) Text(stringResource(Res.string.delete_year_deferred, p.odlozeneDb))
+    if (p.odlozeneDb < 0) Text(stringResource(Res.string.delete_year_deferred_unknown))
+    if (p.poObnove) Text(stringResource(Res.string.delete_year_restored))
+}
+
+/** Popisek je nad polem (v rámečku se lámal přes okraj), pole ho nese i pro TalkBack. „Hotovo“ nikdy nemaže. */
+@Composable
+private fun PoleRoku(uiState: MazaniUiState, onOpsat: (String) -> Unit) {
+    val fokus = LocalFocusManager.current
+    val klavesnice = LocalSoftwareKeyboardController.current
+    val popisek = stringResource(Res.string.delete_year_type, uiState.rok)
+    Text(popisek, style = MaterialTheme.typography.titleSmall)
+    OutlinedTextField(
+        value = uiState.opsano,
+        onValueChange = onOpsat,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(
+            onDone = {
+                fokus.clearFocus()
+                klavesnice?.hide()
+            },
+        ),
+        textStyle = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$popisek ${uiState.opsano}" },
     )
 }

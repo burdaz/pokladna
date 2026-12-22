@@ -107,6 +107,7 @@ import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
+import cz.ok3nko.pokladna.ui.formaty.formatPocet
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
@@ -450,7 +451,7 @@ private fun LazyListScope.smazaneRoky(uiState: ExportUiState) {
             Res.string.delete_year_history,
             s.rok,
             formatDatum(s.cas),
-            s.pocetTrzeb,
+            formatPocet(s.pocetTrzeb),
             s.nazevSouboru,
             s.otisk8,
         )
