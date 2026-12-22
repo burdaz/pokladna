@@ -1,6 +1,6 @@
 # 49 – Návrh: upozornění obsluze (opakovaná chyba 8, konec certifikátu)
 
-Stav 22. 12. 2026: **v2, po posudcích oponenta a kontrolora EET, čeká na schválení**. Větev `feat/upozorneni-obsluze`. Navazuje na `26` (D3, D9), `28` (stav fronty), `29` (čas), `44` (výměna certifikátu).
+Stav 22. 12. 2026: **v2 schválena autorem 22. 12. 2026** (Q1 A, Q2 A, Q3 A). Větev `feat/upozorneni-obsluze`. Navazuje na `26` (D3, D9), `28` (stav fronty), `29` (čas), `44` (výměna certifikátu).
 
 **Rozhodnuto (autor, 22. 12. 2026):** automatická obnova certifikátu přes API CA EET se nedělá.
 
@@ -252,7 +252,9 @@ textBlokaceSPoznamkou(b, podpisAutomatPo, konec: KonecCertifikatu? = null)   // 
 | `36` kap. 4.2 bod 9, kap. 4.3 | karta opakované chyby 8 → `49` |
 | `42` ř. 37, 67, 96 (B-D3), 108 | aplikace upozorní předem; automatická obnova se nedělá |
 
-## 9. Rozhodnutí pro autora
+## 9. Rozhodnutí autora (22. 12. 2026)
+
+**Q1 A** (30 dní žlutě, 7 dní červeně), **Q2 A** (bez oznámení systému), **Q3 A** (`bezpecak` se vynechá, důvod v PR: změna jen čte `platny_do` z vlastní DB, nesahá na klíče, `.p12`, síť ani oprávnění). Posuzované varianty Q1 a Q2:
 
 **Q1. Od kdy upozorňovat na konec certifikátu?**
 - **A (doporučeno): 30 dní žlutě, 7 dní červeně.** I prodejce s jedním trhem za měsíc upozornění nejspíš uvidí aspoň jednou včas.
