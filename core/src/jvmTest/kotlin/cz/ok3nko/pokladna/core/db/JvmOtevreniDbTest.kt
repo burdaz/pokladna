@@ -31,7 +31,7 @@ class JvmOtevreniDbTest {
         assertEquals(listOf(NeshodaPragmy("synchronous", "2", "1")), e.neshody)
         val po = db.readBytes()
         assertContentEquals(pred, po)
-        assertEquals(1L, userVersionZHlavicky(po))
+        assertEquals(VERZE_KODU, userVersionZHlavicky(po))
 
         otevriDb(JvmDriverFactory(dir), p).pouzij { d -> assertEquals(p.instalace, d.dbInfo().instalace) }
     }

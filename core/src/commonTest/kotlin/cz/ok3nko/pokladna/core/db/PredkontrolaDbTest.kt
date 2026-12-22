@@ -52,7 +52,7 @@ class PredkontrolaDbTest {
                 platforma.zapis(cesta(adresar, "$nazev-journal"), Random(17).nextBytes(512))
                 otevri(adresar).pouzij { d ->
                     assertEquals(p.instalace, d.dbInfo().instalace)
-                    assertEquals(1L, d.userVersion())
+                    assertEquals(VERZE_KODU, d.userVersion())
                 }
             }
         }
@@ -64,7 +64,7 @@ class PredkontrolaDbTest {
         platforma.zapis(cesta(adresar, nazev), ByteArray(0))
         otevri(adresar).pouzij { d ->
             assertEquals(p.instalace, d.dbInfo().instalace)
-            assertEquals(1L, d.userVersion())
+            assertEquals(VERZE_KODU, d.userVersion())
         }
     }
 
@@ -160,7 +160,7 @@ class PredkontrolaDbTest {
         val wal = cesta(kopie, "$nazev-wal")
         val dbPred = platforma.cti(db)
         val walPred = platforma.cti(wal)
-        assertEquals(1L, userVersionZHlavicky(dbPred))
+        assertEquals(VERZE_KODU, userVersionZHlavicky(dbPred))
         val pred = platforma.vypis(kopie)
 
         val e = ocekavejVyjimku<PoskozenaDbException> { otevri(kopie) }

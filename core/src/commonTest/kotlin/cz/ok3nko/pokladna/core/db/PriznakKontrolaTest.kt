@@ -97,7 +97,8 @@ class PriznakKontrolaTest {
         }
         platforma.zapis(cesta(adresar, s.priznak.nazev), zjisteno.bajty())
         val e = runCatching {
-            vyhodnotPriznak(zjisteno, kratke, u.upravy, s, Odkladani(u.upravy, s, { 1 }), 1, { error("ne") }) { false }
+            val o = Odkladani(u.upravy, s, { 1 })
+            vyhodnotPriznak(zjisteno, kratke, u.upravy, s, o, VERZE_KODU, { error("ne") }) { false }
         }.exceptionOrNull()
         assertEquals(ChybaSouboruException.KOD_NEUPLNE_CTENI, assertIs<ChybaSouboruException>(e).kod)
         assertTrue(platforma.existuje(cesta(adresar, s.priznak.nazev)))
@@ -107,10 +108,10 @@ class PriznakKontrolaTest {
     @Test
     fun verzeZWaluAktualni() = vAdresari { zdroj ->
         vAdresari { adresar ->
-            // hlavička 1, ve WAL 2 = aktuální pro kód verze 2 → kontrola, ne odložení
-            kopieSWalem(zdroj, adresar, p, "PRAGMA user_version = 2")
-            assertEquals(1L, userVersionZHlavicky(platforma.cti(cesta(adresar, s.nazev))))
-            assertEquals(PoPriznaku.Nepotvrzeno, vyhodnot(adresar, verze = 2))
+            // hlavička = verze kódu, ve WAL o jednu vyšší = aktuální pro falešnou verzi → kontrola, ne odložení
+            kopieSWalem(zdroj, adresar, p, "PRAGMA user_version = $FALESNA_VERZE")
+            assertEquals(VERZE_KODU, userVersionZHlavicky(platforma.cti(cesta(adresar, s.nazev))))
+            assertEquals(PoPriznaku.Nepotvrzeno, vyhodnot(adresar, verze = FALESNA_VERZE))
         }
     }
 
@@ -139,7 +140,7 @@ class PriznakKontrolaTest {
     @Test
     fun nizsiVerzeOdloziBezKontroly() = vAdresari { adresar ->
         otevriDb(platforma.tovarna(adresar), p).close()
-        val r = vyhodnot(adresar, verze = 2) { error("kontrola nesmí běžet") }
+        val r = vyhodnot(adresar, verze = FALESNA_VERZE) { error("kontrola nesmí běžet") }
         assertEquals(PoPriznaku.Odlozit(DuvodPoskozeni.SQLITE_CORRUPT, zjisteno), r)
     }
 
@@ -154,7 +155,7 @@ class PriznakKontrolaTest {
         val u = platforma.uloziste(adresar)
         val prz = zjisteno.copy(stav = StavPriznaku.ODKLADANI)
         val o = Odkladani(u.upravy, s, { 1 })
-        val r = vyhodnotPriznak(prz, u.soubory, u.upravy, s, o, 1, { error("ne") }) { false }
+        val r = vyhodnotPriznak(prz, u.soubory, u.upravy, s, o, VERZE_KODU, { error("ne") }) { false }
         assertEquals(PoPriznaku.Odlozit(prz.duvod, prz), r)
     }
 }

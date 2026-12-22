@@ -94,7 +94,7 @@ class OtevreniPokladnyTest {
         val pred = platforma.cti(cesta(adresar, prod.nazev))
         val r = Otevirac(adresar).otevri(
             EetEnvironment.PRODUKCE,
-            haky = HakyOtevreni(verze = 2, migrace = { _, _, _ ->
+            haky = HakyOtevreni(verze = FALESNA_VERZE, migrace = { _, _, _ ->
                 error("ne")
             }),
         )
@@ -107,7 +107,8 @@ class OtevreniPokladnyTest {
     fun nesouladRezimuZDbPredMigraci() = sCore { adresar ->
         pripravDb(adresar, rezim = RezimDb.JEN_OVERENI)
         val pred = platforma.cti(cesta(adresar, pg.nazev))
-        val r = Otevirac(adresar).otevri(haky = HakyOtevreni(verze = 2, migrace = { _, _, _ -> error("ne") }))
+        val haky = HakyOtevreni(verze = FALESNA_VERZE, migrace = { _, _, _ -> error("ne") })
+        val r = Otevirac(adresar).otevri(haky = haky)
         assertEquals(OtevreniVysledek.NesouladRezimu(RezimDb.JEN_OVERENI), r)
         assertContentEquals(pred, platforma.cti(cesta(adresar, pg.nazev)))
         assertTrue(platforma.vypis(adresar).none { "pred-migraci" in it })

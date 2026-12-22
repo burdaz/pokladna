@@ -23,9 +23,6 @@ enum class DruhChybyObnovy {
     /** Záloha je z novější verze aplikace. */
     NOVEJSI_VERZE,
 
-    /** Záloha je ze starší verze schématu (migrace zatím není). */
-    STARSI_SCHEMA,
-
     /** Záloha je z jiného prostředí (zkušební × ostrý provoz). */
     JINE_PROSTREDI,
 
@@ -87,8 +84,6 @@ internal fun ObnovaVysledek<*>.naChybu(priObnove: Boolean): ChybaObnovy = when (
     is ObnovaVysledek.NeplatnyFormat -> ChybaObnovy(DruhChybyObnovy.NEPLATNY_FORMAT)
 
     ObnovaVysledek.NovejsiVerze -> ChybaObnovy(DruhChybyObnovy.NOVEJSI_VERZE)
-
-    is ObnovaVysledek.StarsiSchema -> ChybaObnovy(DruhChybyObnovy.STARSI_SCHEMA)
 
     ObnovaVysledek.JineProstredi -> ChybaObnovy(DruhChybyObnovy.JINE_PROSTREDI)
 

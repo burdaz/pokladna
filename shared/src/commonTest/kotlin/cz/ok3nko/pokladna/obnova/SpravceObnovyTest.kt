@@ -112,7 +112,6 @@ class SpravceObnovyTest {
             ObnovaVysledek.PrilisVelka to DruhChybyObnovy.PRILIS_VELKA,
             ObnovaVysledek.NeplatnyFormat("zip") to DruhChybyObnovy.NEPLATNY_FORMAT,
             ObnovaVysledek.NovejsiVerze to DruhChybyObnovy.NOVEJSI_VERZE,
-            ObnovaVysledek.StarsiSchema(1) to DruhChybyObnovy.STARSI_SCHEMA,
             ObnovaVysledek.JineProstredi to DruhChybyObnovy.JINE_PROSTREDI,
             ObnovaVysledek.KontrolaSelhala("fk") to DruhChybyObnovy.KONTROLA_SELHALA,
             ObnovaVysledek.BezPokladny to DruhChybyObnovy.BEZ_POKLADNY,

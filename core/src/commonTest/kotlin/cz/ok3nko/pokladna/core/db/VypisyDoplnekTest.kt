@@ -95,16 +95,12 @@ class VypisyDoplnekTest {
         o.trezor.znacka = Trezor.Nalezeno(znacka)
         // Ok + migrace
         pripravDb(adresar) { t -> t.trzba() }
-        val c = o.ok(
-            haky = HakyOtevreni(verze = 2, migrace = { d, _, _ ->
-                d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0)
-            }),
-        )
+        val c = o.ok(haky = hakyFalesneMigrace())
         zakazane += c.driver.dbInfo().instalace
         c.zavri()
         // nesoulad režimu, novější schéma
         o.otevri(rezim = RezimDb.JEN_OVERENI)
-        o.otevri(haky = HakyOtevreni(verze = 1))
+        o.otevri(haky = HakyOtevreni(verze = VERZE_KODU))
         // poškození → odložení, pak Chybi
         val a2 = cesta(adresar, "pod")
         platforma.mkdir(a2)

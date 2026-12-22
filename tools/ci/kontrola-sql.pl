@@ -245,11 +245,10 @@ my @ZAKAZY = (
     #       přímý přístup k DB (PokladnaDb, Schema, *Queries) mimo core/src nikde
     { id => 'Z15b', jen_kt => 1, re => qr/\bPokladnaDb\s*\(|\bPokladnaDb\s*\.\s*Schema\b|\b\w+Queries\b/,
       povoleno => sub { relativni($_[0]) =~ m{^core/src/} } },
-    # Z15d: surové SQL (driver.execute/executeQuery) jen v db/; výjimky: PokladnaCore.kt (allowlistVlastniDb)
-    #       a zarizeni/CteniZarizeni.kt (hlídá Z14a)
+    # Z15d: surové SQL (driver.execute/executeQuery) jen v db/; výjimka zarizeni/CteniZarizeni.kt (hlídá Z14a)
     #       (bezpecak 1) i reference ::execute, volání bez tečky (with(d) { execute(null, …) })
     { id => 'Z15d', jen_kt => 1, re => qr/\bdriver\s*\.\s*execute\s*\(|\bexecuteQuery\s*\(|\.\s*execute\s*\(\s*(?:null|-?\d+)\s*,|\bexecute\s*\(\s*null\s*,|::\s*execute(?:Query)?\b/,
-      povoleno => sub { relativni($_[0]) =~ m{^(?:$DB_KT|$CORE/PokladnaCore\.kt|$CTENI_ZARIZENI)$} } },
+      povoleno => sub { relativni($_[0]) =~ m{^(?:$DB_KT|$CTENI_ZARIZENI)$} } },
     #       driver (SqlDriver) mimo db/ jen PokladnaCore.kt (drží ho), CteniZarizeni.kt a PrideleniCisla.kt
     #       (currentTransaction()) – jinak with(driver) { … } obejde vzory výše (bezpecak 1)
     { id => 'Z15d', jen_kt => 1, re => qr/\bdriver\b|\bSqlDriver\b/,

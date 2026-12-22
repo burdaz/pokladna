@@ -1,14 +1,11 @@
 package cz.ok3nko.pokladna.core.db
 
-import app.cash.sqldelight.db.QueryResult
-import app.cash.sqldelight.db.SqlDriver
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.DuvodNecitelnosti
 import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.UlozisteDbImpl
 import cz.ok3nko.pokladna.core.zarizeni.CteniZ
 import cz.ok3nko.pokladna.core.zarizeni.CteniZarizeni
-import cz.ok3nko.pokladna.core.zarizeni.ObjektDdl
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,31 +33,16 @@ class CteniZarizeniDoplnekTest {
         return t
     }
 
-    private fun allowlist(d: SqlDriver): Set<ObjektDdl> = d.executeQuery(
-        null,
-        "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE tbl_name IN " +
-            "('db_info', 'pokladna', 'ciselna_rada', 'cislo_dokladu', 'trzba')",
-        { c ->
-            val v = mutableSetOf<ObjektDdl>()
-            while (c.next().value) v += ObjektDdl.z(c.getString(0), c.getString(1), c.getString(2), c.getString(3))
-            QueryResult.Value(v)
-        },
-        0,
-    ).value
-
-    private fun allowlistVzoru(adresar: String): Set<ObjektDdl> {
+    /** Schéma čtených tabulek vzorové DB (verze kódu) pro podvržené odpovědi. */
+    private fun schemaVzoru(adresar: String): List<List<String?>> {
         val a = cesta(adresar, "vzor")
-        if (!platforma.existuje(a)) platforma.mkdir(a)
-        var v = emptySet<ObjektDdl>()
-        pripravDb(a, PROD) { v = allowlist(it.d) }
+        platforma.mkdir(a)
+        var v = emptyList<List<String?>>()
+        pripravDb(a, PROD) { v = it.d.schemaCtenychTabulek() }
         return v
     }
 
-    private fun cteni(
-        adresar: String,
-        u: UlozisteDb = platforma.uloziste(adresar),
-        allow: Set<ObjektDdl> = allowlistVzoru(adresar),
-    ) = CteniZarizeni(u, prod, allow, PokladnaDb.Schema.version)
+    private fun cteni(adresar: String, u: UlozisteDb = platforma.uloziste(adresar)) = CteniZarizeni(u, prod)
 
     /** Úložiště, které počítá zpevněná otevření a zaznamená `immutable`. */
     private class Sledovane(val u: UlozisteDb) {
@@ -139,8 +121,7 @@ class CteniZarizeniDoplnekTest {
     fun podvrzeneOdpovedi() = sCore { adresar ->
         val t = prod.odlozeny(9, 1)
         platforma.zapis(cesta(adresar, t.nazev), ByteArray(4096))
-        val allow = allowlistVzoru(adresar)
-        val schema = allow.map { listOf(it.typ, it.nazev, it.tabulka, it.sql, "0") }
+        val schema = schemaVzoru(adresar)
         fun precti(
             uv: List<List<String?>> = listOf(listOf("${PokladnaDb.Schema.version}")),
             sch: List<List<String?>> = schema,
@@ -164,7 +145,6 @@ class CteniZarizeniDoplnekTest {
                     }
                 }
             },
-            allow,
         ).precti(t, PROD, 2_000)
         val jine = CteniZ.Necitelne(DuvodNecitelnosti.JINE_PROSTREDI)
         val nezname = CteniZ.Necitelne(DuvodNecitelnosti.NEZNAME_SCHEMA)
@@ -199,7 +179,7 @@ class CteniZarizeniDoplnekTest {
             listOf(listOf<String?>("abc")),
             emptyList(),
             listOf(listOf<String?>(null)),
-            listOf(listOf<String?>("2")),
+            listOf(listOf<String?>("$FALESNA_VERZE")),
         )) {
             assertEquals(nezname, precti(uv = uv), "$uv")
         }
@@ -308,7 +288,6 @@ class CteniZarizeniDoplnekTest {
     @Test
     fun vyjimkySpojeni() = sCore { adresar ->
         val t = odlozKopii(adresar, 520) { db -> db.provoz() }
-        val allow = allowlistVzoru(adresar)
         var zavreno = 0
         fun hazejici(e: Exception) = object : CteciSpojeni {
             override fun dotaz(sql: String): List<List<String?>> = throw e
@@ -322,7 +301,6 @@ class CteniZarizeniDoplnekTest {
                 sFalesnymSpojenim(adresar) {
                     hazejici(CancellationException("zrušeno"))
                 },
-                allow,
             ).precti(t, PROD, 2_000)
         }
         assertEquals(
@@ -332,7 +310,6 @@ class CteniZarizeniDoplnekTest {
                 sFalesnymSpojenim(adresar) {
                     hazejici(IllegalStateException("x"))
                 },
-                allow,
             ).precti(t, PROD, 2_000),
         )
         assertEquals(
@@ -342,7 +319,6 @@ class CteniZarizeniDoplnekTest {
                 sFalesnymSpojenim(adresar) {
                     hazejici(CasovyLimitCteniException())
                 },
-                allow,
             ).precti(t, PROD, 2_000),
         )
         assertEquals(3, zavreno, "spojení se zavře i po výjimce")
@@ -353,7 +329,6 @@ class CteniZarizeniDoplnekTest {
                 sFalesnymSpojenim(adresar) {
                     throw CasovyLimitCteniException()
                 },
-                allow,
             ).precti(t, PROD, 2_000),
         )
         assertEquals(
@@ -363,7 +338,6 @@ class CteniZarizeniDoplnekTest {
                 sFalesnymSpojenim(adresar) {
                     throw IllegalStateException("otevření")
                 },
-                allow,
             ).precti(t, PROD, 2_000),
         )
     }

@@ -601,8 +601,8 @@ class SchemaNeodpovidaTest {
             pozmen(jinde, vDb)
             platforma.zapis(cesta(a, SouborDb(otevirane).nazev), platforma.cti(cesta(jinde, SouborDb(vDb).nazev)))
             val pred = stav(a)
-            val otisky = mapOf(1L to OTISKY.getValue(1L), 2L to OTISKY.getValue(1L))
-            val predMigraci = HakyOtevreni(verze = 2, migrace = { _, _, _ -> error("ne") }, otisky = otisky)
+            val otisky = OTISKY + (FALESNA_VERZE to OTISKY.getValue(VERZE_KODU))
+            val predMigraci = HakyOtevreni(FALESNA_VERZE, migrace = { _, _, _ -> error("ne") }, otisky = otisky)
             for (haky in listOf(HakyOtevreni(), predMigraci)) {
                 assertEquals(
                     OtevreniVysledek.NesouladProstredi(vDb),
@@ -687,14 +687,14 @@ class SchemaNeodpovidaTest {
 
     private val sqlV2 = "CREATE TABLE migrace_v2 (a INTEGER)"
 
-    /** Otisky v1 (zmrazená) a v2 = v1 + tabulka z falešné migrace. */
-    private val otiskyV2 = mapOf(
-        1L to OTISKY.getValue(1L),
-        2L to OTISKY.getValue(1L) + ("table:migrace_v2:migrace_v2" to setOf(OtiskSchematu.otisk(sqlV2))),
-    )
+    /** Otisky skutečných verzí a [FALESNA_VERZE] = verze kódu + tabulka z falešné migrace. */
+    private val otiskyV2 = OTISKY + (
+        FALESNA_VERZE to
+            OTISKY.getValue(VERZE_KODU) + ("table:migrace_v2:migrace_v2" to setOf(OtiskSchematu.otisk(sqlV2)))
+        )
 
     private fun hakyV2(migrovano: IntArray, otisky: Map<Long, Map<String, Set<String>>>? = otiskyV2) = HakyOtevreni(
-        verze = 2,
+        verze = FALESNA_VERZE,
         migrace = { d, _, _ ->
             migrovano[0]++
             d.exec(sqlV2)
@@ -704,22 +704,23 @@ class SchemaNeodpovidaTest {
 
     private fun snimky(adresar: String) = platforma.vypis(adresar).filter { ".pred-migraci-" in it }
 
-    /** v1 bez zásahu: kontrola před migrací projde, migrace proběhne (snímek, v2) a otisk v2 po migraci sedí. */
+    /** Verze kódu bez zásahu: kontrola před migrací projde, migrace proběhne (snímek) a otisk po migraci sedí. */
     @Test
     fun predMigraciBezZasahuMigrujeNaV2() = sCore { adresar ->
         pripravDb(adresar, prod)
         val m = IntArray(1)
         val ok = assertIs<OtevreniVysledek.Ok>(Otevirac(adresar).otevri(prod, haky = hakyV2(m)))
         assertEquals(1, m[0])
-        assertEquals(2L, ok.core.driver.userVersion())
-        assertTrue(UpozorneniPriOtevreni.Migrace(1, 2, SouborDb(prod).snimek(1, 1).nazev) in ok.upozorneni)
-        assertEquals(listOf(SouborDb(prod).snimek(1, 1).nazev), snimky(adresar))
+        assertEquals(FALESNA_VERZE, ok.core.driver.userVersion())
+        val snimek = SouborDb(prod).snimek(VERZE_KODU, 1).nazev
+        assertTrue(UpozorneniPriOtevreni.Migrace(VERZE_KODU, FALESNA_VERZE, snimek) in ok.upozorneni)
+        assertEquals(listOf(snimek), snimky(adresar))
         assertFalse(platforma.existuje(zaznam(adresar, prod)))
     }
 
     /**
-     * v1 se zásahem, PRODUKCE: `SchemaNeodpovida(1, n)` z háku před migrací; migrace neproběhla (`user_version` 1),
-     * žádný snímek, DB bajtově beze změny, vedle jen záznam, žádná `udalost`, driver zavřen.
+     * Verze kódu se zásahem, PRODUKCE: `SchemaNeodpovida` z háku před migrací; migrace neproběhla (`user_version`
+     * beze změny), žádný snímek, DB bajtově beze změny, vedle jen záznam, žádná `udalost`, driver zavřen.
      */
     @Test
     fun predMigraciSeZasahemProdukce() = sCore { adresar ->
@@ -732,7 +733,8 @@ class SchemaNeodpovidaTest {
             val m = IntArray(1)
             val drivery = Drivery()
             val o = otevirac(a, drivery)
-            assertEquals(OtevreniVysledek.SchemaNeodpovida(1, z.pocet), o.otevri(prod, haky = hakyV2(m)), z.popis)
+            val r = o.otevri(prod, haky = hakyV2(m))
+            assertEquals(OtevreniVysledek.SchemaNeodpovida(VERZE_KODU, z.pocet), r, z.popis)
             assertEquals(0, m[0], z.popis)
             assertEquals(emptyList(), snimky(a), z.popis)
             val text = "v1;cas=${o.hodiny.ted()};rozdilu=${z.pocet}"
@@ -740,12 +742,12 @@ class SchemaNeodpovidaTest {
             assertEquals(pred + (zaznamNazev to sha(text.encodeToByteArray())), stav(a), z.popis)
             assertEquals(drivery.otevreno, drivery.zavreno, "${z.popis}: driver nezavřen")
             assertNull(RegistrDb.zaznam(o.klicRegistru(prod)).instance)
-            assertEquals(1L, prime(a, prod) { it.userVersion() }, z.popis)
+            assertEquals(VERZE_KODU, prime(a, prod) { it.userVersion() }, z.popis)
             assertEquals(udalosti, pocetUdalosti(a, prod), z.popis)
         }
     }
 
-    /** v1 se zásahem, PLAYGROUND: odložení (`SCHEMA`) z háku před migrací, migrace ani snímek neproběhly. */
+    /** Verze kódu se zásahem, PLAYGROUND: odložení (`SCHEMA`) z háku před migrací, migrace ani snímek neproběhly. */
     @Test
     fun predMigraciSeZasahemPlayground() = sCore { adresar ->
         priprav(adresar, pg, dropTrigger)
@@ -779,16 +781,16 @@ class SchemaNeodpovidaTest {
 
     /**
      * Nezmrazená verze bez otisku (`OTISKY[z]` chybí): kontrola před migrací se nedělá (kap. 5.3 bod 1), migrace
-     * proběhne a neshodu zachytí až krok 6c nad v2 → `SchemaNeodpovida(2, n)`.
+     * proběhne a neshodu zachytí až krok 6c nad novou verzí → `SchemaNeodpovida(FALESNA_VERZE, n)`.
      */
     @Test
     fun bezOtiskuStareVerzeZachytiAzKrok6c() = sCore { adresar ->
         pozmen(adresar, prod)
         val m = IntArray(1)
-        val r = Otevirac(adresar).otevri(prod, haky = hakyV2(m, otiskyV2 - 1L))
-        assertEquals(OtevreniVysledek.SchemaNeodpovida(2, 1), r)
+        val r = Otevirac(adresar).otevri(prod, haky = hakyV2(m, otiskyV2 - VERZE_KODU))
+        assertEquals(OtevreniVysledek.SchemaNeodpovida(FALESNA_VERZE, 1), r)
         assertEquals(1, m[0])
-        assertEquals(listOf(SouborDb(prod).snimek(1, 1).nazev), snimky(adresar))
+        assertEquals(listOf(SouborDb(prod).snimek(VERZE_KODU, 1).nazev), snimky(adresar))
     }
 
     /** Chybná migrace (výsledek ≠ otisk v2) se zachytí po migraci krokem 6c; snímek před migrací zůstane. */
@@ -797,16 +799,17 @@ class SchemaNeodpovidaTest {
         pripravDb(adresar, prod)
         val m = IntArray(1)
         val haky = HakyOtevreni(
-            verze = 2,
+            verze = FALESNA_VERZE,
             migrace = { d, _, _ ->
                 m[0]++
                 d.exec("CREATE TABLE migrace_v2 (a INTEGER, b TEXT)")
             },
             otisky = otiskyV2,
         )
-        assertEquals(OtevreniVysledek.SchemaNeodpovida(2, 1), Otevirac(adresar).otevri(prod, haky = haky))
+        val r = Otevirac(adresar).otevri(prod, haky = haky)
+        assertEquals(OtevreniVysledek.SchemaNeodpovida(FALESNA_VERZE, 1), r)
         assertEquals(1, m[0])
-        assertEquals(listOf(SouborDb(prod).snimek(1, 1).nazev), snimky(adresar))
+        assertEquals(listOf(SouborDb(prod).snimek(VERZE_KODU, 1).nazev), snimky(adresar))
         assertEquals("v1;cas=1800000000;rozdilu=1", textZaznamu(adresar))
     }
 
@@ -815,12 +818,13 @@ class SchemaNeodpovidaTest {
     fun neshodaPredMigraciMigraciNespusti() = sCore { adresar ->
         pozmen(adresar, prod)
         var migrovano = 0
-        val otisky = mapOf(1L to OTISKY.getValue(1L), 2L to OTISKY.getValue(1L))
-        val haky = HakyOtevreni(verze = 2, migrace = { _, _, _ -> migrovano++ }, otisky = otisky)
-        assertEquals(OtevreniVysledek.SchemaNeodpovida(1, 1), Otevirac(adresar).otevri(prod, haky = haky))
+        val otisky = OTISKY + (FALESNA_VERZE to OTISKY.getValue(VERZE_KODU))
+        val haky = HakyOtevreni(FALESNA_VERZE, migrace = { _, _, _ -> migrovano++ }, otisky = otisky)
+        val r = Otevirac(adresar).otevri(prod, haky = haky)
+        assertEquals(OtevreniVysledek.SchemaNeodpovida(VERZE_KODU, 1), r)
         assertEquals(0, migrovano)
         assertEquals(emptyList(), platforma.vypis(adresar).filter { ".pred-migraci-" in it })
-        assertEquals(1L, prime(adresar, prod) { it.userVersion() })
+        assertEquals(VERZE_KODU, prime(adresar, prod) { it.userVersion() })
     }
 
     private fun indexy(b: ByteArray, hledany: ByteArray): List<Int> = (0..b.size - hledany.size).filter { i ->

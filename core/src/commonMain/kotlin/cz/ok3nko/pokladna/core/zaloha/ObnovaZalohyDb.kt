@@ -6,16 +6,17 @@ import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.db.CasovyLimitCteniException
 import cz.ok3nko.pokladna.core.db.KontrolaZalohyException
 import cz.ok3nko.pokladna.core.db.NazevSouboru
-import cz.ok3nko.pokladna.core.db.OTISKY
 import cz.ok3nko.pokladna.core.db.OtiskSchematu
-import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.PripravaObnovy
 import cz.ok3nko.pokladna.core.db.RegistrDb
 import cz.ok3nko.pokladna.core.db.RezimDb
+import cz.ok3nko.pokladna.core.db.SchemaKodu
+import cz.ok3nko.pokladna.core.db.SchemaNeodpovidaException
 import cz.ok3nko.pokladna.core.db.SouborDb
 import cz.ok3nko.pokladna.core.db.VstupPripravy
 import cz.ok3nko.pokladna.core.db.Zaznam
 import cz.ok3nko.pokladna.core.db.kodDb
+import cz.ok3nko.pokladna.core.db.sqliteKod
 import cz.ok3nko.pokladna.core.platform.Hodiny
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -50,7 +51,8 @@ private class Konec(val vysledek: ObnovaVysledek<Nothing>) : RuntimeException("O
  * místo → proudové rozbalení do `….db.obnova.tmp` → SHA-256 a velikost → zpevněné čtení ([CteniZdroje]): verze, otisk
  * celého schématu → [cz.ok3nko.pokladna.core.db.SnimekZalohy.over] (vlastní spojení a rozpočet) →
  * [ValidatorEvidence] (další spojení a rozpočet) → náhled. Rozpočet každého čtení odvozuje [CteniZdroje.rozpocet] od
- * velikosti DB. Log: jen název kontroly a `simpleName`.
+ * velikosti DB. Log: jen název kontroly a `simpleName`. Záloha se starší známou verzí schématu se celá ověří nad svou
+ * verzí a migruje se až při obnově v [PripravaObnovy] (docs/48 kap. 4.1).
  */
 @OptIn(ExperimentalUuidApi::class)
 @Suppress("TooManyFunctions") // kroky obnovy jako malé metody
@@ -64,6 +66,8 @@ internal class ObnovaZalohyDb(
     private val rozpocetMs: Long? = null,
     /** Testy: volá se před a po každém kroku přípravy a výměny (`pred-…`, `po-…`); výjimka = simulovaný pád. */
     private val hakVymeny: (String) -> Unit = {},
+    /** Testy: falešná novější verze schématu; produkce = schéma v kódu. */
+    private val schemaKodu: SchemaKodu = SchemaKodu(),
 ) : ObnovaZalohy {
     private val stav = ZamekUloziste.pro(u, prostredi)
     private val zamek = stav.zamek
@@ -168,7 +172,7 @@ internal class ObnovaZalohyDb(
         )
         // chyba do výměny: `.tmp` se smaže, evidence zůstává ve starém stavu (výměna vrací odsunuté soubory)
         val priprava = try {
-            val pripr = PripravaObnovy(u, prostredi, log)
+            val pripr = PripravaObnovy(u, prostredi, log, schemaKodu)
             val p = pripr.proved(vstup)
             pripr.zapisNaDisk()
             vymena.overTmpBezPomocnych()
@@ -258,7 +262,7 @@ internal class ObnovaZalohyDb(
         if (manifest.dbBajtu != prohlidka.db.bajtu || manifest.dbSha256 != prohlidka.db.sha256) {
             konec(ObnovaVysledek.NeplatnyFormat("sha"))
         }
-        if (manifest.schema > PokladnaDb.Schema.version || novejsiAplikace(manifest)) konec(ObnovaVysledek.NovejsiVerze)
+        if (manifest.schema > schemaKodu.verze || novejsiAplikace(manifest)) konec(ObnovaVysledek.NovejsiVerze)
         // čas telefonu do kontrol obsahu nevstupuje; před zálohou = povinná otázka obsluze (stav v tokenu)
         val casTelefonu = hodiny.ted()
         val casDoUvahy = casTelefonu < manifest.vytvoreno - KontextValidace.TOLERANCE_S
@@ -271,8 +275,10 @@ internal class ObnovaZalohyDb(
         // 4) zpevněné čtení, každý krok na vlastním spojení a s vlastním rozpočtem
         val rozpocet = rozpocetMs ?: CteniZdroje.rozpocet(manifest.dbBajtu)
         val cteni = CteniZdroje(u)
-        cteni.otevri(soubor.obnovaTmp, immutable = true, rozpocetMs = rozpocet) { z -> overSchema(z, manifest) }
-        overIntegritu(cteni, rozpocet, manifest)
+        val verze = cteni.otevri(soubor.obnovaTmp, immutable = true, rozpocetMs = rozpocet) { z ->
+            overSchema(z, manifest)
+        }
+        overIntegritu(cteni, rozpocet, manifest, verze)
         val overena = OverenaZaloha(manifest, soubor.obnovaTmp, casDoUvahy)
         val nahled = cteni.otevri(soubor.obnovaTmp, immutable = true, rozpocetMs = rozpocet) { z ->
             validuj(z, manifest, TokenObnovy(overena), casTelefonu, casDoUvahy)
@@ -281,15 +287,20 @@ internal class ObnovaZalohyDb(
         return ObnovaVysledek.Ok(nahled)
     }
 
-    /** Verze a otisk celého schématu před čímkoli dalším; starší schéma se jen rozpozná (migrace patří do Z3b). */
-    private fun overSchema(z: ZdrojDb, manifest: ManifestZalohy) {
+    /**
+     * Verze a otisk celého schématu před čímkoli dalším. Vrací `user_version` ověřenou proti manifestu i otisku téže
+     * verze; starší známá verze projde, neznámá a novější ne (docs/48 kap. 4.1).
+     */
+    private fun overSchema(z: ZdrojDb, manifest: ManifestZalohy): Long {
         val verze = z.verze() ?: konec(ObnovaVysledek.KontrolaSelhala("verze"))
         if (verze != manifest.schema) konec(ObnovaVysledek.KontrolaSelhala("verze"))
-        if (verze > PokladnaDb.Schema.version) konec(ObnovaVysledek.NovejsiVerze)
+        if (verze > schemaKodu.verze) konec(ObnovaVysledek.NovejsiVerze)
         val schema = z.schema() ?: konec(ObnovaVysledek.KontrolaSelhala("schema"))
         // neznámá verze nemá otisk = neshoda
-        if (OtiskSchematu.overCizi(schema, verze, OTISKY) != null) konec(ObnovaVysledek.KontrolaSelhala("schema"))
-        if (verze < PokladnaDb.Schema.version) konec(ObnovaVysledek.StarsiSchema(verze))
+        if (OtiskSchematu.overCizi(schema, verze, schemaKodu.otisky) != null) {
+            konec(ObnovaVysledek.KontrolaSelhala("schema"))
+        }
+        return verze
     }
 
     /**
@@ -298,9 +309,9 @@ internal class ObnovaZalohyDb(
      * nehlásí. Nic se nezapisuje; po kontrole se smažou pomocné soubory (`-journal`, `-wal`, `-shm`) a ověří, že
      * SHA-256 a velikost kopie jsou pořád podle manifestu.
      */
-    private fun overIntegritu(cteni: CteniZdroje, rozpocet: Long, manifest: ManifestZalohy) {
+    private fun overIntegritu(cteni: CteniZdroje, rozpocet: Long, manifest: ManifestZalohy, verze: Long) {
         try {
-            cteni.overSnimek(soubor.obnovaTmp, prostredi, rozpocet)
+            cteni.overSnimek(soubor.obnovaTmp, prostredi, rozpocet, verze, schemaKodu.otisky)
         } catch (e: KontrolaZalohyException) {
             val jine = e.kontrola == "prostredi"
             konec(if (jine) ObnovaVysledek.JineProstredi else ObnovaVysledek.KontrolaSelhala(e.kontrola))
@@ -382,12 +393,33 @@ internal class ObnovaZalohyDb(
         is CasovyLimitCteniException -> ObnovaVysledek.CasovyLimit
 
         else -> {
-            log?.w { "Obnova selhala: ${e::class.simpleName}" }
+            log?.w { "Obnova selhala: ${popisChyby(e)}" }
             ObnovaVysledek.Chyba(e::class.simpleName ?: "?")
         }
     }
 
+    /** Chyba pro log: jen typy výjimek, kód SQLite, kód kontroly a počty rozdílů schématu; nikdy text výjimky. */
+    private fun popisChyby(e: Exception): String {
+        val retez = generateSequence<Throwable>(e) { it.cause }.take(MAX_PRICIN).toList()
+        // korutiny na JVM výjimku kopírují a originál dají jako příčinu: stejný typ za sebou se neopakuje
+        val typy = retez.map { it::class.simpleName ?: "?" }
+            .fold(emptyList<String>()) { v, t -> if (v.lastOrNull() == t) v else v + t }.joinToString(" < ")
+        val kod = retez.firstNotNullOfOrNull(::sqliteKod)?.let { ", SQLite $it" }.orEmpty()
+        val detail = when (e) {
+            is KontrolaZalohyException -> ", kontrola ${e.kontrola}"
+
+            is SchemaNeodpovidaException -> e.neshoda.let {
+                ", chybí ${it.chybi.size}, navíc ${it.navic.size}, změněno ${it.zmenene.size}"
+            }
+
+            else -> ""
+        }
+        return typy + kod + detail
+    }
+
     private companion object {
+        /** Nejvýš tolik výjimek z řetězu příčin v logu. */
+        const val MAX_PRICIN = 5
         const val REZERVA = 10L * 1024 * 1024
         const val HLAVICKA_B = 20
         const val VERZE_ZAPISU = 18

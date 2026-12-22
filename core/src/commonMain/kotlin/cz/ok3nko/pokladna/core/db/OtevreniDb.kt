@@ -52,7 +52,7 @@ internal class HakyOtevreni(
     val prodejBezBranyB2: Boolean = false,
     /**
      * Otisky schématu (docs/32 kap. 5); `null` = bez kontroly. Výchozí jen pro skutečnou verzi schématu – testy
-     * s falešnou verzí (`verze = 2`) jejich migrace schéma mění, a otisk pro ně neexistuje.
+     * s falešnou verzí (`verze` = verze kódu + 1) jejich migrace schéma mění, a otisk pro ně neexistuje.
      */
     val otisky: Map<Long, Map<String, Set<String>>>? = if (verze == PokladnaDb.Schema.version) OTISKY else null,
     /**
@@ -194,7 +194,9 @@ internal class OtevreniDb(
             ParametryDb(p.prostredi, p.rezim, Uuid.random().toString(), ted),
             povolitZalozeni = p.zalozeni == Zalozeni.ZALOZIT,
             ocekavanyRezim = p.rezim,
-            snimkovac = Snimkovac(u, s) { t -> jeTrvalaChybaCteni(t, u.jeIos, p.chranenaDataDostupna) },
+            kryti = Snimek.PredMigraci(
+                Snimkovac(u, s) { t -> jeTrvalaChybaCteni(t, u.jeIos, p.chranenaDataDostupna) },
+            ),
             ted = p.hodiny::ted,
             verze = haky.verze,
             migrace = haky.migrace ?: { d, z, na -> PokladnaDb.Schema.migrate(d, z, na).value },

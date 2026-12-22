@@ -71,7 +71,7 @@ class OtevreniDoplnekTest {
         val pred = stav(adresar)
         val o = Otevirac(adresar)
         for (haky in listOf(
-            HakyOtevreni(verze = 2, migrace = { _, _, _ ->
+            HakyOtevreni(verze = FALESNA_VERZE, migrace = { _, _, _ ->
                 error("migrace nesmí běžet")
             }),
             HakyOtevreni(),
@@ -100,7 +100,7 @@ class OtevreniDoplnekTest {
                 OtevreniVysledek.NesouladRezimu(vDb),
                 Otevirac(a).otevri(
                     rezim = ocekavany,
-                    haky = HakyOtevreni(verze = 2, migrace = { _, _, _ ->
+                    haky = HakyOtevreni(verze = FALESNA_VERZE, migrace = { _, _, _ ->
                         error("ne")
                     }),
                 ),
@@ -209,16 +209,17 @@ class OtevreniDoplnekTest {
     @Test
     fun soubeznaOtevreniSMigraci() = sCore { adresar ->
         pripravDb(adresar) { t -> t.trzba() }
-        val v2 =
-            HakyOtevreni(verze = 2, migrace = { d, _, _ -> d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0) })
+        val falesna = hakyFalesneMigrace()
         val o = Otevirac(adresar)
-        val r = coroutineScope { (1..6).map { async { o.otevri(haky = v2) } }.awaitAll() }
+        val r = coroutineScope { (1..6).map { async { o.otevri(haky = falesna) } }.awaitAll() }
         val instance = r.map { assertIs<OtevreniVysledek.Ok>(it).core }
         assertTrue(instance.all { it === instance[0] })
-        assertEquals(listOf(pg.snimek(1, 1).nazev), platforma.vypis(adresar).filter { "pred-migraci" in it })
+        assertEquals(listOf(pg.snimek(VERZE_KODU, 1).nazev), platforma.vypis(adresar).filter { "pred-migraci" in it })
         assertEquals(1L, instance[0].driver.dotazLong("SELECT count(*) FROM udalost WHERE typ = 'MIGRACE'"))
         assertEquals(
-            listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.Migrace(1, 2, pg.snimek(1, 1).nazev)),
+            listOf<UpozorneniPriOtevreni>(
+                UpozorneniPriOtevreni.Migrace(VERZE_KODU, FALESNA_VERZE, pg.snimek(VERZE_KODU, 1).nazev),
+            ),
             instance[0].upozorneni.value,
         )
     }
