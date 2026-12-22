@@ -5,6 +5,8 @@ import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.cas.PasmoCasu
 import cz.ok3nko.pokladna.core.cas.StavCasu
 import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.core.fronta.KonecCertifikatu
+import cz.ok3nko.pokladna.core.fronta.PasmoCertifikatu
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 
 /** Karta, která nahradí číselník a zakáže prodej (docs/33 kap. 2.2, řádky 1–6; první shoda shora rozhoduje). */
@@ -35,9 +37,14 @@ sealed interface PruhProdeje {
         val vBudoucnosti: Int = 0,
         /** Blokace (i nezobrazená v pruhu) nebo vypnutá fronta: text 48 h nesmí tvrdit „odesílá se dál“. */
         val odesilaniStoji: Boolean = blokace != null,
+        /** Jen [PasmoCertifikatu.NEPOUZITELNY]: přesnější text blokace certifikátu (docs/49 kap. 2.2). */
+        val konecCertifikatu: KonecCertifikatu? = null,
     ) : PruhProdeje {
         val maDuvod: Boolean get() = blokace != null || odmitnute + po24h + po48h + opakovana8 + vBudoucnosti > 0
     }
+
+    /** Konec certifikátu se blíží (`BRZY`, `VELMI_BRZY`); po pruzích fronty a času (docs/49). */
+    data class Certifikat(val konec: KonecCertifikatu) : PruhProdeje
 
     data class CasVarovani(val odchylkaS: Long?, val napoveda: NapovedaCasu) : PruhProdeje
 
@@ -102,18 +109,23 @@ private fun UpozorneniPriOtevreni.blokujeTrezor() = (this is UpozorneniPriOtevre
 private fun pruhy(v: VstupPripravenosti): List<PruhProdeje> = buildList {
     val f = v.fronta
     val blokace = f.hlavniBlokace?.takeIf { it != Blokace.PROSTREDI_NEPOVOLENO }
+    val opakovana8 = f.opakovana8KZobrazeni()
+    val po24h = f.cekajiciPres24h()
     val pruh = PruhProdeje.Fronta(
         blokace,
         f.odmitnute,
-        f.cekajiciPres24h(),
+        // tytéž tržby jako u opakované 8: stačí jeden pruh (docs/49 kap. 3.2); pruh 48 h zůstává vždy
+        if (opakovana8 > 0 && opakovana8 >= po24h) 0 else po24h,
         f.cekajiciPres48h(),
-        f.opakovana8,
+        opakovana8,
         f.podpisAutomatPo,
         f.vBudoucnosti,
         odesilaniStoji = f.odesilaniStoji(),
+        konecCertifikatu = f.konecCertifikatu?.takeIf { it.pasmo == PasmoCertifikatu.NEPOUZITELNY },
     )
     if (pruh.maDuvod) add(pruh)
     pruhCasu(v.cas)?.let { add(it) }
+    f.blizkyKonecCertifikatu()?.let { add(PruhProdeje.Certifikat(it)) }
     v.upozorneni.filterNot { it.blokujeTrezor() }.forEach { add(PruhProdeje.Upozorneni(it)) }
 }
 

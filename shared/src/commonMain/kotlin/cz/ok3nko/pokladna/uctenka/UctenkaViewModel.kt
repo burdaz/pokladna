@@ -280,7 +280,7 @@ class UctenkaViewModel(
         when (val v = j.uctenky.vydej(id, KanalUctenky.PDF, popisVydani, t)) {
             is VysledekUctenky.Ok -> {
                 val vydana = v.hodnota
-                val jeKopie = !vydana.zaznamenano || stav.value.dalsiPdfJeKopie
+                val jeKopie = vydana.jeKopie
                 // U23: zápis vydání je hotový před výstupem a zůstává; další PDF je kopie, i když se tohle nepovede
                 // displej ukazuje přesně to, co odešlo (stav EET i nouzové vydání se mohly od DISPLEJE změnit)
                 stav.update {

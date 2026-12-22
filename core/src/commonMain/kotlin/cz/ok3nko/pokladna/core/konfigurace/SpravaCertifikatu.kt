@@ -5,6 +5,7 @@ import cz.ok3nko.eet.certifikat.DuvodOdmitnuti
 import cz.ok3nko.eet.certifikat.VarovaniCertifikatu
 import cz.ok3nko.eet.crypto.NactenyP12
 import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.fronta.PasmoCertifikatu
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 
 // Veřejné typy importu certifikátu (docs/31 kap. 5.1). Výpisy bez EIČ, aliasu a subjektu (docs/31 kap. 4.5).
@@ -132,6 +133,8 @@ class InfoCertifikatu(
     val platnyDo: Long,
     val otisk16: String,
     val vydavatel: String,
+    /** Pásmo konce platnosti proti `tedRef` v okamžiku čtení (docs/49), nebo `null`. */
+    val pasmo: PasmoCertifikatu? = null,
 ) {
     override fun toString(): String = "InfoCertifikatu($id, $otisk16, platnyDo=$platnyDo)"
 }

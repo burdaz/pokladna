@@ -8,9 +8,15 @@ import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.core.uctenka.DokladUctenky
 import cz.ok3nko.pokladna.core.uctenka.PolozkaUctenky
 import cz.ok3nko.pokladna.core.uctenka.ProdejceUctenky
+import cz.ok3nko.pokladna.core.uctenka.Rozvrzeni
 import cz.ok3nko.pokladna.core.uctenka.SestaveniUctenky
+import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.TextovaUctenka
+import cz.ok3nko.pokladna.core.uctenka.Uctenka
 import cz.ok3nko.pokladna.core.uctenka.Vydani
+import cz.ok3nko.pokladna.printing.ProfilTiskarny
+import cz.ok3nko.pokladna.printing.PrvekVystupu
+import cz.ok3nko.pokladna.printing.RozmeryVystupu
 import cz.ok3nko.pokladna.uctenka.nactiTextyUctenky
 import kotlinx.coroutines.test.runTest
 import java.io.File
@@ -29,11 +35,14 @@ class ZkusebniVytiskTest {
         .flatMap { Regex("""<string name="(\w+)">(.*?)</string>""").findAll(it) }
         .associate { it.groupValues[1] to it.groupValues[2] }
 
-    private suspend fun vytisk(zkusebni: Boolean, storno: Boolean = false): String {
+    private suspend fun vytisk(zkusebni: Boolean, storno: Boolean = false): String =
+        TextovaUctenka.vykresli(uctenka(zkusebni, storno), SIRKA)
+
+    private suspend fun uctenka(zkusebni: Boolean, storno: Boolean = false, jeKopie: Boolean = false): Uctenka {
         val castka = Halere(if (storno) -4_000L else 4_000L)
         val v = Vydani(
             poradi = 1,
-            jeKopie = false,
+            jeKopie = jeKopie,
             doklad = DokladUctenky(
                 trzbaId = TrzbaId(1),
                 typ = if (storno) TypTrzby.STORNO else TypTrzby.PRODEJ,
@@ -57,7 +66,7 @@ class ZkusebniVytiskTest {
             zobrazitEic = false,
         )
         val texty = nactiTextyUctenky(zkusebni) { checkNotNull(retezce[it.key]) { "chybí ${it.key}" } }
-        return TextovaUctenka.vykresli(SestaveniUctenky.sestav(v, texty), SIRKA)
+        return SestaveniUctenky.sestav(v, texty)
     }
 
     @Test
@@ -100,8 +109,59 @@ class ZkusebniVytiskTest {
         assertFalse("ZKUŠEBNÍ" in vse || "Zkouška" in vse, vse)
     }
 
+    /** Upozornění nahoře i dole, i když se zalomí na víc řádků; mezi nimi obsah účtenky. */
+    private fun overUpozorneni(radky: List<String>, upozorneni: String, popis: String) {
+        val text = radky.joinToString(" ") { it.trim() }
+        assertTrue(text.startsWith(upozorneni), "nahoře ($popis):\n$text")
+        assertTrue(text.endsWith(upozorneni), "dole ($popis):\n$text")
+        assertEquals(2, text.split(upozorneni).size - 1, "$popis:\n$text")
+        assertTrue(text.length > 3 * upozorneni.length, popis)
+    }
+
+    /** Tisk textem bez diakritiky (docs/47 Q10). */
+    @Test
+    fun textovyTiskMaUpozorneniNahoreIDole() = runTest {
+        for (storno in listOf(false, true)) {
+            for (kopie in listOf(false, true)) {
+                for (znaku in listOf(ProfilTiskarny.ZNAKU_58, ProfilTiskarny.ZNAKU_80)) {
+                    val vse = TextovaUctenka.vykresliAscii(uctenka(zkusebni = true, storno, kopie), znaku)
+                    val popis = "storno=$storno, kopie=$kopie, znaku=$znaku"
+                    assertTrue(vse.all { it == '\n' || it in ' '..'~' }, popis)
+                    val radky = vse.lines()
+                    assertTrue(radky.all { it.length <= znaku }, popis)
+                    overUpozorneni(radky.filter { r -> r.any { it != '=' && it != '-' } }, UPOZORNENI_ASCII, popis)
+                    assertTrue("Trzba nebyla zaevidovana" in vse, vse)
+                    assertEquals(kopie, "KOPIE" in vse, popis)
+                    assertFalse("ceka na" in vse || "EIC" in vse || "TESTOVACI" in vse, vse)
+                }
+            }
+        }
+    }
+
+    /** Rastr tiskárny: tytéž prvky, které kreslí platforma. */
+    @Test
+    fun rastroveRozvrzeniMaUpozorneniNahoreIDole() = runTest {
+        for (storno in listOf(false, true)) {
+            for (sirka in listOf(ProfilTiskarny.SIRKA_MIN, 384, 576, ProfilTiskarny.SIRKA_MAX)) {
+                val r = RozmeryVystupu.rastr(sirka)
+                val meridlo = { t: String, s: StylRadku -> t.length * r.pismo(s) * 0.55f }
+                val radky = Rozvrzeni.rozvrhni(uctenka(zkusebni = true, storno), r.sirkaObsahu.toFloat()) { t, s ->
+                    meridlo(t, s)
+                }
+                val strana = r.sestav(radky, meridlo)
+                val texty = strana.prvky.filterIsInstance<PrvekVystupu.Text>()
+                overUpozorneni(texty.map { it.text }, UPOZORNENI, "storno=$storno, sirka=$sirka")
+                // pořadí v seznamu odpovídá poloze na papíře a vše je v kreslené ploše
+                assertEquals(texty.map { it.y }.sorted(), texty.map { it.y })
+                assertTrue(texty.last().y + r.pismo < strana.vyska)
+                assertTrue(texty.all { it.x + meridlo(it.text, it.styl) <= sirka - r.okraj + 0.01f }, "$sirka")
+            }
+        }
+    }
+
     private companion object {
         const val SIRKA = 80
+        const val UPOZORNENI_ASCII = "ZKUSEBNI VYTISK - NENI UCTENKA ANI DOKLAD O PLATBE"
         const val UPOZORNENI = "ZKUŠEBNÍ VÝTISK – NENÍ ÚČTENKA ANI DOKLAD O PLATBĚ"
     }
 }

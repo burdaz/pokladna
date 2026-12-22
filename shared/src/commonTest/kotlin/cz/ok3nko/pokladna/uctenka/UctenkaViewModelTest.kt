@@ -55,7 +55,13 @@ class UctenkaViewModelTest {
         jadro.historie.detaily[1] = detail(radek(1))
         // poradí vydání roste jako v DB (po každém záznamu +1)
         var dalsi = poradi
-        jadro.uctenky.vydani = { _, _ -> VysledekUctenky.Ok(VydanaUctenka(testUctenka(), dalsi++, zaznamenano = true)) }
+        // „KOPIE“ určuje core (U3): dřívější vydání v evidenci (náhled) nebo dřívější PDF
+        var pdfVydani = 0
+        jadro.uctenky.vydani = { k, _ ->
+            val drive = (jadro.uctenky.nahled as? VysledekUctenky.Ok)?.hodnota?.jeKopie == true
+            val kopie = drive || (k == KanalUctenky.PDF && pdfVydani++ > 0)
+            VysledekUctenky.Ok(VydanaUctenka(testUctenka(), dalsi++, zaznamenano = true, jeKopie = kopie))
+        }
         pripravJadro(jadro)
         val zdroj = FakeZdroj(jadro)
         val sdilene = mutableListOf<String>()
@@ -117,7 +123,7 @@ class UctenkaViewModelTest {
             pripravJadro = {
                 it.uctenky.vydani = { k, _ ->
                     val u = if (k == KanalUctenky.PDF) odeslana else testUctenka()
-                    VysledekUctenky.Ok(VydanaUctenka(u, 1, zaznamenano = true))
+                    VysledekUctenky.Ok(VydanaUctenka(u, 1, zaznamenano = true, jeKopie = false))
                 }
             },
         )
@@ -131,7 +137,8 @@ class UctenkaViewModelTest {
         val s = sestav(
             pripravJadro = {
                 it.uctenky.vydani = { k, _ ->
-                    VysledekUctenky.Ok(VydanaUctenka(testUctenka(), 1, zaznamenano = k != KanalUctenky.DISPLEJ))
+                    val zapsano = k != KanalUctenky.DISPLEJ
+                    VysledekUctenky.Ok(VydanaUctenka(testUctenka(), 1, zaznamenano = zapsano, jeKopie = !zapsano))
                 }
             },
         )
@@ -299,7 +306,7 @@ class UctenkaViewModelTest {
     fun nouzoveVydaniUkazeVarovaniAJeKopie() = testVm {
         val s = sestav(
             pripravJadro = {
-                it.uctenky.vydani = { _, _ -> VysledekUctenky.Ok(VydanaUctenka(testUctenka(), null, false)) }
+                it.uctenky.vydani = { _, _ -> VysledekUctenky.Ok(VydanaUctenka(testUctenka(), null, false, true)) }
             },
         )
         assertEquals(FazeUctenky.HOTOVO, s.stav.faze)
