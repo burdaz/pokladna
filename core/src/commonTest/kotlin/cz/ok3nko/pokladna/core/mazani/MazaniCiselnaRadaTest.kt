@@ -138,6 +138,39 @@ class MazaniCiselnaRadaTest {
         platforma.smaz(novy.adresar)
     }
 
+    /**
+     * Záloha z doby **před** mazáním na novém telefonu (nové Z): smazaný rok se vrátí, po novém exportu ho jde smazat
+     * znovu a hodiny vrácené do něj pak zase nejde potvrdit.
+     */
+    @Test
+    fun obnovaZDobyPredMazanim() = sCore { a ->
+        val (o, c) = pokladnaSDaty(a, cas, PROD) { t ->
+            vlozCertifikat(t)
+            t.celyRok(y)
+            t.prijatyProdej(2028)
+            t.prijatyProdej(2028, den = 12)
+        }
+        val zip = c.vytvorNeboNull()?.bajty ?: return@sCore
+        o.hodiny.posun(60)
+        c.smazRok(y)
+        c.zavri()
+
+        val novy = novyTelefonProdukce(cas + 600)
+        val c2 = novy.obnovAOtevri(zip)
+        val z = c2.zvolPoObnove("před mazáním")
+        assertEquals(emptyList(), c2.mazani.smazane().ok())
+        assertEquals("28${z}0000001", c2.prodejPoPotvrzeni("nové Z"), "číslo starého telefonu se neopakuje")
+        novy.hodiny.posun(60)
+        c2.smazRok(y)
+        c2.overIntegritu()
+        for (t in vracene) {
+            novy.hodiny.cas = t
+            c2.neprodava("po druhém smazání $t")
+        }
+        c2.zavri()
+        platforma.smaz(novy.adresar)
+    }
+
     @Test
     fun provozPoMazani() = sCore { a ->
         val (o, c) = smazano(a)

@@ -54,6 +54,21 @@ class ValidatorMazaniTest {
         assertEquals(emptyList(), chyby)
     }
 
+    /**
+     * Detail auditu jako BLOB zálohu také odmítne. Android BLOB jako text nepřečte (výjimka kurzoru), místo kódu
+     * pravidla proto vrátí obecnou chybu; jednotlivá pravidla se tu zvlášť nespouštějí ze stejného důvodu.
+     */
+    @Test
+    fun auditJakoBlob() = sCore { _ ->
+        val sql = "UPDATE udalost SET detail = CAST(detail AS BLOB) WHERE $HOTOVO"
+        val podvrh = listOf("DELETE FROM udalost WHERE typ = '$QR'", sql)
+        val zip = zipPodvrhu(poMazani(), podvrh, EetEnvironment.PLAYGROUND) ?: return@sCore
+        val (v, novy) = nactiDoNovehoTelefonu(zip)
+        platforma.smaz(novy)
+        val ceka = if (platforma.nazev.startsWith("Android")) "Chyba" else "validator_rocni_mazani"
+        assertEquals(ceka, kodVysledku(v))
+    }
+
     /** Bez jakékoli řady po smazaném roce (jinak prázdná evidence). */
     @Test
     fun chybiPozdejsiRada() = sCore { _ ->
@@ -156,6 +171,8 @@ class ValidatorMazaniTest {
             // čas auditu mimo rozsah a rok auditu = mazaný rok
             p("UPDATE udalost SET cas = ${Long.MAX_VALUE} WHERE $HOTOVO"),
             p("UPDATE udalost SET cas = ${zacatekRoku(2027) - 1} WHERE $OPRAVNENI"),
+            // první sekunda po rozsahu casy_rok (rok 2100)
+            p("UPDATE udalost SET cas = 4102444800 WHERE typ = 'ROCNI_MAZANI'"),
             // jen jeden z dvojice, různé roky, cizí záznam mezi nimi, prohozené pořadí
             p("DELETE FROM udalost WHERE $HOTOVO"),
             p("DELETE FROM udalost WHERE $OPRAVNENI"),
@@ -178,7 +195,6 @@ class ValidatorMazaniTest {
             p("UPDATE udalost SET detail = 'hotovo;rok=2026;trzeb=1;cisel=1' WHERE $HOTOVO"),
             p("UPDATE udalost SET detail = 'hotovo;rok=2026;trzeb=01;cisel=1;rady=0:1' WHERE $HOTOVO"),
             p("UPDATE udalost SET detail = NULL WHERE $HOTOVO"),
-            p("UPDATE udalost SET detail = CAST(detail AS BLOB) WHERE $HOTOVO"),
             // zbylá řada smazaného roku
             p("INSERT INTO ciselna_rada (rok, zarizeni, posledni) VALUES (2026, 0, 0)"),
             // FS pozdější rok nepotvrdila: všechna přijetí jsou ještě z mazaného roku
