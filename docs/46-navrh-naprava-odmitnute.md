@@ -52,7 +52,7 @@ Chybové odpovědi mají HTTP 200, `test=true` a `uuid_zpravy`. Pro PRODUKCI je 
 | Dvojí započtení | nemůže vzniknout | asi 20 dotazů, trigger `export_dat_vznik` a validátor musí nahrazený řádek vynechat; zapomenuté místo = dvojí tržba |
 | Uzávěrka | řádek zůstává ve své směně | nový řádek spadne do pozdější směny |
 | Storno, položky, účtenka | beze změny (vazba na `trzba.id`) | přesměrovat nebo zkopírovat |
-| Obnova | záloha nese audit sama | navíc obnova v1 do v2 (dnes `StarsiSchema`) |
+| Obnova | záloha nese audit sama | navíc obnova v1 do v2 (od PR 2 podle `48` kap. 4.1 ji obnova umí) |
 | Původní Data | beze změny v `trzba.data_xml` | totéž |
 | Co hlídá DB | audit nejde změnit ani smazat; `ODMITNUTA` → `CEKA` jen s auditem (`trzba_znovu_audit`); potvrzení jen s přijatým pokusem a v produkci s ověřeným podpisem | navíc CHECK shody opravených Dat se sloupci |
 | Co hlídá jen kód | **shodu čísla, času a částky v opravených Datech s řádkem** (kap. 2.1) | vyloučení nahrazených řádků v dotazech |

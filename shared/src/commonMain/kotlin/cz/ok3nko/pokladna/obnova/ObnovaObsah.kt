@@ -97,7 +97,6 @@ class ObnovaAkce(
 }
 
 /** „19. 12. 2026 18:05“ (pražský čas). */
-@Composable
 internal fun datumACas(epochS: Long): String = formatDatum(epochS) + " " + formatCas(epochS)
 
 /** Obrazovka obnovy ze zálohy (docs/43 kap. 2.8): výběr, náhled, průběh a výsledek. */

@@ -81,7 +81,9 @@ internal class SnimekZalohy(
                 }
             }
         }
-        val hotovy = withContext(Dispatchers.IO) { over(u, nazev, prostredi, rezim, otiskA) }
+        val hotovy = withContext(Dispatchers.IO) {
+            over(u, nazev, prostredi, rezim, otiskA, PokladnaDb.Schema.version)
+        }
         return HotovySnimek(nazev, hotovy.trzbaMax, hotovy.schema, vytvoreno)
     }
 
@@ -90,15 +92,19 @@ internal class SnimekZalohy(
 
         /**
          * Krok 4 nad souborem [nazev]: `integrity_check`, `foreign_key_check`, `user_version`, prostředí a režim,
-         * otisk schématu = `OTISKY[verze]` a otisk obsahu = [otiskA] (otisk běžící DB těsně před snímkem; `null` =
-         * bez porovnání, kopie DB ze zálohy při obnově, docs/43 kap. 2.7).
+         * otisk schématu = `otisky[verze]` a otisk obsahu = [otiskA] (otisk běžící DB těsně před snímkem; `null` =
+         * bez porovnání, kopie DB ze zálohy při obnově, docs/43 kap. 2.7). [overenaVerze] = verze, kterou soubor musí
+         * mít: u vlastní DB aktuální, u obnovy verze zálohy ověřená proti manifestu a otisku (docs/48 kap. 4.1).
          */
+        @Suppress("LongParameterList") // vstupy jedné kontroly
         fun over(
             u: UlozisteDb,
             nazev: NazevSouboru,
             prostredi: EetEnvironment,
             rezim: RezimDb,
             otiskA: String?,
+            overenaVerze: Long,
+            otisky: Map<Long, Map<String, Set<String>>> = OTISKY,
             /** Otevření souboru: výchozí čtení jen pro čtení; obnova předá zpevněné spojení s vlastním rozpočtem. */
             otevri: (NazevSouboru) -> CteciSpojeni = u::otevriJenProCteni,
         ): NalezSnimku = otevri(nazev).use { s ->
@@ -106,12 +112,12 @@ internal class SnimekZalohy(
             if (!c.integrityCheck()) throw KontrolaZalohyException("integrity")
             if (s.dotaz("PRAGMA foreign_key_check").isNotEmpty()) throw KontrolaZalohyException("fk")
             val verze = c.userVersion()
-            if (verze != PokladnaDb.Schema.version) throw KontrolaZalohyException("verze")
+            if (verze != overenaVerze) throw KontrolaZalohyException("verze")
             val info = c.dbInfo()
             if (info == null || info.prostredi != prostredi.kodDb || info.rezim != rezim.kod) {
                 throw KontrolaZalohyException("prostredi")
             }
-            if (OtiskSchematu.overRadky(s.dotaz(OtiskSchematu.DOTAZ_OBJEKTU), verze, OTISKY) != null) {
+            if (OtiskSchematu.overRadky(s.dotaz(OtiskSchematu.DOTAZ_OBJEKTU), verze, otisky) != null) {
                 throw KontrolaZalohyException("schema")
             }
             if (otiskA != null && c.otiskObsahu() != otiskA) throw KontrolaZalohyException("obsah")

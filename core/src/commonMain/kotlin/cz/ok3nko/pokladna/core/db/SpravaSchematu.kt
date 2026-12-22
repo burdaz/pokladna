@@ -42,13 +42,32 @@ internal interface SpravaSchematu {
 /** Proběhlá migrace (pro upozornění `Migrace`). */
 internal class ProvedenaMigrace(val z: Long, val na: Long, val snimek: String)
 
+/** Čím je krytá migrace: bez snímku se nemigruje (docs/22 kap. 7, docs/48 kap. 4.1). */
+internal sealed interface Snimek {
+    /** Provozní DB: snímek `VACUUM INTO` těsně před migrací. */
+    class PredMigraci(val snimkovac: Snimkovac) : Snimek
+
+    /**
+     * Dočasná kopie ze zálohy: snímkem je sama záloha, žádný soubor nevzniká. **Smí ho předat jen
+     * [PripravaObnovy]** (hlídá `SnimekZeZalohyJvmTest`), provozní DB by migrovala bez kopie.
+     */
+    data object ZeZalohy : Snimek
+}
+
+/** Schéma, které zná kód: aktuální [verze], [migrace] na ni a povolené [otisky]; testy podstrčí falešnou verzi. */
+internal class SchemaKodu(
+    val verze: Long = PokladnaDb.Schema.version,
+    val otisky: Map<Long, Map<String, Set<String>>> = OTISKY,
+    val migrace: (SqlDriver, Long, Long) -> Unit = { d, z, na -> PokladnaDb.Schema.migrate(d, z, na).value },
+)
+
 /**
  * Založení, identita a migrace DB (docs/22 kap. 3.3, 7). `db_info` vzniká ze stejného prostředí jako
  * název souboru (O3). [povolitZalozeni] = `false` → [zaloz] hodí [ZalozeniZakazanoException]
  * (produkce se nezakládá potichu, op S3); [zalozeno] se odvozuje ze skutečného volání.
  *
  * @param ocekavanyRezim [Q2 A]: plná shoda režimu (`null` = nekontrolovat, jen testy schématu)
- * @param snimkovac snímek před migrací; bez něj migrace selže (`MigraceSelhala`)
+ * @param kryti snímek před migrací; bez něj migrace selže (`MigraceSelhala`)
  * @param ted čas auditu `udalost(MIGRACE)` (epoch s)
  * @param migrace testovací háček (verze 2 bez skutečné v2, docs/22 kap. 7)
  */
@@ -56,7 +75,7 @@ internal class ZalozeniDb(
     private val p: ParametryDb,
     private val povolitZalozeni: Boolean = true,
     private val ocekavanyRezim: RezimDb? = p.rezim,
-    private val snimkovac: Snimkovac? = null,
+    private val kryti: Snimek? = null,
     private val ted: () -> Long = { p.vytvoreno },
     override val verze: Long = PokladnaDb.Schema.version,
     private val migrace: (SqlDriver, Long, Long) -> Unit = { d, z, na -> PokladnaDb.Schema.migrate(d, z, na).value },
@@ -69,7 +88,9 @@ internal class ZalozeniDb(
         private set
     var provedena: ProvedenaMigrace? = null
         private set
-    private var snimek: NazevSouboru.Snimek? = null
+
+    /** Hodnota `snimek=` pro audit: název souboru, nebo [SNIMEK_ZALOHA]; `null` = migrace nekrytá. */
+    private var snimek: String? = null
 
     override fun overIdentitu(driver: SqlDriver) {
         val tabulka = driver.executeQuery(
@@ -95,10 +116,20 @@ internal class ZalozeniDb(
     override fun predMigraci(driver: SqlDriver, z: Long, na: Long) {
         // otisk zmrazené vydané verze před snímkem a migrací (docs/32 kap. 5.3); driver je stále otevřený.
         // Android helper při selhání `onConfigure` háček opakuje (O5) → kontrola proběhne 2× (výsledek stejný)
-        if (otisky != null && z in otisky) OtiskSchematu.vynut(driver, z, otisky)
-        val s = snimkovac ?: throw MigraceException(z, na, IllegalStateException("Migrace bez snímku"))
-        snimek = s.snimek(driver, z)
+        val sOtiskem = otisky != null && z in otisky
+        if (otisky != null && sOtiskem) OtiskSchematu.vynut(driver, z, otisky)
+        snimek = when (kryti) {
+            null -> throw MigraceException(z, na, IllegalStateException("Migrace bez snímku"))
+
+            is Snimek.PredMigraci -> kryti.snimkovac.snimek(driver, z).nazev
+
+            // cizí soubor: bez otisku výchozí verze se nemigruje (kontrola se nesmí přeskočit)
+            Snimek.ZeZalohy -> if (sOtiskem) SNIMEK_ZALOHA else throw bezOtisku(z, na)
+        }
     }
+
+    private fun bezOtisku(z: Long, na: Long) =
+        MigraceException(z, na, IllegalStateException("Migrace zálohy bez otisku verze"))
 
     override fun zaloz(driver: SqlDriver) {
         if (!povolitZalozeni) throw ZalozeniZakazanoException()
@@ -117,9 +148,9 @@ internal class ZalozeniDb(
             throw MigraceException(z, na, t)
         }
         val db = pokladnaDb(driver)
-        db.udalostQueries.zapsat(ted(), TypUdalosti.MIGRACE, "z=$z;na=$na;snimek=${sn.nazev}")
+        db.udalostQueries.zapsat(ted(), TypUdalosti.MIGRACE, "z=$z;na=$na;snimek=$sn")
         db.konfiguraceQueries.ulozitNastaveni(KONTROLA_PO_MIGRACI, "$na")
-        provedena = ProvedenaMigrace(z, na, sn.nazev)
+        provedena = ProvedenaMigrace(z, na, sn)
     }
 
     override fun novejsi(z: Long, na: Long): Nothing = throw NovejsiSchemaException(z, na)
@@ -127,6 +158,9 @@ internal class ZalozeniDb(
     companion object {
         /** Klíč v `nastaveni`: ≠ "0" = kontrola integrity po migraci ještě neproběhla (R5). */
         const val KONTROLA_PO_MIGRACI = "kontrola_po_migraci"
+
+        /** `snimek=` v auditu migrace kopie ze zálohy (soubor snímku neexistuje). */
+        const val SNIMEK_ZALOHA = "zaloha"
     }
 }
 

@@ -170,6 +170,16 @@ internal object AuditProdeje {
         db.udalostQueries.zapsat(ted, TypUdalosti.OPRAVA_PLATBY, "obnova;odmitnuto;puvodni=${porad(puvodni)}")
     }
 
+    /**
+     * Kombinovaná platba, QR nepřišla a převzatá hotovost se zaevidovala samostatně (docs/50 kap. 2.3):
+     * `OPRAVA_PLATBY("hotovost;zaevidovano=<nové>;puvodni=<staré>")`. Prefix `hotovost;` neodpovídá tvaru
+     * `obnova;zaevidovano=`, dotazy tedy propadlou QR nepovažují za zaevidovanou.
+     */
+    fun hotovostZaQr(db: PokladnaDb, puvodni: String, nove: String, ted: Long) {
+        val detail = "hotovost;zaevidovano=${porad(nove)};puvodni=${porad(puvodni)}"
+        db.udalostQueries.zapsat(ted, TypUdalosti.OPRAVA_PLATBY, detail)
+    }
+
     private fun porad(p: String): String = p.also { require(PORAD.matches(it)) { "Neplatné číslo dokladu" } }
 
     /** Typ auditu QR po restartu (Q5 A) – na jednom místě, kdyby se měl přejmenovat (i v `.sq`). */

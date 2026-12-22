@@ -13,8 +13,8 @@ class MigraceDoplnekTest {
     private val s = SouborDb(EetEnvironment.PLAYGROUND)
 
     private fun overNezmeneno(adresar: String, pred: ByteArray) {
-        assertEquals(1L, userVersionZHlavicky(platforma.cti(cesta(adresar, s.nazev))))
-        assertTrue(platforma.existuje(cesta(adresar, s.snimek(1, 1).nazev)), "snímek musí zůstat")
+        assertEquals(VERZE_KODU, userVersionZHlavicky(platforma.cti(cesta(adresar, s.nazev))))
+        assertTrue(platforma.existuje(cesta(adresar, s.snimek(VERZE_KODU, 1).nazev)), "snímek musí zůstat")
         // obsah evidence beze změny (rollback); bajty .db se mohou lišit jen checkpointem
         otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
             assertEquals(0L, d.dotazLong("SELECT count(*) FROM sqlite_master WHERE name = 'test_v2'"))
@@ -33,13 +33,13 @@ class MigraceDoplnekTest {
         pripravDb(adresar) { t -> t.trzba() }
         val pred = platforma.cti(cesta(adresar, s.nazev))
         val r = Otevirac(adresar).otevri(
-            haky = HakyOtevreni(verze = 2, migrace = { d, _, _ ->
+            haky = HakyOtevreni(verze = FALESNA_VERZE, migrace = { d, _, _ ->
                 d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0)
                 d.execute(null, "UPDATE db_info SET prostredi = 'PRODUKCE'", 0) // RAISE(ABORT) v triggeru
             }),
         )
         println("MigraceDoplnek ${platforma.nazev} CONSTRAINT: $r")
-        assertEquals(OtevreniVysledek.MigraceSelhala(1, 2), r)
+        assertEquals(OtevreniVysledek.MigraceSelhala(VERZE_KODU, FALESNA_VERZE), r)
         overNezmeneno(adresar, pred)
     }
 
@@ -48,11 +48,11 @@ class MigraceDoplnekTest {
     fun chybaSqlVMigraciJeMigraceSelhala() = sCore { adresar ->
         pripravDb(adresar)
         val r = Otevirac(adresar).otevri(
-            haky = HakyOtevreni(verze = 2, migrace = { d, _, _ ->
+            haky = HakyOtevreni(verze = FALESNA_VERZE, migrace = { d, _, _ ->
                 d.execute(null, "ALTER TABLE neexistuje ADD COLUMN x", 0)
             }),
         )
-        assertEquals(OtevreniVysledek.MigraceSelhala(1, 2), r)
+        assertEquals(OtevreniVysledek.MigraceSelhala(VERZE_KODU, FALESNA_VERZE), r)
     }
 
     @Test
@@ -60,23 +60,19 @@ class MigraceDoplnekTest {
         pripravDb(adresar) { t -> t.trzba() }
         val pred = platforma.cti(cesta(adresar, s.nazev))
         val r = Otevirac(adresar).otevri(
-            haky = HakyOtevreni(verze = 2, migrace = { d, _, _ ->
+            haky = HakyOtevreni(verze = FALESNA_VERZE, migrace = { d, _, _ ->
                 d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0)
                 d.execute(null, "ALTER TABLE neexistuje ADD COLUMN x", 0)
             }),
         )
-        assertEquals(OtevreniVysledek.MigraceSelhala(1, 2), r)
+        assertEquals(OtevreniVysledek.MigraceSelhala(VERZE_KODU, FALESNA_VERZE), r)
         overNezmeneno(adresar, pred)
         // opakované otevření s opravenou migrací použije tentýž snímek (bz S3) a projde
-        val c = Otevirac(adresar).ok(
-            haky = HakyOtevreni(verze = 2, migrace = { d, _, _ ->
-                d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0)
-            }),
-        )
-        assertEquals(2L, c.driver.userVersion())
-        assertEquals(listOf(s.snimek(1, 1).nazev), platforma.vypis(adresar).filter { "pred-migraci" in it })
-        CteciDb(platforma.uloziste(adresar).otevriJenProCteni(s.snimek(1, 1))).use {
-            assertEquals(1L, it.userVersion())
+        val c = Otevirac(adresar).ok(haky = hakyFalesneMigrace())
+        assertEquals(FALESNA_VERZE, c.driver.userVersion())
+        assertEquals(listOf(s.snimek(VERZE_KODU, 1).nazev), platforma.vypis(adresar).filter { "pred-migraci" in it })
+        CteciDb(platforma.uloziste(adresar).otevriJenProCteni(s.snimek(VERZE_KODU, 1))).use {
+            assertEquals(VERZE_KODU, it.userVersion())
         }
     }
 
@@ -84,13 +80,12 @@ class MigraceDoplnekTest {
     @Test
     fun snimekZustava() = sCore { adresar ->
         pripravDb(adresar) { t -> t.trzba() }
-        val v2 =
-            HakyOtevreni(verze = 2, migrace = { d, _, _ -> d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0) })
+        val falesna = hakyFalesneMigrace()
         val o = Otevirac(adresar)
-        o.ok(haky = v2).zavri()
-        val sn = platforma.cti(cesta(adresar, s.snimek(1, 1).nazev))
-        repeat(2) { o.ok(haky = v2).zavri() }
-        assertContentEquals(sn, platforma.cti(cesta(adresar, s.snimek(1, 1).nazev)))
-        assertEquals(listOf(s.snimek(1, 1).nazev), platforma.vypis(adresar).filter { "pred-migraci" in it })
+        o.ok(haky = falesna).zavri()
+        val sn = platforma.cti(cesta(adresar, s.snimek(VERZE_KODU, 1).nazev))
+        repeat(2) { o.ok(haky = falesna).zavri() }
+        assertContentEquals(sn, platforma.cti(cesta(adresar, s.snimek(VERZE_KODU, 1).nazev)))
+        assertEquals(listOf(s.snimek(VERZE_KODU, 1).nazev), platforma.vypis(adresar).filter { "pred-migraci" in it })
     }
 }

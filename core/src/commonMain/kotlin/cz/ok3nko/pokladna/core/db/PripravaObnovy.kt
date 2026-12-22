@@ -44,24 +44,35 @@ internal class VysledekPripravy(
  * soubor zavře bez `-wal`/`-shm`/`-journal`. Soubor otevírá vlastním driverem ([DriverFactory.otevriObnovu]), ne
  * přes registr; obsluha poškození nic nemaže ani nezakládá příznak (brána zůstává v režimu otevírání), chyba
  * znamená jen neúspěšnou obnovu. Zápisy jdou přes [ZapisDb] (jediné místo transakcí) a stejné triggery jako v provozu.
+ *
+ * Kopie se starším schématem (docs/48 kap. 4.1) se při otevření zmigruje ve vlastní transakci (audit `MIGRACE`
+ * s `snimek=zaloha`), ověří se otisk aktuální verze a teprve pak běží úprava.
  */
 @OptIn(ExperimentalUuidApi::class)
 internal class PripravaObnovy(
     private val u: UlozisteDb,
     private val prostredi: EetEnvironment,
     private val log: Logger?,
+    private val schema: SchemaKodu = SchemaKodu(),
 ) {
     fun proved(v: VstupPripravy): VysledekPripravy {
         val s = SouborDb(prostredi)
         val sprava = ZalozeniDb(
             ParametryDb(prostredi, RezimDb.PLNY, v.instalaceUuid, v.ted),
             povolitZalozeni = false,
+            kryti = Snimek.ZeZalohy,
             ted = { v.ted },
+            verze = schema.verze,
+            migrace = schema.migrace,
+            otisky = schema.otisky,
         )
         // zbytky pomocných souborů z dřívějších otevření `.tmp` (ověření kopie) se před zápisem smažou
         for (n in s.obnovaTmpVse.drop(1)) if (u.upravy.existuje(n)) u.upravy.smaz(n)
         val d = u.tovarna.otevriObnovu(s, sprava)
         try {
+            // první přístup k driveru: Android až tady soubor otevře a zmigruje
+            check(SpravaVerze.userVersion(d) == schema.verze) { "Příprava obnovy: verze schématu" }
+            if (sprava.provedena != null) overPoMigraci(d)
             val db = pokladnaDb(d)
             val zapis = ZapisDb(d, db, u.tovarna::obnovPragmy, BranaDb(Odkladani(u.upravy, s) { v.ted }))
             val vysledek = zapis.zapisovaTransakce { uprav(d, v) }
@@ -70,6 +81,13 @@ internal class PripravaObnovy(
         } finally {
             runCatching { d.close() }.onFailure { log?.w { "Zavření kopie obnovy selhalo: ${it::class.simpleName}" } }
         }
+    }
+
+    /** Výsledek migrace kopie před jakoukoli úpravou: otisk aktuální verze, `quick_check`, `foreign_key_check`. */
+    private fun overPoMigraci(d: SqlDriver) {
+        OtiskSchematu.vynut(d, schema.verze, schema.otisky)
+        if (!PragmySchematu.quickCheckOk(d)) throw KontrolaZalohyException("integrity")
+        if (!PragmySchematu.ciziKliceOk(d)) throw KontrolaZalohyException("fk")
     }
 
     /** Po zavření kopie: `fsync` souboru `.tmp`, aby se výměna nikdy nezapsala před daty. */

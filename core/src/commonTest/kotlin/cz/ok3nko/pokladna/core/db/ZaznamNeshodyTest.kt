@@ -139,7 +139,7 @@ class ZaznamNeshodyTest {
     }
 
     /**
-     * Snímek před migrací se záznamem v adresáři: vznikne snímek `-v1` (n = 1, záznam nekoliduje), po úspěšné
+     * Snímek před migrací se záznamem v adresáři: vznikne snímek s n = 1 (záznam nekoliduje), po úspěšné
      * migraci audit nápravy a záznam smazán; `.tmp` záznamu zůstane (není to snímek ani jeho `.tmp`).
      */
     @Test
@@ -147,10 +147,10 @@ class ZaznamNeshodyTest {
         pripravDb(adresar, EetEnvironment.PRODUKCE)
         platforma.zapis(cesta(adresar, prod.neshodaSchematu.nazev), "v1;cas=7;rozdilu=2".encodeToByteArray())
         platforma.zapis(cesta(adresar, prod.neshodaSchematuTmp.nazev), "x".encodeToByteArray())
-        val haky = HakyOtevreni(verze = 2, migrace = { d, _, _ -> d.exec("CREATE TABLE test_v2 (a INTEGER)") })
+        val haky = hakyFalesneMigrace()
         val ok = assertIs<OtevreniVysledek.Ok>(Otevirac(adresar).otevri(EetEnvironment.PRODUKCE, haky = haky))
         assertEquals(
-            listOf(prod.snimek(1, 1).nazev),
+            listOf(prod.snimek(VERZE_KODU, 1).nazev),
             platforma.vypis(adresar).filter { ".pred-migraci-" in it },
         )
         assertEquals(

@@ -25,7 +25,6 @@ import cz.ok3nko.pokladna.resources.restore_err_newer
 import cz.ok3nko.pokladna.resources.restore_err_no_cash_register
 import cz.ok3nko.pokladna.resources.restore_err_not_empty
 import cz.ok3nko.pokladna.resources.restore_err_not_opened
-import cz.ok3nko.pokladna.resources.restore_err_older
 import cz.ok3nko.pokladna.resources.restore_err_read
 import cz.ok3nko.pokladna.resources.restore_err_space
 import cz.ok3nko.pokladna.resources.restore_err_timeout
@@ -182,7 +181,6 @@ internal fun textChyby(druh: DruhChybyObnovy): StringResource = when (druh) {
     DruhChybyObnovy.PRILIS_VELKA -> Res.string.restore_err_too_big
     DruhChybyObnovy.NEPLATNY_FORMAT -> Res.string.restore_err_format
     DruhChybyObnovy.NOVEJSI_VERZE -> Res.string.restore_err_newer
-    DruhChybyObnovy.STARSI_SCHEMA -> Res.string.restore_err_older
     DruhChybyObnovy.JINE_PROSTREDI -> Res.string.restore_err_environment
     DruhChybyObnovy.KONTROLA_SELHALA -> Res.string.restore_err_check
     DruhChybyObnovy.BEZ_POKLADNY -> Res.string.restore_err_no_cash_register
