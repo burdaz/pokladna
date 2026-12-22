@@ -31,10 +31,7 @@ import kotlin.test.assertTrue
 class UctenkaNahledTest {
     private val eic = "CZ1234567890"
 
-    private fun vydani(
-        prostredi: EetEnvironment = EetEnvironment.PRODUKCE,
-        jeKopie: Boolean = false,
-    ) = Vydani(
+    private fun vydani(prostredi: EetEnvironment = EetEnvironment.PRODUKCE, jeKopie: Boolean = false) = Vydani(
         poradi = 1,
         jeKopie = jeKopie,
         doklad = DokladUctenky(

@@ -148,7 +148,6 @@ class PdfUctenkyCommonTest {
             eetCeka = prazdny,
             ej = prazdny,
             pokladna = prazdny,
-            eic = prazdny,
             vraceniKDokladu = prazdny,
             vraceni = prazdny,
             zbozi = prazdny,
