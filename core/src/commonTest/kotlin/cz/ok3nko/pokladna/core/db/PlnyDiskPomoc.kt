@@ -5,7 +5,8 @@ import cz.ok3nko.pokladna.core.PokladnaCore
 
 // Skutečný SQLITE_FULL bez zaplnění disku: `PRAGMA max_page_count` platí jen pro spojení, proto se nastavuje
 // uvnitř transakce na zapisujícím spojení. Vkládá se do pomocné tabulky bez triggerů a indexů: SQLite pak nemá
-// statement journal a po FULL vrátí celou transakci sám (na zařízení typický průběh).
+// statement journal a po FULL vrátí celou transakci sám. Je to horší z obou průběhů (selže i ROLLBACK); na zařízení
+// je ve WAL pravděpodobnější chyba až při COMMIT, kdy se stránky zapisují do souboru -wal.
 
 /** Pomocná tabulka mimo schéma: dokud existuje, DB nejde znovu otevřít ani zálohovat (otisk schématu nesedí). */
 internal fun SqlDriver.pripravPlnyDisk() = exec("CREATE TABLE zaplneni (x BLOB)")

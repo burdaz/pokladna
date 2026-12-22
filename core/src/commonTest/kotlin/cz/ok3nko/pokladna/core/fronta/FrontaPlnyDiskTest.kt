@@ -45,12 +45,15 @@ class FrontaPlnyDiskTest {
 
         c.frontaImpl.repo.hak = null
         c.uvolniDisk()
+        f.hodiny.cas += 60
         assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.PLAN) })
         assertEquals(listOf("PRERUSENO|||1", "PRIJATO|||0"), c.pokusy())
         assertEquals(listOf("POTVRZENA"), c.stavyTrzeb())
         assertEquals(1L, c.pocet("SELECT count(*) FROM trzba WHERE pok IS NOT NULL"))
         val (prvni, druhy) = f.odesilac.odeslane.load()
         assertNotEquals(prvni.uuidZpravy, druhy.uuidZpravy)
+        assertEquals(f.hodiny.cas, druhy.datOdesl)
+        assertEquals(prvni.datOdesl + 60, druhy.datOdesl)
         assertEquals(listOf(true, false), listOf(prvni.prvniZaslani, druhy.prvniZaslani))
         val data = f.odesilac.pripravene.load().map { it.second }
         assertEquals(2, data.size)

@@ -157,7 +157,10 @@ internal class AndroidDriverFactory(private val context: Context, private val ad
 internal class AndroidDriverSHelperem(val helper: SupportSQLiteOpenHelper) : SqlDriver by AndroidSqliteDriver(helper) {
     private val transakce = ThreadLocal<Transacter.Transaction?>()
 
-    /** Jednou získaná DB jako v ovladači: po zavření se helper znovu neotevře. */
+    /**
+     * DB získaná první transakcí se drží jako v ovladači, takže po zavření ji další transakce znovu neotevře. Zavře-li
+     * se driver ještě před první transakcí, helper by ji otevřel; tomu brání brána DB ([ZapisDb]).
+     */
     private val database by lazy { helper.writableDatabase }
 
     override fun currentTransaction(): Transacter.Transaction? = transakce.get()
