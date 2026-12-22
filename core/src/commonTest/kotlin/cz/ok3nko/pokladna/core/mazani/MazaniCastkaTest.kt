@@ -4,9 +4,13 @@ import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.db.TestDb
 import cz.ok3nko.pokladna.core.db.dotazLong
 import cz.ok3nko.pokladna.core.db.sCore
+import cz.ok3nko.pokladna.core.export.cisloV
+import cz.ok3nko.pokladna.core.export.trzbaV
 import cz.ok3nko.pokladna.core.mazani.PrekazkaMazani.BEZ_OVERENEHO_EXPORTU
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.model.StavCisla
+import cz.ok3nko.pokladna.core.model.UcelCisla
 import cz.ok3nko.pokladna.core.zaloha.vlozCertifikat
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,6 +46,34 @@ class MazaniCastkaTest {
             t.prijatyProdej(2027)
         }
         assertEquals(Halere(7_000), c.soucet())
+    }
+
+    /**
+     * Kombinovaná platba (REQ 22) je jedna tržba s celou částkou. Když QR nepřišla a zaevidovala se jen převzatá
+     * hotovost (docs/50), počítá se jen ta; propadlé číslo tržbu nemá.
+     */
+    @Test
+    fun kombinovanaPlatba() = sCore { a ->
+        val (_, c) = pokladnaSDaty(a) { t ->
+            val zaplacena = t.kombinovanaRezervace(vRoce)
+            t.db.ciselnaRadaQueries.pouzitRezervaci(vRoce + 60, zaplacena)
+            t.potvrdV(t.trzbaV(zaplacena, vRoce + 60, celkem = 10_000, hotove = 4_000), vRoce + 90)
+            val nezaplacena = t.kombinovanaRezervace(vRoce + 120)
+            t.db.ciselnaRadaQueries.propadnout(vRoce + 180, DuvodPropadnuti.ZRUSENO, nezaplacena)
+            t.potvrdV(t.prodejV(y, vRoce + 180, celkem = 4_000), vRoce + 200)
+            t.prijatyProdej(2027)
+        }
+        val p = c.mazani.prehled(y).ok()
+        assertEquals(listOf(2, 3), listOf(p.pocetTrzeb, p.pocetCisel))
+        assertEquals(Halere(14_000), p.castka)
+    }
+
+    /** QR na 60 Kč z prodeje za 100 Kč. */
+    private fun TestDb.kombinovanaRezervace(cas: Long): String {
+        val porad = cisloV(y, cas, UcelCisla.QR, StavCisla.REZERVOVANO)
+        db.ciselnaRadaQueries.vlozitRezervaci(porad, 6_000, 10_000)
+        db.ciselnaRadaQueries.vlozitRezervacniPolozku(porad, 1, "Položka", 1000, 10_000, 10_000, null)
+        return porad
     }
 
     @Test
