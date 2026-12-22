@@ -14,10 +14,11 @@ data class NahledVydani(val jeKopie: Boolean, val potrebaPopisu: Boolean, val na
 
 /**
  * Vydaná účtenka. [poradi] a [zaznamenano] = `null`/`false` u nouzového vydání (U17): účtenku se nepodařilo
- * zaznamenat, nese označení „KOPIE“ a UI ukáže varování.
+ * zaznamenat, nese označení „KOPIE“ a UI ukáže varování. [jeKopie] = účtenka nese „KOPIE“ (podle U3 z evidence,
+ * nouzové vydání vždy).
  */
-class VydanaUctenka(val uctenka: Uctenka, val poradi: Int?, val zaznamenano: Boolean) {
-    override fun toString() = "VydanaUctenka(poradi=$poradi, zaznamenano=$zaznamenano)"
+class VydanaUctenka(val uctenka: Uctenka, val poradi: Int?, val zaznamenano: Boolean, val jeKopie: Boolean) {
+    override fun toString() = "VydanaUctenka(poradi=$poradi, zaznamenano=$zaznamenano, jeKopie=$jeKopie)"
 }
 
 /**
@@ -77,7 +78,8 @@ internal class UctenkyServiceImpl(
         return when (val z = evidence.zaznamenejVydani(trzba, kanal, cas(), popis)) {
             is VysledekUctenky.Ok -> {
                 val v = z.hodnota
-                VysledekUctenky.Ok(VydanaUctenka(SestaveniUctenky.sestav(v, texty), v.poradi, zaznamenano = true))
+                val sestavena = SestaveniUctenky.sestav(v, texty)
+                VysledekUctenky.Ok(VydanaUctenka(sestavena, v.poradi, zaznamenano = true, jeKopie = v.jeKopie))
             }
 
             is VysledekUctenky.DbNedostupna, is VysledekUctenky.Chyba -> nouzove(trzba, popis, texty, z)
@@ -106,7 +108,8 @@ internal class UctenkyServiceImpl(
         return when (cteni) {
             is VysledekUctenky.Ok -> {
                 val v = cteni.hodnota.copy(jeKopie = true, popisSortimentu = cteni.hodnota.popisSortimentu ?: popis)
-                VysledekUctenky.Ok(VydanaUctenka(SestaveniUctenky.sestav(v, texty), poradi = null, zaznamenano = false))
+                val sestavena = SestaveniUctenky.sestav(v, texty)
+                VysledekUctenky.Ok(VydanaUctenka(sestavena, poradi = null, zaznamenano = false, jeKopie = true))
             }
 
             else -> puvodni.bezHodnoty()

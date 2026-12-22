@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.TextyUctenky
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
 import cz.ok3nko.pokladna.core.uctenka.Zarovnani
+import cz.ok3nko.pokladna.printing.PrvekVystupu
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -83,7 +84,7 @@ class PdfUctenkyCommonTest {
         val kratka = strana(Uctenka(listOf(Radek.Text("a"))))
         val delsi = strana(Uctenka(List(10) { Radek.Text("a") }))
         assertTrue(delsi.vyska > kratka.vyska)
-        val prvek = kratka.prvky.single() as PrvekPdf.Text
+        val prvek = kratka.prvky.single() as PrvekVystupu.Text
         assertEquals(RozmeryPdf.OKRAJ.toFloat(), prvek.y)
         assertTrue(kratka.vyska >= RozmeryPdf.OKRAJ * 2 + RozmeryPdf.PISMO)
     }
@@ -111,7 +112,7 @@ class PdfUctenkyCommonTest {
                 ),
             ),
         )
-        val texty = s.prvky.filterIsInstance<PrvekPdf.Text>()
+        val texty = s.prvky.filterIsInstance<PrvekVystupu.Text>()
         assertTrue(texty.size >= 4)
         for (p in texty) {
             assertTrue(p.x >= RozmeryPdf.OKRAJ, "x=${p.x}")
@@ -122,7 +123,7 @@ class PdfUctenkyCommonTest {
     @Test
     fun textNaStredSeVycentruje() {
         val s = strana(Uctenka(listOf(Radek.Text("střed", Zarovnani.STRED))))
-        val p = s.prvky.single() as PrvekPdf.Text
+        val p = s.prvky.single() as PrvekVystupu.Text
         val sirka = "střed".length * 4.5f
         assertEquals(RozmeryPdf.OKRAJ + (RozmeryPdf.SIRKA_OBSAHU - sirka) / 2, p.x)
     }

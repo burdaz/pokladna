@@ -832,7 +832,7 @@ fun testTextyUctenky() = TextyUctenky(
 class FakeUctenky : UctenkyService {
     var nahled: VysledekUctenky<NahledVydani> = VysledekUctenky.Ok(NahledVydani(false, false, null))
     var vydani: (KanalUctenky, String?) -> VysledekUctenky<VydanaUctenka> = { _, _ ->
-        VysledekUctenky.Ok(VydanaUctenka(testUctenka(), 1, zaznamenano = true))
+        VysledekUctenky.Ok(VydanaUctenka(testUctenka(), 1, zaznamenano = true, jeKopie = false))
     }
     var vyjimkaPripravit: Throwable? = null
     var pocetPripravit = 0
