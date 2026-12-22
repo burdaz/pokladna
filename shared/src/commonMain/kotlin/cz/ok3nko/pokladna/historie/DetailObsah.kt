@@ -399,7 +399,7 @@ private fun EetKarta(uiState: DetailUiState, vBudoucnosti: Boolean, sdiletLog: @
             s.varovani.forEach { StavovyPruh(UrovenStavu.INFO, textVarovaniFs(it.kod, it.text)) }
         }
 
-        is StavEetTrzby.Ceka -> CekaKarta(titulek, s, uiState.blokace, uiState.odesilaniStoji, vBudoucnosti)
+        is StavEetTrzby.Ceka -> CekaKarta(titulek, s, uiState, vBudoucnosti)
 
         is StavEetTrzby.Odmitnuta -> OdmitnutaKarta(titulek, s, uiState.transactionId, vBudoucnosti, sdiletLog)
     }
@@ -411,13 +411,8 @@ private fun textVarovaniFs(kod: Int, text: String): String = textVarovaniFsRes(k
 
 /** Čekající tržba: blokace fronty přebíjí lhůty, pak odesílání, jinak čekání (stejná priorita jako Potvrzení). */
 @Composable
-private fun CekaKarta(
-    titulek: String,
-    s: StavEetTrzby.Ceka,
-    blokace: Blokace?,
-    stoji: Boolean,
-    vBudoucnosti: Boolean,
-) {
+private fun CekaKarta(titulek: String, s: StavEetTrzby.Ceka, uiState: DetailUiState, vBudoucnosti: Boolean) {
+    val blokace = uiState.blokace
     val (uroven, text) = when {
         blokace != null -> UrovenStavu.CHYBA to textBlokaceSPoznamkou(blokace)
 
@@ -425,7 +420,11 @@ private fun CekaKarta(
         vBudoucnosti -> UrovenStavu.VAROVANI to stringResource(Res.string.detail_time_future)
 
         s.lhuta == Lhuta.KRITICKE_48H -> UrovenStavu.CHYBA to stringResource(
-            if (stoji) Res.string.confirm_eet_over_48h_stopped else Res.string.confirm_eet_over_48h,
+            if (uiState.odesilaniStoji) {
+                Res.string.confirm_eet_over_48h_stopped
+            } else {
+                Res.string.confirm_eet_over_48h
+            },
         )
 
         s.lhuta == Lhuta.VAROVANI_24H -> UrovenStavu.VAROVANI to stringResource(Res.string.confirm_eet_over_24h)
@@ -439,7 +438,7 @@ private fun CekaKarta(
     }
     KartaBlokace(titulek, text, uroven = uroven) {
         // odkaz na pokus s kódem 8 níže; kód a ID posledního pokusu patří jinam (docs/49 kap. 3.2)
-        if (s.opakovana8 && !stoji) {
+        if (s.opakovana8 && uiState.odesilaniBezi) {
             Text(stringResource(Res.string.repeated8_detail), style = MaterialTheme.typography.bodyMedium)
         }
     }
