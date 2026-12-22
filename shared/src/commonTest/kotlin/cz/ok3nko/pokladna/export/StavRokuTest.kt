@@ -115,13 +115,13 @@ class StavRokuTest {
         }
     }
 
-    /** Uvnitř stejné úrovně rozhoduje čas vzniku, při shodě vyšší id; pořadí v seznamu nehraje roli. */
+    /** Uvnitř stejné úrovně rozhoduje id jako v `core`, ne čas vzniku (hodiny se mohou vracet); pořadí nehraje roli. */
     @Test
     fun relevantniPriShodeUrovneJeNejnovejsi() {
         val starsi = e(8, vytvoreno = 100, overeno = 500, otisk = "aaaaaaaa1")
         val novejsi = e(3, vytvoreno = 200, overeno = 300, otisk = "bbbbbbbb2")
-        assertEquals(StavRoku.Overeno(3, 300, "bbbbbbbb"), stav(starsi, novejsi))
-        assertEquals(StavRoku.Overeno(3, 300, "bbbbbbbb"), stav(novejsi, starsi))
+        assertEquals(StavRoku.Overeno(8, 500, "aaaaaaaa"), stav(starsi, novejsi))
+        assertEquals(StavRoku.Overeno(8, 500, "aaaaaaaa"), stav(novejsi, starsi))
         assertEquals(StavRoku.Zapsano(7), stav(e(7, vytvoreno = 100), e(6, vytvoreno = 100)))
         val nizsiId = e(6, vytvoreno = 100, potvrzeno = 9)
         assertEquals(StavRoku.Potvrzeno(7, 1), stav(nizsiId, e(7, vytvoreno = 100, potvrzeno = 1)))

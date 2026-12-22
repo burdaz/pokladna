@@ -14,6 +14,7 @@ import cz.ok3nko.pokladna.core.testovani.JenProTesty
 import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
+import cz.ok3nko.pokladna.jadro.smazanyRok
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.prostredi.ZachytLogu
 import kotlinx.coroutines.CoroutineScope
@@ -73,6 +74,18 @@ class ExportViewModelTest {
         assertTrue(st.playground)
         // při otevření obrazovky se jednou uklidí staré kopie
         assertEquals(1, s.soubory.pocetUklid)
+    }
+
+    @Test
+    fun smazaneRokyAObnovaPoSmazani() = testVm {
+        val s = sestav { export.rokyVysledek = roky(TestovaciTovarny.rokEvidence(rok = 2027)) }
+        assertTrue(s.vm.uiState.value.smazane.isEmpty())
+        s.j.export.rokyVysledek = roky()
+        s.j.mazani.smazaneRoky += smazanyRok(2027)
+        // návrat z obrazovky mazání (ON_RESUME) volá `obnov`
+        s.vm.obnov()
+        assertTrue(s.vm.uiState.value.karty.isEmpty())
+        assertEquals(listOf(2027), s.vm.uiState.value.smazane.map { it.rok })
     }
 
     @Test

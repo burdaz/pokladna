@@ -717,6 +717,7 @@ class FakeJadro(
     override val historie: FakeHistorie = FakeHistorie(fronta),
     override val uzaverky: FakeUzaverky = FakeUzaverky(),
     override val export: FakeExport = FakeExport(),
+    override val mazani: FakeMazani = FakeMazani(),
     override val zaloha: FakeZaloha = FakeZaloha(),
     override val uctenky: FakeUctenky = FakeUctenky(),
 ) : Jadro {

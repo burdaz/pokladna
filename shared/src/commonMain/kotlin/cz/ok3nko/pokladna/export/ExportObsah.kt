@@ -200,8 +200,12 @@ fun ExportObsah(
     }
     if (tok is StavToku.PotvrditUdaje) {
         // připomenutí ročního exportu existuje jen v ostré pokladně (ne v playgroundu ani ve zkoušce)
-        val plati = !uiState.playground && !LocalZkusebni.current
-        DialogUpozorneni(tok, akce.onPokracovat, akce.onZrusitDialog, pripominkaPlati = plati)
+        DialogUpozorneni(
+            tok,
+            akce.onPokracovat,
+            akce.onZrusitDialog,
+            pripominkaPlati = !uiState.playground && !LocalZkusebni.current,
+        )
     }
 }
 
