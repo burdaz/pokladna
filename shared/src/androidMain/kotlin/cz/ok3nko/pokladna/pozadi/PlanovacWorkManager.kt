@@ -22,6 +22,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -175,5 +176,8 @@ internal class PlanovacWorkManager(
     }
 }
 
-/** Plán `Limit`/`Chyba` dávky: nejvýš za 30 s. */
+/** Plán po `Limit` dávky: nejvýš za 30 s. */
 internal val PLAN_PO_LIMITU: Duration = 30.seconds
+
+/** Plán po `Chyba` dávky: nejvýš za 1 min (jako `core`). */
+internal val PLAN_PO_CHYBE: Duration = 1.minutes

@@ -112,6 +112,27 @@ class PlanovacWorkManagerTest {
         assertNotEquals(core, cekajici(doslani).single().id)
     }
 
+    /** `core` po chybě plánuje nejpozději za 1 min; worker to nesmí zkrátit na 30 s, jen doplnit chybějící plán. */
+    @Test
+    fun poChybeDavkyZustanePlanZCore() {
+        var mono = 1_000L
+        val pl = testPlanovac(wm) { mono }
+        for (zCore in listOf(1.minutes, 20.seconds)) {
+            val zacatek = mono
+            pl.naplanuj(p, zCore)
+            val core = cekajici(doslani).single().id
+            mono += 50
+            pl.naplanujNejvyse(p, PLAN_PO_CHYBE, zacatek)
+            assertEquals(core, cekajici(doslani).single().id, "$zCore")
+        }
+        val stary = cekajici(doslani).single().id
+        mono += 10_000
+        pl.naplanujNejvyse(p, PLAN_PO_CHYBE, mono) // `core` během dávky neplánoval
+        val novy = cekajici(doslani).single()
+        assertNotEquals(stary, novy.id)
+        assertEquals(1.minutes.inWholeMilliseconds, novy.initialDelayMillis)
+    }
+
     private fun pockej(podminka: () -> Boolean) {
         val konec = System.currentTimeMillis() + 5_000
         while (!podminka() && System.currentTimeMillis() < konec) Thread.sleep(20)
