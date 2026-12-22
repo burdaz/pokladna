@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nastavení › Tiskárna (docs/47 kap. 7.1, 8.1, 10.2): klíče printer_*. -->
+<resources>
+    <string name="printer_title">Tiskárna</string>
+    <string name="printer_row_hint">Bluetooth tiskárna účtenek: výběr a zkušební tisk</string>
+
+    <string name="printer_none">Žádná tiskárna</string>
+    <string name="printer_none_hint">Účtenku jde tisknout na 58 nebo 80 mm tiskárně ESC/POS přes Bluetooth.</string>
+    <string name="printer_unnamed">Zařízení bez názvu</string>
+    <string name="printer_connection_spp">Připojení: Bluetooth</string>
+    <string name="printer_connection_ble">Připojení: Bluetooth LE</string>
+    <string name="printer_width">Šířka: %1$d bodů</string>
+    <string name="printer_mode_raster">Režim: obrázek (s diakritikou)</string>
+    <string name="printer_mode_text">Režim: rychlý text bez diakritiky</string>
+    <string name="printer_verified_yes">Ověřeno zkušebním tiskem: ano</string>
+    <string name="printer_verified_no">Ověřeno zkušebním tiskem: ne</string>
+    <string name="printer_speed">Naměřená rychlost: %1$d B/s</string>
+    <string name="printer_speed_max">Naměřená rychlost: nejvýš asi %1$d B/s</string>
+    <string name="printer_estimate">Jedna účtenka: asi %1$d s</string>
+    <string name="printer_estimate_min">Jedna účtenka: nejméně asi %1$d s</string>
+
+    <string name="printer_choose">Vybrat tiskárnu</string>
+    <string name="printer_choose_other">Vybrat jinou tiskárnu</string>
+    <string name="printer_choose_cancel">Zrušit výběr</string>
+    <string name="printer_test">Zkušební tisk</string>
+
+    <string name="printer_bt_unavailable">Tento telefon nemá Bluetooth.</string>
+    <string name="printer_bt_permission">Aby aplikace tiskárnu našla a připojila se k ní, potřebuje oprávnění „Zařízení v okolí“. Polohu nezjišťuje.</string>
+    <string name="printer_bt_allow">Povolit</string>
+    <string name="printer_bt_denied">Oprávnění je zamítnuté. Povolte „Zařízení v okolí“ v nastavení aplikace.</string>
+    <string name="printer_bt_app_settings">Otevřít nastavení aplikace</string>
+    <string name="printer_bt_off">Bluetooth je vypnutý.</string>
+    <string name="printer_bt_on">Zapnout Bluetooth</string>
+    <string name="printer_bt_settings">Otevřít nastavení Bluetooth</string>
+    <string name="printer_bt_settings_hint">Novou tiskárnu nejdřív spárujte v nastavení Bluetooth. PIN bývá 0000 nebo 1234. Stav „Připojit“ nebo „nespojeno“ je u tiskárny normální, aplikace se připojí sama při tisku.</string>
+    <string name="printer_bt_settings_failed">Nastavení se nepodařilo otevřít. Otevřete ho v telefonu ručně.</string>
+
+    <string name="printer_paired_title">Spárované v telefonu</string>
+    <string name="printer_paired_empty">Žádná spárovaná tiskárna.</string>
+    <string name="printer_paired_error">Seznam zařízení se nepodařilo přečíst.</string>
+    <string name="printer_show_all">Zobrazit všechna zařízení</string>
+    <string name="printer_not_printer">asi není tiskárna</string>
+
+    <string name="printer_confirm_title">Odeslat zkušební stránku?</string>
+    <string name="printer_confirm_text">Odeslat zkušební stránku na „%1$s“? Pokud to není tiskárna, nepokračujte.</string>
+    <string name="printer_confirm_send">Odeslat</string>
+
+    <string name="printer_connecting">Připojuji se k tiskárně…</string>
+    <string name="printer_sending">Tisknu zkušební stránku…</string>
+    <string name="printer_finishing">Tiskárna dotiskuje…</string>
+    <string name="printer_keep_open">Nechte aplikaci otevřenou, dokud se tiskne.</string>
+    <string name="printer_busy_other">Tiskne se účtenka. Zkušební tisk a změny půjdou po dokončení.</string>
+
+    <string name="printer_question">Jak zkušební stránka vypadá?</string>
+    <string name="printer_answer_ok">V pořádku</string>
+    <string name="printer_answer_nothing">Nic nevyjelo</string>
+    <string name="printer_answer_garbage">Nesmysly, rozsypaný obraz</string>
+    <string name="printer_answer_cut">Useknuté, chybí konec</string>
+    <string name="printer_answer_stretched">Roztažené, posunuté nebo mezery</string>
+    <string name="printer_duration">Přenos trval %1$d s.</string>
+
+    <string name="printer_verified">Tiskárna je ověřená.</string>
+    <string name="printer_trying">Zkouším: %1$s. Tisknu novou zkušební stránku.</string>
+    <string name="printer_change_write_type">jiný způsob zápisu</string>
+    <string name="printer_change_raster">jiný příkaz pro obrázek</string>
+    <string name="printer_change_slower">pomalejší přenos</string>
+    <string name="printer_change_tail">delší čekání na konci tisku</string>
+    <string name="printer_change_block">menší bloky dat</string>
+    <string name="printer_change_width">jinou šířku papíru</string>
+    <string name="printer_change_skip">bez přeskakování prázdných řádků</string>
+    <string name="printer_nothing_helps">Nic nepomohlo, nastavení je zpět na původním. Zkontrolujte, že je papír vložený správnou stranou. Jinak tiskárna asi nepodporuje ESC/POS rastr: zkuste rychlý tisk bez diakritiky.</string>
+    <string name="printer_nothing_helps_text">Nic nepomohlo, nastavení je zpět na původním. Zkontrolujte tiskárnu a papír, nebo zkuste jinou tiskárnu.</string>
+    <string name="printer_manual_width">Jiná šířka nepomohla. Zadejte šířku ručně v Pokročilých a vytiskněte zkušební stránku.</string>
+    <string name="printer_reverted">Vráceno předchozí nastavení.</string>
+    <string name="printer_profile_changed">Nastavení tiskárny se mezitím změnilo. Vytiskněte zkušební stránku znovu.</string>
+    <string name="printer_save_failed">Nastavení tiskárny se nepodařilo uložit.</string>
+
+    <string name="printer_speed_up">Zrychlit tisk</string>
+    <string name="printer_speed_up_hint">Vytiskne zkušební stránku s přeskakováním prázdných řádků. Uloží se jen po odpovědi „V pořádku“.</string>
+    <string name="printer_slow">Tisk účtenky bude trvat dlouho. Rychlý text bez diakritiky je mnohem rychlejší, ale bez háčků a čárek.</string>
+    <string name="printer_fast_text">Rychlý tisk bez diakritiky</string>
+    <string name="printer_back_to_raster">Tisknout s diakritikou</string>
+
+    <string name="printer_retry">Zkusit znovu</string>
+    <string name="printer_err_none">Není vybraná tiskárna.</string>
+    <string name="printer_err_unverified">Tiskárna není ověřená. Vytiskněte zkušební stránku.</string>
+    <string name="printer_err_permission">Chybí oprávnění „Zařízení v okolí“.</string>
+    <string name="printer_err_bt_off">Bluetooth je vypnutý.</string>
+    <string name="printer_err_bt_unsupported">Tento telefon nemá Bluetooth.</string>
+    <string name="printer_err_platform">Tisk tímto způsobem v tomto telefonu nejde.</string>
+    <string name="printer_err_busy_trial">Tiskne se ve zkušebním režimu, zkuste za chvíli.</string>
+    <string name="printer_err_busy_register">Tiskne se v pokladně, zkuste za chvíli.</string>
+    <string name="printer_err_unreachable">Je tiskárna zapnutá a v dosahu? Po delší nečinnosti se mohla sama vypnout.</string>
+    <string name="printer_err_incompatible">Tiskárna spojení nebo zápis odmítla. Zkontrolujte spárování, nebo vyberte jiné zařízení.</string>
+    <string name="printer_err_write_issue">Vydání účtenky se nepodařilo zapsat.</string>
+    <string name="printer_err_conflict">Účtenku právě vydává jiná operace. Zkuste to znovu.</string>
+    <string name="printer_err_limit">Dosažen limit vydání této účtenky.</string>
+    <string name="printer_err_too_long">Účtenka je na tisk příliš dlouhá.</string>
+    <string name="printer_err_interrupted">Tisk se přerušil. Zkontrolujte tiskárnu a papír. Když další tisk vyjde nesmyslně, tiskárnu vypněte a zapněte.</string>
+    <string name="printer_err_cancelled">Tisk zrušen.</string>
+    <string name="printer_err_other">Tisk se nepodařil.</string>
+
+    <string name="printer_advanced">Pokročilé</string>
+    <string name="printer_advanced_hint">Po každé změně vytiskněte zkušební stránku.</string>
+    <string name="printer_preset_58">58 mm</string>
+    <string name="printer_preset_80">80 mm</string>
+    <string name="printer_field_width">Šířka v bodech</string>
+    <string name="printer_field_width_hint">Násobek 8, 256 až 832</string>
+    <string name="printer_field_chars">Znaků na řádek (textový režim)</string>
+    <string name="printer_field_chars_hint">16 až 72</string>
+    <string name="printer_field_block">Velikost bloku v B</string>
+    <string name="printer_field_block_hint">20 až 512</string>
+    <string name="printer_field_delay">Prodleva po bloku v ms</string>
+    <string name="printer_field_delay_hint">0 až 300</string>
+    <string name="printer_fields_save">Uložit hodnoty</string>
+    <string name="printer_mode_label">Režim tisku</string>
+    <string name="printer_mode_raster_option">Obrázek</string>
+    <string name="printer_mode_text_option">Text bez diakritiky</string>
+    <string name="printer_raster_label">Příkaz pro obrázek</string>
+    <string name="printer_raster_gs">GS v 0</string>
+    <string name="printer_raster_24">ESC * 24</string>
+    <string name="printer_raster_8">ESC * 8</string>
+    <string name="printer_skip_blank">Přeskakovat prázdné řádky</string>
+
+    <string name="printer_forget">Zapomenout tiskárnu</string>
+    <string name="printer_forget_title">Zapomenout tiskárnu?</string>
+    <string name="printer_forget_text">Nastavení tiskárny se smaže pro pokladnu i pro zkušební režim. Spárování v telefonu zůstane.</string>
+    <string name="printer_forget_confirm">Zapomenout</string>
+</resources>

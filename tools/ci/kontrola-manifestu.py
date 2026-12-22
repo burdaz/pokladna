@@ -37,7 +37,13 @@ POVOLENA_OPRAVNENI = frozenset([
     "android.permission.WAKE_LOCK",
     "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.POST_NOTIFICATIONS",
+    # tisk účtenky (docs/47 kap. 10.3, Q9 A autor 22. 12. 2026); podmínky hlídá M8b
+    "android.permission.BLUETOOTH_CONNECT",
+    "android.permission.BLUETOOTH_SCAN",
 ])
+BT_SCAN = "android.permission.BLUETOOTH_SCAN"
+BT_OPRAVNENI = ("android.permission.BLUETOOTH_CONNECT", BT_SCAN)
+NEVER_FOR_LOCATION = 0x10000  # PackageInfo.REQUESTED_PERMISSION_NEVER_FOR_LOCATION v usesPermissionFlags
 ZAKAZANA_OPRAVNENI_RE = re.compile(
     r"^android\.permission\.(FOREGROUND_SERVICE.*|.*LOCATION.*|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
     r"|SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM|QUERY_ALL_PACKAGES|SYSTEM_ALERT_WINDOW)$"
@@ -405,6 +411,17 @@ def kontrola_manifest(k, manifest):
                 k.chyba("M8", "zakázané oprávnění %s" % jmeno)
             elif jmeno != dynamicke and jmeno not in POVOLENA_OPRAVNENI:
                 k.chyba("M8", "oprávnění mimo allowlist: %s" % jmeno)
+            # M8b
+            if jmeno in BT_OPRAVNENI and p.get("android:maxSdkVersion") is not None:
+                k.chyba("M8b", "%s nesmí mít maxSdkVersion" % jmeno)
+            if jmeno == BT_SCAN and _cislo(p.get("android:usesPermissionFlags")) != NEVER_FOR_LOCATION:
+                k.chyba("M8b", "%s musí mít usesPermissionFlags přesně neverForLocation (0x10000), je %r"
+                        % (jmeno, p.get("android:usesPermissionFlags")))
+    # M8c
+    for f in manifest.deti_tagu("uses-feature"):
+        jmeno = f.get("android:name") or ""
+        if jmeno.startswith("android.hardware.bluetooth") and f.get("android:required") != "false":
+            k.chyba("M8c", "uses-feature %s musí mít required=false, je %r" % (jmeno, f.get("android:required")))
     for p in manifest.deti_tagu("permission"):
         jmeno = p.get("android:name")
         if jmeno != dynamicke:
@@ -1190,8 +1207,44 @@ def samotest(skript):
         apk_pripad("M8 QUERY_ALL_PACKAGES", 1, lambda o: pridej_perm(o, "android.permission.QUERY_ALL_PACKAGES"), "M8")
         apk_pripad("M8 sdk-23 varianta", 1, lambda o: man(o)["deti"].append(E("uses-permission-sdk-23", {
             "android:name": "android.permission.SYSTEM_ALERT_WINDOW"})), "M8")
-        apk_pripad("M8 BLUETOOTH_SCAN (tisk odložen)", 1, lambda o: pridej_perm(o, "android.permission.BLUETOOTH_SCAN"), "M8")
-        apk_pripad("M8 BLUETOOTH_CONNECT (tisk odložen)", 1, lambda o: pridej_perm(o, "android.permission.BLUETOOTH_CONNECT"), "M8")
+        # M8b, M8c: tvar atributů podle skutečného výstupu aapt2 nad debug APK
+        scan, connect = "android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT"
+        bez_polohy = {"android:usesPermissionFlags": Raw("0x00010000")}
+
+        def pridej_tisk(o):
+            pridej_perm(o, connect)
+            pridej_perm(o, scan, **bez_polohy)
+            for f in ("android.hardware.bluetooth", "android.hardware.bluetooth_le"):
+                man(o)["deti"].append(E("uses-feature", {"android:name": f, "android:required": Raw("false")}))
+
+        def pridej_sdk23(o, jmeno, **atr):
+            man(o)["deti"].append(E("uses-permission-sdk-23", dict({"android:name": jmeno}, **atr)))
+
+        apk_pripad("M8b tisk OK", 0, pridej_tisk)
+        apk_pripad("M8b tisk OK (debug)", 0, pridej_tisk, ladici=True)
+        apk_pripad("M8b SCAN bez příznaku", 1, lambda o: pridej_perm(o, scan), "M8b")
+        apk_pripad("M8b SCAN 0x10001", 1, lambda o: pridej_perm(
+            o, scan, **{"android:usesPermissionFlags": Raw("0x10001")}), "M8b")
+        apk_pripad("M8b SCAN 0x0", 1, lambda o: pridej_perm(
+            o, scan, **{"android:usesPermissionFlags": Raw("0x0")}), "M8b")
+        apk_pripad("M8b SCAN sdk-23 bez příznaku", 1, lambda o: pridej_sdk23(o, scan), "M8b")
+        apk_pripad("M8b SCAN podruhé bez příznaku", 1, lambda o: (pridej_tisk(o), pridej_sdk23(o, scan)), "M8b")
+        apk_pripad("M8b SCAN s maxSdkVersion", 1, lambda o: pridej_perm(
+            o, scan, **dict(bez_polohy, **{"android:maxSdkVersion": Raw("33")})), "M8b")
+        apk_pripad("M8b CONNECT s maxSdkVersion", 1, lambda o: pridej_perm(
+            o, connect, **{"android:maxSdkVersion": Raw("33")}), "M8b")
+        apk_pripad("M8b CONNECT sdk-23 s maxSdkVersion", 1, lambda o: pridej_sdk23(
+            o, connect, **{"android:maxSdkVersion": Raw("33")}), "M8b")
+        apk_pripad("M8 BLUETOOTH (legacy)", 1, lambda o: pridej_perm(o, "android.permission.BLUETOOTH"), "M8")
+        apk_pripad("M8 BLUETOOTH_ADMIN", 1, lambda o: pridej_perm(o, "android.permission.BLUETOOTH_ADMIN"), "M8")
+        apk_pripad("M8 BLUETOOTH_ADVERTISE", 1, lambda o: pridej_perm(o, "android.permission.BLUETOOTH_ADVERTISE"), "M8")
+        apk_pripad("M8 poloha vedle SCAN", 1, lambda o: (
+            pridej_tisk(o), pridej_perm(o, "android.permission.ACCESS_FINE_LOCATION")), "M8")
+        for f in ("android.hardware.bluetooth", "android.hardware.bluetooth_le"):
+            apk_pripad("M8c %s required=true" % f, 1, lambda o, f=f: man(o)["deti"].append(E("uses-feature", {
+                "android:name": f, "android:required": Raw("true")})), "M8c")
+            apk_pripad("M8c %s bez required" % f, 1, lambda o, f=f: man(o)["deti"].append(E("uses-feature", {
+                "android:name": f})), "M8c")
         apk_pripad("M8 cizí balíčková dynamic permission", 1, lambda o: pridej_perm(o, "cz.cizi.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"), "M8")
         apk_pripad("M8 dynamic permission normal", 1, lambda o: najdi(man(o), "permission")["atr"].update(
             {"android:protectionLevel": Raw("0x00000000")}), "M8")

@@ -18,7 +18,7 @@ class TextyUctenkyZdrojeTest {
             pozadane += it.key
             "t:" + it.key
         }
-        assertEquals(24, pozadane.size)
+        assertEquals(23, pozadane.size)
         assertEquals(pozadane.size, pozadane.toSet().size, "každý popisek má vlastní klíč: $pozadane")
         assertTrue(pozadane.all { it.startsWith("receipt_") }, "$pozadane")
         assertEquals("t:receipt_copy", t.kopie)

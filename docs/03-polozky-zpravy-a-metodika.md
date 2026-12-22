@@ -193,9 +193,11 @@ EIČ pověřujícího nebo informace, že tržba plyne více poplatníkům.
   - Karta: přesná částka (**81.60**).
   - Zákazník nechá „drobné“ (78,90 útrata, platí 80 a nechce vrátit): eviduje se **80**.
   - Sleva: eviduje se jen částka po slevě, DPH se neřeší [P s.60; PP str. 30].
-- Kombinace více platebních prostředků v jedné platbě (stravenka + karta, hotovost + karta) se eviduje
-  **jednou zprávou** s celkovou částkou [PP str. 11; P s.62].
+- Kombinaci více platebních prostředků (stravenka + karta, hotovost + karta) **lze zaevidovat jednou zprávou**
+  s celkovou částkou, provádí-li zákazník platbu současně [PP str. 11; P s.62].
 - Více postupných plateb (záloha, splátky, doplatek) jsou samostatné tržby, každá se svým časem [PP str. 10].
+- [náš výklad] Nedokončenou kombinovanou QR platbu dokončenou později bereme jako jednu platbu; při větším odstupu
+  hrozí výklad postupných plateb [PP str. 10], proto karta vyzývá k okamžitému vyřešení (`50` kap. 2.5).
 - Záporná hodnota znamená storno, vratku nebo vratný obal [PP str. 25–27, 31].
 - **Nula** je technicky možná. U zápočtu obalů na 0 Kč FS doporučuje raději dvě zprávy, +100 a −100
   [PP str. 31].

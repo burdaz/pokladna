@@ -23,6 +23,7 @@ data class DokladUctenky(
     val celkem: Halere,
     val hotove: Halere,
     val qr: Halere,
+    /** Snímek z tržby; na účtenku se nikdy netiskne (docs/34 kap. 9.3). */
     val eicPopl: String,
     val idJednotky: Int,
     val idPokl: String,
@@ -59,8 +60,8 @@ data class ProdejceUctenky(
 }
 
 /**
- * Vše, z čeho se účtenka sestaví. [poradi] = pořadí vydání (od 1), [jeKopie] podle U3. [zobrazitEic] = aktuální
- * volba `uctenka.eic` (U18). [popisSortimentu] = popis zadaný při prvním vydání (tržba bez položek).
+ * Vše, z čeho se účtenka sestaví. [poradi] = pořadí vydání (od 1), [jeKopie] podle U3. [popisSortimentu] =
+ * popis zadaný při prvním vydání (tržba bez položek).
  */
 data class Vydani(
     val poradi: Int,
@@ -69,7 +70,6 @@ data class Vydani(
     val polozky: List<PolozkaUctenky>,
     val prodejce: ProdejceUctenky,
     val popisSortimentu: String?,
-    val zobrazitEic: Boolean,
 ) {
     override fun toString() = "Vydani(trzba=${doklad.trzbaId.hodnota}, poradi=$poradi, kopie=$jeKopie)"
 }

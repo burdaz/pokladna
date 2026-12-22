@@ -970,7 +970,7 @@ suspend fun prodejHotove(polozky, celkem, doplnek) = validace(…) ?: transakce(
 
 - bez `predProdejem` (zrušení nic neeviduje);
 - `propadnout(ZRUSENO` pro rezervaci z tohoto běhu, jinak `NEDOKONCENO)` + smazat položky + `CISLO_PROPADLO`.
-- **Požadavek UI fáze 4 (kontrolor-eet N1, review kódu 5a):** zrušení **kombinované** platby (`castHotove > 0`) po převzetí hotovosti by hotovost nechalo neevidovanou. UI na to upozorní a nabídne prodej hotově na hotovostní část (nová tržba T1), nebo vrácení hotovosti zákazníkovi.
+- **Požadavek UI fáze 4 (kontrolor-eet N1, review kódu 5a):** zrušení **kombinované** platby (`castHotove > 0`) po převzetí hotovosti by hotovost nechalo neevidovanou. UI na to upozorní a nabídne prodej hotově na hotovostní část (nová tržba T1), nebo vrácení hotovosti zákazníkovi. Řešení (ve větvi `feat/kombinovana-platba`): `50`.
 
 `castHotove = celkem` je prodej hotově. Změna částky = zrušit a vytvořit novou rezervaci.
 

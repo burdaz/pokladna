@@ -13,6 +13,7 @@ import cz.ok3nko.pokladna.core.export.Export
 import cz.ok3nko.pokladna.core.fronta.EetFronta
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.StavKlice
+import cz.ok3nko.pokladna.core.model.Doplnek
 import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
@@ -60,13 +61,17 @@ data class HotovaTrzba(
  * kopií; [castkaQr] = částka v QR, [celkem] = celá tržba, [pridelen] = čas přidělení čísla (epoch s).
  */
 data class QrRezervace(val poradCis: String, val castkaQr: Halere, val celkem: Halere, val pridelen: Long) {
-    /** Hotovostní část kombinované platby (v tomto PR vždy 0: QR jen na celou částku). */
+    /** Hotovostní část kombinované platby (docs/50); u čisté QR 0. */
     val castHotove: Halere get() = Halere(celkem.hodnota - castkaQr.hodnota)
 }
 
 /** Výřez `ProdejService`, který UI používá (docs/33 kap. 3.1, docs/36 kap. 5, REQ 21). */
 @Suppress("TooManyFunctions") // 1:1 výřez `ProdejService` (prodej, QR, storno, čas)
 interface ProdejPristup {
+    /**
+     * T1: [celkem] = přijatá hotovost, tedy součet položek na celé Kč (`zaokrouhlenaHotovost`); rozdíl doplní `core`
+     * jako položku „Zaokrouhlení“ (docs/25 kap. 5.1).
+     */
     suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere): ProdejVysledek<HotovaTrzba>
 
     suspend fun posledniTrzba(): ProdejVysledek<HotovaTrzba?>
@@ -87,6 +92,12 @@ interface ProdejPristup {
     suspend fun zaevidujPropadlouQr(poradCis: String, celkem: Halere, castHotove: Halere): ProdejVysledek<HotovaTrzba>
 
     suspend fun odmitniPropadlouQr(poradCis: String): ProdejVysledek<Unit>
+
+    /** QR nepřišla, hotovost je převzatá: zrušit QR a prodat hotovostní část (docs/50 kap. 2). */
+    suspend fun zrusQrProdejHotove(poradCis: String): ProdejVysledek<HotovaTrzba>
+
+    /** Totéž pro QR propadlou po restartu řady (odmítnutí + prodej hotovostní části). */
+    suspend fun odmitniPropadlouQrProdejHotove(poradCis: String): ProdejVysledek<HotovaTrzba>
 
     /** „Platba přišla“: nové číslo, tržba s časem stisku ze starého telefonu (`ProdejService.zaevidujQrPoObnove`). */
     suspend fun zaevidujQrPoObnove(poradCis: String): ProdejVysledek<HotovaTrzba>
@@ -217,7 +228,7 @@ class JadroCore(
     @Suppress("TooManyFunctions") // tenký adaptér 1:1 nad `ProdejService`
     override val prodej: ProdejPristup = object : ProdejPristup {
         override suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere) =
-            core.prodej.prodejHotove(polozky, celkem).mapuj { it.naHotovou() }
+            core.prodej.prodejHotove(polozky, celkem, Doplnek.Zaokrouhleni).mapuj { it.naHotovou() }
 
         override suspend fun posledniTrzba() = core.prodej.posledniTrzba().mapuj { it?.naHotovou() }
 
@@ -233,6 +244,12 @@ class JadroCore(
             core.prodej.zaevidujPropadlouQr(poradCis, celkem, castHotove).mapuj { it.naHotovou() }
 
         override suspend fun odmitniPropadlouQr(poradCis: String) = core.prodej.odmitniPropadlouQr(poradCis)
+
+        override suspend fun zrusQrProdejHotove(poradCis: String) =
+            core.prodej.zrusQrProdejHotove(poradCis).mapuj { it.naHotovou() }
+
+        override suspend fun odmitniPropadlouQrProdejHotove(poradCis: String) =
+            core.prodej.odmitniPropadlouQrProdejHotove(poradCis).mapuj { it.naHotovou() }
 
         override suspend fun zaevidujQrPoObnove(poradCis: String) =
             core.prodej.zaevidujQrPoObnove(poradCis).mapuj { it.naHotovou() }

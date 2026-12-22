@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,6 +69,8 @@ import cz.ok3nko.pokladna.resources.error_program
 import cz.ok3nko.pokladna.resources.error_restart_series
 import cz.ok3nko.pokladna.resources.error_time
 import cz.ok3nko.pokladna.resources.history_open
+import cz.ok3nko.pokladna.resources.komb_unclear_text
+import cz.ok3nko.pokladna.resources.komb_unclear_title
 import cz.ok3nko.pokladna.resources.qr_unclear_text
 import cz.ok3nko.pokladna.resources.sale_cash
 import cz.ok3nko.pokladna.resources.sale_confirm_cash
@@ -183,8 +186,8 @@ fun ProdejObsah(
         Lista(uiState, test, akce, onMenu = { menu = true })
         val povoleno = uiState.pripravenost?.prodejPovolen == true
         // karta času blokuje Hotově a QR: číselník a předvolby ustoupí, aby karta s tlačítky dostala místo i při
-        // velkém písmu (částka a zakázané Hotově/QR zůstávají vidět)
-        val padVidet = povoleno && !uiState.cas.blokuje
+        // velkém písmu (částka a zakázané Hotově/QR zůstávají vidět); totéž připomínka převzaté hotovosti
+        val padVidet = povoleno && uiState.ciselnikVidet
         // Ukotvení ke spodku: předvolby, součet, číselník a Hotově jsou pevně dole (nehýbou se při změně košíku);
         // volné místo mezi lištou a předvolbami dostane `weight(1f)` oblast s pruhy, kartami a košíkem (vlastní
         // posuv, bez pevné minimální výšky). Při velkém písmu se posouvá jen tato horní část.
@@ -195,16 +198,24 @@ fun ProdejObsah(
             // chybové karty (čas, výsledek prodeje, připravenost) jsou nad pruhy; čas je vždy první
             KartaCasu(uiState.cas, uiState.nastaveniCasu, akce.cas)
             StavovaKarta(uiState, akce)
+            // karta QR nad pruhy: jde o peníze zákazníka a řeší se hned; pruhy trvají i dny, zásah hlásí i chip
+            QrKarty(uiState, akce.qr)
             Pruhy(uiState, akce)
             zaplaceneQr()
-            QrKarty(uiState, akce.qr)
             pripominka()
             PosledniTrzba(uiState, akce)
             if (povoleno) Kosik(uiState, akce)
         }
         if (povoleno) {
             // částka a předvolby hned pod ní (i při prázdném košíku): nad předvolbami nezůstává volné místo
-            CastkaText(uiState.celkem, modifier = Modifier.fillMaxWidth())
+            // „Část hotově“ na řádku částky: vlastní řádek by vzal místo pruhům a košíku (docs/50 kap. 3)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(rozmery.mezera),
+            ) {
+                CastHotove(uiState, akce.qr)
+                CastkaProdeje(uiState.celkem, Modifier.weight(1f))
+            }
             if (padVidet) {
                 Predvolby(uiState, akce)
                 Cislovnik(uiState.prodejDostupny, akce)
@@ -330,12 +341,16 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
             )
         }
 
-        is StavProdeje.Selhal -> KartaBlokace(
-            titulek = stringResource(Res.string.sale_failed_title),
-            text = textChyby(uiState.chyba ?: ChybaProdeje.CHYBA),
-        ) {
-            SekundarniAkce(text = stringResource(Res.string.common_understood), onClick = akce.onZahodChybu)
-            if (s.vysledek is ProdejVysledek.DbNedostupna) HlaseniALog()
+        is StavProdeje.Selhal -> if (s.typ == TypOperace.QR_PRODEJ_HOTOVE) {
+            KartaSelhaniHotovosti(s.vysledek, uiState.chyba, akce.onZahodChybu)
+        } else {
+            KartaBlokace(
+                titulek = stringResource(Res.string.sale_failed_title),
+                text = textChyby(uiState.chyba ?: ChybaProdeje.CHYBA),
+            ) {
+                SekundarniAkce(text = stringResource(Res.string.common_understood), onClick = akce.onZahodChybu)
+                if (s.vysledek is ProdejVysledek.DbNedostupna) HlaseniALog()
+            }
         }
 
         else -> Unit
@@ -345,6 +360,7 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
 private fun titulekNejasneho(typ: TypOperace) = when (typ) {
     TypOperace.STORNO -> Res.string.storno_unclear_title
     TypOperace.VRATKA -> Res.string.vratka_unclear_title
+    TypOperace.QR_PRODEJ_HOTOVE -> Res.string.komb_unclear_title
     else -> Res.string.sale_unclear_title
 }
 
@@ -364,6 +380,7 @@ private fun textNejasneho(typ: TypOperace) = when (typ) {
     TypOperace.PRODEJ_HOTOVE -> Res.string.sale_unclear_text
     TypOperace.STORNO -> Res.string.storno_unclear_text
     TypOperace.VRATKA -> Res.string.vratka_unclear_text
+    TypOperace.QR_PRODEJ_HOTOVE -> Res.string.komb_unclear_text
     else -> Res.string.qr_unclear_text
 }
 
@@ -589,7 +606,7 @@ private fun HlavniAkce(uiState: ProdejUiState, akce: ProdejAkce) {
                 text = if (uiState.probiha) {
                     stringResource(Res.string.sale_saving)
                 } else {
-                    stringResource(Res.string.sale_cash, formatKc(uiState.celkem))
+                    stringResource(Res.string.sale_cash, formatKc(uiState.celkemHotove))
                 },
                 onClick = akce.onHotove,
                 enabled = uiState.lzeHotove,
@@ -634,7 +651,7 @@ private fun HotoveZkouska(uiState: ProdejUiState, akce: ProdejAkce, modifier: Mo
             if (uiState.probiha) {
                 stringResource(Res.string.sale_saving)
             } else {
-                MistoZkousky.PRODEJ_HOTOVE.text(formatKc(uiState.celkem))
+                MistoZkousky.PRODEJ_HOTOVE.text(formatKc(uiState.celkemHotove))
             },
         )
     }
@@ -655,7 +672,22 @@ private fun JedenRadekZkousky(text: String) {
     )
 }
 
+/** Celková částka vedle „Část hotově“: vždy jeden řádek, zmenší se jen dlouhá částka při velkém písmu. */
+@Composable
+private fun CastkaProdeje(castka: Halere, modifier: Modifier) {
+    val styl = MaterialTheme.typography.displaySmall
+    BasicText(
+        text = formatKc(castka),
+        style = styl.copy(color = LocalContentColor.current, fontWeight = FontWeight.Bold, textAlign = TextAlign.End),
+        maxLines = 1,
+        softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = MIN_PISMO_CASTKY, maxFontSize = styl.fontSize),
+        modifier = modifier,
+    )
+}
+
 private val MIN_PISMO_ZKOUSKA = 8.sp
+private val MIN_PISMO_CASTKY = 8.sp
 
 private const val PREDVOLBY_RAD = 2
 private val PRIJATO_PREDVOLBY = listOf(100L, 200L, 500L, 1_000L)
@@ -674,7 +706,7 @@ private fun HotoveSheet(uiState: ProdejUiState, akce: ProdejAkce) {
             verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
         ) {
             Text(text = stringResource(Res.string.sale_to_pay), style = MaterialTheme.typography.titleMedium)
-            CastkaText(uiState.celkem, modifier = Modifier.fillMaxWidth())
+            CastkaText(uiState.celkemHotove, modifier = Modifier.fillMaxWidth())
             Text(text = stringResource(Res.string.sale_received), style = MaterialTheme.typography.titleMedium)
             PrijatoVolby(uiState, akce)
             val vratit = uiState.vratit
@@ -710,7 +742,7 @@ private fun PrijatoVolby(uiState: ProdejUiState, akce: ProdejAkce) {
         verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
     ) {
         // jen částky, které pokryjí cenu (menší by nešlo potvrdit)
-        PRIJATO_PREDVOLBY.filter { it * HALERU_NA_KC >= uiState.celkem.hodnota }.forEach { kc ->
+        PRIJATO_PREDVOLBY.filter { it * HALERU_NA_KC >= uiState.celkemHotove.hodnota }.forEach { kc ->
             val h = Halere(kc * HALERU_NA_KC)
             VolbaPrijato(formatKc(h), uiState.prijato == h) { akce.onPrijato(h) }
         }

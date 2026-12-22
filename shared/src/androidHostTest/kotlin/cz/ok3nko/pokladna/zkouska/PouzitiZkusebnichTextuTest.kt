@@ -112,6 +112,7 @@ class PouzitiZkusebnichTextuTest {
             // každá cesta k prodeji jde přes připomínku „Tohle není ostrý provoz“ (docs/45 kap. 3.4)
             "prodej/ProdejRoute.kt" to "onHotove = { brana.pust(viewModel::hotove) }",
             "prodej/ProdejRoute.kt" to "onQr = { brana.pust(viewModel::qr) }",
+            "prodej/ProdejRoute.kt" to "onQrSCasti = { hotove -> brana.pust { viewModel.qr(hotove) } }",
             "prodej/ProdejRoute.kt" to "onDokoncit = { cislo -> brana.pust { viewModel.dokonciQr(cislo) } }",
             "prodej/ProdejPruhy.kt" to "if (!LocalZkusebni.current) StavovyPruh(",
             // roční mazání zkouška nemá (docs/48 kap. 10)
@@ -130,6 +131,8 @@ class PouzitiZkusebnichTextuTest {
             "uzaverka/UzaverkaSoucty.kt" to "if (LocalZkusebni.current) return val r = radkyFronty(f)",
             "uzaverka/DetailUzaverkyObsah.kt" to "if (!LocalZkusebni.current) FrontaDetailu(u)",
             "historie/DetailObsah.kt" to "if (!LocalZkusebni.current) Pokusy(",
+            // zkouška: prodejce „UKÁZKA“ IČO nemá, upozornění by mátlo (docs/51 kap. 8.3)
+            "uctenka/UctenkaObsah.kt" to "if (uiState.chybiIco && !LocalZkusebni.current)",
             "historie/HistorieObsah.kt" to "if (LocalZkusebni.current) { ChipZkousky(modifier) return }",
             // ukázková data dostanou skutečný provoz procesu (bez nich by zkouška nezačala)
             "di/ModulyProstredi.kt" to "dokonciUkazkovaData( provoz = overene.provoz,",

@@ -93,8 +93,12 @@ class FakeProdej : ProdejPristup {
     /** Položky posledního volání `prodejHotove`. */
     var poslednePolozky: List<NovaPolozka> = emptyList()
 
+    /** Částka posledního volání `prodejHotove`. */
+    var posledniCelkem: Halere? = null
+
     override suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere): ProdejVysledek<HotovaTrzba> {
         poslednePolozky = polozky
+        posledniCelkem = celkem
         pocetProdeju++
         blokaceCasu?.let { return it }
         soucasne++
@@ -133,6 +137,7 @@ class FakeProdej : ProdejPristup {
     val zrusena = mutableListOf<String>()
     val zaplacenoVolani = mutableListOf<Triple<String, Halere, Halere>>()
     val rezervujVolani = mutableListOf<Pair<List<NovaPolozka>, Halere>>()
+    val rezervujCastHotove = mutableListOf<Halere>()
     val propadlaZaevidovana = mutableListOf<Triple<String, Halere, Halere>>()
     val propadlaOdmitnuta = mutableListOf<String>()
 
@@ -167,6 +172,7 @@ class FakeProdej : ProdejPristup {
     ): ProdejVysledek<QrRezervace> = souhrn {
         pocetRezervaci++
         rezervujVolani += polozky to celkem
+        rezervujCastHotove += castHotove
         blokaceCasu?.let { return@souhrn it }
         rezervaceVznikla?.let { rezervace = it }
         val v = rezervuj
@@ -206,6 +212,34 @@ class FakeProdej : ProdejPristup {
     override suspend fun odmitniPropadlouQr(poradCis: String): ProdejVysledek<Unit> = souhrn {
         propadlaOdmitnuta += poradCis
         odmitniPropadlou
+    }
+
+    // --- prodej převzaté hotovosti (docs/50) ---
+
+    var hotovostZaQr: ProdejVysledek<HotovaTrzba> =
+        ProdejVysledek.Ok(hotova(8, "2710000008", Halere(10_000)))
+    val zrusenaSHotovosti = mutableListOf<String>()
+    val odmitnutaSHotovosti = mutableListOf<String>()
+
+    /** Změna `posledni` po prodeji převzaté hotovosti (simulace commitu před chybou). */
+    var posledniPoHotovostiZaQr: ProdejVysledek<HotovaTrzba?>? = null
+    var vyjimkaPriHotovostiZaQr: Throwable? = null
+
+    override suspend fun zrusQrProdejHotove(poradCis: String) = prodejZaQr(poradCis, zrusenaSHotovosti)
+
+    override suspend fun odmitniPropadlouQrProdejHotove(poradCis: String) = prodejZaQr(poradCis, odmitnutaSHotovosti)
+
+    private suspend fun prodejZaQr(poradCis: String, volani: MutableList<String>) = souhrn {
+        volani += poradCis
+        blokaceCasu?.let { return@souhrn it }
+        vyjimkaPriHotovostiZaQr?.let { throw it }
+        posledniPoHotovostiZaQr?.let { posledni = it }
+        val v = hotovostZaQr
+        if (v is ProdejVysledek.Ok) {
+            rezervace = null
+            posledni = ProdejVysledek.Ok(v.hodnota)
+        }
+        v
     }
 
     // --- QR zaplacené před obnovou (docs/43) ---
@@ -371,7 +405,7 @@ fun testQr(poradCis: String = "2710000002", kc: Long = 100): VysledekQrPlatby.Ok
 /** Fake `NastaveniPokladny` v paměti: `ulozProdejce` je úplná náhrada řádku jako v `core`. */
 class FakeNastaveni : NastaveniPokladny {
     var udaje: UdajeProdejce? =
-        UdajeProdejce("Jan Novák", null, "Stánková 1, Praha", null, null, null, "19-2000145399/0800", null)
+        UdajeProdejce("Jan Novák", "12345679", "Stánková 1, Praha", null, null, null, "19-2000145399/0800", null)
     var cteni: ProdejVysledek<UdajeProdejce?>? = null
     var okamzita = true
     var nastavOkamzitouVysledek: ProdejVysledek<Unit> = ProdejVysledek.Ok(Unit)
@@ -380,7 +414,18 @@ class FakeNastaveni : NastaveniPokladny {
     /** Je-li nastaveno, `ulozProdejce` vrátí tento výsledek a nic nezapíše. */
     var ulozVysledek: VysledekProdejce? = null
 
-    override suspend fun prodejce(): ProdejVysledek<UdajeProdejce?> = cteni ?: ProdejVysledek.Ok(udaje)
+    /** Čtení prodejce vyhodí výjimku (kontrakt core to nedělá; ověřuje obranu `shared`). */
+    var chybaCteniProdejce = false
+
+    /** Je-li nastaveno, čtení si vezme hodnotu a čeká na dokončení (souběh dvou čtení). */
+    var branaCteniProdejce: CompletableDeferred<Unit>? = null
+
+    override suspend fun prodejce(): ProdejVysledek<UdajeProdejce?> {
+        check(!chybaCteniProdejce) { "čtení selhalo" }
+        val vysledek = cteni ?: ProdejVysledek.Ok(udaje)
+        branaCteniProdejce?.await()
+        return vysledek
+    }
 
     override suspend fun ulozProdejce(udaje: UdajeProdejce): VysledekProdejce {
         ulozene += udaje
@@ -790,7 +835,6 @@ fun testTextyUctenky() = TextyUctenky(
     eetCeka = "EET: čeká na potvrzení",
     ej = "EJ",
     pokladna = "pokladna",
-    eic = "EIČ",
     vraceniKDokladu = "Vrácení k dokladu č.",
     vraceni = "Vrácení",
     zbozi = "Zboží",

@@ -82,7 +82,7 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 2. Zákazník zaplatí a ukáže potvrzení.
 3. **Zaplaceno** → vznikne tržba (`dat_trzby` = okamžik potvrzení) a pokračuje se jako v 5.1. **Zrušit** → tržba nevznikne; přidělené číslo propadne a eviduje se jako propadlé (`ZRUSENO` při zrušení v témže běhu, `NEDOKONCENO` po pádu aplikace, zjištěném klonu nebo restartu řady; `25` kap. 5.3).
 4. Varianta: zákazník platí část hotově a část QR. Výsledkem je **jedna tržba s celkovou částkou** (metodika FS); způsob platby se ukládá jen lokálně. QR nese **jen část placenou převodem** (celkem − hotově); při „Zaplaceno“ se kontroluje, že rozpad sedí (`16` kap. 6.3).
-5. Číslo (VS) se přidělí při zobrazení QR a QR rezervace je neměnná. **Změna částky = zrušit a nová rezervace** (nové číslo i částka v QR). Po pádu aplikace se rezervace nezneplatní, aplikace nabídne „Nedokončená QR platba č. X, Y Kč“ k dokončení nebo zrušení (jen rezervace z dřívějšího spuštění; rezervace z aktuálního běhu se jako nedokončená nehlásí). **Zrušení kombinované platby** po převzetí hotovosti by nechalo hotovost neevidovanou: aplikace na to upozorní a nabídne prodej hotově na hotovostní část (nová tržba), nebo vrácení hotovosti zákazníkovi (`25` kap. 5.3 T2b).
+5. Číslo (VS) se přidělí při zobrazení QR a QR rezervace je neměnná. **Změna částky = zrušit a nová rezervace** (nové číslo i částka v QR). Po pádu aplikace se rezervace nezneplatní, aplikace nabídne „Nedokončená QR platba č. X, Y Kč“ k dokončení nebo zrušení (jen rezervace z dřívějšího spuštění; rezervace z aktuálního běhu se jako nedokončená nehlásí). **Zrušení kombinované platby** po převzetí hotovosti by nechalo hotovost neevidovanou: aplikace na to upozorní a nabídne prodej hotově na hotovostní část (nová tržba), nebo vrácení hotovosti zákazníkovi (`25` kap. 5.3 T2b, `50`).
 
 **Právní poznámka:** okamžikem tržby je vydání platebního příkazu zákazníkem (§ 16 odst. 2 ZoET). Potvrzení „Zaplaceno“ po předložení odeslané platby to prakticky splňuje. Ověření připsání na účet je čistě kontrola prodejce.
 
@@ -95,7 +95,7 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 - V historii u tržby → **Storno** (chráněno PINem, pokud je nastaven).
 - Vznikne nová tržba se zápornou částkou a vlastním `porad_cis`. Lokálně se odkáže na původní tržbu (FS vazbu nevyžaduje).
 - Částečná vratka: storno zadané částky.
-- Storno lze vystavit i k tržbě, kterou FS **odmítla** (`ODMITNUTA`): odešle se hned, aplikace varuje a vede k nápravě originálu (rozhodnuto 14. 12. 2026, P3 A; `25` kap. 5.5). Zbývající částka ke stornu = `celk_trzba` původní tržby včetně spropitného + součet dosavadních storen. Zaokrouhlení na celé Kč (polovina od nuly, záporná částka symetricky) jen u vratky hotově.
+- Storno lze vystavit i k tržbě, kterou FS **odmítla** (`ODMITNUTA`): odešle se hned, aplikace varuje a vede k nápravě originálu (rozhodnuto 14. 12. 2026, P3 A; `25` kap. 5.5). Zbývající částka ke stornu = `celk_trzba` původní tržby včetně spropitného + součet dosavadních storen. Zaokrouhlení na celé Kč (polovina od nuly, záporná částka symetricky) jen u vratky hotově s položkami; UI vrací bez položek, proto hotově předvyplní zbytek dolů na celé Kč a haléře nabídne převodem (`36` kap. 4.2 bod 3).
 - Neuskutečněný prodej (QR nezaplaceno) se neeviduje jako tržba; číslo propadne, viz 5.2.
 
 ### 5.5 Výpadek sítě

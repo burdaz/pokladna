@@ -671,7 +671,7 @@ Platí i pro kopii `shared/.../files/zasady.md` (shodu hlídá `PribaleneTextyTe
 | zápis do DFU/OTA charakteristiky (rozbití cizího zařízení) | deny-list a přednost vzoru UART (kap. 5.1); test s DFU službou |
 | škodlivý název BLE zařízení | očištění (Cc, Cf, bidi, surogáty), 40 kódových bodů; nikdy do logu |
 | SPP „insecure“, BLE bez šifrování | obsah účtenky není tajný; do logu jen příznak; přijaté riziko |
-| EIČ po Bluetooth | EIČ se na účtenku netiskne (`34` kap. 9.3, volba `uctenka.eic` v UI není); kdyby se volba někdy zapnula, jde o totéž, co je na papíře – přijaté |
+| EIČ po Bluetooth | EIČ se na účtenku netiskne nikdy (`34` kap. 9.3, volba odstraněna v `51` UV0) |
 | poloha z BT skenu | `neverForLocation`, žádné oprávnění k poloze, M8b |
 | poškozený nebo podvržený `tiskarna.cfg` | 4 KiB, regexy, pevné výčty, rozsahy, `null` při chybě |
 | vstup z tiskárny (přetečení, parser) | v1 nic nečte (žádné notifikace GATT ani `InputStream`) |
@@ -799,6 +799,19 @@ Kde se kód liší od kap. 4–8, platí toto:
 - **BLE cíl:** `VyberCharakteristiky.vyber` drží uložený cíl, dokud ho tiskárna nabízí včetně typu zápisu. BLE spojení bez cíle = `NEKOMPATIBILNI`. Nový cíl ze zkušební stránky je vždy neověřený.
 - **Smlouva transportu** (`PripojeniTisku`): `zapis` i `zavri` musí jít zrušit; chyby spojení nejsou `RuntimeException`, tu služba bere jako chybu programu (`JINA`).
 - **`zmerenoBps`** je u SPP horní odhad: zápis může skončit už v bufferu telefonu. Ověří S5.
+
+### 13.2 Upřesnění při realizaci PT2a
+
+- **Oprávnění:** PT2a žádá jen `BLUETOOTH_CONNECT`. `BLUETOOTH_SCAN` je v manifestu, ale žádá se o něj až s hledáním BLE (PT2b). Stejně tak zastavení BLE skenu před připojením SPP přijde až s PT2b.
+- **Třídění SPP:** nahoře jen IMAGING, pak zařízení se službou `1101` v cache, pak ostatní (UNCATEGORIZED, MISC, neznámá třída). NETWORKING a PERIPHERAL jsou navíc mezi „asi není tiskárna“. Bez potvrzení B1 se tiskne jen na IMAGING: službu `1101` mívají i jiná zařízení.
+- **SPP spojení:** blokující volání běží mimo volajícího; zrušení (timeout, watchdog, „Zrušit“) zavře socket a na konec volání nečeká. Připojuje se jen k zařízení, které je v tu chvíli spárované.
+- **Soubory:** `tiskarna.cfg` a `tiskarna.lock` (profil), `tisk.lock` (tisk), vše v `noBackupFilesDir`. Přejmenování a mazání profilu má úzkou výjimku Z12/Z12b (`11`; autor 22. 12. 2026).
+- **Zavření socketu** při zrušení běží na vlastním vlákně: zaseklé `close()` by jinak zablokovalo službu i zámek do restartu procesu. Zrušené spárování se hlásí jako `NEKOMPATIBILNI` (text radí zkontrolovat spárování).
+- **„Zapomenout tiskárnu“** nesmaže případný `tiskarna.cfg.<proces>.tmp` po pádu uprostřed zápisu; přepíše ho další uložení. Vědomě ponecháno (soukromé úložiště, mimo zálohy).
+- **`TiskPlatformy`** (služba, úložiště, transporty) je v Koinu jen na Androidu v grafu `Povoleno`, v obou procesech. Bez ní se řádek ani obrazovka Tiskárna nenabízí (iOS).
+- **Průvodce:** šířka se zkusí přepnout jednou; nepomůže-li to, vrátí se spolu s dalším krokem. Odpověď „Nic“ nebo „Nesmysly“ po zkusmé šířce ji také vrátí a řeší se dál původní potíž. Když nic nepomůže, vrátí se profil z doby před průvodcem (jinak by zůstalo nejpomalejší nastavení). Otázku „Jak vypadá?“ dostane jen obrazovka, která tisk spustila; po odchodu se tiskne znovu. Nepotvrzené zrychlení a textový režim se vrátí i po opuštění obrazovky.
+- **`awaitBluetooth`** (starý `BlePrinter`) zůstává do PT2b, tisk používá `StavBluetoothAndroid` nad `BluetoothManager`.
+- **Chybí do dalších PR:** odkaz na návod (12.2) a na systémový tisk po „nic nepomůže“ (PT4), přepínač BLE zápisu s odezvou v Pokročilých (PT2b).
 
 ## 14. Rozhodnutí (TI) – shrnutí
 
