@@ -4,7 +4,7 @@ import cz.ok3nko.pokladna.core.model.StavEet;
 import cz.ok3nko.pokladna.core.model.TypTrzby;
 
 -- Tržby (docs/16 kap. 4.3, 5). data_xml = <v4:Data> serializované jednou, autoritativní a neměnné
--- (CLAUDE.md, EET – pravidla). Evidence: ve fázi 2 se nemaže (D1).
+-- (CLAUDE.md, EET – pravidla). Evidence: maže se jen roční mazání (docs/48).
 -- CHECK shody data_xml se sloupci: atributy eic_popl, id_jednotky, id_pokl, porad_cis, celk_trzba
 -- (EetXml.dataAttributes, EetFormat.amount; povolené znaky se neescapují). dat_trzby kontroluje aplikace.
 -- data_xml bez NUL (length() na něm končí; instr a || pracují s bajty, takže shoda atributů je pak bez NUL i ve
@@ -230,8 +230,14 @@ WHEN old.stav_eet IS 'ODMITNUTA' AND new.stav_eet IS NOT 'ODMITNUTA' AND NOT EXI
              AND new.id <= CAST(substr(x.d, 8, x.k - 8) AS INTEGER))))
 BEGIN SELECT RAISE(ABORT, 'znovuzarazeni bez auditu'); END;
 
--- D1: bez výjimky (roční mazání přidá fáze 4)
+-- v2 (docs/48 kap. 3.2): jen POTVRZENA tržba hned po auditu ROCNI_MAZANI 'rok=<Y>;trzba_max=<n>' roku svého čísla,
+-- s id ≤ n a s ověřeným exportem roku. Plné podmínky ověřil udalost_rocni_mazani. Nevyměnitelný.
 CREATE TRIGGER trzba_nemazat BEFORE DELETE ON trzba
+WHEN NOT coalesce(old.stav_eet = 'POTVRZENA' AND EXISTS (
+  SELECT 1 FROM cislo_dokladu c JOIN udalost u ON u.id = (SELECT max(id) FROM udalost)
+  WHERE c.porad_cis = old.porad_cis AND u.typ = 'ROCNI_MAZANI'
+    AND substr(u.detail, 1, 19) = 'rok=' || c.rok || ';trzba_max=' AND old.id <= CAST(substr(u.detail, 20) AS INTEGER)
+    AND EXISTS (SELECT 1 FROM export_dat e WHERE e.rok = c.rok AND e.overeno IS NOT NULL)), 0)
 BEGIN SELECT RAISE(ABORT, 'trzbu nelze smazat'); END;
 
 -- O10: storno s vazbou nese i číslo prodeje (puvodni_porad_cis, povinné – trzba_storno), bez vazby duvod_bez_vazby
