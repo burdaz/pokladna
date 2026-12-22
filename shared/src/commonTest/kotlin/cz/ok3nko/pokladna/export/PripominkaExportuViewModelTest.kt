@@ -11,6 +11,8 @@ import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.export.ExportVysledek
 import cz.ok3nko.pokladna.core.export.RocniExport
 import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.core.fronta.KonecCertifikatu
+import cz.ok3nko.pokladna.core.fronta.PasmoCertifikatu
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
@@ -336,6 +338,9 @@ class PripominkaExportuViewModelTest {
             fronta(blokace = Blokace.EIC),
             fronta(po48h = 1),
             fronta(opakovana8 = 1),
+            fronta(blokace = Blokace.CERT_NEPOUZITELNY),
+            certifikat(PasmoCertifikatu.VELMI_BRZY),
+            certifikat(PasmoCertifikatu.NEPOUZITELNY),
             PruhProdeje.CasVarovani(null, NapovedaCasu.Zadna),
             PruhProdeje.CasPosledniMereni(900, NapovedaCasu.Zadna),
             PruhProdeje.CasKriticke(900, NapovedaCasu.Zadna),
@@ -347,7 +352,12 @@ class PripominkaExportuViewModelTest {
             UpozorneniPriOtevreni.OdchylkaPoPotvrzeniCasu,
             UpozorneniPriOtevreni.TrezorNedostupny(1, dlouhodobe = true, blokuje = false),
         ).map { PruhProdeje.Upozorneni(it) }
-        val ostatni = listOf(fronta(), fronta(odmitnute = 1), fronta(po24h = 1)) + listOf(
+        val ostatni = listOf(
+            fronta(),
+            fronta(odmitnute = 1),
+            fronta(po24h = 1),
+            certifikat(PasmoCertifikatu.BRZY),
+        ) + listOf(
             UpozorneniPriOtevreni.PrerusenePokusy(1),
             UpozorneniPriOtevreni.Migrace(1, 2, "snimek"),
             UpozorneniPriOtevreni.NedokoncenaQr("2710000001", 1_800_000_000, 100, 100),
@@ -389,6 +399,8 @@ class PripominkaExportuViewModelTest {
         po48h: Int = 0,
         opakovana8: Int = 0,
     ) = PruhProdeje.Fronta(blokace, odmitnute, po24h, po48h, opakovana8)
+
+    private fun certifikat(pasmo: PasmoCertifikatu) = PruhProdeje.Certifikat(KonecCertifikatu(pasmo, 1_800_000_000))
 
     private fun upozorneni(u: UpozorneniPriOtevreni) = ui(PruhProdeje.Upozorneni(u))
 

@@ -138,7 +138,7 @@ Jen návrh: signatury, pseudokód, SQL, tabulky a testy, žádný produkční k�
 | `existujeAlias` nad iOS metadaty, `aktualizujInstalaci`, DI | PR 7 |
 | UI importu, „Odebrat certifikát“, „Vrátit předchozí certifikát“ | fáze 4 |
 | úklid osiřelých klíčů mimo DB | fáze 4 (kap. 14) |
-| obnova přes API CA EET | fáze 5 |
+| obnova přes API CA EET | nebude (autor 22. 12. 2026, `49`) |
 | ověření podpisů řetězce `.p12` | nebude (`16` 5.10 bod 5) |
 
 ### 0.4 Hranice PR
@@ -547,7 +547,7 @@ enum class VarovaniCertifikatu(val vyzadujePotvrzeni: Boolean) {
     OID_NEZNAME(true), EIC_JINY_NEZ_POKLADNA(true),
     EIC_FRONTA_JINY(true),        // [C12 A]
     VYDAVATEL_PG_NEZNAMY(false),  // [C10 A]
-    BRZY_KONCI(false),            // platny_do < tedRef + 21 dní
+    BRZY_KONCI(false),            // platny_do ≤ tedRef + 30 dní (PrahyCertifikatu, 49)
 }
 enum class ZmenaCertifikatu { NOVY, ZNOVU_AKTIVOVAN, KLIC_OBNOVEN, BEZ_ZMENY }
 sealed interface ImportVysledek {
@@ -968,7 +968,7 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 
 - RSA 2048–4096; 64 KiB;
 - `HESLO_NEBO_SOUBOR`; Android 31/32 → `PODPIS`;
-- `BRZY_KONCI` 21 dní;
+- `BRZY_KONCI` 30 dní (původně 21; od `49` zdroj `PrahyCertifikatu`);
 - `NactenyP12` při dialogu;
 - `ZamekKlicu`; `ParNesouhlasi`; řízená výměna téhož páru;
 - `BEZ_ZMENY` → `PLAN`.
@@ -1094,4 +1094,4 @@ Rozhodnuto po implementaci 4b:
 | zařízení / release | `androidDeviceTest` (`UlozisteKlicuAndroidTest`, `:eet:connectedAndroidDeviceTest`) na emulátoru API 31 – prošel 15. 12. 2026 (riziko s poškozenými CRT se potvrdilo: KeyMint takový klíč neimportuje, `ErrorCode(-1000)`; test upraven, O-49); moto g06 (API 35) – prošel 15. 12. 2026 (na 5cccf91). **Po merge s PR 6 (v3.3):** `:eet:connectedAndroidDeviceTest` na emulátoru API 31 – 357 testů, 0 selhání; moto g06 po merge neběžel (nepřipojen). Na zařízení se dosud neověřila větev `KLIC_DOCASNE_NEDOSTUPNY` (API 33+, `isTransientFailure`) ani `cause` chyby (S-test `docs/20`). Fyzický iPhone (export klíče C7, S8, stav před prvním odemčením) – podmínka releasu |
 | PR 4b | (kontrolor-eet) `P12ImportJvmTest` nad třemi PG `.p12` přes Gradle ověří `Shoda(PLAYGROUND, ROOT)`, `rootOtisk == 61c1e3c7229e9d3289f56d5293db2d7909b849ffce871b5ea01c690a7c604619`, v produkční DB `ZNAK_TESTU` a bajtovou shodu přibalených CA s `VerejneCa`. (oponent) testovací vektory pro `core`: `gen_test_certs.py` vygeneruje i soubor pro `core/src/commonTest` (tytéž bajty); testovací DER nikdy do `commonMain`. (oponent) hex pro `vydavatel_aki`: veřejné `akiHex`/`skiHex` v `X509Udaje`, nebo převod v `core`. (bezpecak) CI `kontrola-klice.sh` pravidlo 4 zakáže `.cn` a `.eic` v argumentech logovacích volání. (kontrolor-eet) `serioveCislo` je hex obsahu INTEGER (vč. úvodní 00), API CA EET vrací dekadicky: při porovnání s API převést, nebo porovnávat otiskem (fáze 5) |
 | fáze 4 | UI importu (`ImportVysledek`, texty kap. 7, `NactenyP12` jen ve ViewModelu, nikdy `SavedStateHandle`/`rememberSaveable`); FileKit na iOS (`asCopy`) – kopii `.p12` po importu smazat; **úklid osiřelých klíčů pod `ZamekKlicu`, nikdy aliasy ze `zapsaneVTomtoBehu()`, jen se zdravou DB a bez odložených DB**; „Odebrat certifikát“ (klíč + metadata; `PRIVACY.md`); „Vrátit předchozí certifikát“ [C8 A]; obnova zálohy: DER z obnovených řádků znovu parser + N-4 a **alias v přesném tvaru `AliasKlice`** (trigger `certifikat_prostredi` hlídá jen prefix `GLOB`; řádek s jiným tvarem by fronta trvale odmítla `PROSTREDI_NEPOVOLENO` do restartu – ke po merge PR 6; buď zpřísnit trigger v další verzi schématu, nebo kontrolovat při obnově); po importu zobrazit „certifikát začne platit v HH:MM“ (Q-4b-2) |
-| fáze 5 | obnova přes API CA EET → `importuj`; `OvereniPodpisuRsa` pro odpověď FS; fyzický iPhone (S8, fakt pro C7) |
+| fáze 5 | ~~obnova přes API CA EET → `importuj`~~ (nebude, `49`); `OvereniPodpisuRsa` pro odpověď FS; fyzický iPhone (S8, fakt pro C7) |

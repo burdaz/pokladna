@@ -10,7 +10,7 @@ Stav 14. 12. 2026, verze 1.
 - riziko, pokud by FS věc vykládala jinak;
 - dopad na kód.
 
-Jediný bod, který rozhodne autor, je D1 (náprava odmítnuté tržby, před ostrým provozem). D9 a D10 ověříme sami, D11 dořeší návrh fáze 5.
+Jediný bod, který rozhodne autor, je D1 (náprava odmítnuté tržby, před ostrým provozem). D10 ověříme sami, D11 dořeší návrh fáze 5; D9 je uzavřené (automatická obnova se nedělá, autor 22. 12. 2026).
 
 Nahrazuje seznam „Dotazy na FS“ (`16` kap. 15) a sloupec „Pracovní řešení“ v `00` (Rozpory a nejasnosti). Mapování je v kap. 3.
 
@@ -42,7 +42,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 | D6 | Mezery a nová řada v pořadovém čísle | rozhodnuto (nespojitá řada s auditem) | PR 5 |
 | D7 | `prvni_zaslani` po pokusu, který neopustil zařízení | rozhodnuto (R24) | PR 6 (O9) |
 | D8 | Minimální datum tržby v produkci | rozhodnuto (1. 1. 2027 0:00) | onboarding |
-| D9 | Obnova certifikátu přes API CA EET | **ověříme sami** (testovací server CA EET, fáze 5) | fáze 5 |
+| D9 | Obnova certifikátu přes API CA EET | **uzavřeno: automatická obnova se nedělá** (autor 22. 12. 2026, `49`) | – |
 | D10 | HTTP/2 | **ověříme sami** (S9, ALPN před ostrým provozem) | fáze 6 |
 | D11 | Certifikát pro podpis odpovědí, kontrola TLS EV | rozhodnuto (bez pinningu, O = GFŘ); CN rozhodne návrh fáze 5 | fáze 5 |
 
@@ -110,7 +110,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
   - Prodej se nezastavuje.
   - Certifikát s `platny_od` v blízké budoucnosti (Q-4b-2 A, `31` kap. 12a, `28` kap. 0.6): import ho přijme s rezervou 600 s; `CERT_NEPOUZITELNY` kvůli `platny_od` naplánuje pokus na `platny_od + 60 s`, pak se dosílá automaticky (zpoždění nejvýš ≈ 11 min při správných hodinách; s hodinami telefonu pozadu za časem FS až do jejich opravy).
 - **Riziko při jiném výkladu FS:** V situaci (i) proběhl pokus, takže nastupuje opakování podobně jako při výpadku. V situaci (ii) pokus neproběhl. FS může takové tržby považovat za evidované pozdě (§ 16 odst. 1, § 24; PP str. 33: první pokus nejpozději při uskutečnění) a ochrana 48 h je sporná. Zmírnění:
-  - upozornění na blížící se konec platnosti a automatická obnova (fáze 5, D9);
+  - upozornění na blížící se konec platnosti 30 a 7 dní předem (`49`; automatická obnova se nedělá, D9);
   - rezerva 10 min před koncem platnosti;
   - text varování říká, že tržba není evidovaná včas.
 
@@ -142,6 +142,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
   - **Chyba 8 trvalá („chyba dat“, SEM s. 51)** by se opakovala donekonečna a tržba by nikdy nebyla označena jako odmítnutá. Zmírnění: backoff do 1 h (nezahlcuje), upozornění od 24 h, kritické od 48 h, detail pokusů s textem chyby a `X-Global-Transaction-Id`. Ruční náprava ale dnes chybí: tržba po 8 je `CEKA` a „znovu“ pošle stejná Data. **Požadavek na PR 6 / fázi 4:** opakovaná chyba 8 u téže tržby (např. ≥ 5 pokusů a > 24 h) → zvláštní upozornění „FS tržbu opakovaně nezpracoval“ a nabídka postupu podle D1. Je to zároveň spouštěč k přehodnocení (kap. 4).
   - **Rate limit** SOAP zdroje neuvádějí. Backoff 15 s → 10 min (po −1/8/Fault `Server` nejméně 1 min) je naše volba podle „nezahlcujte systém“ (SEM s. 53, 57).
 - **Dopad na kód:** klasifikace beze změny. Nový je jen požadavek na detekci opakované chyby 8 (výše). Pozorování v provozu (např. Fault `Client` s textem o přetížení) je spouštěčem pro přehodnocení mapování v `Klasifikace` (kap. 4). Ověření neplatného podpisu na playgroundu (`18` O5) zůstává volitelné: ručně, jedna zpráva.
+- **Postup pro obsluhu** u opakované chyby 8: `49` kap. 3; nahrazuje výše uvedenou nabídku postupu podle D1.
 
 ### D4 – Opakované zaslání: UUID a POK u duplicity
 
@@ -227,7 +228,9 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 - **Riziko při jiném výkladu FS:** žádné pro evidenci. I kdyby produkce používala 20:00, tržby mezi 0:00 a 20:00 dostanou POK s varováním 5. Varování se uloží a zobrazí, tržbu neblokuje.
 - **Dopad na kód:** jen text upozornění v onboardingu (`06` kap. 5, bod 7) a nápověda k varování 5.
 
-### D9 – Obnova certifikátu přes API CA EET – **ověříme sami**
+### D9 – Obnova certifikátu přes API CA EET – **uzavřeno, nedělá se**
+
+> **Rozhodnutí (autor 22. 12. 2026):** automatická obnova certifikátu přes API CA EET se nedělá, ověření na testovacím serveru se neprovede. Certifikát se mění ručně novým `.p12` z DIS+, aplikace upozorní předem (`49`). Text níže zůstává jako podklad.
 
 - **Kontext a zdroj:**
   - API uvádí servery `https://ca.test.caeet.gov.cz/api` („Testovací prostředí“), `https://ca.zkus.caeet.gov.cz/api` („Zkušební prostředí“) a produkční `https://ca.caeet.gov.cz/api`.
@@ -245,7 +248,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 
   Výsledky zapsat do `02` kap. 3 a 6.
 - **Riziko:** Když testovací server nebude dostupný, první skutečná obnova proběhne až v produkci. Pak obnovu spouštět s velkou rezervou před koncem platnosti (např. 30 dní) a s ručním náhradním postupem (nový `.p12` z DIS+).
-- **Dopad na kód:** úkol `12` fáze 5 „Automatická obnova pokladního certifikátu“.
+- **Dopad na kód:** žádný; úkol `12` fáze 5 „Automatická obnova pokladního certifikátu“ je vyřazený.
 
 ### D10 – HTTP/2 – **ověříme sami**
 
@@ -307,7 +310,7 @@ Rozhodnutí platí, dokud nenastane jeden ze spouštěčů:
 
 1. **Problém v provozu:** odpověď serveru, se kterou rozhodnutí nepočítá (např. Fault `Client` s textem o přetížení, opakovaná chyba 8 u stejných Dat, chyba 4 po změně certifikátu). Dále výtka nebo dotaz FS při kontrole, nebo hlášení uživatele.
 2. **Změna podkladů FS:** nová verze ROZH, PP nebo dokumentů CA EET, nová odpověď v FAQ (https://app.fs.gov.cz/dotazy-verejnosti/dotaz/kategorie/EET) nebo zpráva v newsletteru pro vývojáře (přihlášení na https://eet.gov.cz/cs/pro-vyvojare). Při každé změně projít body D1–D11.
-3. **D1** rozhodne autor nejpozději před ostrým provozem (`12` fáze 6). **D9** a **D10** se uzavřou ověřením ve fázi 5 a 6. **D11** se uzavře návrhem ověření podpisu odpovědi (fáze 5).
+3. **D1** rozhodne autor nejpozději před ostrým provozem (`12` fáze 6). **D9** je uzavřené (nedělá se, autor 22. 12. 2026), **D10** se uzavře ověřením ve fázi 6. **D11** se uzavře návrhem ověření podpisu odpovědi (fáze 5).
 
 Pokud by bylo nutné se FS zeptat: pro vývojáře pokladních zařízení uvádí FS e-mail `epodpora@fs.gov.cz` (https://eet.gov.cz/cs/kontakty, ověřeno 14. 12. 2026). Odpověď e-mailem je informativní výklad, ne závazné posouzení.
 

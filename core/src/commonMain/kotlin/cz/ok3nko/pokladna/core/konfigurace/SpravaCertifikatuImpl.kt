@@ -19,6 +19,7 @@ import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.kodDb
 import cz.ok3nko.pokladna.core.fronta.Lhuty
+import cz.ok3nko.pokladna.core.fronta.PrahyCertifikatu
 import cz.ok3nko.pokladna.core.platform.SpravaKlicu
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import kotlinx.coroutines.Dispatchers
@@ -212,7 +213,7 @@ internal class SpravaCertifikatuImpl(private val core: PokladnaCore, private val
         val eic = s.overeny.leaf.eic
         if (c.pokladnaEic != null && eic != c.pokladnaEic) add(VarovaniCertifikatu.EIC_JINY_NEZ_POKLADNA)
         if (c.neodeslanychJinyEic > 0) add(VarovaniCertifikatu.EIC_FRONTA_JINY)
-        if (s.overeny.leaf.platnyDo < tedRef + BRZY_KONCI_S) add(VarovaniCertifikatu.BRZY_KONCI)
+        if (PrahyCertifikatu.pasmo(s.overeny.leaf.platnyDo, tedRef) != null) add(VarovaniCertifikatu.BRZY_KONCI)
     }
 
     // --- transakce ---
@@ -349,6 +350,10 @@ internal class SpravaCertifikatuImpl(private val core: PokladnaCore, private val
                 core.brana.operace {
                     core.brana.hlidej {
                         core.db.certifikatQueries.aktivni().executeAsOneOrNull()?.let {
+                            // jako fronta (docs/49 kap. 2.1): čas FS jen z paměti, bez čtení trezoru
+                            val datPrij = core.db.pokusQueries.datPrijOvereny(VypocetCasu.MEZ_DB_S)
+                                .executeAsOneOrNull()?.dat_prij
+                            val tedRef = Lhuty.tedRef(core.ted(), core.stavRady.casFs, datPrij)
                             InfoCertifikatu(
                                 it.id,
                                 it.eic,
@@ -356,6 +361,7 @@ internal class SpravaCertifikatuImpl(private val core: PokladnaCore, private val
                                 it.platny_do,
                                 it.otisk_sha256.take(OTISK16),
                                 it.vydavatel,
+                                PrahyCertifikatu.pasmo(it.platny_do, tedRef),
                             )
                         }
                     }
@@ -403,9 +409,6 @@ internal class SpravaCertifikatuImpl(private val core: PokladnaCore, private val
     }
 
     internal companion object {
-        /** `BRZY_KONCI`: `platny_do < tedRef + 21 dní` (docs/31 kap. 12 [D]). */
-        const val BRZY_KONCI_S = 21L * 86_400
-
         const val OTISK16 = 16
 
         /** Sloupec `politika_oid`: OID oddělené čárkou, jen celé, nejvýš [MAX_POLITIKY] znaků (docs/31 kap. 5.4). */

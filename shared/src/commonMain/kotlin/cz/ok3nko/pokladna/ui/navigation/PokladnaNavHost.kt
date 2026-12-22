@@ -420,6 +420,10 @@ private fun PokladnaGraf(navController: NavHostController) {
                     navController.popBackStack<Historie>(inclusive = true)
                     navController.navigate(Historie(ChipHistorie.ODMITNUTO)) { launchSingleTop = true }
                 },
+                onCekajici = {
+                    navController.popBackStack<Historie>(inclusive = true)
+                    navController.navigate(Historie(ChipHistorie.CEKA)) { launchSingleTop = true }
+                },
             )
         }
         composable<Nastaveni> {

@@ -14,6 +14,8 @@ import cz.ok3nko.pokladna.core.db.dotazString
 import cz.ok3nko.pokladna.core.db.lit
 import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.sCore
+import cz.ok3nko.pokladna.core.fronta.KonecCertifikatu
+import cz.ok3nko.pokladna.core.fronta.PasmoCertifikatu
 import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.platform.SpravaKlicu
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
@@ -155,18 +157,36 @@ class ImportCertifikatuDoplnekTest {
         assertEquals(ZmenaCertifikatu.BEZ_ZMENY, assertIs<ImportVysledek.Aktivovan>(s.importuj(PG_A)).zmena)
     }
 
-    /** `BRZY_KONCI` = `platny_do < tedRef + 21 dní` (ostře); jen informace, i u `BEZ_ZMENY`. */
+    /** `BRZY_KONCI` = `platny_do ≤ tedRef + 30 dní` (docs/49); jen informace, i u `BEZ_ZMENY`. */
     @Test
     fun hraniceBrzyKonci() = sCore { adresar ->
         val o = Otevirac(adresar)
         val c = o.ok()
         val s = c.spravaCertifikatu(FakeSpravaKlicu())
-        o.hodiny.cas = leafA.platnyDo - 21L * 86_400
+        o.hodiny.cas = leafA.platnyDo - 30L * 86_400 - 1
         assertEquals(emptySet(), assertIs<ImportVysledek.Aktivovan>(s.importuj(PG_A)).info)
         o.hodiny.cas += 1
         val r = assertIs<ImportVysledek.Aktivovan>(s.importuj(PG_A))
         assertEquals(ZmenaCertifikatu.BEZ_ZMENY, r.zmena)
         assertEquals(setOf(VarovaniCertifikatu.BRZY_KONCI), r.info)
+    }
+
+    /** Aktivace nového certifikátu pásmo ve frontě zruší (docs/49 kap. 7). */
+    @Test
+    fun novyCertifikatPasmoZrusi() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val c = o.ok()
+        val t = c.t()
+        o.hodiny.cas = leafA.platnyDo - 40L * 86_400
+        val stary = o.hodiny.cas + 5L * 86_400
+        t.vlozCertifikat(t.certifikatRadek(aktivni = true) + ("platny_do" to "$stary"))
+        suspend fun konec(): KonecCertifikatu? {
+            realne { c.frontaImpl.prepocitejStav() }
+            return c.fronta.stav.value.konecCertifikatu
+        }
+        assertEquals(KonecCertifikatu(PasmoCertifikatu.VELMI_BRZY, stary), konec())
+        assertIs<ImportVysledek.Aktivovan>(c.spravaCertifikatu(FakeSpravaKlicu()).importuj(PG_A))
+        assertNull(konec())
     }
 
     /**
