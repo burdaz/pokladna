@@ -15,7 +15,7 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 | Parametr | Hodnota |
 |---|---|
 | Místo | stánek, venku, mobilní data s výpadky |
-| Zařízení | 1 telefon **Android nebo iPhone**, volitelně Bluetooth termotiskárna 58 mm (**BLE** kvůli iPhonu) |
+| Zařízení | 1 telefon **Android nebo iPhone**, volitelně Bluetooth termotiskárna 58/80 mm (Android BLE nebo klasický Bluetooth, iPhone BLE) |
 | Platby | hotovost, okamžitá platba přes QR (SPAYD) |
 | Banka | Air Bank |
 | DPH | **neplátce, natrvalo** |
@@ -172,8 +172,8 @@ EJ 181 · pokladna MOBIL-K7M3
 
 ## 8. Tisk (Bluetooth termotiskárna)
 
-- **Cíl:** levné 58mm (a 80mm) tiskárny s ESC/POS přes **Bluetooth Low Energy** – jediná cesta, která funguje na Androidu i iPhonu bez MFi (iOS nepustí SPP). Volitelně MFi tiskárny Epson/Star s jejich SDK. „Cat printery“ (BLE, ale proprietární protokol místo ESC/POS) se nepodporují.
-- **Způsob tisku:** **rastr**. Účtenka se vykreslí do bitmapy o šířce tiskové hlavy (58 mm ≈ 384 px, 80 mm ≈ 576 px) a pošle příkazem `GS v 0`. Diakritika tak funguje všude, nezávisle na kódových stránkách tiskárny. Textový režim (CP852) jen jako volitelná rychlá varianta.
+- **Cíl:** levné 58/80mm ESC/POS tiskárny; Android přes BLE i klasický Bluetooth (SPP), iPhone jen BLE (SPP bez MFi neumí); doplňkově systémový tisk Androidu (`47`). Volitelně MFi tiskárny Epson/Star s jejich SDK. „Cat printery“ (BLE, ale proprietární protokol místo ESC/POS) se nepodporují.
+- **Způsob tisku:** **rastr**. Účtenka se vykreslí do bitmapy o šířce tiskové hlavy (58 mm ≈ 384 px, 80 mm ≈ 576 px) a pošle příkazem `GS v 0`. Diakritika tak funguje všude, nezávisle na kódových stránkách tiskárny. Pomalé tiskárny: volitelně text bez diakritiky (ASCII), nikdy kódové stránky.
 - **Knihovna:** [Kable](https://github.com/JuulLabs/kable) (KMP BLE, Apache-2.0) + vlastní generátor ESC/POS (`shared/.../printing/EscPos.kt`). Prototyp viz `09-overovaci-prototypy.md`.
 - **Android 12+:** oprávnění `BLUETOOTH_CONNECT` (a `BLUETOOTH_SCAN` pro vyhledání). Zapamatovaná tiskárna, automatické připojení, srozumitelná chyba („tiskárna vypnutá / mimo dosah“) a možnost tisk zopakovat.
 - **Testovací HW:** TBD. Doporučení: koupit 1–2 běžné 58mm BT tiskárny (Xprinter, Goojprt apod.) **[ověřit kompatibilitu]**.

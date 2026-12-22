@@ -1,6 +1,6 @@
 # 47 – Návrh tisku účtenky na Bluetooth tiskárnu (ESC/POS)
 
-Verze v2, 22. 12. 2026, architekt. Zapracované posudky oponenta a bezpecaka (kolo 2 ze 2) a self-test referenční tiskárny. **Stav: čeká na rozhodnutí autora (Q1–Q10).** Kód se zatím nepíše.
+Verze v2, 22. 12. 2026, architekt. Zapracované posudky oponenta a bezpecaka (kolo 2 ze 2) a self-test referenční tiskárny. **Stav: schváleno autorem 22. 12. 2026 (Q1–Q10 varianta A), realizace PT1–PT4.** Kód se zatím nepíše.
 
 ## Změny v2
 
@@ -605,7 +605,7 @@ Reset (K1): Hotovo/Chyba drží, dokud vlastník nezavolá potvrd(z) (zavření 
 - Bez oprávnění funguje vše ostatní včetně PDF a systémového tisku.
 - `awaitBluetooth` přejde na `BluetoothManager` z `Context`.
 
-### 10.3 Kontrola manifestu: **návrh, allowlist mění koder jen se souhlasem autora (Q9)**
+### 10.3 Kontrola manifestu: **allowlist schválen autorem 22. 12. 2026 (Q9 A)**
 
 - **M8:** `POVOLENA_OPRAVNENI` += `android.permission.BLUETOOTH_CONNECT`, `android.permission.BLUETOOTH_SCAN`.
 - **M8b** pro **všechny** tagy oprávnění (`uses-permission`, `uses-permission-sdk-23`):
@@ -835,41 +835,41 @@ Výchozí stav: tiskárna je spárovaná přes Classic jako „PTP-II“, adresa
 
 ## 16. Otevřené otázky pro autora
 
-Oba recenzenti doporučují u Q1–Q9 variantu A. Q10 přibyla po self-testu a recenzenti ji neviděli.
+Autor 22. 12. 2026 rozhodl **Q1–Q10 variantou A** (rozhodnutá varianta je u každé otázky označena „**ROZHODNUTO: A**“, ostatní zůstávají pro historii). Oba recenzenti doporučovali u Q1–Q9 variantu A; Q10 přibyla po self-testu.
 
-- **Q1 (TI4) Kdy zapsat vydání „TISK“?**
+- **ROZHODNUTO: A. Q1 (TI4) Kdy zapsat vydání „TISK“?**
   - (A) po připojení a prvním úspěšném zápisu do tiskárny, před daty účtenky (Recommended);
   - (B) před připojením jako u PDF;
   - (C) až po odeslání dat.
-- **Q2 (TI5) Kde uložit vybranou tiskárnu?**
+- **ROZHODNUTO: A. Q2 (TI5) Kde uložit vybranou tiskárnu?**
   - (A) malý soubor mimo DB, společný pro pokladnu i zkoušku (Recommended);
   - (B) `nastaveni` v DB každého prostředí;
   - (C) SharedPreferences.
-- **Q3 (TI13) Tisk po prodeji?**
+- **ROZHODNUTO: A. Q3 (TI13) Tisk po prodeji?**
   - (A) v1 přes obrazovku Účtenka: Potvrzení → Účtenka → Vytisknout (Recommended);
   - (B) navíc tlačítko „Vytisknout“ přímo na Potvrzení.
-- **Q4 (TI6) Rychlost BLE (20 B trvá u rastrové účtenky asi 30–120 s)?**
+- **ROZHODNUTO: A. Q4 (TI6) Rychlost BLE (20 B trvá u rastrové účtenky asi 30–120 s)?**
   - (A) výchozí 20 B, po zkušebním tisku nabídnout „Zrychlit tisk“ s potvrzením (Recommended);
   - (B) rovnou největší blok podle MTU, při chybě zpět na 20 B;
   - (C) jen ruční nastavení.
-- **Q5 (TI8) Smí zkušební režim tisknout?**
+- **ROZHODNUTO: A. Q5 (TI8) Smí zkušební režim tisknout?**
   - (A) ano, s označením „ZKUŠEBNÍ VÝTISK“ z modelu a se zámkem proti souběhu s pokladnou (Recommended);
   - (B) ne, ve zkoušce jen displej a PDF.
-- **Q6 (TI11) Klasický Bluetooth na Androidu – jak vybrat tiskárnu?**
+- **ROZHODNUTO: A. Q6 (TI11) Klasický Bluetooth na Androidu – jak vybrat tiskárnu?**
   - (A) jen ze spárovaných v systému, tříděné podle typu zařízení (Recommended);
   - (B) vlastní hledání a párování v aplikaci.
-- **Q7 (TI12) Číst z tiskárny stav papíru (`DLE EOT 4`)?**
+- **ROZHODNUTO: A. Q7 (TI12) Číst z tiskárny stav papíru (`DLE EOT 4`)?**
   - (A) v1 ne, aplikace z tiskárny nic nečte; případně po S5 (Recommended);
   - (B) best-effort hned v PT2a (jen SPP).
-- **Q8 (TI10) Kdy systémový tisk (PT4)?**
+- **ROZHODNUTO: A. Q8 (TI10) Kdy systémový tisk (PT4)?**
   - (A) hned po PT3 (Recommended);
   - (B) až po S5 a prvním provozu;
   - (C) později.
-- **Q9 (TI16) Allowlist kontroly manifestu (`tools/ci/kontrola-manifestu.py`)?**
+- **ROZHODNUTO: A. Q9 (TI16) Allowlist kontroly manifestu (`tools/ci/kontrola-manifestu.py`)?**
   - (A) povolit `BLUETOOTH_CONNECT` a `BLUETOOTH_SCAN` a zároveň přidat přísné M8b (`neverForLocation` přesně, bez `maxSdkVersion`, všechny tagy) a povinnou M8c (`required=false`) se samotestem (Recommended);
   - (B) povolit jen `BLUETOOTH_CONNECT` a BLE hledat přes Companion Device Manager (méně oprávnění, víc práce, chování podle výrobce);
   - (C) allowlist zatím neměnit a tisk odložit.
-- **Q10 (TI17) Pomalé tiskárny: má-li tiskárna strop kolem 1 kB/s (u referenční je podle self-testu možný), tiskne se rastrová účtenka 25–40 s. Co nabídnout?**
+- **ROZHODNUTO: A. Q10 (TI17) Pomalé tiskárny: má-li tiskárna strop kolem 1 kB/s (u referenční je podle self-testu možný), tiskne se rastrová účtenka 25–40 s. Co nabídnout?**
   - (A) výchozí rastr; po zkušebním tisku změřit rychlost a při odhadu nad 10 s nabídnout volbu „Rychlý tisk bez diakritiky“ (písmo tiskárny, ASCII, bez kódové stránky, asi 1–2 s) (Recommended);
   - (B) hybrid: řádky bez diakritiky textem, řádky s diakritikou rastrem (zachová diakritiku, asi 2× rychlejší, složitější rozvržení a testy);
   - (C) jen rastr, pomalý tisk přijmout.
