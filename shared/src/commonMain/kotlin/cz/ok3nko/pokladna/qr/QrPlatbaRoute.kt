@@ -56,6 +56,7 @@ fun QrPlatbaRoute(
                 onPotvrdit = viewModel::potvrdCas,
                 onZavrit = viewModel::zavriDialogCasu,
             ),
+            onProdatZaHotove = viewModel::prodatZaHotove,
         )
     }
     QrObsah(uiState, akce)

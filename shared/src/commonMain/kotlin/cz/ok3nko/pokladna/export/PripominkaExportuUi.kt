@@ -47,14 +47,15 @@ import org.koin.compose.viewmodel.koinViewModel
 internal fun pripominkaNabizena(zkusebni: Boolean, exportDostupny: Boolean): Boolean = !zkusebni && exportDostupny
 
 /**
- * Smí se informační pruh ukázat? Ne během načítání, s neprázdným košíkem, vedle karty (připravenost, čas, výsledek
- * prodeje) ani vedle kritického pruhu: blokace fronty, tržby přes 48 h nebo opakovaný kód 8, čas, poškozená
- * databáze, dlouhodobě nedostupný trezor, chybějící klíč (docs/40 kap. 5), certifikát končící do 7 dnů.
+ * Smí se informační pruh ukázat? Ne během načítání, s neprázdným košíkem, vedle karty (připravenost, čas, převzatá
+ * hotovost, výsledek prodeje) ani vedle kritického pruhu: blokace fronty, tržby přes 48 h nebo opakovaný kód 8, čas,
+ * poškozená databáze, dlouhodobě nedostupný trezor, chybějící klíč (docs/40 kap. 5), certifikát končící do 7 dnů.
  * Odmítnuté tržby, odložené databáze ani certifikát končící do 30 dnů ho neskrývají: ten stav v praxi trvá.
  */
 internal fun pripominkaNerusi(ui: ProdejUiState, klic: PruhKlice): Boolean {
     val p = ui.pripravenost ?: return false
-    val karta = p.karta != null || ui.cas.karta != null
+    // i připomínka převzaté hotovosti (docs/50 kap. 4.2): jde o peníze zákazníka
+    val karta = p.karta != null || ui.cas.karta != null || ui.pripominkaHotovosti != null
     val vysledek = ui.stavProdeje.let {
         it is StavProdeje.Selhal || it is StavProdeje.Nejasny || it is StavProdeje.Hotovo
     }

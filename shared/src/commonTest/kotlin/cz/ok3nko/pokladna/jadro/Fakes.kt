@@ -133,6 +133,7 @@ class FakeProdej : ProdejPristup {
     val zrusena = mutableListOf<String>()
     val zaplacenoVolani = mutableListOf<Triple<String, Halere, Halere>>()
     val rezervujVolani = mutableListOf<Pair<List<NovaPolozka>, Halere>>()
+    val rezervujCastHotove = mutableListOf<Halere>()
     val propadlaZaevidovana = mutableListOf<Triple<String, Halere, Halere>>()
     val propadlaOdmitnuta = mutableListOf<String>()
 
@@ -167,6 +168,7 @@ class FakeProdej : ProdejPristup {
     ): ProdejVysledek<QrRezervace> = souhrn {
         pocetRezervaci++
         rezervujVolani += polozky to celkem
+        rezervujCastHotove += castHotove
         blokaceCasu?.let { return@souhrn it }
         rezervaceVznikla?.let { rezervace = it }
         val v = rezervuj
@@ -206,6 +208,34 @@ class FakeProdej : ProdejPristup {
     override suspend fun odmitniPropadlouQr(poradCis: String): ProdejVysledek<Unit> = souhrn {
         propadlaOdmitnuta += poradCis
         odmitniPropadlou
+    }
+
+    // --- prodej převzaté hotovosti (docs/50) ---
+
+    var hotovostZaQr: ProdejVysledek<HotovaTrzba> =
+        ProdejVysledek.Ok(hotova(8, "2710000008", Halere(10_000)))
+    val zrusenaSHotovosti = mutableListOf<String>()
+    val odmitnutaSHotovosti = mutableListOf<String>()
+
+    /** Změna `posledni` po prodeji převzaté hotovosti (simulace commitu před chybou). */
+    var posledniPoHotovostiZaQr: ProdejVysledek<HotovaTrzba?>? = null
+    var vyjimkaPriHotovostiZaQr: Throwable? = null
+
+    override suspend fun zrusQrProdejHotove(poradCis: String) = prodejZaQr(poradCis, zrusenaSHotovosti)
+
+    override suspend fun odmitniPropadlouQrProdejHotove(poradCis: String) = prodejZaQr(poradCis, odmitnutaSHotovosti)
+
+    private suspend fun prodejZaQr(poradCis: String, volani: MutableList<String>) = souhrn {
+        volani += poradCis
+        blokaceCasu?.let { return@souhrn it }
+        vyjimkaPriHotovostiZaQr?.let { throw it }
+        posledniPoHotovostiZaQr?.let { posledni = it }
+        val v = hotovostZaQr
+        if (v is ProdejVysledek.Ok) {
+            rezervace = null
+            posledni = ProdejVysledek.Ok(v.hodnota)
+        }
+        v
     }
 
     // --- QR zaplacené před obnovou (docs/43) ---

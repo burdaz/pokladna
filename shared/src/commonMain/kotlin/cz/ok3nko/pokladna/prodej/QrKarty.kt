@@ -12,10 +12,28 @@ data class NedokoncenaQrKarta(
     val pridelen: Long,
     val castkaQr: Halere?,
     val celkem: Halere?,
-)
+) {
+    /** Hotovostní část (u čisté QR 0); `null` = částky neznáme. */
+    val castHotove: Halere? get() = if (celkem != null && castkaQr != null) {
+        Halere(celkem.hodnota - castkaQr.hodnota)
+    } else {
+        null
+    }
+
+    /** Rozpad kombinované platby; `null` = čistá QR nebo neznámé částky. */
+    val rozpad: RozpadKarty? get() {
+        val qr = castkaQr ?: return null
+        val cele = celkem ?: return null
+        return RozpadKarty(qr, Halere(cele.hodnota - qr.hodnota), cele).takeIf { it.hotove.hodnota > 0 }
+    }
+}
+
+data class RozpadKarty(val qr: Halere, val hotove: Halere, val celkem: Halere)
 
 /** Karta „Propadlá QR po restartu“ (upozornění `PropadlaQrPoRestartu`): platbu je třeba zkontrolovat v bance. */
-data class PropadlaQrKarta(val poradCis: String, val pridelen: Long, val castkaQr: Halere, val celkem: Halere)
+data class PropadlaQrKarta(val poradCis: String, val pridelen: Long, val castkaQr: Halere, val celkem: Halere) {
+    val castHotove: Halere get() = Halere(celkem.hodnota - castkaQr.hodnota)
+}
 
 /** Hláška k tlačítku QR v Prodeji (text z Compose resources). */
 sealed interface HlaskaQr {

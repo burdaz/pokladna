@@ -24,6 +24,7 @@ import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.HotovaTrzba
 import cz.ok3nko.pokladna.jadro.KartaProdeje
 import cz.ok3nko.pokladna.jadro.NapovedaCasu
+import cz.ok3nko.pokladna.jadro.PripominkaHotovosti
 import cz.ok3nko.pokladna.jadro.Pripravenost
 import cz.ok3nko.pokladna.jadro.PruhProdeje
 import cz.ok3nko.pokladna.jadro.StavJadra
@@ -432,6 +433,8 @@ class PripominkaExportuViewModelTest {
 
         val karta = KartaCasuUi(DuvodNeverohodnehoCasu.entries.first(), lzePotvrdit = true)
         assertFalse(pripominkaNerusi(ui().copy(cas = PotvrzeniCasuUi(karta = karta)), ok))
+        val hotovost = PripominkaHotovosti(Halere(10_000), Halere(36_000))
+        assertFalse(pripominkaNerusi(ui().copy(pripominkaHotovosti = hotovost), ok))
 
         val stavy = listOf(
             StavProdeje.Selhal(ProdejVysledek.JenOvereni),

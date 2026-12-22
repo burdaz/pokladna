@@ -84,6 +84,7 @@ fun ProdejRoute(
             onPridatPredvolby = onPredvolby,
             qr = ProdejQrAkce(
                 onQr = { brana.pust(viewModel::qr) },
+                onQrSCasti = { hotove -> brana.pust { viewModel.qr(hotove) } },
                 onZavriHlasku = viewModel::zavriHlaskuQr,
                 onNastaveniProdejce = onNastaveniProdejce,
                 onDokoncit = { cislo -> brana.pust { viewModel.dokonciQr(cislo) } },
@@ -96,6 +97,9 @@ fun ProdejRoute(
                 onPropadlaNeprisla = viewModel::zeptejSeNaNeprislou,
                 onPotvrditNeprislou = viewModel::potvrdNeprislou,
                 onZavritNeprislou = viewModel::zavriNeprislou,
+                onProdatZaHotove = viewModel::prodatZaHotove,
+                onProdatPropadlouZaHotove = viewModel::prodatPropadlouZaHotove,
+                onZavritPripominku = viewModel::zavriPripominku,
             ),
             cas = AkceCasu(
                 onNastavitCas = { viewModel.nastavitCas(kontext) },

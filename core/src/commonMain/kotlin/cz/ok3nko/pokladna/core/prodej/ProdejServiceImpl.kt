@@ -148,18 +148,96 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
                 // REQ 22: zapsaný stisk Zaplaceno před restartem řady – platba mohla přijít, nezrušit
                 Interni.Odmitnuto(ProdejVysledek.ZaplacenoPredRestartem)
             } else {
-                val duvod = if (poradCis in core.rezervaceTohotoBehu.load()) {
-                    DuvodPropadnuti.ZRUSENO
-                } else {
-                    DuvodPropadnuti.NEDOKONCENO
-                }
-                val ted = core.ted()
-                check(ciselnaRadaQueries.propadnout(ted, duvod, poradCis).value == 1L) { "Rezervace se nezměnila" }
-                ciselnaRadaQueries.smazatRezervacniPolozky(poradCis)
-                AuditProdeje.cisloPropadlo(this, poradCis, duvod, ted)
+                propadniZrusenou(poradCis, core.ted())
                 Interni.Ok(Unit)
             }
         }
+
+    /** Zrušení otevřené rezervace: číslo propadne, položky pryč, audit `CISLO_PROPADLO`. */
+    private fun PokladnaDb.propadniZrusenou(poradCis: String, ted: Long) {
+        val duvod = if (poradCis in core.rezervaceTohotoBehu.load()) {
+            DuvodPropadnuti.ZRUSENO
+        } else {
+            DuvodPropadnuti.NEDOKONCENO
+        }
+        check(ciselnaRadaQueries.propadnout(ted, duvod, poradCis).value == 1L) { "Rezervace se nezměnila" }
+        ciselnaRadaQueries.smazatRezervacniPolozky(poradCis)
+        AuditProdeje.cisloPropadlo(this, poradCis, duvod, ted)
+    }
+
+    // --- QR nepřišla, hotovost je převzatá (docs/50 kap. 2) ---
+
+    override suspend fun zrusQrProdejHotove(poradCis: String): ProdejVysledek<NovaTrzba> =
+        transakce(poCommitu = { poRezervaci(poradCis) }) {
+            var hotove = 0L
+            val kontrola = { _: KontextProdeje ->
+                val r = ciselnaRadaQueries.rezervace(poradCis).executeAsOneOrNull()
+                when {
+                    r == null -> ProdejVysledek.RezervaceNeplatna
+
+                    ciselnaRadaQueries.zaplacenoPredRestartem(poradCis).executeAsOne() ->
+                        ProdejVysledek.ZaplacenoPredRestartem
+
+                    else -> {
+                        hotove = r.celkem - r.castka_qr
+                        overPrevzatou(hotove)
+                    }
+                }
+            }
+            prodejPrevzate(poradCis, kontrola, { hotove }) { ted -> propadniZrusenou(poradCis, ted) }
+        }
+
+    override suspend fun odmitniPropadlouQrProdejHotove(poradCis: String): ProdejVysledek<NovaTrzba> {
+        if (!AuditProdeje.platnePorad(poradCis)) return ProdejVysledek.RezervaceNeplatna
+        return transakce(poCommitu = { core.prepocitejPropadleQr() }) {
+            var hotove = 0L
+            val kontrola = { _: KontextProdeje ->
+                val (odmitnuti, r) = kontrolaPropadle(poradCis, 0, 0, zaevidovat = false)
+                odmitnuti ?: if (r == null) {
+                    ProdejVysledek.RezervaceNeplatna
+                } else {
+                    hotove = r.celkem - r.castkaQr
+                    overPrevzatou(hotove)
+                }
+            }
+            prodejPrevzate(poradCis, kontrola, { hotove }) { ted ->
+                ciselnaRadaQueries.smazatRezervacniPolozky(poradCis) // číslo je uzavřené (PROPADLO)
+                AuditProdeje.qrPoRestartuOdmitnuta(this, poradCis, ted)
+            }
+        }
+    }
+
+    private fun overPrevzatou(hotove: Long): ProdejVysledek<Nothing>? =
+        if (hotove > 0) null else ProdejVysledek.NeplatnyVstup(ChybaVstupu.CastHotoveNeplatna)
+
+    /**
+     * Hotovostní tržba na převzatou část pod novým číslem (účel HOTOVE, bez položek). [hotove] je známé až po
+     * [kontrola] (běží v `prideleni` před sestavením Dat); [uzavriPuvodni] vyřídí staré číslo QR.
+     */
+    private fun PokladnaDb.prodejPrevzate(
+        puvodni: String,
+        kontrola: (KontextProdeje) -> ProdejVysledek<Nothing>?,
+        hotove: () -> Long,
+        uzavriPuvodni: PokladnaDb.(ted: Long) -> Unit,
+    ): Interni<NovaTrzba> {
+        val sestav = { k: KontextProdeje, porad: String -> core.sestavData(k.pokladna, porad, k.ted, hotove()) }
+        val p = with(pc) { prideleni(UcelCisla.HOTOVE, kontrola, sestav) }
+        return poPrideleni(p) { ok ->
+            uzavriPuvodni(ok.k.ted)
+            val castky = Castky(TypTrzby.PRODEJ, hotove(), hotove(), 0)
+            val id = vlozTrzbu(ok.k, ok.porad, ok.data!!, castky)
+            AuditProdeje.hotovostZaQr(this, puvodni, ok.porad, ok.k.ted)
+            val nova = NovaTrzba(
+                TrzbaId(id),
+                ok.porad,
+                ok.k.ted,
+                ok.k.varovani,
+                Halere(castky.celk),
+                castky.typ,
+            )
+            Interni.Ok(nova, ok.stav, TrzbaId(id))
+        }
+    }
 
     // --- QR zaplacená před restartem řady (docs/25 kap. 0.9; Q1, Q3–Q5 A) ---
 
