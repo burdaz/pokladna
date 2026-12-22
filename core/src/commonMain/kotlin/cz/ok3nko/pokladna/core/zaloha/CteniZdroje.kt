@@ -123,18 +123,23 @@ internal class CteniZdroje(private val u: UlozisteDb) {
 
     /**
      * `SnimekZalohy.over` (integrita, cizí klíče, prostředí, režim) nad **zpevněným** spojením s vlastním rozpočtem
-     * [rozpocetMs]; nespotřebuje rozpočet validátoru (docs/43 kap. 2.7).
+     * [rozpocetMs]; nespotřebuje rozpočet validátoru (docs/43 kap. 2.7). [overenaVerze] = verze zálohy po shodě
+     * s manifestem a otiskem, smí být starší než verze kódu (docs/48 kap. 4.1).
      */
     fun overSnimek(
         n: NazevSouboru.Smazatelny.ObnovaTmp,
         prostredi: cz.ok3nko.eet.api.EetEnvironment,
         rozpocetMs: Long,
+        overenaVerze: Long,
+        otisky: Map<Long, Map<String, Set<String>>>,
     ) = cz.ok3nko.pokladna.core.db.SnimekZalohy.over(
         u,
         n,
         prostredi,
         cz.ok3nko.pokladna.core.db.RezimDb.PLNY,
         null,
+        overenaVerze,
+        otisky,
     ) { _ -> u.otevriNeduveryhodnouZapis(n, rozpocetMs) }
 
     companion object {

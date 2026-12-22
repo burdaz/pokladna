@@ -22,7 +22,6 @@ class MereniCteniOdlozenychTest {
             vAdresari { adresar ->
                 val zdroj = cesta(adresar, "zdroj")
                 platforma.mkdir(zdroj)
-                var allow = emptySet<cz.ok3nko.pokladna.core.zarizeni.ObjektDdl>()
                 pripravDb(zdroj, PROD) { t ->
                     t.pokladna(1)
                     for (r in 0 until roky) {
@@ -30,30 +29,11 @@ class MereniCteniOdlozenychTest {
                             repeat(TRZEB_ZA_ROK) { t.trzba(porad = t.cislo(rok = ROK + r, z = 1)) }
                         }
                     }
-                    allow = t.d.executeQuery(
-                        null,
-                        "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE tbl_name IN " +
-                            "('db_info', 'pokladna', 'ciselna_rada', 'cislo_dokladu', 'trzba')",
-                        { c ->
-                            val v = mutableSetOf<cz.ok3nko.pokladna.core.zarizeni.ObjektDdl>()
-                            while (c.next().value) {
-                                v +=
-                                    cz.ok3nko.pokladna.core.zarizeni.ObjektDdl.z(
-                                        c.getString(0),
-                                        c.getString(1),
-                                        c.getString(2),
-                                        c.getString(3),
-                                    )
-                            }
-                            app.cash.sqldelight.db.QueryResult.Value(v)
-                        },
-                        0,
-                    ).value
                 }
                 val n = SouborDb(PROD).odlozeny(1, 1)
                 val data = platforma.cti(cesta(zdroj, SouborDb(PROD).nazev))
                 platforma.zapis(cesta(adresar, n.nazev), data)
-                val cteni = CteniZarizeni(platforma.uloziste(adresar), SouborDb(PROD), allow, PokladnaDb.Schema.version)
+                val cteni = CteniZarizeni(platforma.uloziste(adresar), SouborDb(PROD))
                 val z = TimeSource.Monotonic.markNow()
                 val v = cteni.precti(n, PROD, 60_000)
                 val t = z.elapsedNow()

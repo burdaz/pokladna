@@ -2,7 +2,6 @@
 
 package cz.ok3nko.pokladna.core
 
-import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
@@ -88,7 +87,6 @@ import cz.ok3nko.pokladna.core.zarizeni.CteniZ
 import cz.ok3nko.pokladna.core.zarizeni.CteniZarizeni
 import cz.ok3nko.pokladna.core.zarizeni.KrokZarizeni
 import cz.ok3nko.pokladna.core.zarizeni.NalezZ
-import cz.ok3nko.pokladna.core.zarizeni.ObjektDdl
 import cz.ok3nko.pokladna.core.zarizeni.Podklad
 import cz.ok3nko.pokladna.core.zarizeni.Situace
 import cz.ok3nko.pokladna.core.zarizeni.StavZnacky
@@ -286,7 +284,7 @@ class PokladnaCore internal constructor(
         val vlastni = PrepocetVolby.nalezyVlastniDb(zdroj, rok)
         val stavy = trezor.stavyRady(prostredi)
         val s = SouborDb(prostredi)
-        val cteni = CteniZarizeni(uloziste, s, allowlistVlastniDb(), PokladnaDb.Schema.version)
+        val cteni = CteniZarizeni(uloziste, s)
         val odl = s.odlozeneZVypisu(uloziste.upravy.vypis())
             .sortedWith(compareByDescending<NazevSouboru.Odlozeny> { it.cas }.thenByDescending { it.n })
         val zacatek = TimeSource.Monotonic.markNow()
@@ -630,21 +628,6 @@ class PokladnaCore internal constructor(
                 it is UpozorneniPriOtevreni.TrezorNedostupny || it is UpozorneniPriOtevreni.ZnackaNezapsana
             } + nova
         }
-    }
-
-    /** Objekty schématu čtených tabulek vlastní DB (allowlist DDL pro odložené DB téže verze, docs/24 kap. 5.3). */
-    private fun allowlistVlastniDb(): Set<ObjektDdl> = brana.hlidej {
-        driver.executeQuery(
-            null,
-            "SELECT type, name, tbl_name, sql FROM sqlite_master " +
-                "WHERE tbl_name IN ('db_info', 'pokladna', 'ciselna_rada', 'cislo_dokladu', 'trzba')",
-            { c ->
-                val v = mutableSetOf<ObjektDdl>()
-                while (c.next().value) v += ObjektDdl.z(c.getString(0), c.getString(1), c.getString(2), c.getString(3))
-                QueryResult.Value(v)
-            },
-            0,
-        ).value
     }
 
     /** Rozpočty čtení odložených DB ve volbě Z (docs/24 kap. 5.1); testy je zkracují (bez čekání v sekundách). */

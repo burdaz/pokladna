@@ -194,7 +194,9 @@ internal class OtevreniDb(
             ParametryDb(p.prostredi, p.rezim, Uuid.random().toString(), ted),
             povolitZalozeni = p.zalozeni == Zalozeni.ZALOZIT,
             ocekavanyRezim = p.rezim,
-            snimkovac = Snimkovac(u, s) { t -> jeTrvalaChybaCteni(t, u.jeIos, p.chranenaDataDostupna) },
+            kryti = Snimek.PredMigraci(
+                Snimkovac(u, s) { t -> jeTrvalaChybaCteni(t, u.jeIos, p.chranenaDataDostupna) },
+            ),
             ted = p.hodiny::ted,
             verze = haky.verze,
             migrace = haky.migrace ?: { d, z, na -> PokladnaDb.Schema.migrate(d, z, na).value },
