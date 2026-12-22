@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.core.zaloha
 
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.db.SouborDb
+import cz.ok3nko.pokladna.core.db.VERZE_KODU
 import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.db.pripravDb
 import cz.ok3nko.pokladna.core.db.sCore
@@ -39,7 +40,7 @@ class ObnovaVstupJvmTest {
         val o = platforma.uloziste(adresar).baleni.otiskSouboru(SouborDb(EetEnvironment.PLAYGROUND).db)
         val p = uprav(Parametry(o.bajtu, o.sha256))
         val m = ManifestZalohy(
-            "123e4567-e89b-42d3-a456-426614174000", CAS_ZALOHY, "PLAYGROUND", "PLNY", 0, 1, p.bajtu, p.sha, 0,
+            "123e4567-e89b-42d3-a456-426614174000", CAS_ZALOHY, "PLAYGROUND", "PLNY", 0, VERZE_KODU, p.bajtu, p.sha, 0,
             TrezorStavZalohy.CHYBI, emptyList(),
         ).zapis()
         return db to m

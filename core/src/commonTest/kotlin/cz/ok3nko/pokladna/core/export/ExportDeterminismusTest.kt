@@ -140,7 +140,7 @@ class ExportDeterminismusTest {
         val t = fixtura()
         when (druh) {
             "OBNOVA" -> t.audit(TypUdalosti.OBNOVA_ZALOHY, "x")
-            "MAZANI" -> t.audit(TypUdalosti.ROCNI_MAZANI, "hotovo;rok=2025;trzeb=1;cisel=1")
+            "MAZANI" -> t.podvrzeneMazani("hotovo;rok=2025;trzeb=1;cisel=1;rady=0:1")
             else -> t.cisloV(STARSI, T3 + 1)
         }
         val rok = assertIs<ExportVysledek.Ok<List<RokEvidence>>>(export.roky()).hodnota.single()
