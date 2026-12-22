@@ -18,7 +18,7 @@
 
 Nastavení › **Certifikát** („Platnost a výměna“) → nová trasa `Certifikat`:
 
-1. **Aktivní certifikát:** EIČ, platnost od–do; do 30 dnů před koncem „brzy vyprší“ (7 dnů červeně), po konci „vypršel“ (prahy `PrahyCertifikatu`, `49` kap. 2.1; dříve 21 dnů). Bez certifikátu „Certifikát není nahraný“. Chyba čtení DB → chybový pruh, import zůstává dostupný.
+1. **Aktivní certifikát:** EIČ, platnost od–do; do 30 dnů před koncem „brzy vyprší“ (7 dnů červeně), od 10 min před koncem „už nejde použít“ (prahy `PrahyCertifikatu`, `49` kap. 2.1; dříve 21 dnů). Bez certifikátu „Certifikát není nahraný“. Chyba čtení DB → chybový pruh, import zůstává dostupný.
 2. **Nový certifikát:** výběr `.p12`, heslo, Načíst → EIČ a platnost nového (dnešní formulář, vytažený do společné komponenty).
 3. **Vyměnit certifikát** → dialog bez PINu: „Nový: EIČ …, platí do …. Dosavadní (platí do …) se přestane používat, čekající tržby se odešlou s novým. Původní soubor .p12 si ponechte, dokud test spojení s novým neprojde.“ Končí-li nový dřív než dosavadní, dialog to zvýrazní. Bez aktivního certifikátu se dialog neukáže.
 4. Varování z `core` (neznámé OID, neodeslané tržby s jiným EIČ) následují ve stávajícím dialogu.

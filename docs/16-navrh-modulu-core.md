@@ -1928,7 +1928,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 6. **HTTP/1.1:** nabízí server h2/h3? Je h2 přípustné? (zůstává jako potvrzení u FS)
 7. **`prvni_zaslani`** u tržby, jejíž první pokus selhal ještě v zařízení: je správně `true`?
 8. **OID politiky produkčního pokladního certifikátu** (`1.2.203.19122063.10.1.102.x.y`): jaké hodnoty x.y lze očekávat a mohou se měnit? Rozpor PG OID 10.2 (certifikáty) vs. 10.4 (seminář P s.45).
-9. Převzato z `00`: **minimální datum tržby** v produkci, **obnova certifikátu** na testu.
+9. Převzato z `00`: **minimální datum tržby** v produkci, **obnova certifikátu** na testu (nedělá se, `26` D9).
 
 ---
 

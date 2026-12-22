@@ -142,7 +142,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
   - **Chyba 8 trvalá („chyba dat“, SEM s. 51)** by se opakovala donekonečna a tržba by nikdy nebyla označena jako odmítnutá. Zmírnění: backoff do 1 h (nezahlcuje), upozornění od 24 h, kritické od 48 h, detail pokusů s textem chyby a `X-Global-Transaction-Id`. Ruční náprava ale dnes chybí: tržba po 8 je `CEKA` a „znovu“ pošle stejná Data. **Požadavek na PR 6 / fázi 4:** opakovaná chyba 8 u téže tržby (např. ≥ 5 pokusů a > 24 h) → zvláštní upozornění „FS tržbu opakovaně nezpracoval“ a nabídka postupu podle D1. Je to zároveň spouštěč k přehodnocení (kap. 4).
   - **Rate limit** SOAP zdroje neuvádějí. Backoff 15 s → 10 min (po −1/8/Fault `Server` nejméně 1 min) je naše volba podle „nezahlcujte systém“ (SEM s. 53, 57).
 - **Dopad na kód:** klasifikace beze změny. Nový je jen požadavek na detekci opakované chyby 8 (výše). Pozorování v provozu (např. Fault `Client` s textem o přetížení) je spouštěčem pro přehodnocení mapování v `Klasifikace` (kap. 4). Ověření neplatného podpisu na playgroundu (`18` O5) zůstává volitelné: ručně, jedna zpráva.
-- **Postup pro obsluhu** u opakované chyby 8: `49` kap. 3.
+- **Postup pro obsluhu** u opakované chyby 8: `49` kap. 3; nahrazuje výše uvedenou nabídku postupu podle D1.
 
 ### D4 – Opakované zaslání: UUID a POK u duplicity
 
@@ -248,7 +248,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 
   Výsledky zapsat do `02` kap. 3 a 6.
 - **Riziko:** Když testovací server nebude dostupný, první skutečná obnova proběhne až v produkci. Pak obnovu spouštět s velkou rezervou před koncem platnosti (např. 30 dní) a s ručním náhradním postupem (nový `.p12` z DIS+).
-- **Dopad na kód:** úkol `12` fáze 5 „Automatická obnova pokladního certifikátu“.
+- **Dopad na kód:** žádný; úkol `12` fáze 5 „Automatická obnova pokladního certifikátu“ je vyřazený.
 
 ### D10 – HTTP/2 – **ověříme sami**
 
