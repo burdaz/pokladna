@@ -142,6 +142,17 @@ data class ProdejUiState(
         get() = qrZapnuto && prodejDostupny && celkem.hodnota > 0 && nedokoncenaQr == null && propadleQr.isEmpty() &&
             !cas.blokuje
 
+    /** Karta QR nad košíkem (nedokončená, propadlá) nebo připomínka převzaté hotovosti. */
+    val kartaQrVidet: Boolean
+        get() = nedokoncenaQr != null || propadleQr.isNotEmpty() || pripominkaHotovosti != null
+
+    /**
+     * Číselník a předvolby ustoupí kartě času a připomínce převzaté hotovosti (vrátí se po „Rozumím“). Nedokončené QR
+     * ne: s dřívější otevřenou QR se smí dál prodávat hotově.
+     */
+    val ciselnikVidet: Boolean
+        get() = !cas.blokuje && (pripominkaHotovosti == null || nedokoncenaQr != null)
+
     /** Vrácené drobné, jen je-li zadáno přijato. */
     val vratit: Halere? get() = prijato?.let { Halere(maxOf(0L, it.hodnota - celkem.hodnota)) }
 }

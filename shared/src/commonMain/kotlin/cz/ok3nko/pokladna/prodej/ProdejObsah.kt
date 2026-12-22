@@ -181,8 +181,8 @@ fun ProdejObsah(
         Lista(uiState, test, akce, onMenu = { menu = true })
         val povoleno = uiState.pripravenost?.prodejPovolen == true
         // karta času blokuje Hotově a QR: číselník a předvolby ustoupí, aby karta s tlačítky dostala místo i při
-        // velkém písmu (částka a zakázané Hotově/QR zůstávají vidět)
-        val padVidet = povoleno && !uiState.cas.blokuje
+        // velkém písmu (částka a zakázané Hotově/QR zůstávají vidět); totéž připomínka převzaté hotovosti
+        val padVidet = povoleno && uiState.ciselnikVidet
         // Ukotvení ke spodku: předvolby, součet, číselník a Hotově jsou pevně dole (nehýbou se při změně košíku);
         // volné místo mezi lištou a předvolbami dostane `weight(1f)` oblast s pruhy, kartami a košíkem (vlastní
         // posuv, bez pevné minimální výšky). Při velkém písmu se posouvá jen tato horní část.
@@ -214,7 +214,7 @@ fun ProdejObsah(
                 Cislovnik(uiState.prodejDostupny, akce)
             }
             HlavniAkce(uiState, akce)
-            CastHotove(uiState, akce.qr)
+            CastHotove(uiState, akce.qr, podKosikem = false)
         }
     }
     if (menu) {
@@ -276,7 +276,7 @@ private fun Lista(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, onMen
     }
 }
 
-private const val FONT_JEDNORADKOVA_LISTA = 1.15f
+internal const val FONT_JEDNORADKOVA_LISTA = 1.15f
 
 /** Karty, které nahrazují číselník, a karty výsledku prodeje (`Selhal`, `Nejasny`). */
 @Composable
@@ -436,6 +436,7 @@ private fun Kosik(uiState: ProdejUiState, akce: ProdejAkce) {
     // žije v posuvné horní oblasti (weight 1): přibývání položek nehýbe předvolbami, číselníkem ani akcemi dole
     Column(modifier = Modifier.fillMaxWidth()) {
         KosikRadky(uiState, akce)
+        CastHotove(uiState, akce.qr, podKosikem = true)
     }
 }
 

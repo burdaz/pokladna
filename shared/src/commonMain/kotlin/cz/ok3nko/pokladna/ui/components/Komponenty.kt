@@ -324,7 +324,7 @@ fun SekundarniAkce(text: String, onClick: () -> Unit, modifier: Modifier = Modif
         enabled = enabled,
         modifier = modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
     ) {
-        Text(text = text, style = MaterialTheme.typography.labelLarge)
+        Text(text = text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }
 

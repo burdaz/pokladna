@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -72,6 +73,8 @@ class ProdejViewModelKombinovanaTest {
     @Test
     fun jenZrusitNechaKosikAPripomeneHotovost() = testVm {
         val s = sKombinaci()
+        // karta nedokončené QR číselník nechá (s dřívější QR se smí dál prodávat), jen „Část hotově“ ustoupí
+        assertTrue(s.vm.uiState.value.ciselnikVidet && s.vm.uiState.value.kartaQrVidet)
         s.vm.zeptejSeNaZruseniQr(s.karta())
         s.vm.zrusQr()
         assertEquals(listOf("2710000002"), s.jadro.prodej.zrusena)
@@ -81,8 +84,11 @@ class ProdejViewModelKombinovanaTest {
             PripominkaHotovosti(Halere(10_000), Halere(36_000)),
             s.vm.uiState.value.pripominkaHotovosti,
         )
+        assertFalse(s.vm.uiState.value.ciselnikVidet)
+        assertTrue(s.vm.uiState.value.lzeHotove)
         s.vm.zavriPripominku()
         assertNull(s.vm.uiState.value.pripominkaHotovosti)
+        assertTrue(s.vm.uiState.value.ciselnikVidet && !s.vm.uiState.value.kartaQrVidet)
     }
 
     @Test

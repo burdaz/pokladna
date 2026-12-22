@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.resources.Res
@@ -44,11 +45,13 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * „Část hotově“ pod hlavními akcemi Prodeje a sheet s číselníkem (docs/50 kap. 3). Zadání drží sheet sám; Zpět ho
- * zahodí a košík zůstane. Tlačítko je (jako QR) vidět stále a jen se zakazuje, aby se číselník při psaní nehýbal.
+ * zahodí a košík zůstane. Při psaní se tlačítko jen zakazuje, aby se číselník nehýbal; kartě QR uvolní místo.
  */
 @Composable
-internal fun CastHotove(uiState: ProdejUiState, akce: ProdejQrAkce) {
-    if (!uiState.qrZapnuto) return
+internal fun CastHotove(uiState: ProdejUiState, akce: ProdejQrAkce, podKosikem: Boolean) {
+    // velké písmo: tlačítko je v posuvné části pod košíkem, dole by na košík nezbylo místo
+    val velkePismo = LocalDensity.current.fontScale > FONT_JEDNORADKOVA_LISTA
+    if (podKosikem != velkePismo || !uiState.qrZapnuto || uiState.kartaQrVidet) return
     var otevreno by rememberSaveable { mutableStateOf(false) }
     val lze = uiState.lzeCastHotove
     LaunchedEffect(lze) { if (!lze) otevreno = false }
@@ -69,6 +72,26 @@ internal fun CastHotove(uiState: ProdejUiState, akce: ProdejQrAkce) {
             },
         )
     }
+}
+
+/** Zbytek na QR, nebo proč rozpad zatím nejde; prázdné zadání je výzva, ne chyba. */
+@Composable
+private fun StavRozpadu(rozpad: Rozpad) {
+    val chyba = MaterialTheme.colorScheme.error
+    val (text, barva) = when (rozpad) {
+        is Rozpad.Platny -> {
+            val zbytek = stringResource(Res.string.komb_part_rest, formatKc(rozpad.qr))
+            Text(text = zbytek, style = MaterialTheme.typography.titleMedium)
+            return
+        }
+
+        Rozpad.Prazdny -> Res.string.komb_part_empty to MaterialTheme.colorScheme.onSurface
+
+        Rozpad.HotoveNeniMensi -> Res.string.komb_part_too_high to chyba
+
+        Rozpad.QrNadLimit -> Res.string.komb_part_over_limit to chyba
+    }
+    Text(text = stringResource(text), style = MaterialTheme.typography.bodyMedium, color = barva)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,21 +120,7 @@ private fun CastHotoveSheet(celkem: Halere, onZpet: () -> Unit, onQr: (Halere) -
                 textAlign = TextAlign.End,
                 modifier = Modifier.fillMaxWidth(),
             )
-            val duvod = when (rozpad) {
-                is Rozpad.Platny -> null
-                Rozpad.Prazdny -> Res.string.komb_part_empty
-                Rozpad.HotoveNeniMensi -> Res.string.komb_part_too_high
-                Rozpad.QrNadLimit -> Res.string.komb_part_over_limit
-            }
-            if (duvod != null) {
-                Text(
-                    text = stringResource(duvod),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            } else if (platny != null) {
-                Text(stringResource(Res.string.komb_part_rest, formatKc(platny.qr)), style = nadpis)
-            }
+            StavRozpadu(rozpad)
             CiselnikCasti { znak ->
                 vstup = if (znak == SMAZAT) {
                     vstup.dropLast(1)
