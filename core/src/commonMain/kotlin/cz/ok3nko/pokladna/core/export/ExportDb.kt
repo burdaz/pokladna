@@ -87,8 +87,11 @@ internal fun PokladnaDb.nevyrizenaQr(rok: Int): Boolean =
 internal class ExportDb(private val core: PokladnaCore) :
     Export,
     CteniDb {
-    override suspend fun <T> cti(blok: PokladnaDb.() -> T): T =
-        withContext(core.zapis.dispatcher) { core.brana.operace { core.brana.hlidej { core.db.blok() } } }
+    override suspend fun <T> cti(blok: PokladnaDb.() -> T): T {
+        val v = withContext(core.zapis.dispatcher) { core.brana.operace { core.brana.hlidej { core.db.blok() } } }
+        poCteni?.invoke()
+        return v
+    }
 
     // --- přehled ---
 
@@ -314,11 +317,15 @@ internal class ExportDb(private val core: PokladnaCore) :
     }
 
     private suspend fun zapisBezZaznamu(rozsah: RozsahExportu, cil: CilExportu): ExportVysledek<Unit> {
-        val g = when (val v = generuj(rozsah)) {
-            is ExportVysledek.Ok -> v.hodnota
-            else -> return v.bezHodnoty()
+        val v = generuj(rozsah)
+        // čte se po stránkách: smazání roku mezi nimi by dalo soubor s částí dat, který vypadá v pořádku
+        val zastaraly = cti { udalostQueries.zastaralostExportu(rozsah.udalostMax).executeAsOne() }
+        return when {
+            zastaraly -> ExportVysledek.Zastaraly
+            v !is ExportVysledek.Ok -> v.bezHodnoty()
+            zapisDoCile(v.hodnota.bajty, cil) -> ExportVysledek.Ok(Unit)
+            else -> ExportVysledek.ChybaZapisu
         }
-        return if (zapisDoCile(g.bajty, cil)) ExportVysledek.Ok(Unit) else ExportVysledek.ChybaZapisu
     }
 
     // --- pomocné ---
@@ -328,6 +335,9 @@ internal class ExportDb(private val core: PokladnaCore) :
 
     /** Jen pro testy: běží po první kontrole zastaralosti a před zápisovou transakcí `potvrd` / `overUlozeny`. */
     internal var predZapisem: (suspend () -> Unit)? = null
+
+    /** Jen pro testy: běží po každém čtení DB (mezi stránkami), mimo dispečer zápisů. */
+    internal var poCteni: (suspend () -> Unit)? = null
 
     private class Snimek(val trzbaMax: Long, val udalostMax: Long, val ridMax: Long)
 
