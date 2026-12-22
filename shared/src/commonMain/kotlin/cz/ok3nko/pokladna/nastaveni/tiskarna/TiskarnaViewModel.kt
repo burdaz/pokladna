@@ -114,9 +114,10 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     // Zkušební tisk a průvodce
 
     fun zkusebniTisk() = zmena {
-        val profil = tisk.uloziste.nacti() ?: return@zmena
-        mStav.update { it.copy(zprava = null, lzeZrychlit = false) }
-        spustTisk(profil)
+        nactiProfil()
+        // tiskárna mezitím zmizela: místo chyby nabídnout výběr
+        mStav.update { it.copy(tisk = TiskUi.Nic, zprava = null, lzeZrychlit = false) }
+        mStav.value.profil?.let { spustTisk(it) }
     }
 
     fun zrusTisk() = tisk.sluzba.zrus()
@@ -138,7 +139,7 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         if (profil.stejnyTisk(vytisteny)) {
             proved(profil, odpoved)
         } else {
-            mStav.update { it.copy(profil = profil, zprava = ZpravaTiskarny.ProfilZmenen) }
+            mStav.update { it.sProfilem(profil).copy(zprava = ZpravaTiskarny.ProfilZmenen) }
         }
     }
 
@@ -150,16 +151,16 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
                 spustTisk(krok.profil)
             }
 
-            KrokPruvodce.RucniSirka -> neoveren(profil, ZpravaTiskarny.RucniSirka)
+            is KrokPruvodce.RucniSirka -> if (uloz(krok.profil)) {
+                historie = historie.copy(puvodniSirka = null)
+                mStav.update { it.copy(zprava = ZpravaTiskarny.RucniSirka) }
+            }
 
-            KrokPruvodce.NicNepomuze -> neoveren(profil, ZpravaTiskarny.NicNepomuze)
+            is KrokPruvodce.NicNepomuze -> if (uloz(krok.profil)) {
+                historie = HistoriePruvodce()
+                mStav.update { it.copy(zprava = ZpravaTiskarny.NicNepomuze) }
+            }
         }
-    }
-
-    /** Stránka neprošla: dřívější ověření stejného profilu neplatí. */
-    private suspend fun neoveren(profil: ProfilTiskarny, zprava: ZpravaTiskarny) {
-        if (profil.overeno && !uloz(profil.copy(overeno = false))) return
-        mStav.update { it.copy(zprava = zprava) }
     }
 
     private suspend fun potvrdVPoradku(vytisteny: ProfilTiskarny) {
@@ -206,6 +207,7 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         val profil = tisk.uloziste.nacti() ?: return@zmena
         val novy = profil.copy(rezim = RezimTisku.RASTR, overeno = false)
         if (!uloz(novy)) return@zmena
+        historie = HistoriePruvodce()
         mStav.update { it.copy(zprava = null, lzeZrychlit = false) }
         spustTisk(novy)
     }
@@ -273,14 +275,14 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         tisteny = vytisteny
         tisk.sluzba.potvrd(ZadaniTisku.ZkusebniStranka)
         val dalsi = if (vytisteny == null) TiskUi.Nic else TiskUi.Otazka(s.dobaMs)
-        mStav.update { it.copy(profil = ulozeny, tisk = dalsi) }
+        mStav.update { it.sProfilem(ulozeny).copy(tisk = dalsi).bezZkousim() }
     }
 
     private suspend fun chyba(s: StavTisku.Chyba) = zamek.withLock {
         tisk.sluzba.potvrd(ZadaniTisku.ZkusebniStranka)
         vrat()
         nactiProfil()
-        mStav.update { it.copy(tisk = TiskUi.Chyba(s.druh)) }
+        mStav.update { it.copy(tisk = TiskUi.Chyba(s.druh)).bezZkousim() }
     }
 
     /** U BLE smí cíl zápisu během zkušebního tisku doplnit služba; jinou změnu nepřebíráme. */
@@ -394,13 +396,13 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
 
     private suspend fun nactiProfil() {
         val profil = tisk.uloziste.nacti()
-        mStav.update { it.copy(nacteno = true, profil = profil) }
+        mStav.update { it.sProfilem(profil).copy(nacteno = true) }
     }
 
     /** Uloží profil a ukáže ho; `false` = chyba zápisu je ve stavu. */
     private suspend fun uloz(p: ProfilTiskarny): Boolean {
         val ok = tisk.uloziste.uloz(p)
-        mStav.update { it.copy(chybaUlozeni = !ok, profil = if (ok) p else it.profil) }
+        mStav.update { (if (ok) it.sProfilem(p) else it).copy(chybaUlozeni = !ok) }
         return ok
     }
 
@@ -411,13 +413,6 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     /** Akce, která mění profil nebo tiskne: za běhu tisku se zahodí. */
     private fun zmena(blok: suspend () -> Unit) = akce { if (!mStav.value.tiskBezi) blok() }
 
-    private fun texty(p: ProfilTiskarny) = mapOf(
-        PoleProfilu.SIRKA to p.sirkaBodu.toString(),
-        PoleProfilu.ZNAKU to p.znakuNaRadek.toString(),
-        PoleProfilu.BLOK to p.paketB.toString(),
-        PoleProfilu.PRODLEVA to p.prodlevaMs.toString(),
-    )
-
     private companion object {
         const val MAX_CISLIC = 4
         const val NASOBEK_SIRKY = 8
@@ -426,5 +421,25 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
 
 /** Stejná tiskárna a parametry tisku; příznaky, které mění služba při tisku, a ověření se neporovnávají. */
 internal fun ProfilTiskarny.stejnyTisk(jiny: ProfilTiskarny): Boolean = bezStavu() == jiny.bezStavu()
+
+/**
+ * Nový profil i s texty v otevřených Pokročilých: staré hodnoty by se při „Uložit hodnoty“ vrátily přes změnu
+ * průvodce. Beze změny parametrů zůstane rozepsaný text.
+ */
+private fun TiskarnaUiState.sProfilem(p: ProfilTiskarny?): TiskarnaUiState {
+    val stejny = p != null && profil?.stejnyTisk(p) == true
+    val novePokrocile = if (stejny || pokrocile == null) pokrocile else p?.let { PokrocileUi(texty(it)) }
+    return copy(profil = p, pokrocile = novePokrocile)
+}
+
+/** „Zkouším: …“ patří jen k běžícímu tisku. */
+private fun TiskarnaUiState.bezZkousim() = if (zprava is ZpravaTiskarny.Zkousim) copy(zprava = null) else this
+
+private fun texty(p: ProfilTiskarny) = mapOf(
+    PoleProfilu.SIRKA to p.sirkaBodu.toString(),
+    PoleProfilu.ZNAKU to p.znakuNaRadek.toString(),
+    PoleProfilu.BLOK to p.paketB.toString(),
+    PoleProfilu.PRODLEVA to p.prodlevaMs.toString(),
+)
 
 private fun ProfilTiskarny.bezStavu() = copy(overeno = false, mozneRozpracovano = false, zmerenoBps = null)

@@ -83,7 +83,7 @@ class PruvodceTiskuTest {
             listOf(PrikazRastru.ESC_HVEZDICKA_24, PrikazRastru.ESC_HVEZDICKA_8),
             r.kroky.map { it.profil.prikazRastru },
         )
-        assertEquals(KrokPruvodce.NicNepomuze, r.konec)
+        assertEquals(KrokPruvodce.NicNepomuze(spp.copy(overeno = false)), r.konec)
     }
 
     @Test
@@ -103,7 +103,7 @@ class PruvodceTiskuTest {
         assertEquals(listOf(25, 50, 100, 100), r.kroky.map { it.profil.prodlevaMs })
         assertTrue(r.kroky.all { it.profil.paketB == ProfilTiskarny.PAKET_MIN })
         assertEquals(PrikazRastru.ESC_HVEZDICKA_24, r.kroky.last().profil.prikazRastru)
-        assertEquals(KrokPruvodce.NicNepomuze, r.konec)
+        assertEquals(KrokPruvodce.NicNepomuze(spp.copy(overeno = false)), r.konec)
     }
 
     @Test
@@ -111,7 +111,7 @@ class PruvodceTiskuTest {
         val r = projdi(spp, OdpovedTisku.USEKNUTE)
         assertEquals(listOf(5_000, 15_000, 15_000, 15_000), r.kroky.map { it.profil.dotiskNavicMs })
         assertEquals(listOf(256, 256, 64, 20), r.kroky.map { it.profil.paketB })
-        assertEquals(KrokPruvodce.NicNepomuze, r.konec)
+        assertEquals(KrokPruvodce.NicNepomuze(spp.copy(overeno = false)), r.konec)
     }
 
     @Test
@@ -123,8 +123,49 @@ class PruvodceTiskuTest {
         )
         assertEquals(listOf(576, 384, 384), r.kroky.map { it.profil.sirkaBodu })
         assertEquals(listOf(48, 32, 32), r.kroky.map { it.profil.znakuNaRadek })
-        assertEquals(KrokPruvodce.RucniSirka, r.konec)
+        val konec = assertIs<KrokPruvodce.RucniSirka>(r.konec).profil
+        assertEquals(384 to 32, konec.sirkaBodu to konec.znakuNaRadek)
     }
+
+    /** Zkusmá šířka obraz rozbila: další kroky už s ní nesmějí pokračovat. */
+    @Test
+    fun poZkusmeSirceSeNesmyslyANicVratiNaPuvodni() {
+        val start = spp.copy(preskakovatPrazdne = true)
+        for (odpoved in listOf(OdpovedTisku.NESMYSLY, OdpovedTisku.NIC_NEVYJELO)) {
+            val siroky = zkus(start, OdpovedTisku.ROZTAZENE, HistoriePruvodce())
+            assertEquals(576, siroky.profil.sirkaBodu)
+            val dalsi = zkus(siroky.profil, odpoved, siroky.historie)
+            assertEquals(ZmenaPruvodce.PRESKAKOVANI, dalsi.zmena)
+            assertEquals(start.copy(preskakovatPrazdne = false, overeno = false), dalsi.profil)
+        }
+    }
+
+    /** Useknutí může být i s novou šířkou správně; po neúspěchu se vrátí celý výchozí profil. */
+    @Test
+    fun poZkusmeSirceUseknuteKonciVychozimProfilem() {
+        var k = zkus(spp, OdpovedTisku.ROZTAZENE, HistoriePruvodce())
+        while (true) {
+            val rozpracovany = k.profil.copy(mozneRozpracovano = true)
+            val dalsi = PruvodceTisku.dalsiKrok(rozpracovany, OdpovedTisku.USEKNUTE, k.historie)
+            if (dalsi !is KrokPruvodce.Zkusit) {
+                assertEquals(KrokPruvodce.NicNepomuze(spp.copy(overeno = false, mozneRozpracovano = true)), dalsi)
+                break
+            }
+            assertEquals(576, dalsi.profil.sirkaBodu)
+            k = dalsi
+        }
+    }
+
+    @Test
+    fun vychoziProfilJineTiskarnySeNevrati() {
+        val h = HistoriePruvodce(vychozi = ble)
+        val text = spp.copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY)
+        val konec = PruvodceTisku.dalsiKrok(text, OdpovedTisku.NIC_NEVYJELO, h)
+        assertEquals(KrokPruvodce.NicNepomuze(text.copy(overeno = false)), konec)
+    }
+
+    private fun zkus(p: ProfilTiskarny, odpoved: OdpovedTisku, h: HistoriePruvodce) =
+        assertIs<KrokPruvodce.Zkusit>(PruvodceTisku.dalsiKrok(p, odpoved, h))
 
     @Test
     fun roztazeneZ80MmZkusi58Mm() {

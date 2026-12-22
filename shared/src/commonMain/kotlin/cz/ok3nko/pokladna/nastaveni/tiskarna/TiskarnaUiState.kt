@@ -26,8 +26,8 @@ data class TiskarnaUiState(
         get() = tisk == TiskUi.Pripojovani || tisk is TiskUi.Odesilani || tisk == TiskUi.Dotisk ||
             tisk == TiskUi.CiziUloha
 
-    /** Otázka nebo chyba s vlastními tlačítky: spodní hlavní akce by je zdvojovala. */
-    val cekaNaObsluhu: Boolean get() = tisk is TiskUi.Otazka || tisk is TiskUi.Chyba
+    /** Otázka nebo chyba s vlastními tlačítky: spodní hlavní akce by je zdvojovala. Bez tiskárny zbývá jen výběr. */
+    val cekaNaObsluhu: Boolean get() = profil != null && (tisk is TiskUi.Otazka || tisk is TiskUi.Chyba)
 }
 
 /** Výběr tiskárny; oddíl „Hledat v okolí (BLE)“ přibude vedle spárovaných (PT2b). */

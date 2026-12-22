@@ -15,11 +15,13 @@ enum class ZmenaPruvodce { TYP_ZAPISU, PRIKAZ_RASTRU, POMALEJSI_PRENOS, DELSI_DO
  * Co už se zkusilo a z profilu to nejde poznat. Bez toho by se šířka přepínala 384 ↔ 576 dokola.
  *
  * @property puvodniSirka šířka a znaky na řádek před zkusmým přepnutím; `null` = nepřepnuto, nebo už vráceno
+ * @property vychozi profil před prvním krokem; když nic nepomůže, vrátí se
  */
 data class HistoriePruvodce(
     val zapisPrepnut: Boolean = false,
     val sirkaZkousena: Boolean = false,
     val puvodniSirka: Pair<Int, Int>? = null,
+    val vychozi: ProfilTiskarny? = null,
 )
 
 /** Výsledek průvodce pro neúspěšnou zkušební stránku. */
@@ -28,10 +30,16 @@ sealed interface KrokPruvodce {
     data class Zkusit(val profil: ProfilTiskarny, val historie: HistoriePruvodce, val zmena: ZmenaPruvodce) :
         KrokPruvodce
 
-    /** Šířky předvoleb nepomohly: odkaz na ruční zadání v Pokročilých. */
-    data object RucniSirka : KrokPruvodce
+    /** Konec žebříčku: uložit [profil] (vždy `overeno=false`) a netisknout. */
+    sealed interface Konec : KrokPruvodce {
+        val profil: ProfilTiskarny
+    }
 
-    data object NicNepomuze : KrokPruvodce
+    /** Šířky předvoleb nepomohly: v [profil] je zpět původní, odkaz na ruční zadání v Pokročilých. */
+    data class RucniSirka(override val profil: ProfilTiskarny) : Konec
+
+    /** [profil] je ten z doby před průvodcem, aby nezůstalo nejpomalejší nastavení. */
+    data class NicNepomuze(override val profil: ProfilTiskarny) : Konec
 }
 
 /**
@@ -54,12 +62,33 @@ object PruvodceTisku {
     private const val PRAH_POMALEHO_S = 10
 
     /** @param odpoved jiná než [OdpovedTisku.V_PORADKU] */
-    fun dalsiKrok(p: ProfilTiskarny, odpoved: OdpovedTisku, historie: HistoriePruvodce): KrokPruvodce = when (odpoved) {
-        OdpovedTisku.NIC_NEVYJELO -> nicNevyjelo(p, historie)
-        OdpovedTisku.NESMYSLY -> nesmysly(p, historie)
-        OdpovedTisku.USEKNUTE -> useknute(p, historie)
-        OdpovedTisku.ROZTAZENE -> roztazene(p, historie)
-        OdpovedTisku.V_PORADKU -> error("V pořádku není krok průvodce")
+    fun dalsiKrok(p: ProfilTiskarny, odpoved: OdpovedTisku, historie: HistoriePruvodce): KrokPruvodce {
+        // jiná tiskárna (uložil ji mezitím druhý proces): výchozí je až její profil
+        val vychozi = historie.vychozi?.takeIf { it.druh == p.druh && it.adresa == p.adresa } ?: p
+        val h = historie.copy(vychozi = vychozi)
+        // rozbila to až zkusmá šířka: vrátit ji a řešit dál původní potíž
+        if (h.puvodniSirka != null && (odpoved == OdpovedTisku.NIC_NEVYJELO || odpoved == OdpovedTisku.NESMYSLY)) {
+            return roztazene(p, h)
+        }
+        return when (odpoved) {
+            OdpovedTisku.NIC_NEVYJELO -> nicNevyjelo(p, h)
+            OdpovedTisku.NESMYSLY -> nesmysly(p, h)
+            OdpovedTisku.USEKNUTE -> useknute(p, h)
+            OdpovedTisku.ROZTAZENE -> roztazene(p, h)
+            OdpovedTisku.V_PORADKU -> error("V pořádku není krok průvodce")
+        }
+    }
+
+    private fun nicNepomuze(p: ProfilTiskarny, h: HistoriePruvodce): KrokPruvodce {
+        val vychozi = h.vychozi ?: p
+        // příznaky a cíl BLE doplňuje služba při tisku, ty se nevracejí
+        val profil = vychozi.copy(
+            overeno = false,
+            ble = vychozi.ble ?: p.ble,
+            mozneRozpracovano = p.mozneRozpracovano,
+            zmerenoBps = p.zmerenoBps,
+        )
+        return KrokPruvodce.NicNepomuze(profil)
     }
 
     private fun zkus(p: ProfilTiskarny, h: HistoriePruvodce, zmena: ZmenaPruvodce) =
@@ -78,7 +107,7 @@ object PruvodceTisku {
         }
         // v textovém režimu se příkaz rastru nepoužívá
         return if (dalsi == null || p.rezim != RezimTisku.RASTR) {
-            KrokPruvodce.NicNepomuze
+            nicNepomuze(p, h)
         } else {
             zkus(p.copy(prikazRastru = dalsi), h, ZmenaPruvodce.PRIKAZ_RASTRU)
         }
@@ -100,7 +129,7 @@ object PruvodceTisku {
             p.rezim == RezimTisku.RASTR && p.prikazRastru == PrikazRastru.GS_V_0 ->
                 zkus(p.copy(prikazRastru = PrikazRastru.ESC_HVEZDICKA_24), h, ZmenaPruvodce.PRIKAZ_RASTRU)
 
-            else -> KrokPruvodce.NicNepomuze
+            else -> nicNepomuze(p, h)
         }
     }
 
@@ -122,7 +151,7 @@ object PruvodceTisku {
         p.paketB > ProfilTiskarny.PAKET_MIN ->
             zkus(p.copy(paketB = ProfilTiskarny.PAKET_MIN), h, ZmenaPruvodce.MENSI_BLOK)
 
-        else -> KrokPruvodce.NicNepomuze
+        else -> nicNepomuze(p, h)
     }
 
     /**
@@ -148,7 +177,7 @@ object PruvodceTisku {
                 ZmenaPruvodce.PRIKAZ_RASTRU,
             )
 
-            else -> KrokPruvodce.RucniSirka
+            else -> KrokPruvodce.RucniSirka(zaklad.copy(overeno = false))
         }
     }
 

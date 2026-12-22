@@ -49,7 +49,7 @@ internal class SppTransport(private val kontext: Context, logger: Logger? = null
             }
     } catch (e: SecurityException) {
         log?.w { "Tisk: spárovaná zařízení ${e::class.simpleName}" }
-        emptyList()
+        throw e // UI ukáže chybu, ne „žádná spárovaná“
     }
 
     @Suppress("ReturnCount") // odebrané oprávnění, nespárované zařízení a připojení
@@ -58,7 +58,7 @@ internal class SppTransport(private val kontext: Context, logger: Logger? = null
             withContext(Dispatchers.IO) { najdi(p.adresa) }
         } catch (e: SecurityException) {
             return VysledekPripojeni.Chyba(e::class.simpleName ?: "SecurityException")
-        } ?: return VysledekPripojeni.Nedostupna
+        } ?: return VysledekPripojeni.Nekompatibilni // zrušené spárování: text radí ho zkontrolovat
         // mimo `withContext`: po připojení už nesmí být místo, kde by zrušení hotové spojení zahodilo
         return pripojSpp(io, { SocketAndroid(novySocket(zarizeni, it)) }, log)
     }

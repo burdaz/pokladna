@@ -169,7 +169,63 @@ class TiskarnaViewModelTest {
         assertFalse(s.uloziste.profil!!.overeno)
         assertTrue(s.transport.spojeni.bloky.size > bloku)
         assertIs<TiskUi.Otazka>(s.stav.tisk)
+        assertNull(s.stav.zprava, "„Zkouším“ jen během tisku")
+    }
+
+    @Test
+    fun behemPokusuJeVidetCoSeZkousi() = testVm {
+        val s = sOtazkou()
+        val brana = CompletableDeferred<Unit>()
+        s.transport.priPripojeni = {
+            brana.await()
+            VysledekPripojeni.Nedostupna
+        }
+        s.vm.odpovez(OdpovedTisku.NESMYSLY)
         assertEquals(ZpravaTiskarny.Zkousim(ZmenaPruvodce.POMALEJSI_PRENOS), s.stav.zprava)
+        brana.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(TiskUi.Chyba(ChybaTisku.NEDOSTUPNA), s.stav.tisk)
+        assertNull(s.stav.zprava)
+    }
+
+    @Test
+    fun otevrenePokrocileNevratiZmenuPruvodce() = testVm {
+        val s = sOtazkou()
+        s.vm.prepniPokrocile()
+        s.vm.odpovez(OdpovedTisku.NESMYSLY)
+        advanceUntilIdle()
+        s.vm.zmenPole(PoleProfilu.SIRKA, "576")
+        s.vm.ulozPole()
+        val p = assertNotNull(s.uloziste.profil)
+        assertEquals(576, p.sirkaBodu)
+        assertEquals(ProfilTiskarny.PAKET_MIN to 25, p.paketB to p.prodlevaMs)
+    }
+
+    @Test
+    fun kdyzNicNepomuzeUloziSeVychoziProfil() = testVm {
+        val s = sOtazkou()
+        repeat(3) {
+            s.vm.odpovez(OdpovedTisku.NIC_NEVYJELO)
+            advanceUntilIdle()
+        }
+        assertEquals(ZpravaTiskarny.NicNepomuze, s.stav.zprava)
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+        val p = assertNotNull(s.uloziste.profil)
+        assertTrue(p.stejnyTisk(testProfil()))
+        assertFalse(p.overeno)
+    }
+
+    @Test
+    fun zmizelaTiskarnaPoChybeNabidneVyber() = testVm {
+        val s = sestav(testProfil())
+        s.transport.priPripojeni = { VysledekPripojeni.Nedostupna }
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        s.uloziste.profil = null
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        assertNull(s.stav.profil)
+        assertEquals(TiskUi.Nic, s.stav.tisk)
     }
 
     @Test

@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.printing.StavBluetoothUi
 import cz.ok3nko.pokladna.printing.rememberBluetooth
+import cz.ok3nko.pokladna.qr.ZachytitZpet
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Napojení Nastavení › Tiskárna na ViewModel a stav Bluetooth. */
@@ -56,5 +57,7 @@ fun TiskarnaRoute(onZpet: () -> Unit, viewModel: TiskarnaViewModel = koinViewMod
             ),
         )
     }
+    // výběr nahrazuje obsah obrazovky: systémové Zpět zavře jen jej
+    if (otevreny) ZachytitZpet(viewModel::zavriVyber)
     TiskarnaObsah(uiState = uiState, bluetooth = bluetooth, onZpet = onZpet, akce = akce)
 }
