@@ -16,6 +16,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.printing.BluetoothStav
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_try_again
 import cz.ok3nko.pokladna.resources.history_waiting_db
@@ -27,7 +28,6 @@ import cz.ok3nko.pokladna.resources.receipt_screen_next_copy
 import cz.ok3nko.pokladna.resources.receipt_screen_not_found
 import cz.ok3nko.pokladna.resources.receipt_screen_seller_missing
 import cz.ok3nko.pokladna.resources.receipt_screen_seller_open
-import cz.ok3nko.pokladna.resources.receipt_screen_send_pdf
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
@@ -47,15 +47,23 @@ class UctenkaAkce(
     val onProdejce: () -> Unit,
     val onPopis: (String) -> Unit,
     val onZobraz: () -> Unit,
+    val onVytisknout: () -> Unit = {},
+    val onZrusitTisk: () -> Unit = {},
+    val onTiskarna: () -> Unit = {},
 ) {
     companion object {
         val Zadne = UctenkaAkce({}, {}, {}, {}, {}, {})
     }
 }
 
-/** Bezstavový obsah obrazovky Účtenka na žádost (docs/34 kap. 9, U5). */
+/** Bezstavový obsah obrazovky Účtenka na žádost (docs/34 kap. 9, U5). [bluetooth] jen tam, kde se tiskne. */
 @Composable
-fun UctenkaObsah(uiState: UctenkaUiState, akce: UctenkaAkce, modifier: Modifier = Modifier) {
+internal fun UctenkaObsah(
+    uiState: UctenkaUiState,
+    akce: UctenkaAkce,
+    modifier: Modifier = Modifier,
+    bluetooth: BluetoothStav? = null,
+) {
     val rozmery = PokladnaTheme.rozmery
     Column(
         modifier = modifier.fillMaxSize().safeDrawingPadding().padding(rozmery.okraj),
@@ -80,7 +88,7 @@ fun UctenkaObsah(uiState: UctenkaUiState, akce: UctenkaAkce, modifier: Modifier 
 
             FazeUctenky.POPIS -> Popis(uiState, akce)
 
-            FazeUctenky.HOTOVO -> Hotovo(uiState, akce)
+            FazeUctenky.HOTOVO -> Hotovo(uiState, akce, bluetooth)
         }
     }
 }
@@ -121,7 +129,7 @@ private fun Popis(uiState: UctenkaUiState, akce: UctenkaAkce) {
 }
 
 @Composable
-private fun ColumnScope.Hotovo(uiState: UctenkaUiState, akce: UctenkaAkce) {
+private fun ColumnScope.Hotovo(uiState: UctenkaUiState, akce: UctenkaAkce, bluetooth: BluetoothStav?) {
     val rozmery = PokladnaTheme.rozmery
     Column(
         modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
@@ -130,17 +138,14 @@ private fun ColumnScope.Hotovo(uiState: UctenkaUiState, akce: UctenkaAkce) {
         if (uiState.nouzove) {
             StavovyPruh(UrovenStavu.VAROVANI, MistoZkousky.UCTENKA_NOUZOVE.text())
         }
+        StavTiskuUctenky(uiState.tisk, bluetooth, akce)
         uiState.uctenka?.let { UctenkaNahled(it) }
     }
     uiState.chybaVystupu?.let { StavovyPruh(UrovenStavu.CHYBA, stringResource(textChyby(it, LocalZkusebni.current))) }
-    if (uiState.dalsiPdfJeKopie) {
+    if (uiState.dalsiVydaniJeKopie) {
         Text(stringResource(Res.string.receipt_screen_next_copy), style = MaterialTheme.typography.bodyMedium)
     }
-    PrimaryActionButton(
-        text = stringResource(Res.string.receipt_screen_send_pdf),
-        onClick = akce.onPoslatPdf,
-        enabled = !uiState.bezi,
-    )
+    TlacitkaVystupu(uiState, akce)
 }
 
 private fun textChyby(c: ChybaVystupu, zkusebni: Boolean) = when (c) {

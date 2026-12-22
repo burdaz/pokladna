@@ -344,6 +344,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 // druhé ťuknutí během přechodu nesmí odebrat i předchozí obrazovku
                 onZpet = { if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack() },
                 onProdejce = naProdejce,
+                onTiskarna = { if (umiTisk) navController.navigate(Tiskarna) { launchSingleTop = true } },
             )
         }
         composable<Vratka> {

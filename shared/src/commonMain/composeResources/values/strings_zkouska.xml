@@ -135,6 +135,12 @@
     <string name="zk_receipt_screen_error_limit">Pro tento prodej už nelze vydat další zkušební výtisk.</string>
     <string name="zk_receipt_screen_error_issue">Zkušební výtisk se nepodařilo vydat. Zkuste to znovu.</string>
     <string name="zk_receipt_screen_error_too_long">Zkušební výtisk je příliš dlouhý, PDF nelze vytvořit.</string>
+    <string name="zk_receipt_screen_print_busy">Tiskne se jiný zkušební výtisk.</string>
+    <string name="zk_printer_busy_other">Tiskne se zkušební výtisk. Zkušební stránka a změny půjdou po dokončení.</string>
+    <string name="zk_printer_err_write_issue">Vydání zkušebního výtisku se nepodařilo zapsat.</string>
+    <string name="zk_printer_err_conflict">Zkušební výtisk právě vydává jiná operace. Zkuste to znovu.</string>
+    <string name="zk_printer_err_limit">Dosažen limit vydání tohoto zkušebního výtisku.</string>
+    <string name="zk_printer_err_too_long">Zkušební výtisk je na tisk příliš dlouhý.</string>
 
     <!-- Export -->
     <string name="zk_export_title">Export dat</string>

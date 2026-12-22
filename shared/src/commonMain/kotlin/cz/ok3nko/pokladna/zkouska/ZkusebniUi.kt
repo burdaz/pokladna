@@ -50,6 +50,11 @@ import cz.ok3nko.pokladna.resources.komb_res_restart
 import cz.ok3nko.pokladna.resources.komb_res_title
 import cz.ok3nko.pokladna.resources.komb_sell_note
 import cz.ok3nko.pokladna.resources.menu_export
+import cz.ok3nko.pokladna.resources.printer_busy_other
+import cz.ok3nko.pokladna.resources.printer_err_conflict
+import cz.ok3nko.pokladna.resources.printer_err_limit
+import cz.ok3nko.pokladna.resources.printer_err_too_long
+import cz.ok3nko.pokladna.resources.printer_err_write_issue
 import cz.ok3nko.pokladna.resources.qr_account
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm_text
 import cz.ok3nko.pokladna.resources.qr_card_cancel_confirm_text
@@ -77,6 +82,7 @@ import cz.ok3nko.pokladna.resources.receipt_screen_error_limit
 import cz.ok3nko.pokladna.resources.receipt_screen_error_load
 import cz.ok3nko.pokladna.resources.receipt_screen_error_too_long
 import cz.ok3nko.pokladna.resources.receipt_screen_loading
+import cz.ok3nko.pokladna.resources.receipt_screen_print_busy
 import cz.ok3nko.pokladna.resources.receipt_screen_title
 import cz.ok3nko.pokladna.resources.receipt_storno_of
 import cz.ok3nko.pokladna.resources.receipt_test_environment
@@ -127,6 +133,11 @@ import cz.ok3nko.pokladna.resources.zk_komb_reminder_halers
 import cz.ok3nko.pokladna.resources.zk_komb_res_restart
 import cz.ok3nko.pokladna.resources.zk_komb_res_title
 import cz.ok3nko.pokladna.resources.zk_komb_sell_note
+import cz.ok3nko.pokladna.resources.zk_printer_busy_other
+import cz.ok3nko.pokladna.resources.zk_printer_err_conflict
+import cz.ok3nko.pokladna.resources.zk_printer_err_limit
+import cz.ok3nko.pokladna.resources.zk_printer_err_too_long
+import cz.ok3nko.pokladna.resources.zk_printer_err_write_issue
 import cz.ok3nko.pokladna.resources.zk_qr_account
 import cz.ok3nko.pokladna.resources.zk_qr_already_done
 import cz.ok3nko.pokladna.resources.zk_qr_banner
@@ -152,6 +163,7 @@ import cz.ok3nko.pokladna.resources.zk_receipt_screen_error_limit
 import cz.ok3nko.pokladna.resources.zk_receipt_screen_error_load
 import cz.ok3nko.pokladna.resources.zk_receipt_screen_error_too_long
 import cz.ok3nko.pokladna.resources.zk_receipt_screen_loading
+import cz.ok3nko.pokladna.resources.zk_receipt_screen_print_busy
 import cz.ok3nko.pokladna.resources.zk_receipt_storno_of
 import cz.ok3nko.pokladna.resources.zk_receipt_title
 import cz.ok3nko.pokladna.resources.zk_sale_cash
@@ -274,6 +286,14 @@ internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: Stri
     UCTENKA_CHYBA_LIMIT(Res.string.receipt_screen_error_limit, Res.string.zk_receipt_screen_error_limit),
     UCTENKA_CHYBA_VYDANI(Res.string.receipt_screen_error_issue, Res.string.zk_receipt_screen_error_issue),
     UCTENKA_CHYBA_DLOUHA(Res.string.receipt_screen_error_too_long, Res.string.zk_receipt_screen_error_too_long),
+
+    /** Tisk (docs/47 kap. 9): věty, které jmenují účtenku nebo její vydání. */
+    UCTENKA_TISK_JINY(Res.string.receipt_screen_print_busy, Res.string.zk_receipt_screen_print_busy),
+    TISKARNA_TISK_JINY(Res.string.printer_busy_other, Res.string.zk_printer_busy_other),
+    TISK_CHYBA_VYDANI(Res.string.printer_err_write_issue, Res.string.zk_printer_err_write_issue),
+    TISK_CHYBA_SOUBEH(Res.string.printer_err_conflict, Res.string.zk_printer_err_conflict),
+    TISK_CHYBA_LIMIT(Res.string.printer_err_limit, Res.string.zk_printer_err_limit),
+    TISK_CHYBA_DLOUHA(Res.string.printer_err_too_long, Res.string.zk_printer_err_too_long),
 
     /** Export: položka menu a nadpis bez zálohy (ve zkoušce není), pruh nahoře a věta o nepotvrzených tržbách roku. */
     EXPORT_MENU(Res.string.menu_export, Res.string.zk_export_title),

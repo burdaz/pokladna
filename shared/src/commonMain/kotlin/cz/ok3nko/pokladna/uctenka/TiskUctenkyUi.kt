@@ -1,0 +1,63 @@
+package cz.ok3nko.pokladna.uctenka
+
+import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.printing.ChybaTisku
+import cz.ok3nko.pokladna.printing.StavTisku
+import cz.ok3nko.pokladna.printing.ZadaniTisku
+
+/** Co obrazovka Účtenka nabízí pro tisk (docs/47 kap. 8.1). */
+enum class DostupnostTisku {
+    /** Platforma tisk neumí: obrazovka ho vůbec nenabízí. */
+    NEPODPOROVANO,
+
+    /** Žádná nebo neověřená tiskárna: PDF zůstává hlavní, k tomu „Nastavit tiskárnu“. */
+    BEZ_OVERENE,
+    OVERENA,
+}
+
+/** Průběh tisku, jak ho vidí obrazovka jedné tržby (K1). */
+sealed interface PrubehUctenky {
+    data object Nic : PrubehUctenky
+
+    data object Pripojovani : PrubehUctenky
+
+    /** Průběh v řádcích. */
+    data class Odesilani(val radek: Int, val radku: Int) : PrubehUctenky
+
+    data object Dotisk : PrubehUctenky
+
+    /** Tiskne se něco jiného: jiná účtenka, nebo ([zkusebniStranka]) zkušební stránka z Nastavení. */
+    data class CiziUloha(val zkusebniStranka: Boolean) : PrubehUctenky
+
+    data class Hotovo(val kopie: Boolean, val nouzove: Boolean) : PrubehUctenky
+
+    data class Chyba(val druh: ChybaTisku, val vydaniZapsano: Boolean) : PrubehUctenky
+}
+
+data class TiskUctenky(
+    val dostupnost: DostupnostTisku = DostupnostTisku.NEPODPOROVANO,
+    val prubeh: PrubehUctenky = PrubehUctenky.Nic,
+) {
+    /** Běží tisk této účtenky. */
+    val tiskne: Boolean
+        get() = prubeh is PrubehUctenky.Pripojovani || prubeh is PrubehUctenky.Odesilani ||
+            prubeh is PrubehUctenky.Dotisk
+}
+
+/**
+ * Stav služby z pohledu obrazovky tržby [id] (K1). Cizí běžící úloha = [PrubehUctenky.CiziUloha]; `null` = stav se
+ * obrazovky netýká (nic neběží, nebo skončila cizí úloha).
+ */
+internal fun StavTisku.prubehProTrzbu(id: TrzbaId): PrubehUctenky? {
+    val z = zadani ?: return null
+    val vlastni = z is ZadaniTisku.Uctenka && z.trzbaId == id
+    val cizi = PrubehUctenky.CiziUloha(z == ZadaniTisku.ZkusebniStranka)
+    return when (this) {
+        StavTisku.Necinny -> null
+        is StavTisku.Pripojovani -> if (vlastni) PrubehUctenky.Pripojovani else cizi
+        is StavTisku.Odesilani -> if (vlastni) PrubehUctenky.Odesilani(radek, radku) else cizi
+        is StavTisku.Dotisk -> if (vlastni) PrubehUctenky.Dotisk else cizi
+        is StavTisku.Hotovo -> if (vlastni) PrubehUctenky.Hotovo(kopie, nouzove) else null
+        is StavTisku.Chyba -> if (vlastni) PrubehUctenky.Chyba(druh, vydaniZapsano) else null
+    }
+}

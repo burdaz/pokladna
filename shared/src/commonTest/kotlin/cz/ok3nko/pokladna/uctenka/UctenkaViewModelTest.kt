@@ -143,7 +143,7 @@ class UctenkaViewModelTest {
         assertTrue(s.stav.nouzove)
         s.vm.poslatPdf()
         assertFalse(s.stav.nouzove)
-        assertTrue(s.stav.dalsiPdfJeKopie)
+        assertTrue(s.stav.dalsiVydaniJeKopie)
         assertFalse(s.pdf.volani.single().jeKopie)
     }
 
@@ -162,9 +162,9 @@ class UctenkaViewModelTest {
     @Test
     fun pdfNejdriveOriginalPakKopie() = testVm {
         val s = sestav()
-        assertFalse(s.stav.dalsiPdfJeKopie)
+        assertFalse(s.stav.dalsiVydaniJeKopie)
         s.vm.poslatPdf()
-        assertTrue(s.stav.dalsiPdfJeKopie, "po prvním PDF se napíše, že další bude KOPIE")
+        assertTrue(s.stav.dalsiVydaniJeKopie, "po prvním PDF se napíše, že další bude KOPIE")
         poProdleve()
         s.vm.poslatPdf()
         poProdleve()
@@ -183,7 +183,7 @@ class UctenkaViewModelTest {
     @Test
     fun drivejsiPdfDelaPrvniVydaniKopii() = testVm {
         val s = sestav(pripravJadro = { it.uctenky.nahled = VysledekUctenky.Ok(NahledVydani(true, false, null)) })
-        assertTrue(s.stav.dalsiPdfJeKopie)
+        assertTrue(s.stav.dalsiVydaniJeKopie)
         s.vm.poslatPdf()
         assertTrue(s.pdf.volani.single().jeKopie)
     }
@@ -273,7 +273,7 @@ class UctenkaViewModelTest {
         assertTrue(v.jeKopie, "nouzové vydání je vždy kopie")
         assertNull(v.poradi)
         // nic nebylo zaznamenáno: další PDF se kvůli tomuhle nezmění na kopii
-        assertFalse(s.stav.dalsiPdfJeKopie)
+        assertFalse(s.stav.dalsiVydaniJeKopie)
         assertEquals(1, s.sdilene.size)
     }
 
@@ -285,7 +285,7 @@ class UctenkaViewModelTest {
         assertEquals(ChybaVystupu.PDF, s.stav.chybaVystupu)
         assertTrue(s.sdilene.isEmpty())
         assertEquals(1, s.jadro.uctenky.pocet(KanalUctenky.PDF), "zápis vydání zůstává (U23)")
-        assertTrue(s.stav.dalsiPdfJeKopie)
+        assertTrue(s.stav.dalsiVydaniJeKopie)
         assertFalse(s.stav.bezi)
         assertEquals(FazeUctenky.HOTOVO, s.stav.faze, "účtenka zůstává na obrazovce")
         // další pokus smaže chybu a je to kopie
