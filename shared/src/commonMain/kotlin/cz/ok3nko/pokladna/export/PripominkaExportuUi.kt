@@ -17,6 +17,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -45,7 +48,8 @@ internal fun pripominkaNabizena(zkusebni: Boolean, exportDostupny: Boolean): Boo
 /**
  * Smí se informační pruh ukázat? Ne během načítání, s neprázdným košíkem, vedle karty (připravenost, čas, výsledek
  * prodeje) ani vedle kritického pruhu: blokace fronty, tržby přes 48 h nebo opakovaný kód 8, čas, odložené a
- * poškozené databáze, chybějící klíč (docs/40 kap. 5). Odmítnuté tržby ho neskrývají: ten stav v praxi trvá.
+ * poškozené databáze, dlouhodobě nedostupný trezor, chybějící klíč (docs/40 kap. 5). Odmítnuté tržby ho neskrývají:
+ * ten stav v praxi trvá.
  */
 internal fun pripominkaNerusi(ui: ProdejUiState, klic: PruhKlice): Boolean {
     val p = ui.pripravenost ?: return false
@@ -67,18 +71,19 @@ private fun jeKriticky(pruh: PruhProdeje): Boolean = when (pruh) {
     PruhProdeje.CasPotvrzen,
     -> true
 
-    is PruhProdeje.Upozorneni -> when (pruh.upozorneni) {
+    is PruhProdeje.Upozorneni -> when (val u = pruh.upozorneni) {
         is UpozorneniPriOtevreni.OdlozeneDb,
         is UpozorneniPriOtevreni.PoskozeniNepotvrzeno,
         UpozorneniPriOtevreni.OdchylkaPoPotvrzeniCasu,
         -> true
+
+        is UpozorneniPriOtevreni.TrezorNedostupny -> u.dlouhodobe
 
         is UpozorneniPriOtevreni.PrerusenePokusy,
         is UpozorneniPriOtevreni.Migrace,
         is UpozorneniPriOtevreni.NedokoncenaQr,
         is UpozorneniPriOtevreni.PropadlaQrPoRestartu,
         is UpozorneniPriOtevreni.ZaplacenaQrPoObnove,
-        is UpozorneniPriOtevreni.TrezorNedostupny,
         is UpozorneniPriOtevreni.ZnackaNezapsana,
         -> false
     }
@@ -143,13 +148,14 @@ fun PripominkaExportuObsah(
             val chyba = pripominka.chybaOdlozeni
             val zprava = if (chyba) "⚠ " + stringResource(Res.string.reminder_export_snooze_failed) else "ℹ $text"
             val rez = if (chyba) FontWeight.Bold else null
+            val ohlas = if (chyba) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
             if (LocalDensity.current.fontScale <= FONT_VEDLE_SEBE) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(zprava, Modifier.weight(1f), fontWeight = rez, style = MaterialTheme.typography.bodySmall)
+                    Text(zprava, ohlas.weight(1f), fontWeight = rez, style = MaterialTheme.typography.bodySmall)
                     akce()
                 }
             } else {
-                Text(zprava, fontWeight = rez, style = MaterialTheme.typography.bodySmall)
+                Text(zprava, ohlas, fontWeight = rez, style = MaterialTheme.typography.bodySmall)
                 FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { akce() }
             }
         }

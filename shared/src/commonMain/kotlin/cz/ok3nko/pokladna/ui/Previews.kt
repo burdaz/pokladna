@@ -216,11 +216,11 @@ private fun ProdejMnohoPredvoleb360x800Pismo130Preview() = Obal(tmave = true, pi
 }
 
 @Composable
-private fun ProdejSPripominkou() = ProdejObsah(
+private fun ProdejSPripominkou(chyba: Boolean = false) = ProdejObsah(
     prodej(predvolby = MNOHO_PREDVOLEB),
     true,
     ProdejAkce.Zadne,
-    pripominka = { PripominkaExportuObsah(PripominkaExportu(2027, 0), {}, {}, {}) },
+    pripominka = { PripominkaExportuObsah(PripominkaExportu(2027, 0, chybaOdlozeni = chyba), {}, {}, {}) },
 )
 
 // Připomenutí ročního exportu (docs/40 kap. 5) se má při běžném písmu vejít nad částku bez posuvu.
@@ -231,6 +231,11 @@ private fun ProdejPripominka360x800Preview() = Obal { ProdejSPripominkou() }
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun ProdejPripominka360x800Pismo130Preview() = Obal(pismo = 1.3f) { ProdejSPripominkou() }
+
+// Hláška o neúspěšném odložení musí být vidět i při větším písmu.
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejPripominkaChyba360x800Pismo130Preview() = Obal(pismo = 1.3f) { ProdejSPripominkou(chyba = true) }
 
 @Preview(widthDp = 360, heightDp = 800)
 @Composable

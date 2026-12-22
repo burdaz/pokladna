@@ -345,6 +345,7 @@ class PripominkaExportuViewModelTest {
             UpozorneniPriOtevreni.PoskozeniNepotvrzeno(true),
             UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false),
             UpozorneniPriOtevreni.OdchylkaPoPotvrzeniCasu,
+            UpozorneniPriOtevreni.TrezorNedostupny(1, dlouhodobe = true, blokuje = false),
         ).map { PruhProdeje.Upozorneni(it) }
         val ostatni = listOf(fronta(), fronta(odmitnute = 1), fronta(po24h = 1)) + listOf(
             UpozorneniPriOtevreni.PrerusenePokusy(1),
@@ -352,7 +353,7 @@ class PripominkaExportuViewModelTest {
             UpozorneniPriOtevreni.NedokoncenaQr("2710000001", 1_800_000_000, 100, 100),
             UpozorneniPriOtevreni.PropadlaQrPoRestartu("2710000001", 1_800_000_000, 100, 100),
             UpozorneniPriOtevreni.ZaplacenaQrPoObnove("2710000001", 100, 1_800_000_000),
-            UpozorneniPriOtevreni.TrezorNedostupny(1, dlouhodobe = true, blokuje = false),
+            UpozorneniPriOtevreni.TrezorNedostupny(1, dlouhodobe = false, blokuje = false),
             UpozorneniPriOtevreni.ZnackaNezapsana(false),
         ).map { PruhProdeje.Upozorneni(it) }
         kriticke.forEach { assertFalse(pripominkaNerusi(ui(it), PruhKlice.SKRYTO), it.toString()) }

@@ -1,6 +1,6 @@
 # Zásady ochrany osobních údajů – Stánková pokladna
 
-*Platné od verze 0.2, poslední změna 20. 12. 2026.*
+*Platné od verze 0.2, poslední změna 22. 12. 2026.*
 
 Aplikace **neposílá žádná data autorovi ani třetím stranám** a nemá žádný server. S údaji, které do ní zadáte, pracuje jen ve vašem telefonu. Sama odesílá ven jen tržby, protože to ukládá zákon, a zprávy testu spojení, obojí Finanční správě. Export, zálohu a záznam pro hledání chyb uložíte nebo pošlete z telefonu jen vy. Autorem aplikace je OK3NKO (ok3nko.cz).
 
@@ -29,6 +29,7 @@ Test spojení v Nastavení pošle Finanční správě zkušební zprávu se stej
 Soubory s exportem a zálohou vznikají, **jen když o ně požádáte**, a z telefonu se dostanou jen tak, že je sami uložíte na zvolené místo nebo pošlete přes sdílení. **Nejsou šifrované**, přečte je každý, kdo je získá.
 
 - **Export tržeb (CSV)** obsahuje EIČ, evidenční jednotku a označení pokladny, prodeje a storna s položkami, částkami, časy a čísly dokladů, i zrušené QR platby, stav odeslání a identifikátory zpráv EET včetně POK.
+- **Export uzávěrek (CSV)** obsahuje u každé uzávěrky čas, součty a počty prodejů, stav odeslání a hotovost v pokladně včetně rozdílu, pokud jste ji zadali.
 - **Záloha (ZIP)** je úplná kopie databáze: všechno z exportu a navíc jméno, adresa, IČO, číslo účtu, nastavení, záznam událostí a veřejná část certifikátu. Soukromý klíč certifikátu ani heslo k souboru `.p12` v ní nejsou.
 
 Zálohu můžete v novém telefonu obnovit. Aplikace si soubor zkopíruje a zkontroluje jen v telefonu a dočasnou kopii po obnovení, zrušení nebo při příštím spuštění smaže.
@@ -71,7 +72,7 @@ The app **sends no data to the author or third parties** and has no server. It i
 
 Sales, closures, an event log, seller details (name, address, company ID, bank account for QR payments) and settings are stored **only on your phone**. The private key of your certificate is kept in Android Keystore and cannot be exported; the `.p12` file and its password are not stored. The database is excluded from Android backup and device transfer. The app never deletes sales by itself; uninstalling it or clearing its data deletes everything, including sales not yet sent. Data already received by the Administration cannot be deleted by the app.
 
-Exports and backups are created only when you ask for them and leave the phone only when you save or share them. They are **not encrypted**. A CSV export contains your tax ID, business unit number and cash register ID, sales and refunds with items, amounts, times and receipt numbers, cancelled QR payments, sending status and message identifiers including confirmation codes. A backup (ZIP) is a full copy of the database, including your name, address, company ID, bank account, settings, event log and the public part of the certificate, but not its private key or the `.p12` password. A copy made for sharing that is older than 24 hours is deleted when the app next starts, when you open the export and backup screen, or when you share again. The app cannot delete files you saved or sent.
+Exports and backups are created only when you ask for them and leave the phone only when you save or share them. They are **not encrypted**. A CSV export contains your tax ID, business unit number and cash register ID, sales and refunds with items, amounts, times and receipt numbers, cancelled QR payments, sending status and message identifiers including confirmation codes. A CSV export of closures contains the time, sales totals and counts, and sending status of each closure, and the cash in the till including any difference, if you entered it. A backup (ZIP) is a full copy of the database, including your name, address, company ID, bank account, settings, event log and the public part of the certificate, but not its private key or the `.p12` password. A copy made for sharing that is older than 24 hours is deleted when the app next starts, when you open the export and backup screen, or when you share again. The app cannot delete files you saved or sent.
 
 Trial mode ("Just try it") sends nothing, not even to the Financial Administration. Trial sales, presets and item names stay on the phone until the next trial starts and deletes them; the local log and files you saved or shared (export, PDF printout) are not deleted when a trial ends. Do not enter real data in a trial.
 
