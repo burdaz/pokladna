@@ -316,7 +316,7 @@ interface RocniMazani {
     suspend fun smazane(): MazaniVysledek<List<SmazanyRok>>
 }
 class PrehledMazani(val rok: Int, val prekazky: Set<PrekazkaMazani>, val odmitnute: Int, val pocetTrzeb: Int, val pocetCisel: Int,
-    val prevedeStoren: Int, val mimoUzaverku: Int, val odlozeneDb: Int, val poObnove: Boolean)
+    val prevedeStoren: Int, val mimoUzaverku: Int, val odlozeneDb: Int, val poObnove: Boolean, val castka: Halere)
 class NavrhMazani internal constructor(val prehled: PrehledMazani, val kontrolovano: Long, val nazevSouboru: String, …)
 class SmazanyRok(val rok: Int, val pocetTrzeb: Int, val pocetCisel: Int, val cas: Long, val nazevSouboru: String, val otisk8: String)
 
@@ -557,19 +557,22 @@ Ručně na emulátoru API 31: aktualizace z v0.1.0 s daty, obnova zálohy v1; pr
 
 ## 19. Stav PR 4 (UI, 22. 12. 2026)
 
-Hotovo ve `shared` (`S/mazani/`, `S/export/`), `core` a schéma beze změny. Kroky podle kap. 11.1; texty v `strings_mazani.xml`. Kopie jde stávajícím `TokUlozeni` s příkazem `KopiePredMazanim`, do `navrh` jdou jen bajty přečtené z cíle.
+Hotovo ve `shared` (`S/mazani/`, `S/export/`); v `core` přibylo jen `PrehledMazani.castka`, schéma beze změny. Kroky podle kap. 11.1; texty v `strings_mazani.xml`. Kopie jde stávajícím `TokUlozeni` s příkazem `KopiePredMazanim`, do `navrh` jdou jen bajty přečtené z cíle.
 
 **Odchylky od kap. 7 a 11.1:**
 
 | Návrh | Implementace | Důvod |
 |---|---|---|
 | překážky na kartě roku, pruh s výsledkem | vlastní obrazovka `SmazatRok`; překážky, chyby i výsledek nahoře | musí být vidět na malém displeji bez posouvání |
-| tlačítko u stavu `Overeno` | jen u nejstaršího ukončeného roku; v jiném stavu místo něj věta, že napřed musí být ověřený export | jinak rok nejde smazat a důvod by nebyl vidět |
-| souhrn obsahuje částku | součet tržeb **s datem** v roce (`uzaverky.prehled`), text to říká | `PrehledMazani` částku nemá; QR přes Silvestra v součtu chybí. Přesnou částku by musel vydat `core` |
+| tlačítko u stavu `Overeno` | jen u nejstaršího ukončeného roku; jinde na kartě věta, co smazání brání (mladší rok: „Nejdřív smažte rok X“, případně proč starší uvázl) | jinak rok nejde smazat a důvod by nebyl vidět (autor 22. 12. 2026: u neověřeného roku jen věta) |
 | „Tržby roku %1$d už v aplikaci nejsou.“ v přehledu za období | jen na obrazovce mazání | přehled za období UI nemá |
-| texty kap. 11.1 | navíc texty pro běžící rok, nevyřízenou QR, uváznutí kvůli stornu, neshodu souboru, čas, ověřovací režim, špatný rok, přerušení a zrušené uložení | každý výsledek `core` má vlastní text |
-| zbytky dat | text v dialogu i zásadách zmiňuje i kopie před obnovou | snímky `pred-obnovou-*` |
+| texty kap. 11.1 | navíc texty pro běžící rok, nevyřízenou QR, uváznutí kvůli stornu, neshodu souboru, čas, ověřovací režim, špatný rok, přerušení, neznámý výsledek a zrušené uložení; upravené texty dialogu a překážek po review | každý výsledek `core` má vlastní text |
+| zbytky dat | texty a zásady zmiňují i kopie před obnovou a databáze odložené po poškození; web se nahrává ručně až s vydáním 0.3.0 | snímky `pred-obnovou-*`, odložené DB |
 
 iOS: Export dat se tam nenabízí (`SouboryExportuIos` je stub), mazání tedy také ne; platí až s implementací souborů na iOS. `BlokujZpet` je na iOS prázdný.
 
-**Zbývá:** review (tester, oponent), průchod na emulátoru (v playgroundu až po 1. 1. 2027, kap. 10).
+**Rozhodnutí autora 22. 12. 2026:** souhrn ukazuje přesnou částku mazaných tržeb. `core` ji vydává v `PrehledMazani.castka` (součet `celk_trzba` roku podle čísla dokladu, storna záporně; čtecí dotaz, schéma beze změny).
+
+**Neznámý výsledek:** nejde-li po přerušeném nebo chybovém mazání přečíst `smazane()`, UI netvrdí „nic se nesmazalo“ a příznak „maže se“ drží do úspěšného čtení.
+
+**Zbývá:** testy od testera, průchod na emulátoru (v playgroundu až po 1. 1. 2027, kap. 10) a merge.
