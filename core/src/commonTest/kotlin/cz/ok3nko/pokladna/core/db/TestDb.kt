@@ -236,6 +236,13 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
         puvodni.forEach { sql(it) }
     }
 
+    /**
+     * Audit ročního mazání, který by `udalost_rocni_mazani` odmítl (docs/48 kap. 3.2): testy řádkových stráží nad
+     * podvrženým auditem.
+     */
+    fun podvrzeneMazani(detail: String?) =
+        bezTriggeru("udalost_rocni_mazani") { db.udalostQueries.zapsat(cas, TypUdalosti.ROCNI_MAZANI, detail) }
+
     /** Testy CHECK a Z ↔ prostředí přímým SQL: zruší triggery auditu změny Z, které by je zakryly. */
     fun bezAudituZ() {
         sql("DROP TRIGGER pokladna_z_audit")

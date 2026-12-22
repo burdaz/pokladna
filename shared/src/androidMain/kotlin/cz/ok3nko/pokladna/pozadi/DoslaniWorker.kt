@@ -50,10 +50,7 @@ internal class DoslaniWorker(
         val v = relace.otevriProPozadi(db, Zalozeni.NEZAKLADAT)
         planovac.notifikace.poOtevreni(p, v)
         if (v is OtevreniVysledek.Ok) {
-            val davka = v.core.fronta.zpracuj(s, limitPro(s))
-            if (davka == VysledekDavky.Limit || davka is VysledekDavky.Chyba) {
-                planovac.naplanujNejvyse(p, PLAN_PO_LIMITU, zacatek)
-            }
+            planPoDavce(v.core.fronta.zpracuj(s, limitPro(s)))?.let { planovac.naplanujNejvyse(p, it, zacatek) }
             return Result.success()
         }
         return if (v is OtevreniVysledek.ChybaIo) Result.retry() else Result.success()
@@ -65,3 +62,13 @@ private val LIMIT_SIT: Duration = 2.minutes
 
 /** Rozpočet dávky: PLAN a POZADI 8 min, SIT 2 min (kap. 7.4). */
 internal fun limitPro(s: Spoustec): Duration = if (s == Spoustec.SIT) LIMIT_SIT else LIMIT_PLAN
+
+/**
+ * Nejpozdější další průchod po dávce; `null` = plánuje jen `core`. Po `Chyba` mez `core` s rezervou popředí (docs/16
+ * kap. 5.8), takže jeho plán zůstane v pozadí i v popředí a tento platí, jen když `core` nenaplánoval nic.
+ */
+internal fun planPoDavce(v: VysledekDavky): Duration? = when (v) {
+    VysledekDavky.Limit -> PLAN_PO_LIMITU
+    is VysledekDavky.Chyba -> PLAN_PO_CHYBE
+    else -> null
+}

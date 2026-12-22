@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // malé čisté funkce nad jedním řetězcem příčin
+
 package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.eet.api.EetEnvironment
@@ -147,6 +149,10 @@ internal fun jeKorupce(t: Throwable): Boolean = retezec(t).any {
     it is PoskozenaDbException ||
         sqliteKod(it)?.let { k -> (k and 0xFF) in setOf(KodSqlite.CORRUPT, KodSqlite.NOTADB) } == true
 }
+
+/** Zápis se nevešel do úložiště (primární kód `SQLITE_FULL` kdekoli v řetězci příčin). */
+internal fun jePlneUloziste(t: Throwable): Boolean =
+    retezec(t).any { sqliteKod(it)?.let { k -> k and 0xFF == KodSqlite.FULL } == true }
 
 /**
  * Trvalá chyba čtení jen pro čtení (docs/22 kap. 2.1, op S2 2. kola, zúženo op N5) = „nelze potvrdit“,

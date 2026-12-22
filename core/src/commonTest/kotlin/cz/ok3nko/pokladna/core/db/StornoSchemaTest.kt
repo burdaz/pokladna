@@ -220,8 +220,10 @@ class StornoSchemaTest {
             t.vloz("trzba", t.stornoSVazbouRadek(prodej, -10, rok))
             return t.maxId("trzba")
         }
+
+        // tvar i podmínky auditu hlídá od v2 udalost_rocni_mazani (MazaniSchemaV2Test); tady jen řádková stráž
         fun audit(detail: String, typ: TypUdalosti = TypUdalosti.ROCNI_MAZANI) =
-            t.db.udalostQueries.zapsat(t.cas, typ, detail)
+            t.bezTriggeru("udalost_rocni_mazani") { t.db.udalostQueries.zapsat(t.cas, typ, detail) }
         val max = { "trzba_max=${t.maxId("trzba")}" }
 
         val s = storno()
@@ -244,10 +246,12 @@ class StornoSchemaTest {
         audit("rok=$STARSI;${max()}")
         t.udalost(TypUdalosti.MIGRACE)
         t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $s", "trzba")
-        t.sql(
-            "INSERT INTO udalost (cas, typ, detail) " +
-                "VALUES (1, 'ROCNI_MAZANI', 'rok=$STARSI;${max()}' || char(0) || 'x')",
-        )
+        t.bezTriggeru("udalost_rocni_mazani") {
+            t.sql(
+                "INSERT INTO udalost (cas, typ, detail) " +
+                    "VALUES (1, 'ROCNI_MAZANI', 'rok=$STARSI;${max()}' || char(0) || 'x')",
+            )
+        }
         t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $s", "trzba")
 
         audit("rok=$STARSI;${max()}")
@@ -289,7 +293,7 @@ class StornoSchemaTest {
             "UPDATE trzba SET puvodni_trzba_id = $prodej, duvod_bez_vazby = NULL WHERE id = $s",
             "trzba",
         )
-        // mazání dál zakázané (D1; roční mazání přidá fáze 4)
+        // smazat tržbu nejde ani s tímto auditem: chybí ověřený export roku (docs/48 kap. 3.2)
         t.odmitneSql("trzbu nelze smazat", "DELETE FROM trzba WHERE id = $prodej", "trzba")
     }
 }

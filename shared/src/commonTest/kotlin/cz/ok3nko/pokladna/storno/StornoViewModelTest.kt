@@ -35,6 +35,9 @@ import cz.ok3nko.pokladna.potvrzeni.PotvrzeniUiState
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.ZachytLogu
 import cz.ok3nko.pokladna.prostredi.overeneProTest
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.storno_err_storage_full
+import cz.ok3nko.pokladna.resources.storno_err_storage_full_transfer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -383,6 +386,7 @@ class StornoViewModelTest {
             ProdejVysledek.ProstrediNepovoleno to ChybaStorna.PROSTREDI_NEPOVOLENO,
             ProdejVysledek.DbNedostupna(ZdraviDb.POSKOZENA) to ChybaStorna.DB_NEDOSTUPNA,
             ProdejVysledek.Chyba("X") to ChybaStorna.CHYBA,
+            ProdejVysledek.Chyba("X", plneUloziste = true) to ChybaStorna.PLNE_ULOZISTE,
         )
         for ((v, chyba) in ocekavano) {
             val s = sestav(FakeJadro().prodejHotove())
@@ -391,6 +395,25 @@ class StornoViewModelTest {
             s.vm.potvrd()
             assertEquals(chyba, s.vm.uiState.value.chyba, v.toString())
         }
+    }
+
+    /** Převod se posílá před potvrzením: text varuje před druhým odesláním; hotovost a převzaté storno viz KDoc. */
+    @Test
+    fun plneUlozisteUPrevoduVarujePredDruhymOdeslanim() = testVm {
+        val j = FakeJadro().prodejHotove()
+        val s = sestav(j)
+        s.jadro.prodej.stornoVysledek = ProdejVysledek.Chyba("X", plneUloziste = true)
+        s.vm.zvolZpusob(ZpusobVraceni.PREVOD)
+        s.vm.vratit()
+        j.prodej.branaQr = CompletableDeferred()
+        s.vm.potvrd()
+        s.vm.zvolZpusob(ZpusobVraceni.HOTOVE) // rozhoduje potvrzený způsob, ne formulář
+        j.prodej.branaQr!!.complete(Unit)
+        assertEquals(ChybaStorna.PLNE_ULOZISTE_PREVOD, s.vm.uiState.value.chyba)
+        assertEquals(Res.string.storno_err_storage_full_transfer, textChyby(ChybaStorna.PLNE_ULOZISTE_PREVOD))
+        assertEquals(Res.string.storno_err_storage_full, textChyby(ChybaStorna.PLNE_ULOZISTE))
+        assertEquals(ChybaStorna.PLNE_ULOZISTE_PREVOD, ChybaStorna.PLNE_ULOZISTE.proZpusob(null))
+        assertEquals(ChybaStorna.CHYBA, ChybaStorna.CHYBA.proZpusob(ZpusobVraceni.PREVOD))
     }
 
     @Test

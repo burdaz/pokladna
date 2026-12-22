@@ -26,7 +26,6 @@ internal val TEXTY = TextyUctenky(
     eetCeka = "EET: čeká na potvrzení",
     ej = "EJ",
     pokladna = "pokladna",
-    eic = "EIČ",
     vraceniKDokladu = "Vrácení k dokladu č.",
     vraceni = "Vrácení",
     zbozi = "Zboží",
@@ -87,9 +86,8 @@ internal fun vydani(
     prodejce: ProdejceUctenky = PRODEJCE,
     jeKopie: Boolean = false,
     popis: String? = null,
-    eic: Boolean = false,
     poradi: Int = 1,
-) = Vydani(poradi, jeKopie, doklad, polozky, prodejce, popis, eic)
+) = Vydani(poradi, jeKopie, doklad, polozky, prodejce, popis)
 
 internal fun doplnek(nazev: String, castka: Long) = polozka(nazev, 1000, castka, castka)
 

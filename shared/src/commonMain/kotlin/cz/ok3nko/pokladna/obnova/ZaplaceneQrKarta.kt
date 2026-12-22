@@ -32,6 +32,8 @@ import cz.ok3nko.pokladna.resources.restore_qr_err_busy
 import cz.ok3nko.pokladna.resources.restore_qr_err_done
 import cz.ok3nko.pokladna.resources.restore_qr_err_open_qr
 import cz.ok3nko.pokladna.resources.restore_qr_err_save
+import cz.ok3nko.pokladna.resources.restore_qr_err_save_storage_full
+import cz.ok3nko.pokladna.resources.restore_qr_err_storage_full
 import cz.ok3nko.pokladna.resources.restore_qr_err_time
 import cz.ok3nko.pokladna.resources.restore_qr_err_unverified
 import cz.ok3nko.pokladna.resources.restore_qr_title
@@ -116,13 +118,15 @@ private fun Karta(
     }
 }
 
-private fun textHlasky(h: HlaskaQrPoObnove) = when (h) {
+internal fun textHlasky(h: HlaskaQrPoObnove) = when (h) {
     HlaskaQrPoObnove.ZASTAVEN -> Res.string.restore_qr_err_blocked
     HlaskaQrPoObnove.CAS -> Res.string.restore_qr_err_time
     HlaskaQrPoObnove.CHYBA -> Res.string.restore_qr_err
+    HlaskaQrPoObnove.PLNE_ULOZISTE -> Res.string.restore_qr_err_storage_full
     HlaskaQrPoObnove.OBSAZENO -> Res.string.restore_qr_err_busy
     HlaskaQrPoObnove.VYRIZENO -> Res.string.restore_qr_err_done
     HlaskaQrPoObnove.OTEVRENA_QR -> Res.string.restore_qr_err_open_qr
     HlaskaQrPoObnove.NEOVERENO -> Res.string.restore_qr_err_unverified
     HlaskaQrPoObnove.CHYBA_ULOZENI -> Res.string.restore_qr_err_save
+    HlaskaQrPoObnove.CHYBA_ULOZENI_PLNE_ULOZISTE -> Res.string.restore_qr_err_save_storage_full
 }

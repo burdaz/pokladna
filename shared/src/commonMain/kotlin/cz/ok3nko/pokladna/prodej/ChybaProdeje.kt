@@ -27,6 +27,9 @@ enum class ChybaProdeje {
     /** Nečekaná obecná chyba jádra (rollback; tržba nevznikla). */
     CHYBA,
 
+    /** V telefonu došlo místo (tržba nevznikla); po uvolnění místa jde prodej zopakovat. */
+    PLNE_ULOZISTE,
+
     /** Větve, které `prodejHotove` nevrací: chyba programu (+ log). */
     CHYBA_PROGRAMU,
 
@@ -41,6 +44,7 @@ enum class ChybaProdeje {
 }
 
 /** Vyčerpávající `when` bez `else`: nová větev `core` rozbije překlad (docs/33 kap. 2.6). */
+@Suppress("CyclomaticComplexMethod") // vyčerpávající mapování výsledků
 fun ProdejVysledek<*>.naChybu(): ChybaProdeje = when (this) {
     is ProdejVysledek.Ok -> ChybaProdeje.CHYBA_PROGRAMU
 
@@ -64,7 +68,7 @@ fun ProdejVysledek<*>.naChybu(): ChybaProdeje = when (this) {
 
     is ProdejVysledek.DbNedostupna -> ChybaProdeje.DB_NEDOSTUPNA
 
-    is ProdejVysledek.Chyba -> ChybaProdeje.CHYBA
+    is ProdejVysledek.Chyba -> if (plneUloziste) ChybaProdeje.PLNE_ULOZISTE else ChybaProdeje.CHYBA
 
     ProdejVysledek.ProstrediNepovoleno -> ChybaProdeje.PROSTREDI_NEPOVOLENO
 

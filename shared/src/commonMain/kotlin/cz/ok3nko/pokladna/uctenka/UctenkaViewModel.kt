@@ -6,6 +6,7 @@ import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.historie.HistorieVysledek
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.uctenka.KanalUctenky
 import cz.ok3nko.pokladna.core.uctenka.TextyUctenky
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
@@ -71,6 +72,7 @@ enum class ChybaVystupu {
  *
  * @property dalsiVydaniJeKopie už bylo zapsáno vydání (PDF nebo tisk), další bude označené „KOPIE“
  * @property nouzove vydání se nepodařilo zaznamenat (U17); účtenka nese „KOPIE“
+ * @property chybiIco prodejce nemá vyplněné IČO (docs/51 kap. 8.3): jen upozornění, účtenku neblokuje
  */
 data class UctenkaUiState(
     val faze: FazeUctenky = FazeUctenky.NACITANI,
@@ -82,6 +84,7 @@ data class UctenkaUiState(
     val dalsiVydaniJeKopie: Boolean = false,
     val chybaVystupu: ChybaVystupu? = null,
     val tisk: TiskUctenky = TiskUctenky(),
+    val chybiIco: Boolean = false,
 ) {
     /** „Bude označeno KOPIE“: ne během tisku (může vyjíždět originál) a ne podruhé vedle chyby, která to už říká. */
     val upozornitNaKopii: Boolean
@@ -134,6 +137,7 @@ class UctenkaViewModel(
     private var popisVydani: String? = null
     private var nacitani: Job? = null
     private var cteniTiskarny: Job? = null
+    private var cteniIca: Job? = null
 
     /** DISPLEJ už byl zapsán (nebo nouzově vydán): opakované načtení ho nezapisuje znovu. */
     private var displejVydan = false
@@ -160,6 +164,7 @@ class UctenkaViewModel(
     /** Načte tržbu a vydá účtenku na displej; také „Zkusit znovu“ po chybě. */
     fun nacti() {
         nacitani?.cancel()
+        cteniIca?.cancel()
         stav.update {
             // varování patří i k výsledku tisku, který se zobrazuje dál
             val nouzovyTisk = it.nouzove && it.tisk.prubeh != PrubehUctenky.Nic
@@ -168,10 +173,28 @@ class UctenkaViewModel(
         nacitani = viewModelScope.launch { zachyt { nactiPrubeh() } }
     }
 
-    /** Návrat z Nastavení: chyběli-li údaje prodejce, účtenka se načte znovu; tiskárna se čte vždy. */
+    /**
+     * Návrat z Nastavení › Údaje prodejce: chyběli-li údaje, účtenka se načte znovu; u vydané účtenky se jen znovu
+     * zjistí, zda chybí IČO (žádné další vydání). Tiskárna se čte vždy.
+     */
     fun poNavratu() {
         nactiTiskarnu()
-        if (stav.value.faze == FazeUctenky.PRODEJCE_CHYBI) nacti()
+        when (stav.value.faze) {
+            FazeUctenky.PRODEJCE_CHYBI -> nacti()
+            FazeUctenky.HOTOVO -> jadro()?.let(::zjistiChybiIco)
+            else -> Unit
+        }
+    }
+
+    /** Vlastní korutina: čtení účtenku ani tlačítko PDF nezdržuje a jeho chyba znamená jen „bez upozornění“. */
+    private fun zjistiChybiIco(j: Jadro) {
+        cteniIca?.cancel()
+        cteniIca = viewModelScope.launch {
+            zachyt({ stav.update { it.copy(chybiIco = false) } }) {
+                val prodejce = (j.nastaveni.prodejce() as? ProdejVysledek.Ok)?.hodnota
+                stav.update { it.copy(chybiIco = prodejce != null && prodejce.ico.isNullOrBlank()) }
+            }
+        }
     }
 
     /** „Vytisknout“. Dvojí ťuknutí = jedna úloha (průběh se nastaví hned). */
@@ -371,6 +394,7 @@ class UctenkaViewModel(
                         neplatnyPopis = false,
                     )
                 }
+                zjistiChybiIco(j)
             }
 
             VysledekUctenky.NeplatnyPopis -> stav.update { it.copy(faze = FazeUctenky.POPIS, neplatnyPopis = true) }

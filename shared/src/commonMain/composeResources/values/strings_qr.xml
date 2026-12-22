@@ -30,6 +30,8 @@
     <string name="qr_lost_warning_time">Číslo QR č. %1$s bylo přiděleno v %2$s.</string>
     <string name="qr_lost_warning_other_copy">Pokud jste platbu zaevidovali v jiné kopii nebo na jiném zařízení, nepokračujte.</string>
     <string name="qr_lost_warning_confirm">Zaevidovat</string>
+    <string name="qr_lost_storage_full">V telefonu došlo místo, tržba zatím není uložená. Zákazník znovu platit nemá a platbu neodmítejte. Uvolněte místo a zvolte Platba přišla znovu.</string>
+    <string name="qr_lost_decline_storage_full">V telefonu došlo místo, odmítnutí platby se neuložilo. Uvolněte místo a zkuste to znovu.</string>
     <string name="qr_unclear_text">Nejde ověřit stav QR platby. Neprodávejte znovu, dokud to neověříte.</string>
 
     <!-- QR obrazovka -->
@@ -65,6 +67,10 @@
     <string name="qr_res_device_unverified">Zařízení čeká na ověření, tržbu teď nelze zaevidovat. QR platba zůstává otevřená.</string>
     <string name="qr_res_verify_only">Tato databáze slouží jen k ověření spojení, tržby se neevidují.</string>
     <string name="qr_res_busy">Dokončete předchozí operaci a zkuste to znovu.</string>
+    <string name="qr_res_storage_full">V telefonu došlo místo, tržba zatím není uložená. Pokud zákazník zaplatil, znovu platit nemá a QR platbu nerušte. Uvolněte místo a stiskněte Zaplaceno znovu.</string>
+    <!-- neúspěšné zrušení (QR obrazovka i karta v Prodeji), titulek qr_msg_title -->
+    <string name="qr_cancel_failed">QR platbu se nepodařilo zrušit, zůstává otevřená. Zkuste to znovu.</string>
+    <string name="qr_cancel_failed_storage_full">V telefonu došlo místo. QR platbu se nepodařilo zrušit, zůstává otevřená. Uvolněte místo a zkuste to znovu.</string>
     <string name="qr_paid_confirm_title">Zákazník zaplatil %1$s?</string>
     <string name="qr_paid_confirm_text">Potvrďte hned, jak vidíte odeslanou platbu v telefonu zákazníka. Vznikne tržba a odešle se do EET.</string>
     <string name="qr_paid_confirm">Ano, zaplatil</string>
@@ -78,17 +84,17 @@
 
     <!-- Nastavení › Údaje prodejce a účet pro QR (+ krok onboardingu) -->
     <string name="seller_row_title">Údaje prodejce a účet pro QR</string>
-    <string name="seller_row_hint">Jméno, adresa, číslo účtu a výchozí popis zboží</string>
+    <string name="seller_row_hint">Jméno, IČO, sídlo, číslo účtu a výchozí popis zboží</string>
     <string name="seller_title">Údaje prodejce</string>
     <string name="seller_onb_title">Krok %1$d z %2$d · Prodejce a účet pro QR</string>
-    <string name="seller_onb_intro">Jméno a adresa jsou povinné (potřebuje je účtenka). Číslo účtu můžete doplnit i později v Nastavení; bez něj nepůjde platit přes QR.</string>
+    <string name="seller_onb_intro">Jméno, IČO a sídlo jsou povinné (patří na účtenku). Číslo účtu můžete doplnit i později v Nastavení; bez něj nepůjde platit přes QR.</string>
     <string name="seller_loading">Načítám údaje prodejce…</string>
     <string name="seller_load_failed">Údaje prodejce se nepodařilo načíst. Zkuste to znovu.</string>
-    <string name="seller_name">Jméno nebo název</string>
-    <string name="seller_address">Adresa</string>
-    <string name="seller_ico">IČO (nepovinné)</string>
+    <string name="seller_name">Jméno a příjmení nebo obchodní firma</string>
+    <string name="seller_address">Sídlo nebo místo podnikání</string>
+    <string name="seller_ico">IČO</string>
     <string name="seller_premises">Provozovna (nepovinné)</string>
-    <string name="seller_footer">Patička účtenky (nepovinné)</string>
+    <string name="seller_footer">Text na konci účtenky (nepovinné)</string>
     <string name="seller_default_description">Výchozí popis zboží</string>
     <string name="seller_default_description_hint">Použije se u prodeje zadaného jen částkou. Prázdné = Zboží.</string>
     <string name="seller_account">Číslo účtu pro QR (nepovinné)</string>

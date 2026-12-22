@@ -197,8 +197,11 @@ sealed interface ProdejVysledek<out T> {
 
     data class DbNedostupna(val zdravi: ZdraviDb) : ProdejVysledek<Nothing>
 
-    /** Chyba programu; [typ] = jen název třídy výjimky. */
-    data class Chyba(val typ: String) : ProdejVysledek<Nothing>
+    /**
+     * Chyba programu nebo zápisu; [typ] = jen název třídy výjimky. [plneUloziste] = v telefonu došlo místo
+     * (SQLITE_FULL), nic se nezapsalo a po uvolnění místa jde operaci zopakovat.
+     */
+    data class Chyba(val typ: String, val plneUloziste: Boolean = false) : ProdejVysledek<Nothing>
 }
 
 /** Proč prodej v PRODUKCI stojí (`overZarizeniProProdej`, docs/25 kap. 3.3, 3.4). */

@@ -115,6 +115,9 @@ class PouzitiZkusebnichTextuTest {
             "prodej/ProdejRoute.kt" to "onQrSCasti = { hotove -> brana.pust { viewModel.qr(hotove) } }",
             "prodej/ProdejRoute.kt" to "onDokoncit = { cislo -> brana.pust { viewModel.dokonciQr(cislo) } }",
             "prodej/ProdejPruhy.kt" to "if (!LocalZkusebni.current) StavovyPruh(",
+            // roční mazání zkouška nemá (docs/48 kap. 10)
+            "jadro/Jadro.kt" to "mazaniProUi(zkusebni, core.mazani)",
+            "export/ExportObsah.kt" to "vstupMazani(karta, nejstarsiRok, uvaznuti, LocalZkusebni.current)",
             // věta o připomenutí exportu jen v ostré pokladně
             "export/ExportObsah.kt" to "pripominkaPlati = !uiState.playground && !LocalZkusebni.current",
             "staveet/StavEetRoute.kt" to "if (zkusebni) null else rememberOznameni()",
@@ -128,6 +131,8 @@ class PouzitiZkusebnichTextuTest {
             "uzaverka/UzaverkaSoucty.kt" to "if (LocalZkusebni.current) return val r = radkyFronty(f)",
             "uzaverka/DetailUzaverkyObsah.kt" to "if (!LocalZkusebni.current) FrontaDetailu(u)",
             "historie/DetailObsah.kt" to "if (!LocalZkusebni.current) Pokusy(",
+            // zkouška: prodejce „UKÁZKA“ IČO nemá, upozornění by mátlo (docs/51 kap. 8.3)
+            "uctenka/UctenkaObsah.kt" to "if (uiState.chybiIco && !LocalZkusebni.current)",
             "historie/HistorieObsah.kt" to "if (LocalZkusebni.current) { ChipZkousky(modifier) return }",
             // ukázková data dostanou skutečný provoz procesu (bez nich by zkouška nezačala)
             "di/ModulyProstredi.kt" to "dokonciUkazkovaData( provoz = overene.provoz,",

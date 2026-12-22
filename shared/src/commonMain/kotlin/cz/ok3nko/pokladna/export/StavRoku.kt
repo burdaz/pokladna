@@ -29,14 +29,14 @@ private const val OTISK_ZNAKU = 8
 
 /**
  * Relevantní export roku: z nezastaralých první podle pořadí `overeno` > `potvrzeno` > nejnovější; zastaralé se
- * nepočítají.
+ * nepočítají. „Nejnovější“ je podle id jako v `core` (roční mazání bere jen ten), ne podle času, který se s hodinami
+ * telefonu může vracet (docs/48 kap. 11.1).
  */
 fun relevantniExport(r: RokEvidence): ExportInfo? {
     val ziva = r.exporty.filter { !it.zastaraly }
-    val nejnovejsi = { e: ExportInfo -> e.vytvoreno * 1_000_000 + e.id }
-    return ziva.filter { it.overeno != null }.maxByOrNull(nejnovejsi)
-        ?: ziva.filter { it.potvrzeno != null }.maxByOrNull(nejnovejsi)
-        ?: ziva.maxByOrNull(nejnovejsi)
+    return ziva.filter { it.overeno != null }.maxByOrNull { it.id }
+        ?: ziva.filter { it.potvrzeno != null }.maxByOrNull { it.id }
+        ?: ziva.maxByOrNull { it.id }
 }
 
 fun stavRoku(r: RokEvidence): StavRoku {

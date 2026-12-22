@@ -45,7 +45,7 @@ import cz.ok3nko.pokladna.resources.komb_lost_text
 import cz.ok3nko.pokladna.resources.komb_paid_title
 import cz.ok3nko.pokladna.resources.komb_qr_below
 import cz.ok3nko.pokladna.resources.komb_reminder
-import cz.ok3nko.pokladna.resources.komb_reminder_halers
+import cz.ok3nko.pokladna.resources.komb_reminder_settled
 import cz.ok3nko.pokladna.resources.komb_res_restart
 import cz.ok3nko.pokladna.resources.komb_res_title
 import cz.ok3nko.pokladna.resources.komb_sell_note
@@ -129,7 +129,7 @@ import cz.ok3nko.pokladna.resources.zk_komb_lost_text
 import cz.ok3nko.pokladna.resources.zk_komb_paid_title
 import cz.ok3nko.pokladna.resources.zk_komb_qr_below
 import cz.ok3nko.pokladna.resources.zk_komb_reminder
-import cz.ok3nko.pokladna.resources.zk_komb_reminder_halers
+import cz.ok3nko.pokladna.resources.zk_komb_reminder_settled
 import cz.ok3nko.pokladna.resources.zk_komb_res_restart
 import cz.ok3nko.pokladna.resources.zk_komb_res_title
 import cz.ok3nko.pokladna.resources.zk_komb_sell_note
@@ -235,7 +235,7 @@ internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: Stri
     KOMB_NEULOZENO_NADPIS(Res.string.komb_res_title, Res.string.zk_komb_res_title),
     KOMB_NEULOZENO_RESTART(Res.string.komb_res_restart, Res.string.zk_komb_res_restart),
     KOMB_PRIPOMINKA(Res.string.komb_reminder, Res.string.zk_komb_reminder),
-    KOMB_PRIPOMINKA_HALERE(Res.string.komb_reminder_halers, Res.string.zk_komb_reminder_halers),
+    KOMB_PRIPOMINKA_BEZ_DOPLATKU(Res.string.komb_reminder_settled, Res.string.zk_komb_reminder_settled),
     KOMB_KARTA(Res.string.komb_card_text, Res.string.zk_komb_card_text),
     KOMB_KARTA_PROPADLA(Res.string.komb_lost_text, Res.string.zk_komb_lost_text),
     KOMB_PRISLA(Res.string.komb_lost_question, Res.string.zk_komb_lost_question),

@@ -287,7 +287,7 @@ object SestaveniUctenky { fun sestav(v: Vydani, t: TextyUctenky): Uctenka }   //
 | 8 | platba: „Zaplaceno hotově“ / „převodem (QR)“ / dva řádky; storno „Vráceno …“ | **aktuální** rozpad tržby, i opravený [U2] |
 | 8′ | „Platba QR, VS P“ | jen když `vsPlatby ≠ null` (QR po restartu řady, `QR_PO_RESTARTU`) |
 | 9 | EET | `POTVRZENA` → `Kod("EET POK", pok)`; `CEKA` a `ODMITNUTA` → „EET: čeká na potvrzení“. Text „evidováno“ se nepoužije [U7] |
-| 10 | „EJ … · pokladna …“, volitelně „EIČ …“ | z tržby; EIČ podle **aktuální** volby `uctenka.eic` (výchozí 0) [Q2] |
+| 10 | „EJ … · pokladna …“ | z tržby; EIČ se netiskne nikdy (kap. 9.3) |
 | 11 | patička | aktuální prodejce |
 
 **Formáty:**
@@ -295,7 +295,7 @@ object SestaveniUctenky { fun sestav(v: Vydani, t: TextyUctenky): Uctenka }   //
 - množství `1`, `1,5`, `0,25`;
 - datum přeskládané z `PragueTime.format`.
 
-**[R-A] Náležitosti:** podle ZOS § 16 musí účtenka obsahovat datum, označení zboží, cenu a údaje o prodávajícím **[ověřit v konsolidovaném znění – zda IČO]**. FIK, BKP ani PKP nejsou (pojmy EET 1.0; `04` kap. 3.6, `03` kap. 3.5).
+**[R-A] Náležitosti:** podle ZOS § 16 musí účtenka obsahovat datum, označení zboží, cenu a údaje o prodávajícím včetně IČO (citace `51` kap. 2; ve formuláři údajů prodejce je IČO povinné, `51` UV0). Znění od 1. 1. 2027 ověřit před ostrým provozem. FIK, BKP ani PKP nejsou (pojmy EET 1.0; `04` kap. 3.6, `03` kap. 3.5).
 
 ---
 
@@ -435,7 +435,7 @@ interface EvidenceUctenek {
 
 1. Kořen a poslední článek řetězce nápravy; tržba neexistuje → `TrzbaNeexistuje`.
 2. Prodejce neexistuje → `ProdejceNenastaven`.
-3. Nastavení `uctenka.eic` (chybí → 0).
+3. (zrušeno: volba `uctenka.eic`, kap. 9.3)
 4. Popis:
    - u prvního záznamu se použije parametr;
    - u dalších se vezme popis z `poradi = 1`, parametr se ignoruje;
@@ -447,12 +447,12 @@ interface EvidenceUctenek {
    - **z kořene:** číslo dokladu, datum, položky a rozpad platby;
    - **z auditu `QR_PO_RESTARTU`:** `vsPlatby` (VS, kterým zákazník platil, je-li jiný než číslo dokladu).
 
-**Kontraktní testy:** `EvidenceUctenekKontrakt` (abstraktní, `core/commonTest`) poběží nad fake i nad implementací `35`. Data připraví abstraktní fixture ([35] P10): tržby s položkami, bez položek, storno, kombinovaná/QR; prodejce (nastaven / nenastaven); `uctenka.eic` (0, 1, chybí); volitelně QR po restartu. Pokrývá:
+**Kontraktní testy:** `EvidenceUctenekKontrakt` (abstraktní, `core/commonTest`) poběží nad fake i nad implementací `35`. Data připraví abstraktní fixture ([35] P10): tržby s položkami, bez položek, storno, kombinovaná/QR; prodejce (nastaven / nenastaven); volitelně QR po restartu. Pokrývá:
 
 - originál → kopie a souvislé pořadí;
 - DISPLEJ před PDF → PDF není kopie; PDF → další DISPLEJ je kopie;
 - popis jen v prvním záznamu, `ChybiPopis`, `ProdejceNenastaven`;
-- výchozí `uctenka.eic` = 0;
+- EIČ se nevytiskne ani s klíčem `uctenka.eic` = 1 (test nad DB);
 - `Soubeh` při stejném `poradi`; `LimitVydani` nad 9999 ([35] P7);
 - změna prodejce a rozpadu platby se projeví v kopii;
 - řetězec nápravy: stav a POK z posledního článku, pořadí u kořene – **vypnuto** (`podporujeNapravu = false`), dokud nebude `nahrazuje_trzba_id`;
@@ -464,7 +464,7 @@ Kaskáda při mazání tržby se testuje jen u fake; nad DB ji nelze vyvolat př
 
 - **Limity prodejce:** CHECKy podle kap. 3.2, včetně `iban` [U12].
 - **CSV:** počet vydání se neexportuje ([35] P8).
-- **Pořadí PR ([35] P11):** PR A [35] schéma (DDL, CHECKy prodejce, `uctenka.eic`) → tento PR (port, fake, kontrakt; **bez DDL**) → PR B [35] implementace portu.
+- **Pořadí PR ([35] P11):** PR A [35] schéma (DDL, CHECKy prodejce) → tento PR (port, fake, kontrakt; **bez DDL**) → PR B [35] implementace portu.
 
 **Okamžik zápisu ([35] P4) [U23]:** záznam vzniká **před** výstupem a zůstává tak. Pád mezi výstupem a zápisem by jinak vydal dva originály a u sdílení PDF systém zrušení nehlásí. Cena: nepovedený výstup spotřebuje originál a další vydání nese „KOPIE“, což je pro zákazníka neškodné. UI před PDF a tiskem ukáže „Další vydání bude označeno KOPIE“ jen u kopie. Pro tisk (`47`, TI4, rozhodnuto 22. 12. 2026): zápis vydání `TISK` po připojení a prvním úspěšném zápisu `ESC @`, před daty účtenky (varianta Z-B′).
 
@@ -476,7 +476,7 @@ Trasa `Uctenka(trzbaId)`, `UctenkaViewModel`, `UctenkaRoute`, `UctenkaObsah`, `U
 - **Otevření** vydá účtenku kanálem DISPLEJ jednou za život ViewModelu (rotace ani návrat ze sdílení ho neopakují). Po zabití procesu se DISPLEJ zapíše znovu, což je neškodné (nezakládá kopii).
 - **Dole** hlavní tlačítko „Poslat nebo uložit PDF“: `vydej(PDF)` → `PdfUctenky.vytvor` → `sdilejUctenku`. Dvojí ťuknutí = jedno vydání. U dalšího PDF po prvním je napsáno předem, že bude označené „KOPIE“. Selže-li PDF nebo sdílení po zápisu vydání, ukáže se chyba; zápis se nevrací (U23).
 - **Stavy:** načítání; chybějící prodejce (text a tlačítko do Nastavení › Údaje prodejce, po návratu se načte znovu); tržba bez položek (pole popisu s návrhem `navrhPopisu`, `NeplatnyPopis` vrací k úpravě); nouzové vydání (varování „Vydání se nepodařilo zaznamenat“); `PrilisDlouha`; chyba DB s „Zkusit znovu“.
-- **EIČ nikdy:** Q2 změněna autorem 20. 12. 2026 na variantu (B). Volba `uctenka.eic` se v UI nepřidává a nic ji nenastavuje (výchozí vypnuto); kód v `core` zůstává. Test: účtenka sestavená přes `UctenkyService` z výchozího `Vydani` EIČ neobsahuje.
+- **EIČ nikdy:** Q2 změněna autorem 20. 12. 2026 na variantu (B). Volba `uctenka.eic` je v `51` UV0 odstraněna i z `core`: účtenka klíč nečte a obnova ho ze starší zálohy zahodí jako neznámý (formát zálohy beze změny). Testy: EIČ se nevytiskne ani s klíčem `1` v DB, obnova klíč zahodí.
 - **PLAYGROUND:** „NEPLATNÝ DOKLAD – TESTOVACÍ PROSTŘEDÍ“ je na účtence nahoře i dole (model), další pruh nad náhledem není; prostředí účtenky se bere z DB, ne z typu buildu. Zkušební režim: povinný bod v `45`.
 - **Náhled** prochází stejné rozvržení (`Rozvrzeni`) jako PDF, jen bez zalamování; obsah a pořadí tak nejsou jiné než v PDF (test).
 - **Ochrana proti omylu:** po úspěšném sdílení zůstane tlačítko PDF 1,5 s vypnuté (ťuknutí těsně po návratu by zapsalo KOPII). Po vydání PDF displej ukáže přesně to, co odešlo. Čeká-li DB (např. po zabití procesu), obrazovka se načte sama po jejím otevření.
@@ -539,7 +539,7 @@ Trasa `Uctenka(trzbaId)`, `UctenkaViewModel`, `UctenkaRoute`, `UctenkaObsah`, `U
 | U15 | PDF jen jednostránkové, nad limit `PrilisDlouha` (Q5 A: proužek 80 mm) |
 | U16 | `toString` a výjimky bez citlivých údajů, test |
 | U17 | Při selhání zápisu nouzové vydání „KOPIE“ bez záznamu a s varováním |
-| U18 | EIČ na účtence: volba, výchozí vypnuto (Q2 A) |
+| U18 | EIČ na účtence nikdy (Q2 B, autor 20. 12. 2026; volba odstraněna v `51` UV0) |
 | U19 | `prostredi` pro QR i účtenku jen z DB |
 | U20 | Vydání nejde přes `predProdejem`, blokace ani hlídání času |
 | U21 | U řetězce nápravy: EET údaje z posledního článku, pořadí vydání u kořene |
@@ -551,7 +551,7 @@ Trasa `Uctenka(trzbaId)`, `UctenkaViewModel`, `UctenkaRoute`, `UctenkaObsah`, `U
 
 ## 13. Otázky na autora (dialogem přes řídicí session)
 
-U Q1, Q2, Q4 a Q5 zvolila řídicí session doporučenou variantu (U1, U18, U11, U15); autor ji potvrdí. Q3 je nahrazena U7.
+U Q1, Q4 a Q5 zvolila řídicí session doporučenou variantu (U1, U11, U15); autor ji potvrdí. Q2: autor 20. 12. 2026 zvolil (B) nikdy (U18). Q3 je nahrazena U7.
 
 - **Q1 – Generátor QR?**
   - (A) vlastní port Nayuki (Recommended);
@@ -597,7 +597,7 @@ U Q1, Q2, Q4 a Q5 zvolila řídicí session doporučenou variantu (U1, U18, U11,
 | `25` / KDoc `storno()` | UI storna nepřebírá syntetickou položku doplňku z původní tržby, předá ji jako `Doplnek` (jinak `Polozka(i)`, U10) – v KDoc je |
 | `11` | instalace `tools/qr-verify` přes `.venv` s `--require-hashes` |
 | `NOTICE` + UI | Nayuki (MIT); text licence v aplikaci (obrazovka licencí, session UI) |
-| `PRIVACY.md` | PDF účtenky v cache (24 h), sdílení přes systém, e-mail zákazníka se neukládá, EIČ volitelně |
+| `PRIVACY.md` | PDF účtenky v cache (24 h), sdílení přes systém, e-mail zákazníka se neukládá, EIČ na účtence není |
 
 ---
 

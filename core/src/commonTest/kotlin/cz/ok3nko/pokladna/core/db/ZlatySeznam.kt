@@ -127,3 +127,8 @@ internal val ZLATY_SEZNAM_V1: List<String> = listOf(
     "trigger:vydana_uctenka_popis_prvni:vydana_uctenka",
     "trigger:vydana_uctenka_poradi:vydana_uctenka",
 )
+
+/** Seznam schématu ve verzi kódu (v2, docs/48 kap. 3): v1 a dva triggery ročního mazání. */
+internal val ZLATY_SEZNAM: List<String> =
+    (ZLATY_SEZNAM_V1 + "trigger:rada_smazany_rok:ciselna_rada" + "trigger:udalost_rocni_mazani:udalost")
+        .sortedWith(compareBy({ it.split(':')[0] }, { it.split(':')[1] }))

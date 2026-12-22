@@ -52,6 +52,8 @@
     <string name="vratka_err_verify_only">Tato databáze slouží jen k ověření spojení, tržby se neevidují.</string>
     <string name="vratka_err_db">Databáze není dostupná. Vratka se neuložila.</string>
     <string name="vratka_err_generic">Něco se nepovedlo, vratka nevznikla. Zkuste to znovu.</string>
+    <string name="vratka_err_storage_full">V telefonu došlo místo, vratka se neuložila. Uvolněte místo a zkuste to znovu.</string>
+    <string name="vratka_err_storage_full_transfer">V telefonu došlo místo, vratka se neuložila. Pokud jste peníze už vrátili, neposílejte je podruhé. Uvolněte místo a zkuste to znovu.</string>
     <string name="vratka_err_program">Vratka nevznikla, chyba programu. Nahlaste ji (Nastavení › O aplikaci).</string>
     <!-- uloženo jinde a nejasný výsledek -->
     <string name="vratka_saved_title">Vratka uložena</string>

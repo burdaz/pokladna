@@ -331,4 +331,18 @@ class UctenkaTiskViewModelTest {
         advanceUntilIdle()
         assertEquals(DostupnostTisku.OVERENA, vm.uiState.value.tisk.dostupnost)
     }
+
+    /** Nové načtení po doplnění údajů prodejce nesmí tisk z obrazovky odebrat. */
+    @Test
+    fun doplneniProdejceNechaTiskarnu() = testVm {
+        val t = sestav()
+        t.jadro.uctenky.nahled = VysledekUctenky.ProdejceNenastaven
+        val vm = t.vm()
+        assertEquals(FazeUctenky.PRODEJCE_CHYBI, vm.uiState.value.faze)
+        t.jadro.uctenky.nahled = VysledekUctenky.Ok(NahledVydani(false, false, null))
+        vm.poNavratu()
+        advanceUntilIdle()
+        assertEquals(FazeUctenky.HOTOVO, vm.uiState.value.faze)
+        assertEquals(DostupnostTisku.OVERENA, vm.uiState.value.tisk.dostupnost)
+    }
 }

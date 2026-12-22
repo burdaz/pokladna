@@ -4,7 +4,7 @@ import cz.ok3nko.pokladna.core.model.StavEet;
 import cz.ok3nko.pokladna.core.model.TypTrzby;
 
 -- Tržby (docs/16 kap. 4.3, 5). data_xml = <v4:Data> serializované jednou, autoritativní a neměnné
--- (CLAUDE.md, EET – pravidla). Evidence: ve fázi 2 se nemaže (D1).
+-- (CLAUDE.md, EET – pravidla). Evidence: maže se jen roční mazání (docs/48).
 -- CHECK shody data_xml se sloupci: atributy eic_popl, id_jednotky, id_pokl, porad_cis, celk_trzba
 -- (EetXml.dataAttributes, EetFormat.amount; povolené znaky se neescapují). dat_trzby kontroluje aplikace.
 -- data_xml bez NUL (length() na něm končí; instr a || pracují s bajty, takže shoda atributů je pak bez NUL i ve
@@ -230,8 +230,14 @@ WHEN old.stav_eet IS 'ODMITNUTA' AND new.stav_eet IS NOT 'ODMITNUTA' AND NOT EXI
              AND new.id <= CAST(substr(x.d, 8, x.k - 8) AS INTEGER))))
 BEGIN SELECT RAISE(ABORT, 'znovuzarazeni bez auditu'); END;
 
--- D1: bez výjimky (roční mazání přidá fáze 4)
+-- v2 (docs/48 kap. 3.2): jen POTVRZENA tržba hned po auditu ROCNI_MAZANI 'rok=<Y>;trzba_max=<n>' roku svého čísla,
+-- s id ≤ n a s ověřeným exportem roku. Plné podmínky ověřil udalost_rocni_mazani. Nevyměnitelný.
 CREATE TRIGGER trzba_nemazat BEFORE DELETE ON trzba
+WHEN NOT coalesce(old.stav_eet = 'POTVRZENA' AND EXISTS (
+  SELECT 1 FROM cislo_dokladu c JOIN udalost u ON u.id = (SELECT max(id) FROM udalost)
+  WHERE c.porad_cis = old.porad_cis AND u.typ = 'ROCNI_MAZANI'
+    AND substr(u.detail, 1, 19) = 'rok=' || c.rok || ';trzba_max=' AND old.id <= CAST(substr(u.detail, 20) AS INTEGER)
+    AND EXISTS (SELECT 1 FROM export_dat e WHERE e.rok = c.rok AND e.overeno IS NOT NULL)), 0)
 BEGIN SELECT RAISE(ABORT, 'trzbu nelze smazat'); END;
 
 -- O10: storno s vazbou nese i číslo prodeje (puvodni_porad_cis, povinné – trzba_storno), bez vazby duvod_bez_vazby
@@ -403,6 +409,61 @@ SELECT count(*) FROM cislo_dokladu c JOIN trzba t ON t.porad_cis = c.porad_cis W
 
 maxIdRoku:
 SELECT coalesce(max(t.id), 0) FROM cislo_dokladu c JOIN trzba t ON t.porad_cis = c.porad_cis WHERE c.rok = :rok;
+
+-- Roční mazání (docs/48 kap. 2, 8): labely …Mazani volá jen mazani/. Překážky roku musí odpovídat triggeru
+-- udalost_rocni_mazani. :bezici = začátek běžícího roku, :uzavrenoDo = konec poslední uzávěrky.
+stavRokuMazani:
+SELECT count(*) AS pocet,
+  count(CASE WHEN t.stav_eet = 'CEKA' THEN 1 END) AS ceka,
+  count(CASE WHEN t.stav_eet = 'ODMITNUTA' THEN 1 END) AS odmitnute,
+  count(CASE WHEN t.dat_trzby >= :bezici THEN 1 END) AS v_bezicim_roce,
+  count(CASE WHEN t.id > :uzavrenoDo THEN 1 END) AS mimo_uzaverku,
+  -- součet mazaných tržeb (stejná množina jako smazatRokMazani; storno má celk_trzba záporné)
+  coalesce(sum(t.celk_trzba), 0) AS castka
+FROM cislo_dokladu c JOIN trzba t ON t.porad_cis = c.porad_cis WHERE c.rok = :rok;
+
+-- Storna z pozdějších let k prodejům roku (N11 je převede) a storna v roce k prodeji pozdějšího roku (překážka)
+stornaMazani:
+SELECT count(CASE WHEN cp.rok = :rok AND cs.rok > :rok THEN 1 END) AS prevede,
+  count(CASE WHEN cs.rok = :rok AND cp.rok > :rok THEN 1 END) AS k_pozdejsimu
+FROM trzba s JOIN trzba p ON p.id = s.puvodni_trzba_id
+JOIN cislo_dokladu cs ON cs.porad_cis = s.porad_cis JOIN cislo_dokladu cp ON cp.porad_cis = p.porad_cis
+WHERE s.puvodni_trzba_id IS NOT NULL;
+
+-- Starší rok než :rok nejde smazat vůbec: drží ho odmítnutá tržba nebo storno prodeje z pozdějšího roku
+starsiRokNejdeMazani:
+SELECT EXISTS (SELECT 1 FROM trzba t JOIN cislo_dokladu c ON c.porad_cis = t.porad_cis
+               WHERE t.stav_eet = 'ODMITNUTA' AND c.rok < :rok)
+  OR EXISTS (SELECT 1 FROM trzba s JOIN trzba p ON p.id = s.puvodni_trzba_id
+             JOIN cislo_dokladu cs ON cs.porad_cis = s.porad_cis JOIN cislo_dokladu cp ON cp.porad_cis = p.porad_cis
+             WHERE s.puvodni_trzba_id IS NOT NULL AND cs.rok < :rok AND cp.rok > cs.rok);
+
+-- Nejvyšší číslo (rowid), tržba i pokus patří pozdějšímu roku a FS přijala tržbu pozdějšího roku s dat_prij od
+-- :pristiRok = 1. 1. následujícího roku (PRODUKCE: ověřený podpis); body 3 a 4 z docs/48 kap. 2
+pozdejsiRokPotvrzenMazani:
+SELECT EXISTS (SELECT 1 FROM cislo_dokladu
+               WHERE rowid = (SELECT max(rowid) FROM cislo_dokladu) AND rok > :rok)
+  AND EXISTS (SELECT 1 FROM trzba t JOIN cislo_dokladu c ON c.porad_cis = t.porad_cis
+              WHERE t.id = (SELECT max(id) FROM trzba) AND c.rok > :rok)
+  AND EXISTS (SELECT 1 FROM pokus_odeslani p JOIN trzba t ON t.id = p.trzba_id
+              JOIN cislo_dokladu c ON c.porad_cis = t.porad_cis
+              WHERE p.id = (SELECT max(id) FROM pokus_odeslani) AND c.rok > :rok)
+  AND EXISTS (SELECT 1 FROM pokus_odeslani p JOIN trzba t ON t.id = p.trzba_id
+              JOIN cislo_dokladu c ON c.porad_cis = t.porad_cis
+              WHERE p.stav = 'PRIJATO' AND c.rok > :rok AND p.dat_prij >= :pristiRok
+                AND (p.podpis_overen IS 1 OR (SELECT prostredi FROM db_info WHERE id = 1) = 'PLAYGROUND'));
+
+-- N11: storna z pozdějších let ztratí vazbu na prodej mazaného roku, číslo prodeje a Data zůstanou
+prevestStornaMazani:
+UPDATE trzba SET puvodni_trzba_id = NULL, duvod_bez_vazby = 'PRODEJ_NEDOSTUPNY'
+WHERE puvodni_trzba_id IN (SELECT p.id FROM cislo_dokladu cp JOIN trzba p ON p.porad_cis = cp.porad_cis
+                           WHERE cp.rok = :rok)
+  AND porad_cis NOT IN (SELECT cs.porad_cis FROM cislo_dokladu cs WHERE cs.rok = :rok);
+
+-- Celý rok jedním příkazem: prodej i jeho storno (cizí klíč se kontroluje na konci příkazu), kaskádou položky, pokusy
+-- s varováními a vydané účtenky
+smazatRokMazani:
+DELETE FROM trzba WHERE porad_cis IN (SELECT c.porad_cis FROM cislo_dokladu c WHERE c.rok = :rok);
 
 -- Uzávěrka (docs/35 kap. 3.9, 6.2): součty rozsahu (po, do] podle trzba.id; zaokrouhlení a spropitné jsou v hotovosti
 souhrnRozsahu:

@@ -123,7 +123,6 @@ class EvidenceVPameti(
             polozky = if (storno) polozky.map { it.copy(cenaJednotkova = castka, cenaCelkem = castka) } else polozky,
             prodejce = prodejce,
             popisSortimentu = popisy[trzba.hodnota],
-            zobrazitEic = false,
         )
     }
 

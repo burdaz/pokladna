@@ -671,7 +671,7 @@ Platí i pro kopii `shared/.../files/zasady.md` (shodu hlídá `PribaleneTextyTe
 | zápis do DFU/OTA charakteristiky (rozbití cizího zařízení) | deny-list a přednost vzoru UART (kap. 5.1); test s DFU službou |
 | škodlivý název BLE zařízení | očištění (Cc, Cf, bidi, surogáty), 40 kódových bodů; nikdy do logu |
 | SPP „insecure“, BLE bez šifrování | obsah účtenky není tajný; do logu jen příznak; přijaté riziko |
-| EIČ po Bluetooth | EIČ se na účtenku netiskne (`34` kap. 9.3, volba `uctenka.eic` v UI není); kdyby se volba někdy zapnula, jde o totéž, co je na papíře – přijaté |
+| EIČ po Bluetooth | EIČ se na účtenku netiskne nikdy (`34` kap. 9.3, volba odstraněna v `51` UV0) |
 | poloha z BT skenu | `neverForLocation`, žádné oprávnění k poloze, M8b |
 | poškozený nebo podvržený `tiskarna.cfg` | 4 KiB, regexy, pevné výčty, rozsahy, `null` při chybě |
 | vstup z tiskárny (přetečení, parser) | v1 nic nečte (žádné notifikace GATT ani `InputStream`) |
@@ -824,7 +824,7 @@ Kde se kód liší od kap. 4–8, platí toto:
 - **Tiskárna se po návratu na obrazovku čte dvakrát** (hned a po 0,5 s), není-li ověřená: Nastavení › Tiskárna vrací nepotvrzené zrychlení až po svém zavření.
 - **Zkouška:** věty o vydání a o cizí úloze mají zkušební znění, i v Nastavení › Tiskárna.
 - **Vědomě ponecháno:** koncový stav se páruje podle `trzba.id`. Kdyby ho nikdo nezavřel a v témže procesu se obnovila starší záloha, mohla by nová tržba se stejným `id` ukázat starý výsledek. Na výtisk ani evidenci to vliv nemá, o KOPII rozhoduje DB.
-- **EIČ:** obnovená, ručně upravená záloha s `uctenka.eic=1` by EIČ na účtenku dostala; volbu ruší #151, které proto musí být ve stejném vydání jako tisk.
+- **EIČ** se netiskne ani po obnově zálohy s `uctenka.eic=1`: volbu zrušilo #151.
 - **Chybí do dalších PR:** „Vytisknout přes systém…“ (PT4).
 
 ## 14. Rozhodnutí (TI) – shrnutí

@@ -16,14 +16,14 @@ class VypisyTest {
 
     @Test
     fun typyUctenky() {
-        val v = vydani(eic = true, popis = "Med květový")
+        val v = vydani(popis = "Med květový")
         val u = SestaveniUctenky.sestav(v, TEXTY)
         overBezCitlivych(v, v.doklad, v.prodejce, v.polozky.first(), u, *u.radky.toTypedArray())
     }
 
     @Test
     fun vystupRozvrzeni() {
-        val u = SestaveniUctenky.sestav(vydani(eic = true), TEXTY)
+        val u = SestaveniUctenky.sestav(vydani(), TEXTY)
         val r = Rozvrzeni.rozvrhni(u, 32f) { t, _ -> t.length.toFloat() }
         overBezCitlivych(*r.toTypedArray())
     }

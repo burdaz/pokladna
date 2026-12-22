@@ -8,6 +8,8 @@ import cz.ok3nko.pokladna.export.NabidkaZalohyViewModel
 import cz.ok3nko.pokladna.export.OperaceExportu
 import cz.ok3nko.pokladna.export.OperaceExportuCore
 import cz.ok3nko.pokladna.export.PripominkaExportuViewModel
+import cz.ok3nko.pokladna.mazani.BeziciMazani
+import cz.ok3nko.pokladna.mazani.MazaniViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -20,6 +22,21 @@ internal val exportModul = module {
     single<OperaceExportu> { OperaceExportuCore(get(), getOrNull<Logger>()) }
     // běžící zápisy a ověření (jedna operace téhož příkazu na proces; přežije zánik obrazovky)
     single { BeziciExporty() }
+    // běžící roční mazání (docs/48): jedno na proces, přežije zánik obrazovky
+    single { BeziciMazani() }
+    viewModel { params ->
+        MazaniViewModel(
+            rok = params.get<Int>(),
+            zdroj = get(),
+            operace = get(),
+            soubory = get(),
+            aplikace = get(named("aplikace")),
+            handle = params.get<SavedStateHandle>(),
+            bezici = get(),
+            beziciMazani = get(),
+            logger = getOrNull<Logger>(),
+        )
+    }
     viewModel { PripominkaExportuViewModel(get(), get(), getOrNull<Logger>()) }
     viewModel { params ->
         NabidkaZalohyViewModel(

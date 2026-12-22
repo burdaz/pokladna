@@ -16,6 +16,7 @@ import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.PredvolbaId
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.core.prodej.zaokrouhlenaHotovost
 import cz.ok3nko.pokladna.core.qr.QrPlatba
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
 import cz.ok3nko.pokladna.jadro.ChipFronty
@@ -120,6 +121,9 @@ data class ProdejUiState(
     val probiha: Boolean get() = stavProdeje is StavProdeje.Probiha && stavProdeje.typ != TypOperace.POTVRZENI_CASU
     val nejasny: Boolean get() = stavProdeje is StavProdeje.Nejasny
 
+    /** Nahoře je karta neúspěšné nebo nejasné operace; UI k ní horní část posune. */
+    val maKartuVysledku: Boolean get() = nejasny || stavProdeje is StavProdeje.Selhal
+
     /** Číselník a předvolby jsou aktivní jen při povolené připravenosti a bez rozpracovaného prodeje. */
     val prodejDostupny: Boolean
         get() = pripravenost?.prodejPovolen == true &&
@@ -131,11 +135,14 @@ data class ProdejUiState(
      */
     val hotoveZakazano: Boolean get() = rezervaceKosiku != null && nedokoncenaQr?.poradCis == rezervaceKosiku
 
+    /** K úhradě hotově: [celkem] na celé Kč (pravidlo `core`); QR se platí přesně [celkem]. */
+    val celkemHotove: Halere get() = zaokrouhlenaHotovost(celkem)
+
     /** Hotově i QR stojí, dokud karta času blokuje (hotovost se nesmí převzít dřív, docs/29 kap. 4.3). */
-    val lzeHotove: Boolean get() = prodejDostupny && celkem.hodnota > 0 && !hotoveZakazano && !cas.blokuje
+    val lzeHotove: Boolean get() = prodejDostupny && celkemHotove.hodnota > 0 && !hotoveZakazano && !cas.blokuje
 
     val lzePotvrditHotove: Boolean
-        get() = lzeHotove && (prijato == null || prijato.hodnota >= celkem.hodnota)
+        get() = lzeHotove && (prijato == null || prijato.hodnota >= celkemHotove.hodnota)
 
     /** QR na celek i na část; dokud existuje nedokončená nebo propadlá QR, nový QR nelze (`RezervaceExistuje`). */
     val lzeQr: Boolean
@@ -155,7 +162,7 @@ data class ProdejUiState(
         get() = !cas.blokuje && !nejasny && (pripominkaHotovosti == null || nedokoncenaQr != null)
 
     /** Vrácené drobné, jen je-li zadáno přijato. */
-    val vratit: Halere? get() = prijato?.let { Halere(maxOf(0L, it.hodnota - celkem.hodnota)) }
+    val vratit: Halere? get() = prijato?.let { Halere(maxOf(0L, it.hodnota - celkemHotove.hodnota)) }
 }
 
 /**
@@ -232,7 +239,7 @@ class ProdejViewModel(
     /** Do logu jen typ výsledku (nikdy data); chyba programu a rollback jsou pro vývojáře. */
     private fun zalogujSelhani(s: StavProdeje.Selhal) {
         val c = s.vysledek.naChybu()
-        if (c == ChybaProdeje.CHYBA_PROGRAMU || c == ChybaProdeje.CHYBA || c == ChybaProdeje.NELZE_DOKONCIT) {
+        if (c in LOGOVANE_CHYBY) {
             logger?.w(tag = "Prodej") { "prodej selhal: ${s.vysledek::class.simpleName} ($c)" }
         }
     }
@@ -524,8 +531,8 @@ class ProdejViewModel(
         if (!s.lzePotvrditHotove) return
         val polozky = polozkyKosiku()
         lokalni.update { it.copy(sheetOtevren = false) }
-        // celkem je vždy součet položek (core to vyžaduje)
-        relace.prodejHotove(polozky, soucet(polozky))
+        // součet položek na celé Kč; rozdíl doplní core jako položku „Zaokrouhlení“
+        relace.prodejHotove(polozky, zaokrouhlenaHotovost(soucet(polozky)))
     }
 
     private fun polozkyKosiku(): List<NovaPolozka> = radky(lokalni.value).map { r ->
@@ -673,7 +680,7 @@ class ProdejViewModel(
                         lokalni.update { it.copy(vazba = null) }
                     }
 
-                    is VysledekZruseni.Selhalo -> hlaska(HlaskaQr.Chyba(v.vysledek.naChybu()))
+                    is VysledekZruseni.Selhalo -> hlaska(v.vysledek.naChybu().naHlaskuZruseni())
 
                     // zrušení mohlo proběhnout: připomínka se ukáže, jen když karta QR zmizí
                     VysledekZruseni.Nejasne -> pripomen(k)
@@ -737,7 +744,10 @@ class ProdejViewModel(
         viewModelScope.launch {
             when (val o = relace.odmitniPropadlouQr(k.poradCis)) {
                 is Odpoved.Obsazeno -> hlaska(HlaskaQr.Obsazeno)
-                is Odpoved.Hotova -> if (o.hodnota !is ProdejVysledek.Ok) hlaska(HlaskaQr.Chyba(o.hodnota.naChybu()))
+
+                is Odpoved.Hotova -> if (o.hodnota !is ProdejVysledek.Ok) {
+                    hlaska(o.hodnota.naChybu().naHlaskuOdmitnuti())
+                }
             }
         }
     }
@@ -817,6 +827,12 @@ class ProdejViewModel(
     }
 
     private companion object {
+        val LOGOVANE_CHYBY = setOf(
+            ChybaProdeje.CHYBA_PROGRAMU,
+            ChybaProdeje.CHYBA,
+            ChybaProdeje.PLNE_ULOZISTE,
+            ChybaProdeje.NELZE_DOKONCIT,
+        )
         const val MAX_CISLIC = 7
         const val HALERU_NA_KC = 100L
         const val TISICIN = 1_000L

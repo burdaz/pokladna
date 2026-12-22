@@ -289,14 +289,14 @@ internal class FrontaEet(
             // v3.2 N1: CE zevnitř bez zrušení této korutiny (např. TimeoutCancellationException) = Chyba, ne konec
             if (!currentCoroutineContext().isActive) throw e // skutečné zrušení: zavri() po limitu (T9)
             log?.e { "Dávka: ${e::class.simpleName}" }
-            VysledekDavky.Chyba(e::class.simpleName ?: "?").also { planujBackoffTrzeb() }
+            VysledekDavky.Chyba(e::class.simpleName ?: "?").also { planujPoChybe() }
         } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
             // dávka ani smyčka nikdy nespadne (op 4), ani na Error z platformy; jen simpleName (zpráva nese hodnoty)
             log?.e { "Dávka: ${e::class.simpleName}" }
             if (e is DbZavrenaException) {
                 VysledekDavky.Neaktivni(neaktivni() ?: DuvodNeaktivity.ZAVRENO)
             } else {
-                VysledekDavky.Chyba(e::class.simpleName ?: "?").also { planujBackoffTrzeb() }
+                VysledekDavky.Chyba(e::class.simpleName ?: "?").also { planujPoChybe() }
             }
         } finally {
             pruchodBezi = false
@@ -305,20 +305,32 @@ internal class FrontaEet(
     }
 
     /**
-     * Review PR 6 (op 1): tržby v backoffu tržby (`dalsi_pokus_po`) se musí doslat samy – po `Hotovo`,
-     * `KonecPoOdmitnuti` a `Chyba` se naplánuje `min(dalsi_pokus_po) − teď` (nejméně 1 s). Chyba čtení jen do logu.
+     * Review PR 6 (op 1): tržby v backoffu tržby (`dalsi_pokus_po`) se musí doslat samy – po `Hotovo`
+     * a `KonecPoOdmitnuti` se naplánuje `min(dalsi_pokus_po) − teď` (nejméně 1 s). Chyba čtení jen do logu.
      */
     private suspend fun planujBackoffTrzeb() {
-        val m = try {
-            repo.cti { trzbaQueries.minDalsiPokus().executeAsOne().pristi }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // jen plánování; DB zavřená nebo I/O → doslání zajistí jiný spouštěč
-            log?.w { "Plán backoffu tržeb: ${e::class.simpleName}" }
-            null
-        } ?: return
-        naplanuj(doBackoffu(m))
+        minDalsiPokus()?.let { naplanuj(doBackoffu(it)) }
+    }
+
+    /**
+     * Po `Chyba` (např. plné úložiště, docs/16 kap. 5.8) další průchod nejpozději za 1 min, i když žádná tržba nemá
+     * termín nebo DB nejde číst: plánovač má jediný slot a bez plánu by tržby čekaly na jiný spouštěč. Dřívější jen
+     * budoucí termín backoffu tržby; prošlý ne, jinak by se při trvalé chybě průchod opakoval každou sekundu.
+     */
+    private suspend fun planujPoChybe() {
+        val termin = minDalsiPokus()?.takeIf { it > hodiny.ted() }?.let { doBackoffu(it) }
+        if (neaktivni() == null) naplanuj(minOf(termin ?: 1.minutes, 1.minutes))
+    }
+
+    /** Nejbližší `dalsi_pokus_po`; `null` = žádná tržba v backoffu nebo chyba čtení (jen do logu). */
+    private suspend fun minDalsiPokus(): Long? = try {
+        repo.cti { trzbaQueries.minDalsiPokus().executeAsOne().pristi }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // jen plánování; DB zavřená nebo I/O
+        log?.w { "Plán backoffu tržeb: ${e::class.simpleName}" }
+        null
     }
 
     /** Doba do `dalsi_pokus_po` (nejméně 1 s). */
@@ -473,6 +485,13 @@ internal class FrontaEet(
             (c.po48h + o.po48h).toInt(),
             blokace,
         )
+    }
+
+    /** Blokace čtené v probíhající transakci: roční mazání je porovná před a po (docs/48 kap. 2 bod 11). Jen čtení. */
+    internal fun PokladnaDb.blokaceVTransakci(ted: Long): StavBlokaci {
+        val datPrij = pokusQueries.datPrijOvereny(VypocetCasu.MEZ_DB_S).executeAsOneOrNull()?.dat_prij
+        val ref = Lhuty.tedRef(ted, casFs(), datPrij)
+        return VyhodnoceniBlokaci.vyhodnot(with(repo) { snimek(politika()) }, ted, ref, verze)
     }
 
     /** Blokace z DB (kap. 5.1); `tedRef` z ověřeného času. */

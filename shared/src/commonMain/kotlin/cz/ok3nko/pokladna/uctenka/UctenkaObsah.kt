@@ -24,6 +24,7 @@ import cz.ok3nko.pokladna.resources.receipt_screen_description_invalid
 import cz.ok3nko.pokladna.resources.receipt_screen_description_label
 import cz.ok3nko.pokladna.resources.receipt_screen_error_pdf
 import cz.ok3nko.pokladna.resources.receipt_screen_error_share
+import cz.ok3nko.pokladna.resources.receipt_screen_ico_missing
 import cz.ok3nko.pokladna.resources.receipt_screen_next_copy
 import cz.ok3nko.pokladna.resources.receipt_screen_not_found
 import cz.ok3nko.pokladna.resources.receipt_screen_seller_missing
@@ -139,6 +140,11 @@ private fun ColumnScope.Hotovo(uiState: UctenkaUiState, akce: UctenkaAkce, bluet
             StavovyPruh(UrovenStavu.VAROVANI, MistoZkousky.UCTENKA_NOUZOVE.text())
         }
         StavTiskuUctenky(uiState.tisk, bluetooth, akce)
+        // zkouška má prodejce „UKÁZKA“ bez IČO záměrně (docs/51 kap. 8.3)
+        if (uiState.chybiIco && !LocalZkusebni.current) {
+            StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.receipt_screen_ico_missing))
+            SekundarniAkce(stringResource(Res.string.receipt_screen_seller_open), akce.onProdejce)
+        }
         uiState.uctenka?.let { UctenkaNahled(it) }
     }
     uiState.chybaVystupu?.let { StavovyPruh(UrovenStavu.CHYBA, stringResource(textChyby(it, LocalZkusebni.current))) }

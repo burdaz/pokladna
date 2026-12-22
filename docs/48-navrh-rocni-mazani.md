@@ -51,9 +51,9 @@ Po smazání databáze nehlídá zbytek ke stornování: nová vratka bez vazby 
 | 5 | vše `POTVRZENA`, žádná nevyřízená QR po restartu | DB |
 | 6 | **žádná otevřená rezervace QR, ani letošní** (zákazník právě platí) | DB |
 | 7 | žádná QR v `obnova.zaplacene_qr` s číslem roku Y | Kotlin (`K/export/ExportDb.kt:373`) |
-| 8 | žádná tržba Y nemá `dat_trzby` v běžícím roce | DB |
+| 8 | žádná tržba Y nemá `dat_trzby` v běžícím roce; Kotlin bere běžící rok nejvýš z posledního `dat_prij` FS (PRODUKCE: ověřený podpis), aby hodiny napřed nepustily QR přes Silvestra. Překážka `TRZBA_V_BEZICIM_ROCE` proto trvá až do skončení nového roku **a** prvního přijatého prodeje po něm | DB + Kotlin |
 | 9 | žádné storno v Y k prodeji pozdějšího roku | DB |
-| 10 | ověřený, nezastaralý úplný export a čerstvá kontrola souboru (kap. 5) | DB + Kotlin |
+| 10 | **nejnovější** ověřený, nezastaralý úplný export roku a čerstvá kontrola souboru (kap. 5) | DB + Kotlin |
 | 11 | mazání nezmění výsledek blokace fronty | Kotlin, před a po |
 | 12 | volné místo ≥ velikost DB + 10 MiB (růst WAL) | Kotlin |
 
@@ -184,13 +184,15 @@ BEGIN SELECT RAISE(ABORT, 'radu nelze smazat'); END;
 - **`hotovo` se píše před smazáním řad**, jinak by konce řad nebylo s čím porovnat. Ukončuje mazání tržeb a čísel, dovolí už jen smazat prázdné řady.
 - Detail `hotovo` má nejvýš zhruba 150 znaků. Sloupec délku neomezuje, `K/log/Redakce` pracuje jen s logem, obecný limit jsem nenašel ani ve validátoru.
 
+- **Zbytkové riziko:** stráže pustí smazání po jakémkoli platném oprávnění `rok=…`. Vlastní SQL v aplikaci by proto mohlo oprávnění zapsat, část roku smazat a potvrdit transakci bez závěrečného `hotovo`; konec transakce trigger nevidí. Brání tomu jen jediná cesta v `RocniMazaniDb` a test z kap. 3.3. Zálohu takové DB validátor odmítne (`rok=…` bez `hotovo`).
+
 ### 3.3 Migrace a kontroly
 
 - `1.sqm` musí být **znakově shodný** s `.sq`, jinak vzniknou dva otisky téhož objektu.
 - **`verifyMigrations`** poprvé něco skutečně ověří. `1.db` se nemění, přibudou `databases/2.db` a `2.sql`.
 - **Otisky:** `OTISKY[2]` vygeneruje `OtiskSchematuGenerator`. `OTISKY_VYDANE[2]` se doplní až při vydání (`21`), `[1]` se nesmí změnit. `kontrola-otisku.sh` chce otisky, `.sqm` a `2.db`/`2.sql` v jednom PR.
 - **`kontrola-sql-povoleno.txt`:** čtyři stráže jsou dnes nevyměnitelné. Nahradit je jde jen s řádkem `vymenitelny` a s řádkem pro `1.sqm` (`tools/ci/kontrola-sql.pl:67-92`). Řádek `vymenitelny` v seznamu **zůstane**; každou další změnu ale kontrola zachytí a vyžádá si nový řádek pro její `.sqm` s review. Potřebuje souhlas autora (Q2).
-- `ROCNI_MAZANI` a mazací labely smí použít jen `K/mazani/` (nové pravidlo kontroly SQL).
+- `ROCNI_MAZANI` a mazací labely smí použít jen `K/mazani/`. **Odchylka:** místo nového pravidla v `kontrola-sql.pl` to hlídá test `MazaniJenVBalikuJvmTest` nad produkčními zdroji `core` i `shared` (jsou vstupem úlohy `:core:jvmTest`, změna kteréhokoli ho spustí znovu; kap. 15).
 - **Downgrade nejde:** starší aplikace nad v2 skončí na `NovejsiSchemaException`.
 - **První ostrá migrace.** Potřebuje 2× velikost DB volného místa. Snímek `pred-migraci-v1` se nemaže, takže **trvale přidá zhruba velikost DB** a obsahuje i roky smazané později.
 
@@ -280,6 +282,8 @@ class VstupyHodin(…, val smazanyRok: Int? = null)          // staví jediné m
 // predOdchylkou: rok <= smazanyRok → Neverohodne(ROK_PRED_POTVRZENYM, smazanyRok + 1, potvrditLze = false)
 ```
 
+**Omezení:** odložená DB po mazání nehlásí Z použitá ve smazaném roce, jejich řady v ní už nejsou (zůstanou jen v `rady=` auditu `hotovo`, volba Z ho nečte). Pozdější čísla mají jiné `RR`, kolidovat by mohla jen čísla vydaná v nové DB s hodinami vrácenými do smazaného roku. To zastaví rok z odložené DB (pozdější rok v ní po mazání vždy zůstává), **je-li její nejvyšší rok nejvýš o 1 vyšší než rok hodin**; po obnově ze zálohy ho obsluha smí potvrdit. Vyšší rok se ignoruje (`25` kap. 4.3) a riziko zůstává.
+
 ### 6.1 Snímek `idC` a `rowid`
 
 - Mazání `rowid` zbylých řádků nemění a nejvyšší číslo zůstává, takže se uvolněný `rowid` nepřidělí. Potvrzení času se znovu nezapisuje.
@@ -296,8 +300,9 @@ class VstupyHodin(…, val smazanyRok: Int? = null)          // staví jediné m
 | hlídání času | `existujePrijato` zajišťuje bod 3. `datPrijOvereny` může klesnout, když starou tržbu FS přijala až opakováním; nevadí, rok hlídá `smazanyRok`, v PRODUKCI i trezor. Do porovnání nepatří |
 | historie, detail, účtenka | rok zmizí. Otevřený detail smazané tržby musí skončit stavem „nenalezeno“ |
 | storno a vratka | číslo ze smazaného roku nabídne vratku bez vazby |
-| uzávěrky | neměnné snímky zůstanou. Tržby Y mimo uzávěrku se už do žádné nedostanou → upozornění v dialogu |
+| uzávěrky | neměnné snímky zůstanou. Návrh uzávěrky z doby před mazáním se neuzavře (`Neaktualni`, porovnávají se i počty a částky). Tržby Y mimo uzávěrku se už do žádné nedostanou → upozornění v dialogu |
 | přehled za období ve smazaném roce | místo nul „Tržby roku %1$d už v aplikaci nejsou.“ |
+| rozběhlý neúplný nebo průběžný export | mazání mezi stránkami čtení → `Zastaraly`, nic se neuloží |
 | obrazovka Export | karta zmizí, zůstane řádek o smazaném roce s názvem souboru a otiskem (z `export_dat` a auditu) |
 
 ## 8. API a algoritmus (`K/mazani/`)
@@ -311,7 +316,7 @@ interface RocniMazani {
     suspend fun smazane(): MazaniVysledek<List<SmazanyRok>>
 }
 class PrehledMazani(val rok: Int, val prekazky: Set<PrekazkaMazani>, val odmitnute: Int, val pocetTrzeb: Int, val pocetCisel: Int,
-    val prevedeStoren: Int, val mimoUzaverku: Int, val odlozeneDb: Int, val poObnove: Boolean)
+    val prevedeStoren: Int, val mimoUzaverku: Int, val odlozeneDb: Int, val poObnove: Boolean, val castka: Halere)
 class NavrhMazani internal constructor(val prehled: PrehledMazani, val kontrolovano: Long, val nazevSouboru: String, …)
 class SmazanyRok(val rok: Int, val pocetTrzeb: Int, val pocetCisel: Int, val cas: Long, val nazevSouboru: String, val otisk8: String)
 
@@ -392,7 +397,8 @@ Po smrti procesu se nic neopakuje, návrh se zahodí. **Nikde se neříká „sm
 | `delete_block_waiting` | Rok obsahuje tržby, které čekají na odeslání nebo na potvrzení. |
 | `delete_block_rejected` | Finanční správa odmítla tržby tohoto roku (počet: %1$d). Dokud nejsou zaevidované, smazat rok nejde. Oprava jejich údajů v aplikaci zatím není. |
 | `delete_block_open_qr` | Právě je otevřená QR platba. Nejdřív ji dokončete nebo zrušte. |
-| `delete_block_new_year_qr` | Některé QR platby s číslem roku %1$d byly zaplacené až v roce %2$d. Smazat půjde po jeho skončení. |
+| `delete_block_new_year_qr` | Některé QR platby s číslem roku %1$d byly zaplacené až v roce %2$d. Smazat půjde, až rok %2$d skončí a Finanční správa pak potvrdí první další prodej. |
+| `delete_block_older_export` | Rok %1$d má novější ověřený export. Použijte nejnovější soubor: %2$s |
 | `delete_block_refund` | Rok obsahuje storno prodeje z pozdějšího roku, proto smazat nejde. |
 | `delete_err_new_export` | Uložený export neodpovídá této verzi aplikace nebo obsahu roku. Nic se nesmazalo. Vytvořte nový export. |
 | `delete_err_expired` | Od kontroly souboru uplynulo víc než 30 minut. Uložte kopii znovu. |
@@ -400,6 +406,15 @@ Po smrti procesu se nic neopakuje, návrh se zahodí. **Nikde se neříká „sm
 | `delete_err_failed` | Smazání se nepodařilo. Nic se nesmazalo. |
 
 `STARSI_ROK_NEJDE` se ukáže, když starší rok drží odmítnutá tržba nebo storno pozdějšího prodeje, aby rada „nejdřív smažte starší“ nevedla do slepé uličky (u storna obdobný text bez zmínky o FS).
+
+**Doplněno po review PR 3 (závazné pro PR 4):**
+
+- **Starší ověřený export:** `navrh` pro něj vrací `BEZ_OVERENEHO_EXPORTU`. Existuje-li novější ověřený nezastaralý export roku, UI místo toho ukáže `delete_block_older_export` s jeho názvem.
+- **Pořadí exportů:** `relevantniExport` (`S/export/StavRoku.kt:34`) řadí podle `vytvoreno`, `core` podle `id`. Sjednotit na `id`, jinak po posunu hodin nabídne UI export, který `core` odmítne.
+- **`Zastaraly` u neúplného exportu** nabídne opakování téhož exportu, ne vytvoření nového úplného (dnes `export_err_outdated` „Vytvořte nový“).
+- **`navrh` volat jen s bajty zpětně přečtenými z cílového umístění**, nikdy s bajty z paměti před zápisem.
+- **Po smazání znovu načíst uzávěrky a exporty** (rozpracovaný návrh uzávěrky zahodit); otevřený detail smazané tržby skončí stavem „nenalezeno“ (kap. 7).
+- Skrytí ve zkušebním režimu platí podle kap. 10. Text o zbytcích dat (kap. 16) patří do `PRIVACY.md` **i** do `shared/src/commonMain/composeResources/files/zasady.md`.
 
 ### 11.2 Připomenutí a export uzávěrek (EX1b)
 
@@ -413,8 +428,18 @@ Po smrti procesu se nic neopakuje, návrh se zahodí. **Nikde se neříká „sm
 
 - **Soubor se nezmenší, ale přestane růst:** uvolněné stránky se použijí znovu, strop je zhruba dva roky dat. Jednorázově přibude snímek před migrací (kap. 3.3). `auto_vacuum` ani `secure_delete` nepřidávat.
 - **Záloha se zmenší hned.** Má strop 64 MiB ZIP a 512 MiB DB (`K/zaloha/ManifestZalohy.kt:10-11`), bez mazání by na něj velká pokladna mohla narazit.
-- U částečného indexu `trzba_storna` ověřit plánem dotazu, že ho kontrola cizího klíče použije; jinak by mazání bylo kvadratické.
-- **Cíl 15 s pro 50 000 tržeb na Androidu 12 je neověřený** (`MereniMazaniTest`). Nevyjde-li, nedělit na víc transakcí, jen upravit text průběhu.
+- Kontrola cizího klíče čte částečný index `trzba_storna`, ne celou tabulku (`MazaniSchemaV2Test.ciziKlicStornaCteCastecnyIndex`). Mazání proto není kvadratické.
+- **Naměřeno 22. 12. 2026** (`MereniMazaniTest`, surový tok mazání, cíl byl 15 s pro 50 000 tržeb):
+
+| Prostředí | Tržeb | Migrace 1 → 2 | Smazání roku |
+|---|---|---|---|
+| JVM, Mac | 10 000 (DB 16,4 MB) | 87 ms | 187 ms |
+| JVM, Mac | 50 000 (DB 82,8 MB) | 535 ms | 1,73 s, z toho tržby 1,29 s |
+| simulátor iOS | 10 000 | 79 ms | 245 ms |
+| simulátor iOS | 50 000 | 365 ms | 1,27 s |
+| emulátor Android 12 (API 31) | 50 000 | neuvedeno | asi 2,4 s |
+
+- Ověření oprávnění v triggeru trvalo při 50 000 tržbách 55 ms. Po smazání bylo volných 9 657 z 20 714 stránek (JVM). **Skutečný telefon změřený není**, emulátor a simulátor běží na procesoru Macu.
 - iOS: `beginBackgroundTask`; při ukončení se transakce vrátí.
 
 ## 13. Odchylky od `35` kap. 8
@@ -471,6 +496,15 @@ Kritické (opus; JVM, iOS, Android API 31):
 
 Upravit stávající: `MigraceTest`, `MigraceDoplnekTest`, `OtevreniDbTest`, `OtevreniDoplnekTest`, `OtevreniPokladnyTest`, `PoruchyOtevreniTest`, `SchemaNeodpovidaTest`, `VypisyDoplnekTest`, `PriznakKontrolaTest`, `ZaznamNeshodyTest` (falešná verze 2); `SchemaV1DoplnekTest`, `StornoSchemaTest`, `StornoTest`, `HistorieTest`, `ExportDeterminismusTest` (vkládají `ROCNI_MAZANI` přímo); `Schema1DbJvmTest`, `MapaTriggeruTest`, `ZlatySeznam`, `KontrolaHodinTest`.
 
+V návrhu chyběly a při implementaci se upravily také:
+
+- `VycetCheckTest.kodyUdalostiProjdou`: vkládá každý typ události, `ROCNI_MAZANI` teď hlídá vlastní trigger;
+- `ObnovaStarsiVerzeTest.chybaMigraceNezmeniProvozniDb`: podvržená migrace vynechávala skutečný krok 1 → 2;
+- `ObnovaVstupJvmTest.platnyRucneSestavenyZipProjde` a tři testy `ZipPodvrhyTest`: manifest měl pevné `schema = 1`, ale DB fixtury je ve verzi kódu. Obnova neshodu odmítla správně, chyba byla v testech;
+- `AndroidZarizeniTest`: porovnával schéma se zlatým seznamem v1.
+
+Navíc proti seznamu: `MazaniFrontaTest`, `ValidatorMazaniTest`, `MazaniSchemaV2Test`, `MazaniJenVBalikuJvmTest` (mazací dotazy volá jen `RocniMazaniDb`; nahrazuje pravidlo kontroly SQL z kap. 3.3, které se nepřidalo).
+
 Ručně na emulátoru API 31: aktualizace z v0.1.0 s daty, obnova zálohy v1; průchod mazáním v playgroundu **až po 1. 1. 2027**. Na Motorole jen aktualizace, předtím uložit zálohu.
 
 ## 16. Dopad na dokumenty
@@ -520,3 +554,27 @@ Ručně na emulátoru API 31: aktualizace z v0.1.0 s daty, obnova zálohy v1; pr
 **Q4. Jak má obsluha smazání roku potvrdit?**
 - (A) Opsat rok do dialogu *(doporučeno)*
 - (B) Opsat rok a navíc odemknout telefon otiskem nebo kódem; chrání před nepoctivou obsluhou, ale na telefonu bez zámku by mazat nešlo
+
+## 19. Stav PR 4 (UI, 22. 12. 2026)
+
+Hotovo ve `shared` (`S/mazani/`, `S/export/`); v `core` přibylo jen `PrehledMazani.castka`, schéma beze změny. Kroky podle kap. 11.1; texty v `strings_mazani.xml`. Kopie jde stávajícím `TokUlozeni` s příkazem `KopiePredMazanim`, do `navrh` jdou jen bajty přečtené z cíle.
+
+**Odchylky od kap. 7 a 11.1:**
+
+| Návrh | Implementace | Důvod |
+|---|---|---|
+| překážky na kartě roku, pruh s výsledkem | vlastní obrazovka `SmazatRok`; překážky, chyby i výsledek nahoře | musí být vidět na malém displeji bez posouvání |
+| tlačítko u stavu `Overeno` | jen u nejstaršího ukončeného roku; jinde na kartě věta, co smazání brání (mladší rok: „Nejdřív smažte rok X“, případně proč starší uvázl) | jinak rok nejde smazat a důvod by nebyl vidět (autor 22. 12. 2026: u neověřeného roku jen věta) |
+| „Tržby roku %1$d už v aplikaci nejsou.“ v přehledu za období | jen na obrazovce mazání | přehled za období UI nemá |
+| texty kap. 11.1 | navíc texty pro běžící rok, nevyřízenou QR, uváznutí kvůli stornu, neshodu souboru, čas, ověřovací režim, špatný rok, přerušení, neznámý výsledek a zrušené uložení; upravené texty dialogu a překážek po review | každý výsledek `core` má vlastní text |
+| zbytky dat | texty a zásady zmiňují i kopie před obnovou a databáze odložené po poškození; web se nahrává ručně až s vydáním 0.3.0 | snímky `pred-obnovou-*`, odložené DB |
+
+iOS: Export dat se tam nenabízí (`SouboryExportuIos` je stub), mazání tedy také ne; platí až s implementací souborů na iOS. `BlokujZpet` je na iOS prázdný.
+
+**Rozhodnutí autora 22. 12. 2026:** souhrn ukazuje přesnou částku mazaných tržeb. `core` ji vydává v `PrehledMazani.castka` (součet `celk_trzba` roku podle čísla dokladu, storna záporně; čtecí dotaz, schéma beze změny).
+
+**Neznámý výsledek:** nejde-li po přerušeném nebo chybovém mazání přečíst `smazane()`, UI netvrdí „nic se nesmazalo“ a příznak „maže se“ drží do úspěšného čtení.
+
+**Celý tok nad skutečným `PokladnaCore`** (`MazaniCelyTok`, `shared/src/commonTest`): prodeje, přijetí FS surovým SQL, export přes `TokUlozeni`, kontrola kopie a smazání přes `MazaniViewModel`. Běží na **iOS simulátoru lokálně** (`:shared:iosSimulatorArm64Test`, `MazaniCelyTokIosTest`; v CI jen s `CI_IOS`) a na **Androidu jen na zařízení** (`:shared:connectedAndroidDeviceTest`, `MazaniCelyTokAndroidTest`); hostitelský test Androidu driver SQLite nemá. Kvůli tomu má iOS testovací binárka `shared` `linkerOpts("-lsqlite3")`, framework aplikace se nemění.
+
+**Zbývá:** spuštění `MazaniCelyTokAndroidTest` na zařízení, průchod mazáním v playgroundu po 1. 1. 2027 (kap. 10) a merge.

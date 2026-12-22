@@ -21,7 +21,7 @@ class AndroidZarizeniTest {
             otevriDb(platforma.tovarna(adresar), p).pouzij { d ->
                 println("AndroidLocale: android_metadata = ${d.dotazString("SELECT locale FROM android_metadata")}")
                 assertEquals("de_DE", d.dotazString("SELECT locale FROM android_metadata"))
-                assertEquals(ZLATY_SEZNAM_V1, snimekSchematu(d).map { "${it.typ}:${it.nazev}:${it.tabulka}" })
+                assertEquals(ZLATY_SEZNAM, snimekSchematu(d).map { "${it.typ}:${it.nazev}:${it.tabulka}" })
                 assertTrue(PragmySchematu.quickCheckOk(d))
                 assertEquals(p.instalace, d.dbInfo().instalace)
             }

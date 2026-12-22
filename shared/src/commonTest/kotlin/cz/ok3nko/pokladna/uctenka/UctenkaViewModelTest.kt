@@ -5,6 +5,8 @@ import co.touchlab.kermit.StaticConfig
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.historie.HistorieVysledek
+import cz.ok3nko.pokladna.core.nastaveni.UdajeProdejce
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.uctenka.KanalUctenky
 import cz.ok3nko.pokladna.core.uctenka.NahledVydani
 import cz.ok3nko.pokladna.core.uctenka.Radek
@@ -257,6 +259,111 @@ class UctenkaViewModelTest {
         assertEquals(FazeUctenky.POPIS, s.stav.faze)
         assertTrue(s.stav.neplatnyPopis)
         assertFalse(s.stav.bezi)
+    }
+
+    private val prodejceBezIca = UdajeProdejce("Jan", null, "Praha", null, null, null, null, null)
+
+    @Test
+    fun chybejiciIcoUpozorniAUctenkaSeVyda() = testVm {
+        val s = sestav(pripravJadro = { it.nastaveni.udaje = prodejceBezIca })
+        assertEquals(FazeUctenky.HOTOVO, s.stav.faze)
+        assertTrue(s.stav.chybiIco)
+        assertFalse(s.stav.bezi)
+        assertEquals(1, s.jadro.uctenky.pocet(KanalUctenky.DISPLEJ))
+
+        assertFalse(sestav().stav.chybiIco)
+    }
+
+    @Test
+    fun poDoplneniIcaUpozorneniZmiziABezDalsihoVydani() = testVm {
+        val s = sestav(pripravJadro = { it.nastaveni.udaje = prodejceBezIca })
+        s.vm.poNavratu()
+        assertTrue(s.stav.chybiIco)
+        s.jadro.nastaveni.udaje = prodejceBezIca.copy(ico = "12345679")
+        s.vm.poNavratu()
+        assertFalse(s.stav.chybiIco)
+        assertEquals(1, s.jadro.uctenky.pocet(KanalUctenky.DISPLEJ))
+        assertEquals(0, s.jadro.uctenky.pocet(KanalUctenky.PDF))
+        assertEquals(1, s.jadro.uctenky.pocetPripravit)
+    }
+
+    @Test
+    fun chybejiciIcoUpozorniIPoZadaniPopisu() = testVm {
+        val s = sestav(
+            pripravJadro = {
+                it.nastaveni.udaje = prodejceBezIca
+                it.uctenky.nahled = VysledekUctenky.Ok(NahledVydani(false, true, null))
+            },
+        )
+        assertEquals(FazeUctenky.POPIS, s.stav.faze)
+        s.vm.poNavratu()
+        assertFalse(s.stav.chybiIco, "bez vydané účtenky se neupozorňuje")
+        s.vm.zmenPopis("Med")
+        s.vm.zobraz()
+        assertEquals(FazeUctenky.HOTOVO, s.stav.faze)
+        assertTrue(s.stav.chybiIco)
+    }
+
+    @Test
+    fun poNavratuSeIcoCteZAktualnihoJadra() = testVm {
+        val s = sestav(pripravJadro = { it.nastaveni.udaje = prodejceBezIca })
+        s.zdroj.stavFlow.value = StavJadra.Neotevreno
+        s.vm.poNavratu()
+        assertEquals(FazeUctenky.HOTOVO, s.stav.faze)
+        assertTrue(s.stav.chybiIco)
+
+        val nove = FakeJadro() // výchozí prodejce IČO má
+        s.zdroj.stavFlow.value = StavJadra.Otevreno(nove)
+        s.vm.poNavratu()
+        assertFalse(s.stav.chybiIco)
+        assertEquals(0, nove.uctenky.pocetPripravit)
+        assertTrue(nove.uctenky.vydaniVolani.isEmpty())
+    }
+
+    @Test
+    fun pomaleCteniIcaNezdrziUctenkuAniPdf() = testVm {
+        val brana = CompletableDeferred<Unit>()
+        val s = sestav(
+            pripravJadro = {
+                it.nastaveni.udaje = prodejceBezIca
+                it.nastaveni.branaCteniProdejce = brana
+            },
+        )
+        assertEquals(FazeUctenky.HOTOVO, s.stav.faze)
+        assertFalse(s.stav.chybiIco)
+        s.vm.poslatPdf()
+        assertEquals(1, s.pdf.volani.size)
+        brana.complete(Unit)
+        assertTrue(s.stav.chybiIco)
+    }
+
+    @Test
+    fun starsiCteniIcaNeprepiseNovejsi() = testVm {
+        val s = sestav()
+        val brana = CompletableDeferred<Unit>()
+        s.jadro.nastaveni.udaje = prodejceBezIca
+        s.jadro.nastaveni.branaCteniProdejce = brana
+        s.vm.poNavratu() // drží starou hodnotu bez IČO
+        s.jadro.nastaveni.udaje = prodejceBezIca.copy(ico = "12345679")
+        s.jadro.nastaveni.branaCteniProdejce = null
+        s.vm.poNavratu()
+        brana.complete(Unit)
+        assertFalse(s.stav.chybiIco)
+    }
+
+    @Test
+    fun chybaCteniProdejceZnamenaBezUpozorneni() = testVm {
+        val pripravy: List<(FakeJadro) -> Unit> = listOf(
+            { it.nastaveni.cteni = ProdejVysledek.DbNedostupna(ZdraviDb.POSKOZENA) },
+            { it.nastaveni.chybaCteniProdejce = true },
+            { it.nastaveni.udaje = null },
+        )
+        for (priprav in pripravy) {
+            val s = sestav(pripravJadro = priprav)
+            assertEquals(FazeUctenky.HOTOVO, s.stav.faze)
+            assertNotNull(s.stav.uctenka)
+            assertFalse(s.stav.chybiIco)
+        }
     }
 
     @Test

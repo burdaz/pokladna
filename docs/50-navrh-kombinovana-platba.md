@@ -160,7 +160,7 @@ QR přišla, ale zákazník hotovost nemá: nerušte. …          (rada z kap. 
 ```
 
 - **Jen zrušit QR** = `zrusQr`, košík zůstane. V Prodeji se ukáže připomínka „Převzatá hotovost“: „Převzali jste 100 Kč? Vraťte je, nebo prodejte celý nákup za 250 Kč tlačítkem Hotově a doberte 150 Kč. Není-li nákup v košíku, zadejte ho znovu.“
-- **Doplatek se ukáže jen u celých Kč.** U celku s haléři zazní jen „doberte zbytek do částky na tlačítku“. Prodej v UI totiž dnes hotovost nezaokrouhluje: `prodejHotove` se volá bez `Doplnek.Zaokrouhleni` (`Jadro.kt:216`), takže z 250,50 vznikne 250,50, ne 251. Zaokrouhlení je úkol U9 (`36`); pak bude doplatek `zaokrouhlenaHotovost(celkem) − hotově`, tedy 151.
+- **Částky v připomínce i u „Jen zrušit QR“ jsou stejné jako na tlačítku Hotově** (U9, `36`): celý nákup = `zaokrouhlenaHotovost(celkem)`, doplatek = `zaokrouhlenaHotovost(celkem) − hotově`. Z 250,50 Kč se 100 Kč převzatými je to „celý nákup za 251 Kč“ a „doberte 151 Kč“. Je-li doplatek 0 (převzato 250 z 250,49 Kč), věta o dobrání se vynechá. QR část a „celkem“ na kartách zůstávají přesné.
 - **Karta Nedokončená QR:** „Doklad č. X: QR 150 Kč · hotově 100 Kč (celkem 250 Kč), číslo přiděleno: …. Vyřešte hned: pokud zákazník platbu odeslal, zvolte Dokončit a Zaplaceno.“ Dialog z karty má první větu zakončenou „nerušte, zvolte Dokončit a Zaplaceno.“ a navíc „Číslo QR č. X přiděleno: ….“ a „Tržba se zapíše s dnešním časem.“ (kap. 2.5).
 - **Neznámé částky** (karta jen z upozornění, `ProdejViewModel.kt:389`): pouze „Jen zrušit QR“ s obecnou větou „Pokud jste převzali hotovost, vraťte ji, nebo zadejte celý nákup znovu a prodejte ho Hotově.“
 
@@ -202,6 +202,7 @@ Prodej i QR obrazovka sledují stejný stav relace. Nová operace jde spustit z 
 - **Košík** vyprázdní vždy Prodej, porovnáním původního čísla s vazbou (`ProdejViewModel.kt:320`).
 - **Potvrzení času** na QR obrazovce dnes vždy opakuje Zaplaceno (`QrPlatbaViewModel.kt:252–259`). Musí si pamatovat a zopakovat **tutéž** operaci, jinak se místo 100 Kč zaeviduje 250 Kč. Operaci držet odděleně od `hlaska`, kterou sběrač v `init` může zavřít dřív, než opakování proběhne; zavření hlášky nebo jiná volba (Zaplaceno, potvrzené zrušení) ji zahodí. Pouhé otevření dialogu zrušení ne, protože karta času zůstává. Zavření samotného dialogu času ji nezahodí: karta času zůstává a říká, co se po potvrzení zopakuje. V Prodeji se po potvrzení času nic samo neopakuje, obsluha akci spustí znovu.
 - **Hlášky nové operace** mají vlastní nadpis a text. `RestartRady` nesmí ukázat „Platba je potvrzená“ (`qr_res_restart`) ani skrýt Zrušit (`zrusitSkryto`): „Prodej se neuložil. Nejdřív zvolte číslo zařízení, pak platbu vyřešte na kartě.“
+- **Plné úložiště:** tržba nevznikla, QR platba zůstává otevřená a zákazník nemá znovu platit převodem ani hotově. Text vede ke stejné volbě: u „Zaplaceno“ znovu Zaplaceno, u prodeje hotovosti znovu Zrušit a prodej jen za hotové, ne „Jen zrušit QR“ (QR obrazovka a karta Nedokončená QR), nebo Platba nepřišla a prodej jen za hotové (propadlá QR), u přijaté propadlé QR znovu Platba přišla. Prodej se po neúspěchu posune nahoru ke kartě s výsledkem. Tyto texty nemají zkušební variantu: ve zkušebním režimu se nic neplatí ani neodesílá.
 
 ## 6. Testy
 
@@ -263,7 +264,7 @@ Celkem asi 750 řádků kódu a 800 řádků testů. `Otevreni.kt`, `PokladnaCor
 - **Export** neobsahuje vazbu hotovostní tržby na propadlé číslo, je jen v auditu. Mimo tento PR.
 - **Storno celé kombinace vrácené hotově** UI nedovolí (`PREVYSUJE_CAST`, `StornoViewModel.kt:494`): každá část se vrací svým způsobem.
 - **Rezervace ze starší kopie DB přes přelom roku:** Zaplaceno porovná s trezorem i řadu rezervace a vrátí `RestartRady`, `zrusQrProdejHotove` kontroluje jen řadu nového čísla a projde. Hotovost tak mohla být zaevidovaná už v ztracené kopii. Velmi vzácné, neřeší se.
-- **Zaokrouhlení hotovosti** v prodeji (U9) není hotové. Dnes se týká jen předvoleb se starší haléřovou cenou, jinak UI haléře zadat nedovolí.
+- **Zaokrouhlení hotovosti** v prodeji (U9) je hotové ve větvi `fix/zaokrouhleni-hotove`. Dnes se týká jen předvoleb se starší haléřovou cenou, jinak UI haléře zadat nedovolí.
 
 ## 9. Rozhodnutí autora (22. 12. 2026: všude A)
 
@@ -283,7 +284,7 @@ Celkem asi 750 řádků kódu a 800 řádků testů. `Otevreni.kt`, `PokladnaCor
 |---|---|
 | 1 K1 a dvojí evidence | Opraveno, 4.4 a test |
 | 2 Pořadí převzetí, chybějící hotovost | Opraveno, 4.1 |
-| 3 Popisky a připomínka | Opraveno, 4.2; **doplatek 151 zatím neplatí**, UI nezaokrouhluje (U9) |
+| 3 Popisky a připomínka | Opraveno, 4.2; doplatek 151 platí od U9 (`fix/zaokrouhleni-hotove`) |
 | 4 Pozdní QR | Opraveno, 4.5, 4.6, 7 |
 | 5 Přesnost u `RESTART_RADY` | Opraveno, 2.4, 5 |
 | 6 Vlastník výsledku, potvrzení času | Opraveno, 5 a povinný test |

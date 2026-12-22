@@ -146,8 +146,9 @@ enum class TypUdalosti(override val kod: String) : KodDb {
     OVERENI_SPOJENI("OVERENI_SPOJENI"),
 
     /**
-     * Audit ročního mazání roku Y (detail `rok=<Y>`, fáze 4). Jako poslední záznam opravňuje výjimku N11
-     * v triggeru `trzba_data_nemenna` (převod storna z pozdějšího roku na „bez vazby“, docs/16 kap. 13 O10).
+     * Audit ročního mazání roku Y (docs/48 kap. 3.2): `rok=<Y>;trzba_max=<n>` opravňuje mazat a převést storna
+     * z pozdějších let na „bez vazby“ (N11, `trzba_vazba_nemenna`), hned za ním je `hotovo;rok=<Y>;…`. Oba tvary
+     * i podmínky hlídá trigger `udalost_rocni_mazani`, zapisuje jen balík `mazani`.
      */
     ROCNI_MAZANI("ROCNI_MAZANI"),
 

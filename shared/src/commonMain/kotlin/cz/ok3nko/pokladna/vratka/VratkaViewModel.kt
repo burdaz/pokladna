@@ -24,6 +24,7 @@ import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.storno.ChybaStorna
 import cz.ok3nko.pokladna.storno.naChybuStorna
 import cz.ok3nko.pokladna.storno.parsujKc
+import cz.ok3nko.pokladna.storno.proZpusob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -146,6 +147,9 @@ class VratkaViewModel(
     /** Důvod ze zmrazeného příkazu dialogu (ne z aktuálního formuláře, který se může během ukládání změnit). */
     private var potvrzenyDuvod: DuvodBezVazby? = null
 
+    /** Způsob vrácení ze zmrazeného příkazu; převzatá vratka ho nezná. */
+    private var potvrzenyZpusob: ZpusobVraceni? = null
+
     /** Platný měkký limit: hodnota ≤ 0 z nastavení je neplatná a nahradí se výchozí. */
     private val limit: Flow<Halere> = nastaveni.limitVratkyBezDokladu.map {
         if (it.hodnota > 0L) it else NastaveniProdeje.VYCHOZI_LIMIT_VRATKY
@@ -264,6 +268,7 @@ class VratkaViewModel(
         prevzit = true
         vlastni = true
         potvrzenyDuvod = d.duvod
+        potvrzenyZpusob = d.zpusob
         if (!relace.vratkaBezVazby(d.castka, d.zpusob, d.duvod, d.cislo)) {
             prevzit = false
             vlastni = false
@@ -289,6 +294,7 @@ class VratkaViewModel(
         if (bezi == TypOperace.VRATKA) prevzit = true
         if (!prevzit) return
         val duvod = if (vlastni) potvrzenyDuvod else null
+        val zpusob = if (vlastni) potvrzenyZpusob else null
         when {
             s is StavProdeje.Hotovo && s.typ == TypOperace.VRATKA -> {
                 prevzit = false
@@ -310,7 +316,7 @@ class VratkaViewModel(
                     it.copy(
                         vyjimka = vyjimka,
                         prodejKDetailu = (s.vysledek as? ProdejVysledek.StornoNelze)?.prodej?.hodnota,
-                        chyba = if (vyjimka == null) s.vysledek.naChybuVratky() else null,
+                        chyba = if (vyjimka == null) s.vysledek.naChybuVratky().proZpusob(zpusob) else null,
                     )
                 }
                 relace.novy()

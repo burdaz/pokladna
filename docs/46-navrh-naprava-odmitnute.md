@@ -249,6 +249,7 @@ PR 1 bez PR 2 nic nemění, PR 2 není bez PR 3 dostupný. Pořadí čtení → 
 | R3 | Dvojí zaevidování po falešném odmítnutí | kap. 2.6, přijato |
 | R4 | Obsluha změní údaj, který byl správně | nepředvybrané, text, hromadně jen kód 6 |
 | R5 | FS by po změně údajů s `false` čekala předchozí tržbu | `prvni_zaslani` není mezi kontrolami (`26` D7); ověří krok 0 |
+| R6 | Odmítnutá tržba bez opravy drží svůj rok: nejde smazat ten rok ani žádný pozdější (`48` kap. 2) | přijato (`48` Q2 A), v UI vysvětlení; vyřešila by to až tato oprava |
 
 ## 8. Otázky pro autora
 

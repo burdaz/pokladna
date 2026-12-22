@@ -84,6 +84,9 @@ sealed interface ExportVysledek<out T> {
     /** Otisk souboru se liší od uloženého (obsah se od prvního zápisu změnil) nebo export nemá otisk. */
     data object NekonzistentniExport : ExportVysledek<Nothing>
 
+    /** Export vznikl v jiné verzi formátu, soubor už nejde vytvořit znovu (docs/48 kap. 5) – vytvořte nový export. */
+    data object JinaVerzeFormatu : ExportVysledek<Nothing>
+
     /** Řada roku [rok] má mezeru v pořadí řady [z] mimo propadlá čísla (fail-closed, 26 D6). */
     data class NekonzistentniRada(val rok: Int, val z: Int) : ExportVysledek<Nothing>
 
@@ -115,6 +118,7 @@ interface Export {
     /**
      * Zapíše soubor exportu [id] do [cil]: čte po stránkách jen v mezích snímku, při prvním zápisu uloží otisk,
      * další zápis musí dát týž otisk (jinak [ExportVysledek.NekonzistentniExport]; do [cil] se pak nezapíše nic).
+     * Export z jiné verze formátu znovu zapsat nejde ([ExportVysledek.JinaVerzeFormatu]).
      */
     suspend fun zapisRocni(id: Long, cil: CilExportu): ExportVysledek<ExportInfo>
 

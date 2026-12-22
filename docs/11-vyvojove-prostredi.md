@@ -141,7 +141,7 @@ tools/release/check-bundle-id.sh             # iOS: bundle ID (Release cz.ok3nko
     - **Z15b** `ulozitPokladnu` nikde (jen testy); `trzbaQueries.vlozit`/`pouzitRezervaci` jen `prodej/`; `propadnout` jen `prodej/` a `rada/VolbaZ.kt`; `zmenitZarizeni`/`novaInstalace` jen `rada/VolbaZ.kt`; `PokladnaDb(`, `PokladnaDb.Schema`, `*Queries` mimo `core/src` nikde.
     - **Z15c** literál s DML nad `ciselna_rada`, `cislo_dokladu`, `rezervace_*`, `trzba`, `polozka`, `pokladna`, `db_info`, `udalost` nebo s řízením transakce (`BEGIN`, `COMMIT;`, `ROLLBACK [TO]`, `SAVEPOINT`, `RELEASE`, bez ohledu na velikost písmen) mimo `db/`; literály spojené `+` se nejdřív slijí.
     - **Z15d** `driver.execute`/`executeQuery`, `.execute(null|číslo, …)`, `execute(null, …)`, `::execute` jen `db/` a `zarizeni/CteniZarizeni.kt`; identifikátor `driver`/`SqlDriver` navíc v `PokladnaCore.kt` (jen ho drží) a `rada/PrideleniCisla.kt` (`currentTransaction()`).
-    - **Z16** `transaction {`/`transactionWithResult<T> {`, `newTransaction`, `::transaction` jen `db/BranaDb.kt` (`ZapisDb`) a `db/SpravaSchematu.kt` (migrace).
+    - **Z16** `transaction {`/`transactionWithResult<T> {`, `newTransaction`, `::transaction` jen `db/BranaDb.kt` (`ZapisDb`) a `db/SpravaSchematu.kt` (migrace). **Dočasná výjimka** (autor 22. 12. 2026): v `core/src/androidMain/…/db/AndroidDriverFactory.kt` smí být deklarace `override fun newTransaction`; volání `newTransaction()`, `transaction {` a `::transaction` jsou i tam zakázaná. Výjimka zmizí spolu s vlastní správou transakce po vydání SQLDelight s #6387 a #6406 (`12`, údržba). Z16 nehlídá transakce otevřené přímo přes framework (`beginTransaction*`), ty kontroluje jen review.
     - **Z17** `udalostQueries.zapsat` jen `db/`, `prodej/AuditProdeje.kt`, `rada/StavRadyTrezor.kt`, `rada/VolbaZ.kt`, `zarizeni/KrokZarizeni.kt`, `PokladnaCore.kt`; literál `"potvrzeno;` jen `prodej/AuditProdeje.kt` (audit funguje jako oprávnění: potvrzení času, audit změny Z). **PR 6 (Z17):** navíc `fronta/AuditFronty.kt` (audit fronty i `ODCHYLKA_CASU` z T5); literál `zdroj=POTVRZENI` jen `cas/HlidaniCasuZaklad.kt`; prefix potvrzení jen konstantou `AuditProdeje.PREFIX_POTVRZENO`.
     - **Z14c (PR 6):** `ZapisCasuFs` a `poPrijeti` jen v `cas/*.kt`, `rada/StavRadyTrezor.kt` (implementace) a `PokladnaCore.kt` (předání).
     - **Z18** (PR 6, fronta EET, `28` kap. 14.3; jen produkční `.kt`, `src/*Test` se nekontroluje; cesty pod `core/src/commonMain/…`):
@@ -187,6 +187,13 @@ tools/claude/gradle.sh :core:connectedAndroidDeviceTest   # běží na všech p�
 
 - `--rerun` se píše **za každou testovací úlohu zvlášť** (platí jen pro úlohu před ním): `:core:jvmTest --rerun :core:iosSimulatorArm64Test --rerun`.
 - Výsledky instrumentovaných testů: `core/build/outputs/androidTest-results/connected/`.
+- **Skutečně plné úložiště (`AndroidPlneUlozisteTest`), jen na emulátoru, nikdy na telefonu:** test opravdu zaplní `/data` výplňovým souborem, takže po dobu běhu nemají místo ani ostatní aplikace; výplň na konci smaže. Bez argumentu se přeskočí. `ANDROID_SERIAL` omezí běh na emulátor, jinak úloha běží na všech připojených zařízeních:
+  ```bash
+  ANDROID_SERIAL=emulator-5554 tools/claude/gradle.sh :core:connectedAndroidDeviceTest --rerun \
+    -Pandroid.testInstrumentationRunnerArguments.plneUloziste=1 \
+    -Pandroid.testInstrumentationRunnerArguments.class=cz.ok3nko.pokladna.core.db.AndroidPlneUlozisteTest
+  ```
+  Kdyby běh spadl (zabitý proces) a výplň zůstala, smaže ji odinstalace testovacího balíčku nebo vymazání dat emulátoru.
 
 Skript (`tools/claude/gradle.sh`):
 - pouští Gradle **bez `-q`** (s `-q` Gradle u selhaného testu nevypíše název ani assert) a plný log ukládá do vlastního souboru `build/gradle-logs/g-XXXXXX` – souběžné běhy agentů si ho nepřepisují;
@@ -286,6 +293,8 @@ git commit -m "chore(build): přegenerovat verification-metadata" gradle/verific
 ```bash
 tools/claude/gradle.sh :shared:testAndroidHostTest :shared:iosSimulatorArm64Test --rerun   # commonTest na JVM hostu i iOS simulátoru
 tools/claude/gradle.sh :shared:linkDebugFrameworkIosSimulatorArm64                          # iOS framework
+tools/claude/gradle.sh :shared:connectedAndroidDeviceTest                                    # zařízení: i celý tok ročního mazání
+# Celý tok ročního mazání nad skutečným core (docs/48 kap. 19): iOS simulátor lokálně, Android jen na zařízení.
 tools/claude/gradle.sh :androidApp:dependencies --configuration debugRuntimeClasspath      # graf závislostí Androidu
 ```
 
