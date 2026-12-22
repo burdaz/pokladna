@@ -63,6 +63,7 @@ import cz.ok3nko.pokladna.resources.seller_premises
 import cz.ok3nko.pokladna.resources.seller_qr_message
 import cz.ok3nko.pokladna.resources.seller_res_ico_missing
 import cz.ok3nko.pokladna.resources.seller_res_instant_failed
+import cz.ok3nko.pokladna.resources.seller_res_invalid
 import cz.ok3nko.pokladna.resources.seller_res_verify_only
 import cz.ok3nko.pokladna.resources.seller_save
 import cz.ok3nko.pokladna.resources.seller_save_continue
@@ -98,7 +99,7 @@ class ProdejceAkce(
 
 /**
  * Bezstavový obsah formuláře prodejce a účtu pro QR (preview, testy; docs/36 kap. 6.1). [onboarding]: krok
- * „Prodejce a účet pro QR“ (jméno + adresa povinné, účet volitelný, „Přeskočit účet“, „Vyplnit později“), jinak
+ * „Prodejce a účet pro QR“ (jméno, IČO a sídlo povinné, účet volitelný, „Přeskočit účet“, „Vyplnit později“), jinak
  * Nastavení › Prodejce.
  */
 @Composable
@@ -319,6 +320,7 @@ private fun textVysledku(v: VysledekUlozeni): StringResource = when (v) {
     VysledekUlozeni.JEN_OVERENI -> Res.string.seller_res_verify_only
     VysledekUlozeni.OKAMZITA_NEULOZENA -> Res.string.seller_res_instant_failed
     VysledekUlozeni.CHYBI_ICO -> Res.string.seller_res_ico_missing
+    VysledekUlozeni.NEPLATNE_UDAJE -> Res.string.seller_res_invalid
     VysledekUlozeni.DB_NEDOSTUPNA -> Res.string.error_db
     VysledekUlozeni.CHYBA, VysledekUlozeni.ZAVRENO -> Res.string.error_generic
 }

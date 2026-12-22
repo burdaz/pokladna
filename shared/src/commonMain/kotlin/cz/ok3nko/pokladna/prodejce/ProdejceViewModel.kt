@@ -50,6 +50,9 @@ enum class VysledekUlozeni {
 
     /** IČO není vyplněné: nic se neuložilo (karta dole, protože pole může být odscrollované). */
     CHYBI_ICO,
+
+    /** Některé pole je neplatné (např. dřív uložené IČO s překlepem): nic se neuložilo, chyba je u pole. */
+    NEPLATNE_UDAJE,
     DB_NEDOSTUPNA,
     CHYBA,
     ZAVRENO,
@@ -154,7 +157,7 @@ class ProdejceViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
     /** Uloží údaje; účet je volitelný (prázdný účet = bez QR). Bez PINu a auditu. */
     fun uloz() = ulozFormular(_stav.value.formular)
 
-    /** „Přeskočit účet“ (onboarding): uloží jméno a adresu bez účtu. */
+    /** „Přeskočit účet“ (onboarding): uloží povinné údaje (jméno, IČO, sídlo) bez účtu. */
     fun preskocUcet() {
         val f = _stav.value.formular.copy(ucet = "")
         _stav.update { it.copy(formular = f) }
@@ -208,7 +211,9 @@ class ProdejceViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
                 }
             }
 
-            is VysledekProdejce.NeplatneUdaje -> _stav.update { it.copy(uklada = false, chyby = v.chyby) }
+            is VysledekProdejce.NeplatneUdaje -> _stav.update {
+                it.copy(uklada = false, chyby = v.chyby, vysledek = VysledekUlozeni.NEPLATNE_UDAJE)
+            }
 
             VysledekProdejce.JenOvereni -> _stav.update {
                 it.copy(uklada = false, vysledek = VysledekUlozeni.JEN_OVERENI)

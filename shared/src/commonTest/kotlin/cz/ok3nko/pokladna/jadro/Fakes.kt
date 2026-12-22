@@ -383,9 +383,14 @@ class FakeNastaveni : NastaveniPokladny {
     /** Čtení prodejce vyhodí výjimku (kontrakt core to nedělá; ověřuje obranu `shared`). */
     var chybaCteniProdejce = false
 
+    /** Je-li nastaveno, čtení si vezme hodnotu a čeká na dokončení (souběh dvou čtení). */
+    var branaCteniProdejce: CompletableDeferred<Unit>? = null
+
     override suspend fun prodejce(): ProdejVysledek<UdajeProdejce?> {
         check(!chybaCteniProdejce) { "čtení selhalo" }
-        return cteni ?: ProdejVysledek.Ok(udaje)
+        val vysledek = cteni ?: ProdejVysledek.Ok(udaje)
+        branaCteniProdejce?.await()
+        return vysledek
     }
 
     override suspend fun ulozProdejce(udaje: UdajeProdejce): VysledekProdejce {

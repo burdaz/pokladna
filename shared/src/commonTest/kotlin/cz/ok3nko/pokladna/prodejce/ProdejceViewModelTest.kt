@@ -141,9 +141,11 @@ class ProdejceViewModelTest {
         val s = vm.stav.value
         assertEquals(ChybaPoleProdejce.Povinne, s.chyby[PoleProdejce.JMENO])
         assertEquals(ChybaPoleProdejce.Ucet(ChybaUctu.CISLO_KONTROLNI_SOUCET), s.chyby[PoleProdejce.IBAN])
+        assertEquals(VysledekUlozeni.NEPLATNE_UDAJE, s.vysledek, "karta dole: pole s chybou může být odscrollované")
         assertFalse(s.hotovo)
-        // úprava pole chybu daného pole smaže
+        // úprava pole chybu daného pole i kartu smaže
         vm.zmen(PoleFormulare.JMENO, "Jan")
+        assertNull(vm.stav.value.vysledek)
         assertNull(vm.stav.value.chyby[PoleProdejce.JMENO])
         assertNotNull(vm.stav.value.chyby[PoleProdejce.IBAN])
     }

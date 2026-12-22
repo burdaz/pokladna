@@ -33,7 +33,7 @@
     <string name="receipt_screen_loading">Načítám účtenku…</string>
     <string name="receipt_screen_send_pdf">Poslat nebo uložit PDF</string>
     <string name="receipt_screen_next_copy">PDF už jednou vzniklo. Další bude označené KOPIE.</string>
-    <string name="receipt_screen_seller_missing">Chybí údaje prodejce (jméno a adresa). Bez nich účtenku nelze vystavit.</string>
+    <string name="receipt_screen_seller_missing">Chybí údaje prodejce (jméno, IČO a sídlo). Bez nich účtenku nelze vystavit.</string>
     <string name="receipt_screen_seller_open">Doplnit údaje prodejce</string>
     <string name="receipt_screen_description_help">Tržba nemá položky. Napište, co se prodalo; popis se uloží na účtenku.</string>
     <string name="receipt_screen_description_label">Popis zboží</string>

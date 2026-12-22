@@ -237,6 +237,28 @@ class NastaveniPokladnyDbTest {
         for (ico in listOf(null, "", "   ")) assertNull(ulozeno(o.n.ulozProdejce(udaje(ico = ico))).udaje.ico)
     }
 
+    /** Aktualizace aplikace: IČO uložené před kontrolní číslicí se načte, ale bez opravy nejde nic uložit. */
+    @Test
+    fun drivUlozeneNeplatneIcoSeNacteAUlozeniVyzadujeOpravu() = runTest {
+        val o = otevri()
+        o.t.sql(
+            "INSERT INTO prodejce (id, jmeno, ico, adresa, zmeneno) " +
+                "VALUES (1, 'Jan Novák', '12345678', 'Náměstí 1, Praha', 1)",
+        )
+        val stare = checkNotNull(o.nactene())
+        assertEquals("12345678", stare.ico)
+        val pred = o.t.tabulka("prodejce")
+
+        val sUctem = stare.copy(iban = "19-2000145399/0800")
+        assertEquals(
+            mapOf(PoleProdejce.ICO to ChybaPoleProdejce.KontrolniCislice),
+            chyby(o.n.ulozProdejce(sUctem)),
+        )
+        assertEquals(pred, o.t.tabulka("prodejce"))
+
+        assertEquals("12345679", ulozeno(o.n.ulozProdejce(sUctem.copy(ico = "12345679"))).udaje.ico)
+    }
+
     @Test
     fun toStringNeprozradiHodnoty() = runTest {
         val o = otevri()
