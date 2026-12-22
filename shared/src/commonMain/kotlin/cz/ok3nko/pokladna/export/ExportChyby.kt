@@ -20,7 +20,6 @@ import cz.ok3nko.pokladna.resources.backup_err_too_big
 import cz.ok3nko.pokladna.resources.backup_err_unsupported
 import cz.ok3nko.pokladna.resources.common_try_again
 import cz.ok3nko.pokladna.resources.delete_err_failed
-import cz.ok3nko.pokladna.resources.export_err_outdated_incomplete
 import cz.ok3nko.pokladna.resources.export_action_incomplete
 import cz.ok3nko.pokladna.resources.export_action_new
 import cz.ok3nko.pokladna.resources.export_close
@@ -34,6 +33,7 @@ import cz.ok3nko.pokladna.resources.export_err_name
 import cz.ok3nko.pokladna.resources.export_err_not_complete
 import cz.ok3nko.pokladna.resources.export_err_not_found
 import cz.ok3nko.pokladna.resources.export_err_outdated
+import cz.ok3nko.pokladna.resources.export_err_outdated_incomplete
 import cz.ok3nko.pokladna.resources.export_err_prepare
 import cz.ok3nko.pokladna.resources.export_err_program
 import cz.ok3nko.pokladna.resources.export_err_read
@@ -77,35 +77,64 @@ private fun textChybyZalohy(c: ChybaToku): String? = when (c) {
 @Composable
 private fun textChybyExportu(c: ChybaToku): String = when (c) {
     ChybaToku.Neexistuje -> stringResource(Res.string.export_err_not_found)
+
     is ChybaToku.NeniUplny -> stringResource(Res.string.export_err_not_complete)
+
     ChybaToku.Zastaraly -> stringResource(Res.string.export_err_outdated)
+
     // kopii před smazáním mapuje obrazovka mazání na vlastní text; sem se nedostane
     is ChybaToku.KopieOdmitnuta -> stringResource(Res.string.delete_err_failed)
+
     ChybaToku.ChybaProgramu -> stringResource(Res.string.export_err_program)
+
     ChybaToku.PrilisVelky -> stringResource(Res.string.export_err_too_big)
+
     ChybaToku.PrilisVelkyPriOvereni -> stringResource(Res.string.export_err_too_big_verify)
+
     ChybaToku.ObsahSeZmenil -> stringResource(Res.string.export_err_content_changed)
+
     ChybaToku.UlozenyNeodpovida -> stringResource(Res.string.export_err_mismatch)
+
     is ChybaToku.NekonzistentniRada -> stringResource(Res.string.export_err_series, c.rok, c.z)
+
     ChybaToku.NekonzistentniData -> stringResource(Res.string.export_err_data)
+
     ChybaToku.Priprava -> stringResource(Res.string.export_err_prepare)
+
     ChybaToku.JenOvereni -> stringResource(Res.string.export_jen_overeni)
+
     ChybaToku.NeverohodnyCas -> stringResource(Res.string.export_err_untrusted_time)
+
     ChybaToku.DbNedostupna -> stringResource(Res.string.export_err_db)
+
     ChybaToku.Neocekavana -> stringResource(Res.string.export_err_unexpected)
+
     ChybaToku.Zapis -> stringResource(Res.string.export_err_write)
+
     ChybaToku.Cteni -> stringResource(Res.string.export_err_read)
+
     ChybaToku.Zbytek -> stringResource(Res.string.export_err_leftover)
+
     ChybaToku.Vyprselo -> stringResource(Res.string.export_err_timeout)
+
     ChybaToku.Preruseno -> stringResource(Res.string.export_err_interrupted)
+
     ChybaToku.JizBezi -> stringResource(Res.string.export_err_running)
+
     ChybaToku.Nepodporovano -> stringResource(Res.string.export_err_unsupported)
+
     ChybaToku.NeplatnyCil -> stringResource(Res.string.export_err_target)
+
     ChybaToku.NeplatnyNazev -> stringResource(Res.string.export_err_name)
+
     ChybaToku.SdileniSelhalo -> stringResource(Res.string.export_err_share)
+
     is ChybaToku.MaloMista -> stringResource(Res.string.backup_err_space, c.mb)
+
     ChybaToku.ZalohaPrilisVelka -> stringResource(Res.string.backup_err_too_big)
+
     ChybaToku.ZalohaKontrola -> stringResource(Res.string.backup_err_check)
+
     ChybaToku.ZalohaNeshoda -> stringResource(Res.string.backup_err_mismatch)
 }
 

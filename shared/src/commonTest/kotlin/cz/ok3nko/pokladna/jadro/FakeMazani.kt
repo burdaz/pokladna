@@ -29,11 +29,15 @@ class FakeMazani : MazaniPristup {
     var smazProslo = false
     var po: () -> Unit = {}
 
+    /** Je-li nastaveno, `prehled` čeká (pomalé čtení DB). */
+    var branaPrehled: CompletableDeferred<Unit>? = null
+
     val volani = mutableListOf<String>()
     val kopie = mutableListOf<ByteArray>()
 
     override suspend fun prehled(rok: Int): MazaniVysledek<PrehledMazani> {
         volani += "prehled:$rok"
+        branaPrehled?.await()
         return prehledy[rok] ?: MazaniVysledek.Ok(prehledMazani(rok))
     }
 

@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import cz.ok3nko.pokladna.core.mazani.PrehledMazani
 import cz.ok3nko.pokladna.export.DruhTextuExportu
 import cz.ok3nko.pokladna.export.StavToku
+import cz.ok3nko.pokladna.export.nabizetLog
 import cz.ok3nko.pokladna.export.textChyby
 import cz.ok3nko.pokladna.oaplikaci.HlaseniALog
 import cz.ok3nko.pokladna.resources.Res
@@ -168,17 +169,11 @@ private fun Mazu(rok: Int) {
 private fun Obsah(uiState: MazaniUiState, tok: StavToku, akce: MazaniAkce) {
     when (val f = uiState.faze) {
         FazeMazani.Nacita -> Pokrok(stringResource(Res.string.delete_loading))
-
         FazeMazani.Nenacteno -> SekundarniAkce(stringResource(Res.string.common_try_again), akce.onZkusitZnovu)
-
         is FazeMazani.Nelze -> f.duvody.forEach { Duvod(uiState.rok, it, akce) }
-
         is FazeMazani.Kopie -> Kopie(f.prehled, uiState.problem, tok, akce)
-
         is FazeMazani.Souhrn -> Souhrn(uiState.rok, f, akce)
-
         is FazeMazani.Hotovo -> Hotovo(f, akce)
-
         FazeMazani.Maze -> Unit
     }
 }
@@ -203,11 +198,15 @@ private fun Vysledek(uroven: UrovenStavu, text: String) {
 }
 
 @Composable
+@Suppress("CyclomaticComplexMethod") // vyčerpávající `when` nad `DuvodNelze`: jedna větev = jeden text a akce
 private fun Duvod(rok: Int, duvod: DuvodNelze, akce: MazaniAkce) {
     val text = when (duvod) {
         DuvodNelze.NeniVEvidenci -> stringResource(Res.string.delete_block_gone, rok)
+
         DuvodNelze.Neukonceny -> stringResource(Res.string.delete_block_running, rok)
+
         is DuvodNelze.NejdrivStarsi -> stringResource(Res.string.delete_block_oldest, duvod.rok)
+
         is DuvodNelze.StarsiUvizl -> stringResource(
             if (duvod.odmitnute) {
                 Res.string.delete_block_oldest_stuck
@@ -250,6 +249,7 @@ private fun Duvod(rok: Int, duvod: DuvodNelze, akce: MazaniAkce) {
 }
 
 @Composable
+@Suppress("CyclomaticComplexMethod") // vyčerpávající `when` nad `ProblemMazani`: jedna větev = jeden text
 private fun textProblemu(rok: Int, p: ProblemMazani): String = when (p) {
     ProblemMazani.NovyExport -> stringResource(Res.string.delete_err_new_export)
     ProblemMazani.Vyprsel -> stringResource(Res.string.delete_err_expired)
@@ -281,7 +281,7 @@ private fun Problem(rok: Int, p: ProblemMazani, akce: MazaniAkce) {
     val cely = if (rikaNicSeNesmazalo(p)) text else text + " " + stringResource(Res.string.delete_err_nothing)
     Vysledek(UrovenStavu.CHYBA, cely)
     if (p == ProblemMazani.Cas) SekundarniAkce(stringResource(Res.string.export_go_sale), akce.onProdej)
-    if (p == ProblemMazani.Selhalo) HlaseniALog()
+    if (p == ProblemMazani.Selhalo || (p is ProblemMazani.Ulozeni && nabizetLog(p.chyba))) HlaseniALog()
 }
 
 @Composable

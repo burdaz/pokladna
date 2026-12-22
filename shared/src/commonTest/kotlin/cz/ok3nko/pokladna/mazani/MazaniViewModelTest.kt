@@ -415,6 +415,19 @@ class MazaniViewModelTest {
     }
 
     @Test
+    fun chybaKopieSePrehledemNeprepise() = testVm {
+        val handle = SavedStateHandle(
+            mapOf("export.prikaz" to PrikazExportu.KopiePredMazanim(ROK, 5).zakoduj(), "export.faze" to "ZAPISUJE"),
+        )
+        val p = prostredi { j.mazani.branaPrehled = CompletableDeferred() }
+        val vm = p.vm(handle)
+        assertEquals(FazeMazani.Nacita, vm.faze)
+        p.j.mazani.branaPrehled?.complete(Unit)
+        assertIs<FazeMazani.Kopie>(vm.faze)
+        assertEquals(ProblemMazani.Ulozeni(ChybaToku.Preruseno), vm.problem)
+    }
+
+    @Test
     fun prosylNavrhVratiKeKopii() = testVm {
         val p = prostredi { j.mazani.smazVysledek = MazaniVysledek.NavrhVyprsel }
         val vm = p.vm()

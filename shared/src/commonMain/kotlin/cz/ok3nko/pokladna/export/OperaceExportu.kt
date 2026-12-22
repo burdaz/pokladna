@@ -232,10 +232,7 @@ class OperaceExportuCore(
     }
 
     /** Bajty zpětně přečtené z cíle jdou rovnou do `navrh`; nic jiného za kontrolu kopie neplatí (docs/48 kap. 5). */
-    private suspend fun kontrolaKopie(
-        prikaz: PrikazExportu.KopiePredMazanim,
-        nacteno: ByteArray,
-    ): VysledekKontroly {
+    private suspend fun kontrolaKopie(prikaz: PrikazExportu.KopiePredMazanim, nacteno: ByteArray): VysledekKontroly {
         val id = prikaz.exportId
         val j = jadro()
         return when {
