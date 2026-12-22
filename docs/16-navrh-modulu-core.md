@@ -1505,6 +1505,7 @@ suspend fun odesliJednu(t: TrzbaKOdeslani, spoustec: Spoustec, timeoutMs: Long, 
   - `SIT` resetuje jen backoff z `NEDORUCENO` (R-h).
 - **Backoff tržby** (`dalsi_pokus_po`): kód 8 a `NEPLATNA_ODPOVED`, exponenciálně od 1 min, strop 1 h. `PRIJATO` ruší backoff z kódu 8 (problém byl nejspíš u FS), backoff z neplatné odpovědi zůstává (N10).
 - **N1:** neúspěšný první pokus z prodeje projde `poVysledku`, takže doslání se naplánuje i bez změny sítě.
+- **Po chybě průchodu (22. 12. 2026):** skončí-li průchod dávky výjimkou (`VysledekDavky.Chyba`, např. plné úložiště), naplánuje se další nejpozději za 1 min, i když žádná tržba nemá termín nebo termín nejde přečíst. Dřív jen podle budoucího termínu backoffu tržby; prošlý termín se bere jako 1 min, aby trvalá chyba nevedla ke smyčce po sekundě. Naplánovaný průchod dál respektuje blokace a globální backoff.
 
 ### 5.9 Lhůty 24 / 48 h
 
