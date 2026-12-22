@@ -163,7 +163,7 @@ internal fun PruhCertifikatu(konec: KonecCertifikatu, onVymenit: () -> Unit) {
         },
         akce = stringResource(Res.string.cert_end_action),
         onAkce = onVymenit,
-        akcePodTextem = true,
+        celyKlikaci = true,
     )
 }
 
@@ -177,7 +177,7 @@ private fun PruhFronty(p: PruhProdeje.Fronta, onCertifikat: () -> Unit, onStavEe
             textBlokaceSPoznamkou(p.blokace, p.podpisAutomatPo, p.konecCertifikatu),
             akce = if (importovat) stringResource(Res.string.cert_import_action) else null,
             onAkce = if (importovat) onCertifikat else null,
-            akcePodTextem = true,
+            celyKlikaci = true,
         )
     }
     if (p.odmitnute > 0) {
@@ -197,7 +197,7 @@ private fun PruhFronty(p: PruhProdeje.Fronta, onCertifikat: () -> Unit, onStavEe
             stringResource(Res.string.repeated8_strip, p.opakovana8),
             akce = if (akce) stringResource(Res.string.repeated8_action) else null,
             onAkce = if (akce) onStavEet else null,
-            akcePodTextem = true,
+            celyKlikaci = true,
         )
     }
     if (p.vBudoucnosti > 0) {

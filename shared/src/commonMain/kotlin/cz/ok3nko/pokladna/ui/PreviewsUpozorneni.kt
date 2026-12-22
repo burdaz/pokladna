@@ -30,7 +30,7 @@ private fun Obal(pismo: Float, obsah: @Composable () -> Unit) {
     }
 }
 
-/** Všechny tři pruhy s tlačítkem pod textem: certifikát, blokace a opakovaná chyba 8. */
+/** Všechny tři pruhy ťuknutelné celou plochou: certifikát, blokace a opakovaná chyba 8. */
 @Composable
 private fun PruhyProdej(pismo: Float) = Obal(pismo) {
     val prosly = KonecCertifikatu(PasmoCertifikatu.NEPOUZITELNY, KONEC)

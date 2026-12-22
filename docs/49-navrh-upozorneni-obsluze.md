@@ -303,12 +303,20 @@ Oponent (O) a kontrolor EET (K), 22. 12. 2026, bez nálezu [BLOKUJE]. Oponent so
 
 Odchylky a doplnění proti kap. 1–8:
 
-- **Compose testy (kap. 7) nejsou:** projekt na ně nemá infrastrukturu a nová závislost se nepřidává. Nahrazuje je ruční průchod na emulátoru, **zatím neproveden**.
-- **Tlačítko pruhu je pod textem**, kvůli displeji 360 dp.
+- **Compose testy (kap. 7) nejsou:** projekt na ně nemá infrastrukturu a nová závislost se nepřidává. Nahrazuje je ruční průchod na emulátoru (níže).
+- **Pruhy v Prodeji nemají tlačítko** (certifikát, blokace certifikátu, opakovaná chyba 8): ťuknutelný je celý pruh se šipkou „›“, popisek akce čte jen čtečka obrazovky. Rozhodnutí autora 22. 12. 2026 po průchodu, při kterém pruh s tlačítkem zakryl na 360 dp košík. Platí místo „tlačítka“ v kap. 2 a 3; pruh certifikátu ve Stavu EET je stejný.
 - **Odstavec v Detailu** se ukáže jen při běžící a přepočtené frontě (`odesilaniBezi`), tedy přísněji než `!odesilaniStoji()` z kap. 3.2.
 - **`VELMI_BRZY` je červeně i na obrazovce Certifikát.**
 - **Chybějící klíč v Nastavení** je červeně.
 - **Návod (`web/navod.html`)** má navíc postup k chipu „Odesílání vypnuto“: restartovat telefon (jádro žije po dobu procesu) a do té doby neprodávat. Doplněný je i význam „Zásah nutný“ a chybějící tlačítko „Odeslat nyní“ (liší se od kap. 5.1).
 - **`test_err_cert_unusable`** je přesnější („vypršel nebo vyprší do 10 minut“).
+
+**Průchod na emulátoru** (22. 12. 2026, 360 × 800 dp, PLAYGROUND, posunuté hodiny):
+
+- Prodej po zrušení tlačítka, písmo 1,0: žlutý pruh (20 dní předem) má jeden řádek a pod ním zbývá místo, červený (4 dny) je vidět celý, u prošlého je vidět „neprodávejte“ i šipka a zbytek textu po posunutí. Ťuknutí na červený a prošlý pruh otevře Certifikát.
+- Prodej, písmo 1,3: z každého pruhu je bez posunutí vidět jen první řádek.
+- Prodej, písmo 2,0: nad částkou nezbývá místo na žádný pruh ani košík. Je to starší vlastnost rozvržení, samostatný úkol.
+- Stav EET a Nastavení (platný a prošlý certifikát) prošly před zrušením tlačítka.
+- **Neověřeno:** opakovaná chyba 8 (pruh, karta, odstavec v Detailu a cíle ťuknutí; playground ji neumí vyvolat, autor to přijal), souběh prošlého certifikátu s chybějícím klíčem, červený stav ve Stavu EET a v Nastavení, čtečka obrazovky.
 
 Známé omezení: Detail může na kartu ve Stavu EET odkázat až o hodinu dřív, než se tam karta objeví.

@@ -4,6 +4,7 @@ package cz.ok3nko.pokladna.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -132,8 +135,9 @@ fun ZkusebniPruh(modifier: Modifier = Modifier, onUkoncit: () -> Unit = {}) {
 }
 
 /**
- * Stavový pruh: ikona + text + volitelná akce; nahoře obrazovky nebo v seznamu pruhů. [akcePodTextem] dá tlačítko
- * pod text vpravo: u dlouhého textu a popisku by vedle sebe na úzkém telefonu text nebyl čitelný (docs/49).
+ * Stavový pruh: ikona + text + volitelná akce; nahoře obrazovky nebo v seznamu pruhů. S [celyKlikaci] je místo
+ * tlačítka ťuknutelný celý pruh se šipkou a [akce] čte jen čtečka: tlačítko by na úzkém telefonu vytlačilo text
+ * nebo košík (docs/49 kap. 12).
  */
 @Composable
 fun StavovyPruh(
@@ -142,33 +146,47 @@ fun StavovyPruh(
     modifier: Modifier = Modifier,
     akce: String? = null,
     onAkce: (() -> Unit)? = null,
-    akcePodTextem: Boolean = false,
+    celyKlikaci: Boolean = false,
 ) {
     val b = barvy(uroven)
+    val rozmery = PokladnaTheme.rozmery
+    val sAkci = akce != null && onAkce != null
+    val klik = if (celyKlikaci && akce != null && onAkce != null) {
+        Modifier.clickable(onClickLabel = akce, role = Role.Button, onClick = onAkce).heightIn(min = rozmery.dotykMin)
+    } else {
+        Modifier
+    }
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = b.pozadi,
         contentColor = b.text,
         shape = MaterialTheme.shapes.small,
     ) {
-        Column(modifier = Modifier.padding(PokladnaTheme.rozmery.mezera)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
-            ) {
-                Text(text = b.ikona, style = MaterialTheme.typography.titleMedium)
-                Text(text = text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                if (!akcePodTextem) TlacitkoPruhu(akce, onAkce, b.text)
+        Row(
+            modifier = klik.padding(rozmery.mezera),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(rozmery.mezera),
+        ) {
+            Text(text = b.ikona, style = MaterialTheme.typography.titleMedium)
+            Text(text = text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            when {
+                !sAkci -> Unit
+
+                celyKlikaci -> Text(
+                    text = "›",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.clearAndSetSemantics {},
+                )
+
+                else -> TlacitkoPruhu(akce.orEmpty(), onAkce ?: {}, b.text)
             }
-            if (akcePodTextem) TlacitkoPruhu(akce, onAkce, b.text, Modifier.align(Alignment.End))
         }
     }
 }
 
 @Composable
-private fun TlacitkoPruhu(akce: String?, onAkce: (() -> Unit)?, barva: Color, modifier: Modifier = Modifier) {
-    if (akce == null || onAkce == null) return
-    TextButton(onClick = onAkce, modifier = modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin)) {
+private fun TlacitkoPruhu(akce: String, onAkce: () -> Unit, barva: Color) {
+    TextButton(onClick = onAkce, modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin)) {
         Text(text = akce, style = MaterialTheme.typography.labelMedium, color = barva)
     }
 }
