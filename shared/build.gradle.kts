@@ -15,10 +15,11 @@ kotlin {
         iosArm64(),
         iosSimulatorArm64(),
     ).forEach { iosTarget ->
+        // Jen testovací binárka (framework aplikace se nemění): systémová SQLite kvůli MazaniCelyTokIosTest.
+        iosTarget.binaries.getTest("DEBUG").linkerOpts("-lsqlite3")
         // Pojistka prostředí (docs/27): typ binárky (Platform.isDebugBinary) musí sedět s bundle ID → do release
         // binárek nikdy ladicí volby kompilátoru ani debug build type (hlídá tools/ci/kontrola-prostredi.sh, P6);
         // Archive v Xcode vždy v konfiguraci Release.
-        iosTarget.binaries.getTest("DEBUG").linkerOpts("-lsqlite3")
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true
