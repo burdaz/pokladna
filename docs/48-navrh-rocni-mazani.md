@@ -1,6 +1,6 @@
 # 48 – Návrh: roční mazání tržeb a připomenutí exportu (EX1b)
 
-Stav: **v2, 22. 12. 2026, po posudcích (kap. 17), čeká na schválení autorem.** Navazuje na `35` (kap. 7.6, 8, 9, 11), `40` (kap. 4.8, 5), `43` a `25` kap. 4.5. Co platí odtamtud, se neopakuje; odchylky jsou v kap. 13.
+Stav: **v2.1, 22. 12. 2026, po posudcích (kap. 17), schváleno autorem 22. 12. 2026: Q1 B, Q2 A, Q3 A, Q4 A (kap. 18).** Navazuje na `35` (kap. 7.6, 8, 9, 11), `40` (kap. 4.8, 5), `43` a `25` kap. 4.5. Co platí odtamtud, se neopakuje; odchylky jsou v kap. 13.
 
 Podklad je čtení kódu na `c512e44c`. **Nic se nespouštělo**, ani DDL; výkonové údaje jsou odhady. Zkratky cest: `SQ/` = `core/src/commonMain/sqldelight/cz/ok3nko/pokladna/core/db/`, `K/` = `core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/`, `S/` = `shared/src/commonMain/kotlin/cz/ok3nko/pokladna/`.
 
@@ -433,11 +433,12 @@ Výjimka N11 je v `trzba_vazba_nemenna`; `trzba_data_nemenna` žádnou nemá. Ko
 | PR | Obsah | Kdy |
 |---|---|---|
 | **1 – EX1b** | připomenutí, export uzávěrek | hned, do 0.3.0 |
-| **2 – starší schéma** | obnova záloh a čtení odložených DB starší verze, testy s falešnou verzí na `Schema.version + 1`; **schéma beze změny**, ověřeno proti falešné verzi | po 0.3.0 |
-| **3 – v2 a `core`** | `1.sqm`, otisky, validátor, `RocniMazani`, kontrola hodin | po 0.3.0 |
+| **2 – starší schéma** | obnova záloh a čtení odložených DB starší verze, testy s falešnou verzí na `Schema.version + 1`; **schéma beze změny**, ověřeno proti falešné verzi | do 0.3.0 |
+| **3 – v2 a `core`** | `1.sqm`, otisky, validátor, `RocniMazani`, kontrola hodin | do 0.3.0 |
 | **4 – UI mazání** | karta, dialog, průběh, texty, `PRIVACY.md` | ve stejném vydání jako PR 3 |
 
-- **PR 2 do 0.3.0 nedoporučuji.** Uživateli nic nepřinese, protože zálohu v1 čte starší cestou jen aplikace se schématem v2, a ta PR 2 obsahovat bude. Před vydáním by zbytečně sáhl na obnovu dat. Technicky mu ale nic nebrání.
+- **Vše jde do 0.3.0** (rozhodnutí autora, Q1 B), po jednom PR v tomto pořadí. 0.3.0 vyjde až po PR 4: PR 2 musí být v `main` před v2 a v2 nesmí vyjít bez mazání.
+- **Souběh s kombinovanou platbou:** schéma nemění, ale zavádí nový tvar auditu `OPRAVA_PLATBY` (`hotovost;zaevidovano=<nové>;puvodni=<staré>`). Triggery v2 ani pravidla validátoru ho nesmí odmítnout, po smazání roku ani kvůli neexistujícímu číslu. Test v PR 3.
 - **v2 se nesmí vydat bez hotového a otestovaného mazání**, proto je s ním v jednom PR.
 - PR 2 a 3: koder i tester opus, bezpecak, kontrolor-eet, oponent. PR 1 a 4: designer, tester, oponent.
 
@@ -480,7 +481,7 @@ Ručně na emulátoru API 31: aktualizace z v0.1.0 s daty, obnova zálohy v1; pr
 
 | Nález | Výsledek |
 |---|---|
-| 1–3 rozdělení, vydání, první kroky | přijato, kap. 14; PR 2 do 0.3.0 nedoporučeno |
+| 1–3 rozdělení, vydání, první kroky | přijato, kap. 14; termín rozhodl autor (Q1 B) |
 | 4 stáří exportu | přijato, varianta s novou kopií, kap. 5 |
 | 5 podvržený audit v záloze | přijato, navíc vazba na přijetí FS, kap. 4.2 |
 | 6, 7 nevyměnitelný audit, export ve strážích, `hotovo` | přijato, kap. 3.2 |
@@ -495,6 +496,8 @@ Ručně na emulátoru API 31: aktualizace z v0.1.0 s daty, obnova zálohy v1; pr
 | 20 formulace Q2 | přijato |
 
 ## 18. Otázky pro autora
+
+**Rozhodnuto autorem 22. 12. 2026:** Q1 **(B)** vše do 0.3.0, vydání se tím zdrží · Q2 **(A)** · Q3 **(A)** · Q4 **(A)**. Znění otázek a doporučení zůstává pro záznam.
 
 **Q1. Kdy vydat mazání tržeb?** Tržby roku 2027 půjde smazat nejdřív v lednu 2028, do té doby jen zkušební ostré tržby z prosince 2026. Mazání potřebuje změnu databáze, po které se nejde vrátit ke starší verzi aplikace.
 - (A) Do 0.3.0 jen připomenutí exportu a export uzávěrek. Změna databáze a mazání (PR 3 a 4) se do `main` nemergují, dokud 0.3.0 nevyjde *(doporučeno)*
