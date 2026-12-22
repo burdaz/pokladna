@@ -63,7 +63,6 @@ class ZkusebniVytiskTest {
             polozky = if (storno) emptyList() else listOf(PolozkaUctenky("Káva", 1_000, castka, castka)),
             prodejce = ProdejceUctenky(UKAZKA_PRODEJCE, null, UKAZKA_ADRESA, null, null),
             popisSortimentu = null,
-            zobrazitEic = false,
         )
         val texty = nactiTextyUctenky(zkusebni) { checkNotNull(retezce[it.key]) { "chybí ${it.key}" } }
         return SestaveniUctenky.sestav(v, texty)

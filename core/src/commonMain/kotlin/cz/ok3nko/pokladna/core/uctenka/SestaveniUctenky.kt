@@ -108,6 +108,5 @@ object SestaveniUctenky {
             r += Radek.Text(t.eetCeka, Zarovnani.STRED)
         }
         r += Radek.Text("${t.ej} ${d.idJednotky} · ${t.pokladna} ${d.idPokl}", Zarovnani.STRED)
-        if (v.zobrazitEic) r += Radek.Text("${t.eic} ${d.eicPopl}", Zarovnani.STRED)
     }
 }

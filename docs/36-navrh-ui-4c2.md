@@ -105,7 +105,7 @@ Start  ──► Onboarding(PRODUKCE: ODPOVEDNOST → ZARIZENI → CERTIFIKAT �
 |---|---|---|---|---|
 | Pomůcka „přijato → vrátit“ | přepínač | vypnuto | `nastaveni` (allowlist) | bez PINu [D] |
 | Okamžitá platba (PT:IP) | přepínač | zapnuto | `qr.okamzita` (`NastaveniQr`) | bez PINu [D] |
-| EIČ na účtence | přepínač | vypnuto | `uctenka.eic` | text: „U fyzické osoby může být EIČ rodné číslo.“ |
+| EIČ na účtence | – | – | – | **zrušeno**, EIČ se netiskne nikdy (`34` kap. 9.3, `51` UV0) |
 | Výchozí popis zboží | text | „Zboží“ | **jediný zdroj `prodejce.vychozi_popis`** | klíč `prodej.vychozi_popis` se nezavádí; `NastaveniProdeje.vychoziPopis` čte z prodejce |
 | Limit vratky bez dokladu | celé Kč | 1 000 Kč | `nastaveni` klíč `vratka.limit_bez_dokladu` | bez PINu; 1 Kč – 1 000 000 Kč |
 | Údaje prodejce a účet | podobrazovka | – | `prodejce` | U7 |
@@ -311,7 +311,7 @@ QR černé na bílém, tichá zóna 4 moduly, maximální velikost; pod ním z t
 ←  Nastavení
 PRODEJ     Pomůcka „přijato → vrátit“ [ ○ ] · Výchozí popis: Zboží › · Předvolby ›
 QR PLATBA  Účet pro QR  CZ65 … 5399 › · Okamžitá platba (PT:IP) [ ● ]
-ÚČTENKA    Údaje prodejce › · EIČ na účtence [ ○ ]  (u FO může být rodné číslo)
+ÚČTENKA    Údaje prodejce ›
 ZABEZPEČENÍ PIN vypnut › · Mezní doba odezvy 6 s ›
 Diagnostika (jen testovací build) ›
 ```
@@ -465,7 +465,7 @@ Původní znění otázek:
 | 11 | 7d1 | znovu otevřít relaci (`Poskozena`, `ChybaIo`) |
 | 12 | C1 | údaje prodávajícího = REQ 16 |
 | 13, 14 | C0 | testovací továrny; `StavFronty.prepocteno` |
-| **15** | C1 | `PokladnaCore.nastaveni`: `Flow` + **jen typované zápisy z allowlistu klíčů** (`pomucka_vraceni`, `qr.okamzita`, `uctenka.eic`); žádný obecný zápis; interní klíče core se nevystavují; validace i při obnově; popis zboží jen `prodejce.vychozi_popis` |
+| **15** | C1 | `PokladnaCore.nastaveni`: `Flow` + **jen typované zápisy z allowlistu klíčů** (`pomucka_vraceni`, `qr.okamzita`; `uctenka.eic` zrušen, `51` UV0); žádný obecný zápis; interní klíče core se nevystavují; validace i při obnově; popis zboží jen `prodejce.vychozi_popis` |
 | **16** | C1 | `PokladnaCore.prodejce`: `nacti`, `uloz(UdajeProdejce, potvrzeniUctu)` s limity `34` kap. 3.2, `Iban.parsuj`, audit `ZMENA_PRODEJCE` (starý i nový účet: kód banky + 4 číslice, [Q 4]); odmítne při otevřené rezervaci; `toString` maskuje |
 | **17** | C2 | `historie.seznam(filtr, kurzor)`, `detail(id)` (položky, rozpad, `zbytekKStornu`, vazby, detail pokusů) |
 | **18** | PR B | `PokladnaCore.uctenky: UctenkyService` nad `EvidenceUctenekDb` |

@@ -36,7 +36,6 @@ internal class FakeEvidenceUctenek :
     private val soubeh = HashSet<Long>()
     private var dalsiId = 1L
     private var prodejce: ProdejceUctenky? = ProdejceUctenky(JMENO_PRODEJCE, "12345678", "Medová 1", null, null)
-    private var eic = false
     private val konfigurace = Konfigurace("CZ12345678", 181, "MOBIL-K7M3")
 
     /** Selhání zápisu / čtení (nouzové vydání v [UctenkyServiceTest]). */
@@ -122,7 +121,6 @@ internal class FakeEvidenceUctenek :
             polozky = koren.polozky,
             prodejce = checkNotNull(prodejce),
             popisSortimentu = popis,
-            zobrazitEic = eic,
         )
     }
 
@@ -188,10 +186,6 @@ internal class FakeEvidenceUctenek :
 
     override suspend fun opravPlatbu(trzba: TrzbaId, hotove: Long) {
         trzby.getValue(trzba.hodnota).hotove = hotove
-    }
-
-    override suspend fun nastavZobrazitEic(zobrazit: Boolean) {
-        eic = zobrazit
     }
 
     /** Jen fake: smazání tržby smaže kaskádou i vydání (nad DB ho přímý DELETE nevyvolá, trigger `trzba_nemazat`). */

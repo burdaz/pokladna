@@ -626,7 +626,7 @@ private fun QrBezUctuPreview() = Obal { QrObsah(qrStav(chyba = ChybaQr.UCET_NENA
 private val UKAZKOVY_PRODEJCE = FormularProdejce(
     jmeno = "Jan Novák",
     adresa = "Stánková 1, 110 00 Praha",
-    ico = "12345678",
+    ico = "12345679",
     ucet = "19-2000145399/0800",
 )
 

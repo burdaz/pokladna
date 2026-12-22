@@ -66,7 +66,6 @@ class PdfUctenkyIosTest {
         eetCeka = "x",
         ej = "x",
         pokladna = "x",
-        eic = "x",
         vraceniKDokladu = "x",
         vraceni = "x",
         zbozi = "x",

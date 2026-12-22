@@ -285,7 +285,7 @@ CREATE TABLE prodejce (
 ```
 
 - Ořez, řídicí znaky a Unicode Cf hlídá API.
-- `uctenka.eic` (výchozí 0, [U18]) je klíč v `nastaveni`, bez DDL. `core` přijme jen `0`/`1`, jinak 0 (EIČ se netiskne).
+- `uctenka.eic` ([U18]) **zrušeno** (`51` UV0): EIČ se na účtenku netiskne nikdy, klíč se nečte.
 
 ### 3.5 `Uzaverka.sq` a rozpad platby
 
@@ -900,9 +900,9 @@ internal class EvidenceUctenekDb(private val zapis: ZapisDb, private val brana: 
 | P7 | > 9999 vydání | `VysledekUctenky.LimitVydani` (`34`) |
 | P8 | počet vydání v CSV | ne v úplném ročním exportu (determinismus); v průběžném nepovinně |
 | P9 | záloha | vydání po tržbách v pořadí `trzba_id`, `poradi` |
-| P10 | kontrakt nad DB | abstraktní fixture `34`: tržby s položkami / bez položek / storno / kombinovaná-QR; prodejce nastaven i ne; `uctenka.eic` 0, 1 i chybí; volitelně QR po restartu; náprava vypnuta `podporujeNapravu = false`. `35` fixture poskytne nad DB |
+| P10 | kontrakt nad DB | abstraktní fixture `34`: tržby s položkami / bez položek / storno / kombinovaná-QR; prodejce nastaven i ne; volitelně QR po restartu; náprava vypnuta `podporujeNapravu = false`. `35` fixture poskytne nad DB |
 | P11 | pořadí PR | A (`35`) → port, fake a kontrakt (`34`) → B (`35`) |
-| P12 | `uctenka.eic` | jen `0`/`1`, jinak 0 |
+| P12 | `uctenka.eic` | zrušeno, EIČ se netiskne nikdy (`51` UV0) |
 
 ---
 
@@ -910,7 +910,7 @@ internal class EvidenceUctenekDb(private val zapis: ZapisDb, private val brana: 
 
 | # | Požadavek |
 |---|---|
-| Z1 | **Nové tabulky:** `predvolba`, `vydana_uctenka`, `uzaverka`, `export_dat` a `nastaveni` (`uctenka.eic`) do zálohy. Přehrání: předvolby před položkami; vydání po tržbách (`trzba_id`, `poradi`); uzávěrky v pořadí `id`; exporty na konci |
+| Z1 | **Nové tabulky:** `predvolba`, `vydana_uctenka`, `uzaverka`, `export_dat` a `nastaveni` do zálohy. Přehrání: předvolby před položkami; vydání po tržbách (`trzba_id`, `poradi`); uzávěrky v pořadí `id`; exporty na konci |
 | Z2 | **`export_dat` ze zálohy jen jako historie:** INSERT, pak `doplnitOtisk`; `potvrzeno` ani `overeno` se nepřenáší. Po `OBNOVA_ZALOHY` jsou všechny exporty zastaralé (kap. 7.6), mazání vyžaduje nový ověřený export |
 | Z3 | **Id a `rowid`:** explicitní `id` u tabulek s `AUTOINCREMENT`, `sqlite_sequence` = max(záloha, max id); `cislo_dokladu` s explicitním `rowid` (snímek `idC`) |
 | Z4 | Potvrzení času starší než poslední `OBNOVA_ZALOHY` kontrola hodin nebere |
@@ -1014,7 +1014,7 @@ Otázky k účtence (U2, U3, P4) klade session `34`.
 | Soubor | Změna |
 |---|---|
 | `16` kap. 4.1, 4.4 | 4.4 → odkaz na `35` kap. 3 a 8; nová `export_dat`; výjimka v `udalost_append_only_d` se nezavádí [Q6 A] |
-| `16` kap. 3.2, 4.3, 4.5, 8 | CHECKy prodejce, `uctenka.eic`, labely kap. 3.9, evidence + `vydana_uctenka`, `uzaverka`, `export_dat`; vyměnitelnost kap. 3.8; komentář `trzba_data_nemenna` |
+| `16` kap. 3.2, 4.3, 4.5, 8 | CHECKy prodejce, labely kap. 3.9, evidence + `vydana_uctenka`, `uzaverka`, `export_dat`; vyměnitelnost kap. 3.8; komentář `trzba_data_nemenna` |
 | `16` kap. 9, 11, 13, 15 | testy, hrozby; O1 uzavírá `34` U2; O16 validace `ROCNI_MAZANI` → PR D; dotaz 3 = export řady |
 | `12` fáze 4 | PR A–D; řádek „Snímek `idC`…“ → kap. 8.5, 11 Z3, Z4, Z21; mazání s obnovou [Q1 A] |
 | `00` | řádek `35` |
