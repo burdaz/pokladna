@@ -88,6 +88,11 @@ class FakeUloziste(var profil: ProfilTiskarny?) : UlozisteTiskarny {
         return true
     }
 
+    override suspend fun uprav(zmena: (ProfilTiskarny) -> ProfilTiskarny?): Boolean {
+        val novy = nacti()?.let(zmena) ?: return true
+        return uloz(novy)
+    }
+
     override suspend fun zapomen() {
         profil = null
     }

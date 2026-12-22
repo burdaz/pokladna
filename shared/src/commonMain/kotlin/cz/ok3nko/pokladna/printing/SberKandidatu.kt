@@ -15,7 +15,16 @@ class SberKandidatu {
         rssi: Int?,
         pravdepodobneTiskarna: Boolean,
     ): List<KandidatTiskarny> {
-        val novy = KandidatTiskarny(druh, adresa, ocistiNazev(nazev), konecAdresy(adresa), rssi, pravdepodobneTiskarna)
+        // další inzerát téhož zařízení nemusí nést název ani službu: co už víme, se neztratí
+        val znamy = podleAdresy[adresa]
+        val novy = KandidatTiskarny(
+            druh = druh,
+            adresa = adresa,
+            nazev = ocistiNazev(nazev).ifEmpty { znamy?.nazev.orEmpty() },
+            konecAdresy = konecAdresy(adresa),
+            rssi = rssi,
+            pravdepodobneTiskarna = pravdepodobneTiskarna || znamy?.pravdepodobneTiskarna == true,
+        )
         if (adresa !in podleAdresy && podleAdresy.size >= MAX) {
             val nejhorsi = podleAdresy.values.maxWith(RAZENI)
             if (RAZENI.compare(novy, nejhorsi) >= 0) return seznam()

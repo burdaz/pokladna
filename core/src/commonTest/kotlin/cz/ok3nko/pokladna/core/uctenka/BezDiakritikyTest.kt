@@ -22,6 +22,12 @@ class BezDiakritikyTest {
     }
 
     @Test
+    fun sousedniJazyky() {
+        assertEquals("Muller Strasse Lodz Gyor", BezDiakritiky.preved("Müller Straße Łódź Győr"))
+        assertEquals("-5 a-b", BezDiakritiky.preved("\u22125 a\u2011b"))
+    }
+
+    @Test
     fun znamenkaATypografie() {
         assertEquals("2 x 3 - - - ... \"a\" 'b'", BezDiakritiky.preved("2 × 3 – — · … „a“ ‚b‘"))
     }

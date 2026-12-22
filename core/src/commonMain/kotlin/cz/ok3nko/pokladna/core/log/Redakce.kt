@@ -67,7 +67,7 @@ object Redakce {
 
     // Hranice na písmenu a číslici: adresa se chytí i po `adresa:` nebo `device:` (`ce` uvnitř slova začátek není).
     // Delší řada (6 a víc dvojic) se skryje celá, aby nezůstal kus adresy.
-    private val reMac = Regex("(?<![0-9A-Za-z])(?:[0-9A-Fa-f]{2}:){5,}[0-9A-Fa-f]{2}(?![0-9A-Za-z])")
+    private val reMac = Regex("(?<![0-9A-Za-z])(?:[0-9A-Fa-f]{2}:){5,63}[0-9A-Fa-f]{2}(?![0-9A-Za-z])")
 
     // kód země bez ohledu na velikost (`cz65…`), skupiny jen velkými – jinak by pohltily i další slovo
     private val reIban = Regex(

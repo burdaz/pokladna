@@ -4,7 +4,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.TimeSource
 
 /** Zápis bloku se 10 s nepohnul (watchdog). */
@@ -66,10 +65,9 @@ class Odesilac(
             }
             posliBloky(EscPos.init().bajty)
             VysledekOdeslani.Zruseno(dopsano = true)
-        } catch (e: CancellationException) {
-            throw e
         } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
-            // spojení už není: tiskárna mohla zůstat uprostřed pruhu, volající si to poznamená
+            // spojení už není: tiskárna mohla zůstat uprostřed pruhu, volající si to poznamená; v `NonCancellable`
+            // sem patří i `CancellationException` od BLE knihovny, zrušení úlohy tudy nejde
             VysledekOdeslani.Zruseno(dopsano = false)
         }
     }

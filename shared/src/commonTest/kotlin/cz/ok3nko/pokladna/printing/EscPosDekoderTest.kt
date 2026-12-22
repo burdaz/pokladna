@@ -44,8 +44,13 @@ class EscPosDekoderTest {
     /** Výška, kterou příkaz skutečně vytiskne: `ESC *` tiskne jen celé pruhy. */
     private fun vyskaTisku(prikaz: PrikazRastru, vyska: Int) = when (prikaz) {
         PrikazRastru.GS_V_0 -> vyska
-        PrikazRastru.ESC_HVEZDICKA_24 -> (vyska + 23) / 24 * 24
-        PrikazRastru.ESC_HVEZDICKA_8 -> (vyska + 7) / 8 * 8
+        PrikazRastru.ESC_HVEZDICKA_24, PrikazRastru.ESC_HVEZDICKA_8 -> (vyska + 23) / 24 * 24
+    }
+
+    /** `ESC *` 8 bodů: každá trojice řádků splyne do jednoho bodu (černá vyhrává). */
+    private fun poTrojicich(radky: List<String>): List<String> = radky.chunked(3).flatMap { t ->
+        val bod = CharArray(t[0].length) { x -> if (t.any { it[x] == '#' }) '#' else '.' }.concatToString()
+        List(t.size) { bod }
     }
 
     private fun overRoundTrip(
@@ -65,7 +70,8 @@ class EscPosDekoderTest {
         val celych = vyskaTisku(prikaz, vyska)
         val pruh = vyskaTisku(prikaz, 1)
         val konecPrazdny = preskakovat && (celych - pruh until vyska).all(prazdne)
-        val cekano = ocekavane(sirka, vyska, prazdne) + List(if (konecPrazdny) 0 else celych - vyska) { bila }
+        val rastr = ocekavane(sirka, vyska, prazdne) + List(if (konecPrazdny) 0 else celych - vyska) { bila }
+        val cekano = if (prikaz == PrikazRastru.ESC_HVEZDICKA_8) poTrojicich(rastr) else rastr
         assertEquals(cekano, d.radky.obraz(), popis)
         assertEquals(preskakovat, "ESC J" in d.prikazy, popis)
     }

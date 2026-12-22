@@ -401,8 +401,11 @@ class TiskovaSluzbaKritickeTest {
         assertTrue(s.sluzba.tiskni(testZadani()))
         s.sluzba.stav.first { it is StavTisku.Dotisk }
         s.sluzba.zrus()
+        // data mohou být ještě v bufferu: konec procesu během dotisku musí nechat příznak
+        assertEquals(true, s.uloziste.profil?.mozneRozpracovano)
         advanceUntilIdle()
         assertIs<StavTisku.Hotovo>(s.stav)
+        assertEquals(false, s.uloziste.profil?.mozneRozpracovano)
         assertEquals(1_000, currentTime)
         s.sluzba.zrus()
         assertIs<StavTisku.Hotovo>(tisk(s, testZadani(2)))
@@ -656,6 +659,71 @@ class TiskovaSluzbaKritickeTest {
         assertIs<StavTisku.Hotovo>(tisk(stranka, ZadaniTisku.ZkusebniStranka))
         assertEquals(a.copy(charakteristika = UUID_B), stranka.uloziste.profil?.ble)
         assertEquals(false, stranka.uloziste.profil?.overeno)
+    }
+
+    /** Zápis s odezvou řídí tok sám: při prvním zjištění cíle zmizí jen výchozí prodleva, ne volba obsluhy. */
+    @Test
+    fun prvniCilBleUpraviVychoziProdlevu() = runTest {
+        val cil = BleCil(UUID_A, UUID_A, true)
+        val vychozi = testProfil(DruhPripojeni.BLE).copy(prodlevaMs = ProfilTiskarny.PRODLEVA_BLE)
+        val pripady = listOf(
+            Triple(vychozi, cil, 0),
+            Triple(vychozi, cil.copy(sOdezvou = false), ProfilTiskarny.PRODLEVA_BLE),
+            Triple(vychozi.copy(prodlevaMs = 50), cil, 50),
+            Triple(vychozi.copy(ble = cil.copy(charakteristika = UUID_B)), cil, ProfilTiskarny.PRODLEVA_BLE),
+        )
+        for ((i, p) in pripady.withIndex()) {
+            val s = S(this, p.first)
+            s.transport.zjistenyBle = p.second
+            val h = assertIs<StavTisku.Hotovo>(tisk(s, ZadaniTisku.ZkusebniStranka))
+            assertEquals(p.third, s.uloziste.profil?.prodlevaMs, "$i")
+            assertEquals(p.second, s.uloziste.profil?.ble, "$i")
+            assertEquals(false, s.uloziste.profil?.overeno, "$i")
+            assertEquals(p.third == 0, h.dobaMs == 0L, "$i: prodleva platí už pro tuto úlohu")
+        }
+    }
+
+    @Test
+    fun bleBezCileJeNekompatibilni() = runTest {
+        val s = S(this, testProfil(DruhPripojeni.BLE).copy(ble = BleCil(UUID_A, UUID_A, true)))
+        overChybu(tisk(s), ChybaTisku.NEKOMPATIBILNI, zapsano = false)
+        assertTrue(s.spojeni.bloky.isEmpty())
+        s.overUklid()
+    }
+
+    @Test
+    fun dotiskNavicProdlouziCekaniPredZavrenim() = runTest {
+        val s = S(this, testProfil().copy(dotiskNavicMs = 8_000))
+        s.kreslic.vyska = 480 // dotisk 1 s
+        val h = assertIs<StavTisku.Hotovo>(tisk(s))
+        assertEquals(9_000, currentTime)
+        assertEquals(0, h.dobaMs)
+    }
+
+    @Test
+    fun uctenkaTextemBezDiakritiky() = runTest {
+        val profil = testProfil().copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY)
+        val u = Uctenka(listOf(Radek.Nadpis("KOPIE"), Radek.Text("Příliš žluťoučký kůň")))
+        val s = S(this, profil)
+        s.vydavatel.vysledek = { vydana(u, jeKopie = true) }
+        val prubeh = mutableListOf<Pair<Int, Int>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            s.sluzba.stav.collect { if (it is StavTisku.Odesilani) prubeh += it.radek to it.radku }
+        }
+        assertTrue(assertIs<StavTisku.Hotovo>(tisk(s)).kopie)
+        val d = DekoderEscPos(384).dekoduj(s.spojeni.data)
+        assertEquals(emptyList(), d.chyby)
+        assertEquals(listOf("KOPIE", "Prilis zlutoucky kun"), d.texty.map { it.trim() })
+        assertEquals(listOf(0 to 2, 1 to 2, 2 to 2), prubeh)
+        // text nepotřebuje kreslič
+        assertTrue(s.kreslic.plany.isEmpty())
+
+        val zruseny = S(this, profil)
+        zruseny.vydavatel.vysledek = { vydana(u) }
+        zruseny.spojeni.priZapisu = { i, _ -> if (i == 1) zruseny.sluzba.zrus() }
+        overChybu(tisk(zruseny), ChybaTisku.ZRUSENO, zapsano = true)
+        assertTrue(jeInit(zruseny.spojeni.bloky.last()))
+        assertEquals(false, zruseny.uloziste.profil?.mozneRozpracovano)
     }
 
     @Test

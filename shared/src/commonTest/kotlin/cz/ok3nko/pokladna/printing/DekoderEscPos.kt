@@ -110,11 +110,16 @@ class DekoderEscPos(private val sirka: Int) {
         }
         val n = slovo()
         if (n > sirka) chyby += "ESC * šířka $n"
-        val obraz = Array(8 * bajtu) { BooleanArray(sirka) }
+        // 8bodové režimy mají svisle třetinovou hustotu: jeden bod je vysoký tři body hlavy
+        val vyskaBodu = if (bajtu == 1) 3 else 1
+        val obraz = Array(8 * bajtu * vyskaBodu) { BooleanArray(sirka) }
         for (x in 0 until n) {
             for (k in 0 until bajtu) {
                 val b = bajt()
-                for (bit in 0 until 8) if (x < sirka) obraz[8 * k + bit][x] = (b shr (7 - bit)) and 1 == 1
+                for (bit in 0 until 8) {
+                    val cerny = (b shr (7 - bit)) and 1 == 1
+                    if (x < sirka) repeat(vyskaBodu) { obraz[(8 * k + bit) * vyskaBodu + it][x] = cerny }
+                }
             }
         }
         if (text.isNotEmpty() || pruh != null) chyby += "ESC * při neprázdném bufferu"

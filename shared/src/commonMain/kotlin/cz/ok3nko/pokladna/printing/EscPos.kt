@@ -18,8 +18,10 @@ class DavkaTisku(val bajty: ByteArray, val hlavicka: Int, val radku: Int) {
 object EscPos {
     /** Pruh `GS v 0` (K2: přerušení ztratí nejvýš pruh). */
     const val PRUH_GS = 24
-    private const val PRUH_HVEZDICKA_8 = 8
-    private const val PRUH_HVEZDICKA_24 = 24
+    private const val PRUH_HVEZDICKA = 24
+
+    /** Bod `ESC * 1` je vysoký tři body hlavy (svisle asi 60 dpi), vodorovně má plnou hustotu. */
+    private const val VYSKA_BODU_8 = 3
     private const val BITU = 8
     private const val POSUV_MAX = 255
     private const val HLAVICKA_GS = 8
@@ -76,8 +78,8 @@ object EscPos {
     fun rastr(plan: PlanRastru, sirkaBodu: Int, prikaz: PrikazRastru, preskakovat: Boolean): Sequence<DavkaTisku> =
         when (prikaz) {
             PrikazRastru.GS_V_0 -> gs(plan, sirkaBodu, preskakovat)
-            PrikazRastru.ESC_HVEZDICKA_24 -> hvezdicka(plan, sirkaBodu, PRUH_HVEZDICKA_24, preskakovat)
-            PrikazRastru.ESC_HVEZDICKA_8 -> hvezdicka(plan, sirkaBodu, PRUH_HVEZDICKA_8, preskakovat)
+            PrikazRastru.ESC_HVEZDICKA_24 -> hvezdicka(plan, sirkaBodu, 1, preskakovat)
+            PrikazRastru.ESC_HVEZDICKA_8 -> hvezdicka(plan, sirkaBodu, VYSKA_BODU_8, preskakovat)
         }
 
     private fun pruh(plan: PlanRastru, sirkaBodu: Int, y: Int, h: Int): ByteArray {
@@ -127,19 +129,20 @@ object EscPos {
     private fun jePrazdny(bity: ByteArray, radek: Int, naRadek: Int): Boolean =
         (radek * naRadek until (radek + 1) * naRadek).all { bity[it] == 0.toByte() }
 
-    private fun hvezdicka(plan: PlanRastru, sirkaBodu: Int, vyskaPruhu: Int, preskakovat: Boolean) = sequence {
-        yield(cely(prikaz(ESC, '3'.code, vyskaPruhu)))
+    /** [vyskaBodu] = kolik řádků rastru pokryje jeden tištěný bod; pruh má vždy 24 řádků. */
+    private fun hvezdicka(plan: PlanRastru, sirkaBodu: Int, vyskaBodu: Int, preskakovat: Boolean) = sequence {
+        yield(cely(prikaz(ESC, '3'.code, PRUH_HVEZDICKA)))
         var y = 0
         var prazdnych = 0
         while (y < plan.vyska) {
-            val h = minOf(vyskaPruhu, plan.vyska - y)
+            val h = minOf(PRUH_HVEZDICKA, plan.vyska - y)
             val bity = pruh(plan, sirkaBodu, y, h)
             if (preskakovat && bity.all { it == 0.toByte() }) {
                 prazdnych += h
             } else {
                 yieldAll(posuv(prazdnych))
                 prazdnych = 0
-                yield(sloupce(bity, sirkaBodu, vyskaPruhu, h))
+                yield(sloupce(bity, sirkaBodu, vyskaBodu, h))
             }
             y += h
         }
@@ -147,18 +150,22 @@ object EscPos {
         yield(cely(prikaz(ESC, '2'.code)))
     }
 
-    /** Sloupcová data `ESC *` (bajt = 8 bodů pod sebou, MSB nahoře); kratší poslední pruh se doplní bílou. */
-    private fun sloupce(bity: ByteArray, sirkaBodu: Int, vyskaPruhu: Int, h: Int): DavkaTisku {
+    /**
+     * Sloupcová data `ESC *` (bajt = 8 bodů pod sebou, MSB nahoře); kratší poslední pruh se doplní bílou. Je-li bod
+     * vyšší než řádek, je černý, když je černý aspoň jeden jeho řádek (tenké čáry se neztratí).
+     */
+    private fun sloupce(bity: ByteArray, sirkaBodu: Int, vyskaBodu: Int, h: Int): DavkaTisku {
         val naRadek = sirkaBodu / BITU
-        val naSloupec = vyskaPruhu / BITU
+        val naSloupec = PRUH_HVEZDICKA / vyskaBodu / BITU
         val data = ByteArray(HLAVICKA_HVEZDICKA + sirkaBodu * naSloupec + 1)
-        val mode = if (vyskaPruhu == PRUH_HVEZDICKA_24) MODE_24 else MODE_8
+        val mode = if (vyskaBodu == 1) MODE_24 else MODE_8
         prikaz(ESC, '*'.code, mode, sirkaBodu and 0xFF, sirkaBodu shr BITU).copyInto(data)
         for (y in 0 until h) {
             for (x in 0 until sirkaBodu) {
                 if (bity[y * naRadek + x / BITU].toInt() and (0x80 shr (x % BITU)) != 0) {
-                    val i = HLAVICKA_HVEZDICKA + x * naSloupec + y / BITU
-                    data[i] = (data[i].toInt() or (0x80 shr (y % BITU))).toByte()
+                    val bod = y / vyskaBodu
+                    val i = HLAVICKA_HVEZDICKA + x * naSloupec + bod / BITU
+                    data[i] = (data[i].toInt() or (0x80 shr (bod % BITU))).toByte()
                 }
             }
         }

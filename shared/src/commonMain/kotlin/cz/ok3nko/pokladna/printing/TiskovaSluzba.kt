@@ -217,15 +217,20 @@ class TiskovaSluzba(
         log?.i { "Tisk: spojeno (blok=$blok, zabezpecene=${anoNe(ok.zabezpecene)})" }
         var p = profil
         val zjisteny = ok.zjistenyBle
-        if (p.druh == DruhPripojeni.BLE && zjisteny != null && zjisteny != p.ble) {
+        // bez cíle by se nedalo ověřit, kam se tiskne
+        if (p.druh == DruhPripojeni.BLE && zjisteny == null) return chyba(u, ChybaTisku.NEKOMPATIBILNI)
+        if (p.druh == DruhPripojeni.BLE && zjisteny != p.ble) {
             // D10: účtenka jen na ověřený cíl
             if (u.zadani is ZadaniTisku.Uctenka) {
                 uprav(p) { it.copy(overeno = false) }
                 return chyba(u, ChybaTisku.NEOVERENO)
             }
-            val overeno = p.ble == null && p.overeno
-            p = p.copy(ble = zjisteny, overeno = overeno)
-            uprav(p) { it.copy(ble = zjisteny, overeno = overeno) }
+            // zápis s odezvou řídí tok sám: výchozí prodleva by jen zdržovala; pozdější volbu obsluhy neměnit
+            val bezProdlevy = p.ble == null && zjisteny?.sOdezvou == true &&
+                p.prodlevaMs == ProfilTiskarny.PRODLEVA_BLE
+            val prodleva = if (bezProdlevy) 0 else p.prodlevaMs
+            p = p.copy(ble = zjisteny, overeno = false, prodlevaMs = prodleva)
+            uprav(p) { it.copy(ble = zjisteny, overeno = false, prodlevaMs = prodleva) }
         }
         val odesilac = Odesilac(ok.spojeni, blok, p.prodlevaMs, cas) { u.zrusit.value }
         priprav(u, p, odesilac)?.let { return it }
@@ -358,9 +363,10 @@ class TiskovaSluzba(
             is VysledekOdeslani.Odeslano -> {
                 u.faze = "dotisk"
                 mStav.value = StavTisku.Dotisk(u.zadani)
-                uprav(p) { it.copy(mozneRozpracovano = false) }
                 log?.i { "Tisk: odesláno (radku=${obsah.radku}, bajtu=${vysledek.bajtu}, doba=${vysledek.dobaMs} ms)" }
-                delay(dotiskMs(p.rezim, obsah.radku))
+                delay(dotiskMs(p.rezim, obsah.radku) + p.dotiskNavicMs)
+                // až po dotisku: do té doby mohou být data v bufferu a konec procesu by je utrhl
+                uprav(p) { it.copy(mozneRozpracovano = false) }
                 naKonci(vysledek)
             }
         }
@@ -378,9 +384,11 @@ class TiskovaSluzba(
      */
     private suspend fun uprav(puvodni: ProfilTiskarny, zmena: (ProfilTiskarny) -> ProfilTiskarny) {
         try {
-            val aktualni = uloziste.nacti() ?: return
-            if (aktualni.adresa != puvodni.adresa || aktualni.druh != puvodni.druh) return
-            if (!uloziste.uloz(zmena(aktualni))) log?.w { "Tisk: profil se neuložil" }
+            val ulozeno = uloziste.uprav { aktualni ->
+                val stejna = aktualni.adresa == puvodni.adresa && aktualni.druh == puvodni.druh
+                if (stejna) zmena(aktualni) else null
+            }
+            if (!ulozeno) log?.w { "Tisk: profil se neuložil" }
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {

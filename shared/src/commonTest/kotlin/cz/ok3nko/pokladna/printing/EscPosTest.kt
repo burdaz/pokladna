@@ -49,10 +49,11 @@ class EscPosTest {
 
     @Test
     fun hvezdickaSloupcove() {
-        val data = spoj(EscPos.rastr(plan(8, setOf(0, 7)), 16, PrikazRastru.ESC_HVEZDICKA_8, preskakovat = false))
+        // bod je vysoký 3 řádky: řádek 1 patří prvnímu bodu, řádek 23 poslednímu
+        val data = spoj(EscPos.rastr(plan(24, setOf(1, 23)), 16, PrikazRastru.ESC_HVEZDICKA_8, preskakovat = false))
         val sloupce = ByteArray(16) { 0x81.toByte() }
         assertContentEquals(
-            bajty(0x1B, 0x33, 8, 0x1B, 0x2A, 1, 16, 0) + sloupce + bajty(0x0A, 0x1B, 0x32),
+            bajty(0x1B, 0x33, 24, 0x1B, 0x2A, 1, 16, 0) + sloupce + bajty(0x0A, 0x1B, 0x32),
             data,
         )
     }

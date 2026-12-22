@@ -25,6 +25,7 @@ object FormatProfilu {
         radek("znakuNaRadek", p.znakuNaRadek)
         radek("paketB", p.paketB)
         radek("prodlevaMs", p.prodlevaMs)
+        radek("dotiskNavicMs", p.dotiskNavicMs)
         radek("rezim", p.rezim.name)
         radek("prikazRastru", p.prikazRastru.name)
         radek("preskakovatPrazdne", p.preskakovatPrazdne)
@@ -37,6 +38,9 @@ object FormatProfilu {
         radek("mozneRozpracovano", p.mozneRozpracovano)
         p.zmerenoBps?.let { radek("zmerenoBps", it) }
     }.encodeToByteArray()
+
+    /** Zapsaný profil půjde zase načíst; úložiště to ověří před zápisem. */
+    fun jePlatny(p: ProfilTiskarny): Boolean = dekoduj(zakoduj(p)) != null
 
     @Suppress("ReturnCount") // limit, text a obsah
     fun dekoduj(bajty: ByteArray): ProfilTiskarny? {
@@ -90,6 +94,7 @@ object FormatProfilu {
                 znakuNaRadek = cislo("znakuNaRadek", ProfilTiskarny.ZNAKU_MIN..ProfilTiskarny.ZNAKU_MAX),
                 paketB = cislo("paketB", ProfilTiskarny.PAKET_MIN..ProfilTiskarny.PAKET_MAX),
                 prodlevaMs = cislo("prodlevaMs", 0..ProfilTiskarny.PRODLEVA_MAX),
+                dotiskNavicMs = cislo("dotiskNavicMs", 0..ProfilTiskarny.DOTISK_NAVIC_MAX),
                 rezim = vycet("rezim", RezimTisku.entries),
                 prikazRastru = vycet("prikazRastru", PrikazRastru.entries),
                 preskakovatPrazdne = ano("preskakovatPrazdne"),

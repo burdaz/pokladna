@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ProfilTiskarnyTest {
     private val ble = testProfil(DruhPripojeni.BLE).copy(
@@ -12,6 +13,7 @@ class ProfilTiskarnyTest {
         typAdresyLe = 1,
         nazev = "PT=II",
         ble = BleCil("e7810a71-73ae-499d-8c15-faa9aef0c3f2", "bef8d6c9-9c21-4c9e-b632-bd58c1009f9f", true),
+        dotiskNavicMs = 5_000,
         zmerenoBps = 900,
     )
 
@@ -28,6 +30,14 @@ class ProfilTiskarnyTest {
     fun tamAZpet() {
         assertEquals(ble, FormatProfilu.dekoduj(FormatProfilu.zakoduj(ble)))
         assertEquals(testProfil(), FormatProfilu.dekoduj(FormatProfilu.zakoduj(testProfil())))
+    }
+
+    @Test
+    fun neplatnyProfilSePoznaPredZapisem() {
+        assertTrue(FormatProfilu.jePlatny(ble))
+        assertFalse(FormatProfilu.jePlatny(testProfil().copy(adresa = "aa:bb:cc:dd:ee:ff")))
+        assertFalse(FormatProfilu.jePlatny(testProfil().copy(sirkaBodu = 840)))
+        assertFalse(FormatProfilu.jePlatny(testProfil().copy(dotiskNavicMs = -1)))
     }
 
     @Test

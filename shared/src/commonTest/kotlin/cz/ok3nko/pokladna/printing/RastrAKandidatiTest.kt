@@ -36,6 +36,16 @@ class RastrAKandidatiTest {
     }
 
     @Test
+    fun dalsiInzeratNeztratiNazevAniOznaceni() {
+        val sber = SberKandidatu()
+        sber.pridej(DruhPripojeni.BLE, "AA:BB:CC:DD:EE:FF", "tisk", -60, true)
+        val k = sber.pridej(DruhPripojeni.BLE, "AA:BB:CC:DD:EE:FF", "", -50, false).single()
+        assertEquals("tisk", k.nazev)
+        assertTrue(k.pravdepodobneTiskarna)
+        assertEquals(-50, k.rssi)
+    }
+
+    @Test
     fun kandidatiNejvys100SerazeniAOcisteni() {
         val sber = SberKandidatu()
         repeat(150) { sber.pridej(DruhPripojeni.BLE, "AA:BB:CC:DD:00:$it", "n\u202E$it", -100 + it % 50, false) }

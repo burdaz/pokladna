@@ -34,7 +34,8 @@ interface TransportTisku {
 
 sealed interface VysledekPripojeni {
     /**
-     * @property zjistenyBle cíl zápisu po discovery (jen BLE)
+     * @property zjistenyBle cíl zápisu po discovery: u BLE povinný a vybraný s ohledem na `profil.ble`
+     * ([VyberCharakteristiky.vyber] s uloženým cílem), u SPP `null`
      * @property maxZapisB nejdelší zápis spojení (blok = `min(paketB, maxZapisB)`, nejméně 20)
      * @property zabezpecene jen do logu (`null` = neznámo)
      */
@@ -63,6 +64,10 @@ interface PripojeniTisku {
      */
     suspend fun zapis(blok: ByteArray)
 
+    /**
+     * **Musí jít zrušit** jako [zapis]: služba čeká nejvýš 5 s, ale blokující zavření by dál drželo zámek a další
+     * tisk by nešel spustit.
+     */
     suspend fun zavri()
 }
 

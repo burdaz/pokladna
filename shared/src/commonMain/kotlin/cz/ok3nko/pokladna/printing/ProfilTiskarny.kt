@@ -27,7 +27,10 @@ data class ProfilTiskarny(
     val sirkaBodu: Int = SIRKA_58,
     val znakuNaRadek: Int = ZNAKU_58,
     val paketB: Int = if (druh == DruhPripojeni.BLE) PAKET_BLE else PAKET_SPP,
+    /** Po každém bloku. U BLE se zápisem s odezvou ji první zkušební tisk srovná z výchozí hodnoty na 0. */
     val prodlevaMs: Int = if (druh == DruhPripojeni.BLE) PRODLEVA_BLE else PRODLEVA_SPP,
+    /** Čekání navíc před zavřením spojení: pomalé tiskárně může konec výtisku ještě ležet v bufferu. */
+    val dotiskNavicMs: Int = 0,
     val rezim: RezimTisku = RezimTisku.RASTR,
     val prikazRastru: PrikazRastru = PrikazRastru.GS_V_0,
     /** `ESC J` místo prázdných řádků; jednotka posunu se mezi tiskárnami liší, proto výchozí vypnuto. */
@@ -37,7 +40,10 @@ data class ProfilTiskarny(
     val overeno: Boolean = false,
     /** Poslední úloha mohla skončit uprostřed rastru: další začne nulovou výplní. */
     val mozneRozpracovano: Boolean = false,
-    /** Propustnost ze zkušebního tisku v B/s (jen pro UI). */
+    /**
+     * Propustnost ze zkušebního tisku v B/s (jen pro UI). U SPP horní odhad: zápis může skončit už v bufferu telefonu,
+     * dřív než data dojdou do tiskárny.
+     */
     val zmerenoBps: Int? = null,
 ) {
     override fun toString() = "ProfilTiskarny(druh=$druh, rezim=$rezim, overeno=$overeno)"
@@ -59,6 +65,7 @@ data class ProfilTiskarny(
         const val PRODLEVA_BLE = 25
         const val PRODLEVA_SPP = 10
         const val PRODLEVA_MAX = 300
+        const val DOTISK_NAVIC_MAX = 60_000
     }
 }
 
@@ -67,8 +74,17 @@ interface UlozisteTiskarny {
     /** Poškozený, cizí nebo neznámá verze = `null`; nikdy výjimka. */
     suspend fun nacti(): ProfilTiskarny?
 
-    /** Zapíše atomicky; `false` = nepodařilo se. */
+    /**
+     * Zapíše atomicky; `false` = nepodařilo se nebo profil není platný ([FormatProfilu.jePlatny]): neplatný by se
+     * příště načetl jako `null` a tiskárna by bez vysvětlení zmizela.
+     */
     suspend fun uloz(p: ProfilTiskarny): Boolean
+
+    /**
+     * Načte, změní a uloží pod jedním zámkem s [uloz] a [zapomen], aby se souběžná změna z UI nepřepsala.
+     * Chybějící profil nebo `null` ze [zmena] = beze změny (`true`); `false` = zápis se nepodařil.
+     */
+    suspend fun uprav(zmena: (ProfilTiskarny) -> ProfilTiskarny?): Boolean
 
     suspend fun zapomen()
 }

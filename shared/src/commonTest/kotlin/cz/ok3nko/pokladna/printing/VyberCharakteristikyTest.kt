@@ -41,8 +41,28 @@ class VyberCharakteristikyTest {
             sig("fe59"), "00001530-1212-efde-1523-785feabcd123", "8d53dc1d-1db7-4cd3-868b-8a527460aa84",
             "f000ffc0-0451-4000-b000-000000000000", "1d14d6ee-fd63-4fa1-bfa4-8f47b42119f0", sig("fef5"),
             "00010203-0405-0607-0809-0a0b0c0d1912", sig("1812"), sig("180a"), sig("abcd"),
+            "8e400001-f315-4f60-9fb8-838830daea50", "4d434850-253d-46b3-9923-e61b8e8215d7",
+            "f000ffd0-0451-4000-b000-000000000000",
         )
-        for (s in zakazane) assertNull(vyber(ch(s, vlastni, notify = true)), s)
+        for (s in zakazane) {
+            val c = ch(s, vlastni, notify = true)
+            assertNull(vyber(c), s)
+            assertNull(VyberCharakteristiky.vyber(listOf(c), BleCil(s, vlastni, true)), "uložený $s")
+        }
+    }
+
+    @Test
+    fun ulozenyCilZustavaDokudHoTiskarnaNabizi() {
+        val zname = ch(sig("18f0"), sig("2af1"), write = true, bezOdezvy = true)
+        val dalsi = ch(vlastni, jina, write = true)
+        fun vyber(u: BleCil) = VyberCharakteristiky.vyber(listOf(zname, dalsi), u)
+        val znamyCil = BleCil(sig("18f0"), sig("2af1"), true)
+        // obsluha přepnula typ zápisu nebo používá jinou charakteristiku než tu známou
+        assertEquals(znamyCil.copy(sOdezvou = false), vyber(znamyCil.copy(sOdezvou = false)))
+        assertEquals(BleCil(vlastni, jina, true), vyber(BleCil(vlastni, jina, true)))
+        // typ zápisu ani charakteristiku už tiskárna nenabízí: nový výběr
+        assertEquals(znamyCil, vyber(BleCil(vlastni, jina, false)))
+        assertEquals(znamyCil, vyber(BleCil(vlastni, vlastni, true)))
     }
 
     @Test

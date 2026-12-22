@@ -19,10 +19,13 @@ object BezDiakritiky {
         val z = "áäčďéěíĺľňóôŕřšťúůýžÁÄČĎÉĚÍĹĽŇÓÔŔŘŠŤÚŮÝŽ"
         val na = "aacdeeillnoorrstuuyzAACDEEILLNOORRSTUUYZ"
         for (i in z.indices) put(z[i], na[i].toString())
+        // sousední jazyky (jména a názvy zboží)
+        val cizi = "àâãåæçèêëìîïñòõöøùûüőűąćęłńśźżÀÂÃÅÆÇÈÊËÌÎÏÑÒÕÖØÙÛÜŐŰĄĆĘŁŃŚŹŻ"
+        val naCizi = "aaaaaceeeiiinoooouuuouacelnszzAAAAACEEEIIINOOOOUUUOUACELNSZZ"
+        for (i in cizi.indices) put(cizi[i], naCizi[i].toString())
+        put('ß', "ss")
         put('×', "x")
-        put('·', "-")
-        put('–', "-")
-        put('—', "-")
+        for (c in "·‐‑–—−") put(c, "-")
         put('…', "...")
         for (c in "„“”‟«»") put(c, "\"")
         for (c in "‚‘’‛‹›") put(c, "'")

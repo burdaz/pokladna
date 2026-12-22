@@ -41,7 +41,10 @@ object VyberCharakteristiky {
         sig("fe59"), // Nordic DFU (secure)
         "00001530-1212-efde-1523-785feabcd123", // Nordic DFU (legacy)
         "8d53dc1d-1db7-4cd3-868b-8a527460aa84", // SMP (MCUmgr)
+        "8e400001-f315-4f60-9fb8-838830daea50", // Nordic DFU (starší buttonless)
+        "4d434850-253d-46b3-9923-e61b8e8215d7", // Microchip OTAU
         "f000ffc0-0451-4000-b000-000000000000", // TI OAD
+        "f000ffd0-0451-4000-b000-000000000000", // TI OAD Reset
         "1d14d6ee-fd63-4fa1-bfa4-8f47b42119f0", // Silabs OTA
         sig("fef5"), // Dialog SUOTA
         "00010203-0405-0607-0809-0a0b0c0d1912", // Telink OTA
@@ -50,11 +53,20 @@ object VyberCharakteristiky {
 
     fun jeZnamaSluzba(uuid: String): Boolean = uuid.lowercase().let { u -> ZNAME.any { it.first == u } }
 
-    fun vyber(vse: List<GattCharakteristika>): BleCil? {
+    /**
+     * @param ulozeny cíl z profilu: dokud ho tiskárna nabízí včetně typu zápisu, zůstává (obsluha mohla typ zápisu
+     * přepnout v průvodci); jinak se vybírá znovu
+     */
+    fun vyber(vse: List<GattCharakteristika>, ulozeny: BleCil? = null): BleCil? {
         val pouzitelne = vse.mapNotNull(::normalizuj).filter { jePovolena(it.sluzba) }
+        if (ulozeny != null && pouzitelne.any { nabizi(it, ulozeny) }) return ulozeny
         val cil = znama(pouzitelne) ?: vzorUart(pouzitelne) ?: pouzitelne.firstOrNull(::zapisovatelna)
         return cil?.let { BleCil(it.sluzba, it.charakteristika, sOdezvou = it.write) }
     }
+
+    private fun nabizi(c: GattCharakteristika, cil: BleCil): Boolean =
+        c.sluzba == cil.sluzba.lowercase() && c.charakteristika == cil.charakteristika.lowercase() &&
+            (if (cil.sOdezvou) c.write else c.writeWithoutResponse)
 
     private fun znama(vse: List<GattCharakteristika>): GattCharakteristika? {
         for ((sluzba, tiskova) in ZNAME) {
