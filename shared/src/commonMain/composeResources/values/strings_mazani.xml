@@ -19,7 +19,7 @@
     <string name="delete_summary_file">Soubor exportu %1$s, zkontrolovaný %2$s. Kontrola platí 30 minut.</string>
     <string name="delete_summary_name">Úložiště mohlo soubor uložit pod jiným názvem. Poznamenejte si, kam jste ho uložili.</string>
     <string name="delete_summary_remains">Zůstanou uzávěrky, záznam událostí, nastavení a tržby dalších let.</string>
-    <string name="delete_traces">Smazat jde jen rok, jehož všechny tržby potvrdila Finanční správa. Zbytky smazaných údajů mohou zůstat ve volném místě databáze, v kopiích databáze uložených před aktualizací nebo obnovou a v databázích odložených po poškození, dokud aplikaci neodinstalujete nebo nesmažete její data.</string>
+    <string name="delete_traces">Zbytky smazaných údajů mohou zůstat ve volném místě databáze, v kopiích databáze uložených před aktualizací nebo obnovou a v databázích odložených po poškození, dokud aplikaci neodinstalujete nebo nesmažete její data.</string>
 
     <!-- Potvrzovací dialog -->
     <string name="delete_year_title">Smazat rok %1$d z aplikace?</string>
