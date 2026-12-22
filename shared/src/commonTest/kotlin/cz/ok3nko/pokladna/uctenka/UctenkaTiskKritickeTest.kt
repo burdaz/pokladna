@@ -403,13 +403,19 @@ class UctenkaTiskKritickeTest {
         s.evidence.poZapisu = { zapis.await() }
         s.sdilej = { sdileni.await() }
         vm.poslatPdf()
-        for (brana in listOf(zapis, sdileni)) {
-            assertTrue(vm.stav.bezi)
-            vm.vytiskni()
-            vm.poslatPdf()
-            runCurrent()
-            assertEquals(1, s.spojeni.size)
-            brana.complete(Unit)
+        try {
+            for (brana in listOf(zapis, sdileni)) {
+                assertTrue(vm.stav.bezi)
+                vm.vytiskni()
+                vm.poslatPdf()
+                runCurrent()
+                assertEquals(1, s.spojeni.size)
+                brana.complete(Unit)
+            }
+        } finally {
+            // zápis vydání tisku je nezrušitelný: se zavřenou bránou by test po chybě visel, místo aby spadl
+            zapis.complete(Unit)
+            sdileni.complete(Unit)
         }
         advanceUntilIdle()
         assertEquals(1, s.evidence.pocet(KanalUctenky.PDF))
@@ -461,6 +467,25 @@ class UctenkaTiskKritickeTest {
         assertFalse(novy.stav.nouzove)
         assertTrue(novy.stav.dalsiVydaniJeKopie)
         assertEquals(listOf(true, false), s.kopieNaPapire(), "nouzový výtisk originál nespotřebuje")
+    }
+
+    /** Výsledek nouzového tisku je na nové obrazovce dřív než její účtenka: zápis DISPLEJE varování nesmaže. */
+    @Test
+    fun nouzovyTiskPrezijePozdniNacteniUctenky() = testVm {
+        val s = StanekTisku(this)
+        val prvni = s.vm()
+        s.priprav(Akce.TISK_NOUZOVY)
+        prvni.vytiskni()
+        advanceUntilIdle()
+        s.priprav(Akce.TISK)
+        val cteni = CompletableDeferred<Unit>()
+        s.evidence.poCteni = { cteni.await() }
+        val novy = s.vm()
+        assertEquals(PrubehUctenky.Hotovo(kopie = true, nouzove = true), novy.prubeh)
+        cteni.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(FazeUctenky.HOTOVO, novy.stav.faze)
+        assertTrue(novy.stav.nouzove)
     }
 
     /** DISPLEJ se nezapsal, prvním zapsaným vydáním je tisk: popis sortimentu musí dostat on. */

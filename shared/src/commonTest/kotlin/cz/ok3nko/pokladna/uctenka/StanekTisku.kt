@@ -73,6 +73,7 @@ class EvidenceVPameti(
 
     fun pocet(kanal: KanalUctenky, trzba: Long = 1) = zaznamy(trzba).count { it == kanal }
 
+    @Suppress("ReturnCount") // selhání zápisu, chybějící popis, záznam
     override suspend fun zaznamenejVydani(
         trzba: TrzbaId,
         kanal: KanalUctenky,
