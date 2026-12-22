@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.core.mazani
 
 import cz.ok3nko.pokladna.core.db.TestDb
 import cz.ok3nko.pokladna.core.db.dotazLong
+import cz.ok3nko.pokladna.core.db.dotazString
 import cz.ok3nko.pokladna.core.db.pragma
 import cz.ok3nko.pokladna.core.db.vTransakci
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
@@ -149,6 +150,34 @@ class MazaniStrazeTest {
                 t.odmitneSql("trzba vznika jen jako CEKA", replace("trzba", "id = ${volna(t)}"), *vse)
                 t.odmitneSql("cislo nelze smazat", replace("cislo_dokladu", posledni(2027)), *vse)
                 t.sql(replace("cislo_dokladu", posledni(y)))
+                tok.hotovo()
+            }
+        }
+        TokMazani(t, y, CAS_MAZANI).cele()
+    }
+
+    /**
+     * `REPLACE` potvrzené tržby novou ve stavu `CEKA` se stejným číslem: původní smí zmizet díky oprávnění, nová už
+     * smazat nejde a závěrečný audit ji v roce najde.
+     */
+    @Test
+    fun replaceTrzbyVeStavuCeka() = poMigraciV1(napln = { it.dvaRoky() }) { t ->
+        t.exportRoku(y)
+        val sloupce = "prostredi, typ, porad_cis, eic_popl, id_jednotky, id_pokl, dat_trzby, celk_trzba, " +
+            "castka_hotove, castka_qr, data_xml, vytvoreno"
+        val prodej = "SELECT max(id) FROM trzba WHERE typ = 'PRODEJ' AND ${vRoce(y)}"
+        val porad = t.d.dotazString("SELECT porad_cis FROM trzba WHERE id = ($prodej)")
+        t.odmitne("rocni mazani: neplatny audit", "udalost", *vse) {
+            vTransakci(t.d) {
+                val tok = TokMazani(t, y, CAS_MAZANI)
+                tok.opravneni()
+                tok.prevedStorna()
+                tok.smazRezervace()
+                t.sql("INSERT OR REPLACE INTO trzba ($sloupce) SELECT $sloupce FROM trzba WHERE id = ($prodej)")
+                assertEquals(1L, t.pocet("trzba", "porad_cis = '$porad' AND stav_eet = 'CEKA'"), "REPLACE prošel")
+                t.odmitneSql("trzbu nelze smazat", "DELETE FROM trzba WHERE porad_cis = '$porad'", *vse)
+                t.sql("DELETE FROM trzba WHERE ${vRoce(y)} AND stav_eet = 'POTVRZENA'")
+                t.sql("DELETE FROM cislo_dokladu WHERE rok = $y AND porad_cis <> '$porad'")
                 tok.hotovo()
             }
         }

@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.mazani
 
 import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.db.TestDb
 import cz.ok3nko.pokladna.core.db.exec
 import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.ok
@@ -9,6 +10,7 @@ import cz.ok3nko.pokladna.core.db.pol
 import cz.ok3nko.pokladna.core.db.pragma
 import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.sCore
+import cz.ok3nko.pokladna.core.model.DuvodPokusu
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -91,7 +93,32 @@ class MazaniPadyTest {
         c2.overIntegritu()
     }
 
-    /** Zrušení obrazovky uprostřed transakce mazání nepřeruší; výsledek ukáže [RocniMazani.smazane]. */
+    /** Blokace, která se během mazání změnila (tady kvůli neúspěšným pokusům z háčku), transakci celou vrátí. */
+    @Test
+    fun zmenaBlokaceVratiVse() = sCore { a ->
+        var storno = 0L
+        val (_, c) = pokladnaSDaty(a) { t -> storno = t.dvaRoky() }
+        val m = c.mazani as RocniMazaniDb
+        val n = c.navrhOk(y)
+        val pred = c.obsah()
+        m.poKroku = {
+            if (it == RocniMazaniDb.Krok.RADY) {
+                val t = TestDb(c.driver, c.prostredi)
+                repeat(2) { t.lokalniChyba(t.pokus(storno), DuvodPokusu.KLIC_DOCASNE_NEDOSTUPNY) }
+            }
+        }
+        val ceka = MazaniVysledek.Odmitnuto(setOf(PrekazkaMazani.CEKA_NA_DALSI_PRODEJ))
+        assertEquals(ceka, c.mazani.smaz(n, "$y"))
+        assertEquals(pred, c.obsah())
+        m.poKroku = null
+        c.mazani.smaz(n, "$y").ok()
+    }
+
+    /**
+     * Zrušení obrazovky uprostřed transakce mazání nepřeruší; výsledek ukáže [RocniMazani.smazane]. Rozběhlou
+     * transakci by dokončila i bez `NonCancellable`, ale návrat z dispečeru zápisů by skončil výjimkou: `smaz` by
+     * nevrátil výsledek a mazání čekající ve frontě za jiným zápisem by se vůbec nespustilo.
+     */
     @Test
     fun zruseniVolajicihoMazaniDokonci() = sCore { a ->
         val (_, c) = pokladnaSDaty(a)
@@ -99,9 +126,11 @@ class MazaniPadyTest {
         val n = c.navrhOk(y)
         val obrazovka = CoroutineScope(Job() + Dispatchers.Default)
         m.poKroku = { if (it == RocniMazaniDb.Krok.TRZBY) obrazovka.coroutineContext[Job]!!.cancel() }
-        val uloha = obrazovka.launch { c.mazani.smaz(n, "$y") }
+        var vysledek: MazaniVysledek<SmazanyRok>? = null
+        val uloha = obrazovka.launch { vysledek = c.mazani.smaz(n, "$y") }
         realne { uloha.join() }
         assertTrue(uloha.isCancelled)
+        assertEquals(y, vysledek?.ok()?.rok, "$vysledek")
         assertEquals(listOf(y), c.mazani.smazane().ok().map { it.rok })
         c.overIntegritu()
         assertIs<ProdejVysledek.Ok<*>>(c.prodej.prodejHotove(listOf(pol()), h(4_500)))

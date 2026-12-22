@@ -1,6 +1,8 @@
 package cz.ok3nko.pokladna.core.mazani
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.db.Otevirac
+import cz.ok3nko.pokladna.core.db.PROD
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.TestDb
 import cz.ok3nko.pokladna.core.db.UpravySouboruDb
@@ -235,6 +237,49 @@ class RocniMazaniTest {
         val c2 = o.ok()
         assertEquals(1, c2.smazRok(y).let { c2.mazani.smazane().ok().size })
         c2.overIntegritu()
+    }
+
+    /**
+     * Hodiny o rok napřed: běžící rok se bere nejvýš z času přijetí FS, rok s QR zaplacenou přes Silvestra proto
+     * neprojde. V PRODUKCI pozdější rok nedoloží přijetí bez ověřeného podpisu.
+     */
+    @Test
+    fun hodinyNapredNepustiQrPresSilvestra() = sCore { a ->
+        for (prostredi in listOf(EetEnvironment.PLAYGROUND, PROD)) {
+            val adresar = platforma.novyAdresar()
+            val (o, c) = pokladnaSDaty(adresar, prostredi = prostredi) { it.silvestr() }
+            val (id, bajty) = c.ulozExport(y)
+            o.hodiny.cas = zacatekRoku(2028) + 30 * DEN
+            assertEquals(setOf(TRZBA_V_BEZICIM_ROCE, BEZ_OVERENEHO_EXPORTU), c.prekazky(y), "$prostredi ($a)")
+            assertEquals(MazaniVysledek.Odmitnuto(setOf(TRZBA_V_BEZICIM_ROCE)), c.mazani.navrh(id, bajty))
+            c.zavri()
+            if (prostredi == PROD) {
+                val prijeti = zacatekRoku(2028) + DEN
+                pripravDb(adresar, PROD) { t -> t.potvrdV(t.prodejV(2028, prijeti), prijeti, podpis = null) }
+                val c2 = o.ok(PROD)
+                assertTrue(TRZBA_V_BEZICIM_ROCE in c2.prekazky(y), "neověřený podpis")
+                c2.zavri()
+            }
+            platforma.smaz(adresar)
+        }
+    }
+
+    /** Podkladem je jen nejnovější ověřený export roku; starší, i když nezastaral, už ne. */
+    @Test
+    fun jenNejnovejsiOverenyExport() = sCore { a ->
+        val (o, c) = pokladnaSDaty(a)
+        val (id1, bajty1) = c.ulozExport(y)
+        val stary = c.mazani.navrh(id1, bajty1).ok()
+        o.hodiny.posun(60)
+        val (id2, bajty2) = c.ulozExport(y)
+        c.mazani.navrh(id1, bajty1).ok() // novější export ještě není ověřený
+        val novy = c.mazani.navrh(id2, bajty2).ok()
+        val pred = c.obsah()
+        val bezExportu = MazaniVysledek.Odmitnuto(setOf(BEZ_OVERENEHO_EXPORTU))
+        assertEquals(bezExportu, c.mazani.navrh(id1, bajty1))
+        assertEquals(bezExportu, c.mazani.smaz(stary, "$y"))
+        assertEquals(pred, c.obsah())
+        assertEquals(novy.nazevSouboru, c.mazani.smaz(novy, "$y").ok().nazevSouboru)
     }
 
     /** Nový prodej → doslání starých tržeb → poslední pokus je ze starého roku, čeká se na další prodej. */

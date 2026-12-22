@@ -48,8 +48,9 @@ internal class RocniMazaniDb(private val core: PokladnaCore) : RocniMazani {
         // otisk kopie proti exportu; první shoda zároveň zapíše `overeno`
         chybaKopie(core.export.overUlozeny(exportId, ulozenaKopie))?.let { return@osetri it }
         val odlozene = odlozene()
-        val p = cti { sestavPrehled(e.rok.toInt(), ted, odlozene) }
+        val (p, posledni) = cti { sestavPrehled(e.rok.toInt(), ted, odlozene) to posledniPouzitelny(e.rok)?.id }
         if (p.prekazky.isNotEmpty()) return@osetri MazaniVysledek.Odmitnuto(p.prekazky)
+        if (posledni != exportId) return@osetri BEZ_EXPORTU
         MazaniVysledek.Ok(NavrhMazani(p, ted, nazev(e.rok, e.id, e.verze_formatu), exportId, this))
     }
 
@@ -101,9 +102,9 @@ internal class RocniMazaniDb(private val core: PokladnaCore) : RocniMazani {
         if (hodinyNevedou(ted)) zrus(MazaniVysledek.NeverohodnyCas)
         val prekazky = sestavPrehled(rok, ted, navrh.prehled.odlozeneDb).prekazky
         if (prekazky.isNotEmpty()) zrus(MazaniVysledek.Odmitnuto(prekazky))
-        // právě ten export, jehož kopii obsluha uložila
-        val e = exportQueries.podleId(navrh.exportId).executeAsOneOrNull()
-        if (e == null || !pouzitelny(e)) zrus(BEZ_EXPORTU)
+        // právě ten export, jehož kopii obsluha uložila, a zároveň ten, podle kterého počty ověří trigger
+        val e = posledniPouzitelny(rok.toLong())
+        if (e?.id != navrh.exportId) zrus(BEZ_EXPORTU)
         val blokace = with(core.frontaImpl) { blokaceVTransakci(ted) }
         proved(rok, ted, e)
         if (with(core.frontaImpl) { blokaceVTransakci(ted) } != blokace) {
@@ -148,7 +149,11 @@ internal class RocniMazaniDb(private val core: PokladnaCore) : RocniMazani {
         val r = rok.toLong()
         val rokTed = PragueTime.rok(ted)
         val uzavrenoDo = uzaverkaQueries.posledni().executeAsOneOrNull()?.trzba_do ?: 0L
-        val t = trzbaQueries.stavRokuMazani(ExportDb.zacatekRoku(rokTed), uzavrenoDo, r).executeAsOne()
+        // běžící rok nejvýš podle času FS: hodiny napřed nesmí pustit rok s QR zaplacenou přes Silvestra. Nejméně
+        // rok+1: nepřijala-li FS nic z pozdějšího roku, brání CEKA_NA_DALSI_PRODEJ, ne běžné tržby mazaného roku
+        val rokFs = pokusQueries.maxDatPrijMazani().executeAsOneOrNull()?.dat_prij?.let(PragueTime::rok) ?: rokTed
+        val bezici = ExportDb.zacatekRoku(maxOf(rok + 1, minOf(rokTed, rokFs)))
+        val t = trzbaQueries.stavRokuMazani(bezici, uzavrenoDo, r).executeAsOne()
         val s = trzbaQueries.stornaMazani(r).executeAsOne()
         val prekazky = if (rok >= rokTed) {
             setOf(PrekazkaMazani.ROK_NEUKONCEN)
@@ -169,9 +174,7 @@ internal class RocniMazaniDb(private val core: PokladnaCore) : RocniMazani {
                     add(PrekazkaMazani.OTEVRENA_REZERVACE)
                 }
                 if (nevyrizenaQr(rok)) add(PrekazkaMazani.NEVYRIZENA_QR)
-                if (exportQueries.rocni(r).executeAsList().none { pouzitelny(it) }) {
-                    add(PrekazkaMazani.BEZ_OVERENEHO_EXPORTU)
-                }
+                if (posledniPouzitelny(r) == null) add(PrekazkaMazani.BEZ_OVERENEHO_EXPORTU)
             }
         }
         return PrehledMazani(
@@ -187,7 +190,9 @@ internal class RocniMazaniDb(private val core: PokladnaCore) : RocniMazani {
         )
     }
 
-    private fun PokladnaDb.pouzitelny(e: Export_dat) = e.overeno != null && !zastaraly(e)
+    /** Nejnovější ověřený a nezastaralý export roku (`rocni` řadí podle id); jen ten smí být podkladem mazání. */
+    private fun PokladnaDb.posledniPouzitelny(rok: Long): Export_dat? =
+        exportQueries.rocni(rok).executeAsList().lastOrNull { it.overeno != null && !zastaraly(it) }
 
     /** Kontrola hodin jako před prodejem, bez auditu. */
     private fun PokladnaDb.hodinyNevedou(ted: Long): Boolean =
