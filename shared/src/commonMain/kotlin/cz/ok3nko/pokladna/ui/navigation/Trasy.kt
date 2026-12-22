@@ -112,6 +112,10 @@ data object ObnovaOtazka
 @Serializable
 data class Obnova(val zKarty: Boolean = false)
 
+/** Nastavení › Tiskárna (docs/47); v grafu jen na platformě, která tisk umí (`TiskPlatformy` v Koinu). */
+@Serializable
+data object Tiskarna
+
 /** Jen v ladicím buildu – v release se trasa do grafu vůbec nepřidá (R22). */
 @Serializable
 data object Diagnostika

@@ -6,7 +6,9 @@ import android.app.Application
 import android.app.KeyguardManager
 import android.content.Context
 import android.os.SystemClock
+import androidx.startup.AppInitializer
 import co.touchlab.kermit.Logger
+import com.juul.kable.KableInitializer
 import cz.ok3nko.pokladna.core.db.VysledekUklidu
 import cz.ok3nko.pokladna.core.db.ZnackaZkousky
 import cz.ok3nko.pokladna.core.db.uklidZkusebniDb
@@ -48,11 +50,13 @@ object ZkusebniProces {
 
     /**
      * Compose resources a FileKit se samy inicializují jen v hlavním procesu (ověřeno 19. 12. 2026): zkušební proces
-     * je musí inicializovat ručně při startu, jinak spadne. Idempotentní.
+     * je musí inicializovat ručně při startu, jinak spadne. Totéž platí pro Kable (`androidx.startup`, docs/47 B2).
+     * Idempotentní.
      */
     fun inicializujKnihovny(app: Application) {
         setResourceReaderAndroidContext(app)
         FileKit.manualFileKitCoreInitialization(app)
+        AppInitializer.getInstance(app).initializeComponent(KableInitializer::class.java)
     }
 
     /** Značka „zkouška proběhla“ ve vlastním adresáři `noBackupFilesDir/zkouska-znacka` (operace jsou v `core`). */

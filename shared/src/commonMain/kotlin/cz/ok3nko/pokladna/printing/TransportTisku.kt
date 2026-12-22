@@ -5,7 +5,10 @@ import kotlinx.coroutines.flow.Flow
 /**
  * Nalezená nebo spárovaná tiskárna. [konecAdresy] = poslední 2 bajty pro UI; `toString` bez adresy a názvu.
  *
- * @property pravdepodobneTiskarna známá tisková služba nebo třída zařízení IMAGING
+ * @property pravdepodobneTiskarna známá tisková služba nebo třída zařízení IMAGING; jinak se před prvním
+ * odesláním zeptáme (B1)
+ * @property jineZarizeni podle třídy to tiskárna nejspíš není (sluchátka, telefon, počítač…): UI ho ukáže jen pod
+ * „Zobrazit všechna zařízení“
  */
 class KandidatTiskarny(
     val druh: DruhPripojeni,
@@ -14,6 +17,7 @@ class KandidatTiskarny(
     val konecAdresy: String,
     val rssi: Int?,
     val pravdepodobneTiskarna: Boolean,
+    val jineZarizeni: Boolean = false,
 ) {
     override fun toString() = "KandidatTiskarny(druh=$druh, tiskarna=$pravdepodobneTiskarna)"
 }

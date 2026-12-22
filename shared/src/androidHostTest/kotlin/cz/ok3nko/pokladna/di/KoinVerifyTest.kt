@@ -11,6 +11,7 @@ import cz.ok3nko.pokladna.export.SouboryExportu
 import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.pozadi.PlanovacPozadi
 import cz.ok3nko.pokladna.pozadi.StavPopredi
+import cz.ok3nko.pokladna.printing.TiskPlatformy
 import cz.ok3nko.pokladna.prostredi.DruhProcesu
 import cz.ok3nko.pokladna.prostredi.DuvodBlokace
 import cz.ok3nko.pokladna.prostredi.ID_LADICI
@@ -56,6 +57,7 @@ class KoinVerifyTest {
         PrepinacZkousky::class,
         SouboryExportu::class,
         PdfUctenky::class,
+        TiskPlatformy::class,
         // dodá Koin z CreationExtras při `koinViewModel` (ExportViewModel)
         SavedStateHandle::class,
     )
