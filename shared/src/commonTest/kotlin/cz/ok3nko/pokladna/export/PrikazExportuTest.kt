@@ -10,6 +10,8 @@ class PrikazExportuTest {
         val prikazy = listOf(
             PrikazExportu.Rocni(2027, 11),
             PrikazExportu.Rocni(2027, null),
+            PrikazExportu.KopiePredMazanim(2027, 5),
+            PrikazExportu.KopiePredMazanim(2027, null),
             PrikazExportu.RocniNeuplny(2028),
             PrikazExportu.Uzaverky,
         )
@@ -18,7 +20,7 @@ class PrikazExportuTest {
 
     @Test
     fun porusenyZapisSeZahodi() {
-        val porusene = listOf(null, "", "X", "R", "R:abc:1", "R:2027:x", "N:", "N:x")
+        val porusene = listOf(null, "", "X", "R", "R:abc:1", "R:2027:x", "N:", "N:x", "M:", "M:2027:x")
         porusene.forEach { assertNull(PrikazExportu.dekoduj(it), it) }
     }
 
@@ -26,6 +28,7 @@ class PrikazExportuTest {
     fun zapisNeseJenDruhRokAId() {
         // nikdy URI, cesta ani bajty: jen krátký textový tvar
         assertEquals("R:2027:11", PrikazExportu.Rocni(2027, 11).zakoduj())
+        assertEquals("M:2027:11", PrikazExportu.KopiePredMazanim(2027, 11).zakoduj())
         assertEquals("R:2027:", PrikazExportu.Rocni(2027, null).zakoduj())
         assertEquals("N:2028", PrikazExportu.RocniNeuplny(2028).zakoduj())
         assertEquals("U", PrikazExportu.Uzaverky.zakoduj())

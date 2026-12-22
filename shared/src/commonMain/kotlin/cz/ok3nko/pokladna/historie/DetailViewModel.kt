@@ -161,7 +161,12 @@ class DetailViewModel(private val trzbaId: Long, private val zdroj: ZdrojJadra, 
             is HistorieVysledek.Ok -> Snimek(nacitani = false, detail = v.hodnota)
 
             // tichá obnova nesmí po chybě zahodit už ukázaný detail
-            else -> Snimek(nacitani = false, detail = if (ticho) snimek.value.detail else null, chyba = naChybu(v))
+            // smazaná tržba (roční mazání) naopak nesmí zůstat na obrazovce
+            else -> {
+                val chyba = naChybu(v)
+                val detail = snimek.value.detail.takeIf { ticho && chyba != ChybaHistorie.NENALEZENO }
+                Snimek(nacitani = false, detail = detail, chyba = chyba)
+            }
         }
     }
 

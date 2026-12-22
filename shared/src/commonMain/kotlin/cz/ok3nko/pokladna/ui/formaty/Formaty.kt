@@ -35,6 +35,9 @@ private fun seskup(n: Long): String {
     }
 }
 
+/** Počet se stejným oddělováním tisíců jako částky. */
+fun formatPocet(n: Int): String = seskup(n.toLong())
+
 /** `HH:MM` v českém čase (SEČ/SELČ) z epoch sekund. */
 fun formatCas(epochSekundy: Long): String = PragueTime.format(epochSekundy).substring(POZICE_HH, POZICE_HH_MM_KONEC)
 

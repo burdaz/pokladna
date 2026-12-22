@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Roční mazání tržeb (docs/48 kap. 11.1). Klíče: delete_*. Nikdy „smazáno z telefonu“. -->
+<resources>
+    <string name="delete_screen_title">Smazat rok %1$d</string>
+    <string name="delete_year_action">Smazat tržby roku %1$d z aplikace…</string>
+    <string name="delete_entry_needs_copy">Smazat tržby roku %1$d z aplikace půjde až po ověřeném uložení úplného exportu.</string>
+    <string name="delete_entry_unconfirmed">Smazat tržby roku %1$d z aplikace nejde, dokud je všechny nepotvrdí Finanční správa.</string>
+    <string name="delete_entry_blocked">Smazat tržby roku %1$d z aplikace nejde, dokud nejde uložit jeho úplný export.</string>
+    <string name="delete_loading">Zjišťuji, zda rok jde smazat…</string>
+
+    <!-- Čerstvá kopie -->
+    <string name="delete_year_counts">Tržeb: %1$s · čísel dokladů: %2$s</string>
+    <string name="delete_year_copy_first">Před smazáním uložte čerstvou kopii exportu, nejlépe mimo telefon. Aplikace ji hned zkontroluje. Doporučujeme uložit i zálohu.</string>
+    <string name="delete_year_copy_action">Uložit kopii a zkontrolovat</string>
+
+    <!-- Souhrn -->
+    <string name="delete_summary_checked">Kopie je zkontrolovaná. Zatím se nic nesmazalo.</string>
+    <string name="delete_summary_amount">Mazané tržby po odečtení storen: %1$s</string>
+    <string name="delete_summary_file">Soubor exportu %1$s, zkontrolovaný %2$s. Kontrola platí 30 minut.</string>
+    <string name="delete_summary_name">Úložiště mohlo soubor uložit pod jiným názvem. Poznamenejte si, kam jste ho uložili.</string>
+    <string name="delete_summary_remains">Zůstanou uzávěrky, záznam událostí, nastavení a tržby dalších let.</string>
+    <string name="delete_traces">Zbytky smazaných údajů mohou zůstat ve volném místě databáze, v kopiích databáze uložených před aktualizací nebo obnovou a v databázích odložených po poškození, dokud aplikaci neodinstalujete nebo nesmažete její data.</string>
+
+    <!-- Potvrzovací dialog -->
+    <string name="delete_year_title">Smazat rok %1$d z aplikace?</string>
+    <string name="delete_year_body">Z aplikace zmizí tržby (%1$s) a čísla dokladů (%2$s) roku %3$d. Vrátit to nejde. Uzávěrky zůstanou.</string>
+    <string name="delete_year_proof">Podrobné údaje roku pak budou jen v souboru exportu %1$s, zkontrolovaném %2$s, a v zálohách uložených před smazáním. Kontrola neznamená, že je soubor mimo telefon. Uložte ho i jinam a neupravujte ho. Seznam vydaných účtenek ani jejich popisy zboží v něm nejsou.</string>
+    <string name="delete_year_refunds">Zboží z roku %1$d pak půjde vrátit jen bez vazby na prodej a aplikace neohlídá, jestli už vráceno nebylo.</string>
+    <string name="delete_year_converted">Storna z pozdějších let, která ztratí vazbu na prodej: %1$s.</string>
+    <string name="delete_year_law">Jak dlouho doklady uchovávat, určují daňové předpisy. Nejste-li si jistí, nemažte.</string>
+    <string name="delete_year_no_closure">Tržby, které nejsou v žádné uzávěrce: %1$s. Chcete-li je v ní mít, nejdřív uzavřete směnu.</string>
+    <string name="delete_year_deferred">Na telefonu jsou odložené databáze (počet: %1$d). Rok nemusí být v exportu celý. Mohou v nich být i tržby, které se neodeslaly.</string>
+    <string name="delete_year_deferred_unknown">Nepodařilo se zjistit, zda na telefonu nejsou odložené databáze. Rok nemusí být v exportu celý. Mohou v nich být i tržby, které se neodeslaly.</string>
+    <string name="delete_year_restored">Pokladna byla obnovena ze zálohy. Prodeje uložené až po záloze v exportu být nemusí.</string>
+    <string name="delete_year_type">Pro potvrzení opište rok %1$d</string>
+    <string name="delete_year_confirm">Smazat</string>
+
+    <!-- Průběh a výsledek -->
+    <string name="delete_year_progress">Mažu rok %1$d. Nezavírejte aplikaci, prodávat půjde za chvíli.</string>
+    <string name="delete_year_done">Rok %1$d je smazaný z aplikace (tržeb: %2$s).</string>
+    <string name="delete_year_done_others">Exporty dalších ukončených let vytvořte znovu.</string>
+    <string name="delete_year_back">Zpět na export</string>
+    <string name="delete_year_history">Rok %1$d smazán z aplikace %2$s, tržeb: %3$s. Export %4$s, otisk %5$s</string>
+
+    <!-- Proč smazat nejde -->
+    <string name="delete_block_gone">Tržby roku %1$d už v aplikaci nejsou.</string>
+    <string name="delete_block_running">Rok %1$d ještě neskončil, smazat ho zatím nejde.</string>
+    <string name="delete_block_oldest">Nejdřív smažte rok %1$d.</string>
+    <string name="delete_block_oldest_stuck">Smazat nejde, dokud v aplikaci zůstává rok %1$d. Obsahuje tržby, které Finanční správa odmítla.</string>
+    <string name="delete_block_oldest_stuck_refund">Smazat nejde, dokud v aplikaci zůstává rok %1$d. Obsahuje storno prodeje z pozdějšího roku.</string>
+    <string name="delete_block_new_sale">Smazat půjde po dalším prodeji letošního roku, který potvrdí Finanční správa. Kvůli mazání prodej nezadávejte, počkejte na skutečný.</string>
+    <string name="delete_block_waiting">Rok obsahuje tržby, které čekají na odeslání nebo na potvrzení.</string>
+    <string name="delete_block_rejected">Finanční správa odmítla tržby tohoto roku (počet: %1$s). Dokud nejsou zaevidované, smazat rok nejde. Ve Stavu EET je můžete zařadit znovu se stejnými údaji. Oprava jejich údajů v aplikaci zatím není.</string>
+    <string name="delete_block_open_qr">Právě je otevřená QR platba. Pokud zákazník zaplatil, stiskněte Zaplaceno; zrušte ji, jen když nezaplatil.</string>
+    <string name="delete_block_unresolved_qr">QR platba zaplacená před restartem řady nebo před obnovou čeká na rozhodnutí. Rozhodněte o ní na Prodeji.</string>
+    <string name="delete_block_new_year_qr">Některé QR platby s číslem roku %1$d byly zaplacené až v roce %2$d. Smazat půjde, až rok %2$d skončí a Finanční správa pak potvrdí první další prodej.</string>
+    <string name="delete_block_older_export">Rok %1$d má novější ověřený export. Použijte nejnovější soubor exportu: %2$s</string>
+    <string name="delete_block_refund">Rok obsahuje storno prodeje z pozdějšího roku, proto smazat nejde.</string>
+
+    <!-- Chyby -->
+    <string name="delete_err_nothing">Nic se nesmazalo.</string>
+    <string name="delete_err_new_export">Uložený export neodpovídá této verzi aplikace nebo obsahu roku. Nic se nesmazalo. Vytvořte nový export.</string>
+    <string name="delete_err_expired">Od kontroly souboru uplynulo víc než 30 minut. Uložte kopii znovu.</string>
+    <string name="delete_err_mismatch">Uložený soubor se liší od exportu (zápis nebyl úplný nebo ho úložiště změnilo). Uložte kopii znovu, nejlépe jinam.</string>
+    <string name="delete_err_time">Datum a čas telefonu nejsou ověřené, mazat teď nejde. Opravte datum a čas v telefonu. Pokud to karta na Prodeji nabídne, můžete je potvrdit.</string>
+    <string name="delete_err_space">Málo místa v telefonu. Uvolněte alespoň %1$d MB.</string>
+    <string name="delete_err_verify_only">V ověřovacím ani zkušebním režimu se nic nemaže.</string>
+    <string name="delete_err_db">Databáze je teď nedostupná. Nic se nesmazalo.</string>
+    <string name="delete_err_failed">Smazání se nepodařilo. Nic se nesmazalo.</string>
+    <string name="delete_err_year">Opsaný rok nesouhlasí.</string>
+    <string name="delete_err_interrupted">Mazání se nedokončilo. Nic se nesmazalo. Začněte znovu.</string>
+    <string name="delete_err_unknown">Nepodařilo se ověřit, zda se rok smazal. Otevřete aplikaci znovu a zkontrolujte rok v Exportu.</string>
+    <string name="delete_err_not_saved">Neuloženo.</string>
+
+    <string name="export_err_outdated_incomplete">Data roku se během ukládání změnila. Uložte neúplný export znovu.</string>
+</resources>
