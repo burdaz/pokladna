@@ -7,9 +7,13 @@ import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.export.CilExportu
 import cz.ok3nko.pokladna.core.export.ExportDb
+import cz.ok3nko.pokladna.core.export.ExportGenerator
 import cz.ok3nko.pokladna.core.export.ExportVysledek
 import cz.ok3nko.pokladna.core.export.SbirkaCile
+import cz.ok3nko.pokladna.core.export.cisloV
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
+import cz.ok3nko.pokladna.core.model.StavCisla
+import cz.ok3nko.pokladna.core.model.UcelCisla
 import cz.ok3nko.pokladna.core.uzaverka.NavrhUzaverky
 import cz.ok3nko.pokladna.core.uzaverka.Uzaverka
 import cz.ok3nko.pokladna.core.uzaverka.UzaverkaVysledek
@@ -56,9 +60,72 @@ class MazaniCtenariTest {
         }
     }
 
-    private suspend fun vPokladne(blok: suspend (PokladnaCore) -> Unit) {
+    /**
+     * Generátor skončí vlastní chybou až po smazání: rozhoduje zastaralost, ne chyba. Mazání je atomické, díra v řadě
+     * z něj nevznikne (další stránka je prázdná); chybu proto dá limit velikosti o bajt pod celým souborem.
+     */
+    @Test
+    fun chybaGeneratoruPoSmazani() = sCore { _ ->
+        val cely = SbirkaCile()
+        vPokladne { c -> assertIs<ExportVysledek.Ok<Unit>>(c.export.zapisRocniNeuplny(y, cely)) }
+        val limit = cely.bajty.size - 1
+        var cteni = 0
+        vPokladne { c ->
+            val export = c.export as ExportDb
+            export.limitBajtu = limit
+            export.poCteni = { cteni++ }
+            assertEquals(ExportVysledek.PrilisVelky, export.zapisRocniNeuplny(y, SbirkaCile()), "bez mazání")
+        }
+        vPokladne { c ->
+            val n = c.navrhOk(y)
+            val export = c.export as ExportDb
+            export.limitBajtu = limit
+            var volani = 0
+            export.poCteni = {
+                // poslední čtení je kontrola zastaralosti, předposlední poslední čtení generátoru
+                if (++volani == cteni - 1) c.mazani.smaz(n, "$y").ok()
+            }
+            val cil = SbirkaCile()
+            assertEquals(ExportVysledek.Zastaraly, export.zapisRocniNeuplny(y, cil))
+            assertEquals(cteni, volani, "generátor přečetl vše, jen soubor je nad limit")
+            assertEquals(0, cil.zapisu)
+        }
+    }
+
+    /** Rok přes hranici stránky: po smazání je druhá stránka prázdná a generátor vrátí jen začátek roku jako `Ok`. */
+    @Test
+    fun smazaniMeziStrankamiCisel() = sCore { _ ->
+        val napln: (TestDb) -> Unit = { t ->
+            t.celyRok(y)
+            repeat(ExportGenerator.STRANA) {
+                t.cisloV(y, zacatekRoku(2027) - DEN, UcelCisla.QR, StavCisla.PROPADLO)
+            }
+            t.prijatyProdej(2027)
+        }
+        var cteni = 0
+        val cely = SbirkaCile()
+        vPokladne(napln) { c ->
+            (c.export as ExportDb).poCteni = { cteni++ }
+            assertIs<ExportVysledek.Ok<Unit>>(c.export.zapisRocniNeuplny(y, cely))
+        }
+        vPokladne(napln) { c ->
+            val n = c.navrhOk(y)
+            val export = c.export as ExportDb
+            var volani = 0
+            export.poCteni = {
+                // konec: 1. stránka čísel, 2. stránka, prázdná stránka, kontrola zastaralosti
+                if (++volani == cteni - 3) c.mazani.smaz(n, "$y").ok()
+            }
+            val cil = SbirkaCile()
+            assertEquals(ExportVysledek.Zastaraly, export.zapisRocniNeuplny(y, cil))
+            assertEquals(cteni - 1, volani, "druhá stránka už je prázdná")
+            assertEquals(0, cil.zapisu)
+        }
+    }
+
+    private suspend fun vPokladne(napln: (TestDb) -> Unit = { it.dvaRoky() }, blok: suspend (PokladnaCore) -> Unit) {
         val adresar = platforma.novyAdresar()
-        val (_, c) = pokladnaSDaty(adresar)
+        val (_, c) = pokladnaSDaty(adresar, napln = napln)
         try {
             blok(c)
         } finally {
