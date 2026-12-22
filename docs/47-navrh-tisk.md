@@ -800,6 +800,17 @@ Kde se kód liší od kap. 4–8, platí toto:
 - **Smlouva transportu** (`PripojeniTisku`): `zapis` i `zavri` musí jít zrušit; chyby spojení nejsou `RuntimeException`, tu služba bere jako chybu programu (`JINA`).
 - **`zmerenoBps`** je u SPP horní odhad: zápis může skončit už v bufferu telefonu. Ověří S5.
 
+### 13.2 Upřesnění při realizaci PT2a
+
+- **Oprávnění:** PT2a žádá jen `BLUETOOTH_CONNECT`. `BLUETOOTH_SCAN` je v manifestu, ale žádá se o něj až s hledáním BLE (PT2b). Stejně tak zastavení BLE skenu před připojením SPP přijde až s PT2b.
+- **Třídění SPP:** nahoře jen IMAGING, pak zařízení se službou `1101` v cache, pak ostatní (UNCATEGORIZED, MISC, neznámá třída). NETWORKING a PERIPHERAL jsou navíc mezi „asi není tiskárna“. Bez potvrzení B1 se tiskne jen na IMAGING: službu `1101` mívají i jiná zařízení.
+- **SPP spojení:** blokující volání běží mimo volajícího; zrušení (timeout, watchdog, „Zrušit“) zavře socket a na konec volání nečeká. Připojuje se jen k zařízení, které je v tu chvíli spárované.
+- **Soubory:** `tiskarna.cfg` a `tiskarna.lock` (profil), `tisk.lock` (tisk), vše v `noBackupFilesDir`. Přejmenování a mazání profilu má úzkou výjimku Z12/Z12b (`11`; autor 22. 12. 2026).
+- **`TiskPlatformy`** (služba, úložiště, transporty) je v Koinu jen na Androidu v grafu `Povoleno`, v obou procesech. Bez ní se řádek ani obrazovka Tiskárna nenabízí (iOS).
+- **Průvodce:** šířka se zkusí přepnout jednou; nepomůže-li to, vrátí se spolu s dalším krokem. Otázku „Jak vypadá?“ dostane jen obrazovka, která tisk spustila; po odchodu se tiskne znovu. Nepotvrzené zrychlení a textový režim se vrátí i po opuštění obrazovky.
+- **`awaitBluetooth`** (starý `BlePrinter`) zůstává do PT2b, tisk používá `StavBluetoothAndroid` nad `BluetoothManager`.
+- **Chybí do dalších PR:** odkaz na návod (12.2) a na systémový tisk po „nic nepomůže“ (PT4), přepínač BLE zápisu s odezvou v Pokročilých (PT2b).
+
 ## 14. Rozhodnutí (TI) – shrnutí
 
 | # | Rozhodnutí | Stav |
