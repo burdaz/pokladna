@@ -53,6 +53,21 @@ class RedakceTest {
     }
 
     @Test
+    fun bluetoothMac() {
+        assertEquals("tiskárna <mac> ok", Redakce.redaguj("tiskárna 00:11:22:AA:BB:CC ok"))
+        assertEquals("adresa:<mac>", Redakce.redaguj("adresa:aa:bb:cc:dd:ee:ff"))
+        assertEquals("device:<mac>.", Redakce.redaguj("device:AA:bb:CC:00:11:22."))
+        assertEquals("<mac>, <mac>", Redakce.redaguj("00:11:22:33:44:55, 66:77:88:99:AA:BB"))
+        // druhá redakce při exportu nic nemění
+        val jednou = Redakce.redaguj("MAC 00:11:22:33:44:55")
+        assertEquals(jednou, Redakce.redaguj(jednou))
+        assertEquals(jednou, Redakce.radekExportu(jednou))
+        // čas ani UUID se nezmění
+        val zustane = "2026-12-22T09:15:30.123Z uuid=03965780-6457-4842-bd80-5f919a8e11cd 09:15:30"
+        assertEquals(zustane, Redakce.redaguj(zustane))
+    }
+
+    @Test
     fun iban() {
         assertEquals("účet <iban> ok", Redakce.redaguj("účet CZ65 0800 0000 1920 0014 5399 ok"))
         assertEquals("účet <iban>", Redakce.redaguj("účet CZ6508000000192000145399"))

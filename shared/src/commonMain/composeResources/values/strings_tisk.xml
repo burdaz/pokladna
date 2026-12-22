@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zkušební stránka tiskárny (docs/47 kap. 7.2): klíče print_test_*. Na stránce nejsou žádné údaje prodejce. -->
+<resources>
+    <string name="print_test_first_line">ESC/POS TEXT OK</string>
+    <string name="print_test_title">TEST TISKÁRNY – NENÍ ÚČTENKA</string>
+    <string name="print_test_pangram">Příliš žluťoučký kůň úpěl ďábelské ódy</string>
+    <string name="print_test_connection">Připojení</string>
+    <string name="print_test_width">Šířka v bodech</string>
+    <string name="print_test_mode">Režim</string>
+    <string name="print_test_mode_raster">rastr</string>
+    <string name="print_test_mode_text">text bez diakritiky</string>
+    <string name="print_test_block">Blok v B</string>
+    <string name="print_test_delay">Prodleva v ms</string>
+    <string name="print_test_command">Příkaz rastru</string>
+    <string name="print_test_skip">Přeskakovat prázdné řádky</string>
+    <string name="print_test_yes">ano</string>
+    <string name="print_test_no">ne</string>
+    <string name="print_test_version">Verze aplikace</string>
+</resources>

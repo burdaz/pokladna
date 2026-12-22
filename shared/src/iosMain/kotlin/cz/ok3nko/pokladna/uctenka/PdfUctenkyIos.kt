@@ -8,6 +8,8 @@ import cz.ok3nko.pokladna.core.uctenka.Rozvrzeni
 import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.TextyUctenky
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
+import cz.ok3nko.pokladna.printing.PrvekVystupu
+import cz.ok3nko.pokladna.printing.StranaVystupu
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
@@ -121,7 +123,7 @@ class PdfUctenkyIos(
      * Uvnitř bloku `PDFDataWithActions` se nesmí vyhodit Kotlin výjimka (přes hranici Objective-C by shodila
      * proces): chybějící kontext se řeší návratem a `null` výsledkem, vše ostatní se připraví předem.
      */
-    private fun vykresli(strana: StranaPdf, titulek: String): NSData? {
+    private fun vykresli(strana: StranaVystupu, titulek: String): NSData? {
         val format = UIGraphicsPDFRendererFormat()
         val klic = CFBridgingRelease(CFRetain(kCGPDFContextTitle))
         format.documentInfo = mapOf<Any?, Any?>(klic to titulek)
@@ -138,15 +140,15 @@ class PdfUctenkyIos(
         return data.takeIf { vykresleno }
     }
 
-    private fun kresli(kontext: UIGraphicsPDFRendererContext, p: PrvekPdf) {
+    private fun kresli(kontext: UIGraphicsPDFRendererContext, p: PrvekVystupu) {
         when (p) {
-            is PrvekPdf.Text ->
+            is PrvekVystupu.Text ->
                 NSString.create(string = p.text).drawAtPoint(
                     CGPointMake(p.x.toDouble(), p.y.toDouble()),
                     withAttributes = atributy(p.styl),
                 )
 
-            is PrvekPdf.Cara -> {
+            is PrvekVystupu.Cara -> {
                 val cg = kontext.CGContext
                 CGContextSetLineWidth(cg, RozmeryPdf.SIRKA_CARY.toDouble())
                 val posuny = if (p.dvojita) listOf(-1.0, 1.0) else listOf(0.0)

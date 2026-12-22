@@ -10,6 +10,13 @@ object TextovaUctenka {
         return Rozvrzeni.rozvrhni(u, znaku.toFloat(), meridlo).joinToString("\n") { radek(it, znaku) }
     }
 
+    /**
+     * Totéž jen v ASCII 0x20–0x7E a `\n` (rychlý tisk bez diakritiky, docs/47 Q10): texty se převedou před rozvržením
+     * (`…` se tak počítá jako tři znaky), pevné mezery se nahradí až po něm.
+     */
+    fun vykresliAscii(u: Uctenka, znaku: Int): String =
+        BezDiakritiky.pevneMezery(vykresli(BezDiakritiky.preved(u), znaku))
+
     private fun radek(r: RadekVystupu, znaku: Int): String = when (r) {
         is RadekVystupu.Cara -> (if (r.dvojita) "=" else "-").repeat(znaku)
 

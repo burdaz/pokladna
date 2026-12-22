@@ -12,6 +12,8 @@ import cz.ok3nko.pokladna.core.uctenka.Rozvrzeni
 import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.TextyUctenky
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
+import cz.ok3nko.pokladna.printing.PrvekVystupu
+import cz.ok3nko.pokladna.printing.StranaVystupu
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -90,7 +92,7 @@ class PdfUctenkyAndroid(private val adresar: File, private val ted: () -> Long =
 
     private fun pismoPro(paints: Map<StylRadku, Paint>, styl: StylRadku): Paint = checkNotNull(paints[styl])
 
-    private fun zapisStranu(strana: StranaPdf, paints: Map<StylRadku, Paint>, nazev: String): File {
+    private fun zapisStranu(strana: StranaVystupu, paints: Map<StylRadku, Paint>, nazev: String): File {
         val dokument = PdfDocument()
         val tmp = File(adresar, "$nazev.tmp")
         val cil = File(adresar, nazev)
@@ -111,19 +113,19 @@ class PdfUctenkyAndroid(private val adresar: File, private val ted: () -> Long =
         return cil
     }
 
-    private fun kresli(canvas: Canvas, strana: StranaPdf, paints: Map<StylRadku, Paint>) {
+    private fun kresli(canvas: Canvas, strana: StranaVystupu, paints: Map<StylRadku, Paint>) {
         val cara = Paint().apply {
             color = Color.BLACK
             strokeWidth = RozmeryPdf.SIRKA_CARY
         }
         for (p in strana.prvky) {
             when (p) {
-                is PrvekPdf.Text -> {
+                is PrvekVystupu.Text -> {
                     val paint = pismoPro(paints, p.styl)
                     canvas.drawText(p.text, p.x, p.y - paint.fontMetrics.ascent, paint)
                 }
 
-                is PrvekPdf.Cara -> {
+                is PrvekVystupu.Cara -> {
                     val posun = if (p.dvojita) 1f else 0f
                     val od = RozmeryPdf.OKRAJ.toFloat()
                     val do1 = (RozmeryPdf.SIRKA - RozmeryPdf.OKRAJ).toFloat()
