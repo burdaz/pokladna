@@ -106,6 +106,38 @@ class ProdejViewModelQrTest {
     }
 
     @Test
+    fun qrSHotovostniCastiRezervujeSHotovosti() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        assertTrue(s.vm.uiState.value.lzeCastHotove)
+        s.vm.qr(Halere(10_000))
+        assertEquals(Halere(36_000), s.jadro.prodej.rezervujVolani.single().second)
+        assertEquals(listOf(Halere(10_000)), s.jadro.prodej.rezervujCastHotove)
+        assertEquals(listOf("2710000002"), s.qr)
+    }
+
+    @Test
+    fun qrSHotovostniCastiMimoRozsahNicNeudela() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        s.vm.qr(Halere(36_000))
+        s.vm.qr(Halere(-100))
+        assertEquals(0, s.jadro.prodej.pocetRezervaci)
+    }
+
+    @Test
+    fun limitQrSeOveriAzNaQrCasti() = testVm {
+        val s = sestav()
+        repeat(6) { s.vm.pridejPredvolbu(Predvolba(2, "Auto", Halere(200_000_000))) } // 12 000 000 Kč
+        s.vm.qr()
+        assertEquals(HlaskaQr.CastkaMimoRozsah, s.vm.uiState.value.qrHlaska)
+        s.vm.zavriHlaskuQr()
+        s.vm.qr(Halere(300_000_000))
+        assertNull(s.vm.uiState.value.qrHlaska)
+        assertEquals(1, s.jadro.prodej.pocetRezervaci)
+    }
+
+    @Test
     fun bezUctuTlacitkoUkazeHlaskuABezRezervace() = testVm {
         val j = FakeJadro()
         j.nastaveni.udaje = UdajeProdejce("Jan", null, "Praha", null, null, null, null, null)

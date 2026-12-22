@@ -688,7 +688,7 @@ Rozsah všech nových a upravených pravidel = **všechny produkční `.kt`** ja
 | **Z15 [MERGE]** | `zalozitRadu`, `zvysitRadu`, `vlozitCislo`, `overZarizeniProProdej(`, `predProdejem(`, `overRezervaciProtiTrezoru(` | jen `rada/PrideleniCisla.kt`; `predProdejem(` a `overRezervaciProtiTrezoru(` navíc `prodej/ProdejServiceImpl.kt`; deklarace v `PokladnaCore.kt` |
 | **Z15b** | `ulozitPokladnu`, `trzbaQueries.vlozit`, `pouzitRezervaci`, `propadnout`, `zmenitZarizeni`, `novaInstalace`; `PokladnaDb(`, `PokladnaDb.Schema`, `*Queries` | `ulozitPokladnu` nikde; `vlozit`/`pouzitRezervaci` jen `prodej/`; `propadnout` `prodej/` a `rada/VolbaZ.kt`; `zmenitZarizeni`, `novaInstalace` jen `rada/VolbaZ.kt`; `PokladnaDb`/`Queries` mimo `core/src` nikde |
 | **Z15c (nové)** | literál `\b(INSERT\|UPDATE\|DELETE)\b[^"]*\b(ciselna_rada\|cislo_dokladu\|rezervace_\w+\|trzba\|polozka\|pokladna\|db_info\|udalost)\b`; literál `"(BEGIN\|COMMIT\|ROLLBACK\|SAVEPOINT\|RELEASE)\b` | jen `db/` (a stávající výjimky 2b) |
-| **Z15d (nové)** | `driver.execute(`, `executeQuery(` (surové SQL, které Z15c neodhalí při spojování řetězců) | jen `db/`; přesné výjimky: `PokladnaCore.kt` (`allowlistVlastniDb`), `zarizeni/CteniZarizeni.kt` (hlídá Z14a) (bezpecak N-2.4) |
+| **Z15d (nové)** | `driver.execute(`, `executeQuery(` (surové SQL, které Z15c neodhalí při spojování řetězců) | jen `db/`; přesná výjimka: `zarizeni/CteniZarizeni.kt` (hlídá Z14a) (bezpecak N-2.4). Výjimka `PokladnaCore.kt` zrušena 22. 12. 2026 (autor), `allowlistVlastniDb` zanikl (`48` kap. 4.1) |
 | **Z16** | `\btransaction(WithResult)?\s*[({]` | `db/BranaDb.kt`, `db/SpravaSchematu.kt` (migrace, oponent 12) |
 
 Samotest dostane vzorky obejití (`driver.execute(null, "UPDATE ciselna_rada …")`, `.transaction{`, `stavRady.poCommitu` v `zarizeni/`, `PokladnaDb(driver)` v `shared`).
@@ -969,7 +969,7 @@ suspend fun prodejHotove(polozky, celkem, doplnek) = validace(…) ?: transakce(
 
 - bez `predProdejem` (zrušení nic neeviduje);
 - `propadnout(ZRUSENO` pro rezervaci z tohoto běhu, jinak `NEDOKONCENO)` + smazat položky + `CISLO_PROPADLO`.
-- **Požadavek UI fáze 4 (kontrolor-eet N1, review kódu 5a):** zrušení **kombinované** platby (`castHotove > 0`) po převzetí hotovosti by hotovost nechalo neevidovanou. UI na to upozorní a nabídne prodej hotově na hotovostní část (nová tržba T1), nebo vrácení hotovosti zákazníkovi.
+- **Požadavek UI fáze 4 (kontrolor-eet N1, review kódu 5a):** zrušení **kombinované** platby (`castHotove > 0`) po převzetí hotovosti by hotovost nechalo neevidovanou. UI na to upozorní a nabídne prodej hotově na hotovostní část (nová tržba T1), nebo vrácení hotovosti zákazníkovi. Řešení (ve větvi `feat/kombinovana-platba`): `50`.
 
 `castHotove = celkem` je prodej hotově. Změna částky = zrušit a vytvořit novou rezervaci.
 

@@ -1,0 +1,81 @@
+package cz.ok3nko.pokladna.printing
+
+import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import cz.ok3nko.pokladna.cas.najdiActivity
+
+@Composable
+internal actual fun rememberBluetooth(): BluetoothStav {
+    val kontext = LocalContext.current
+    val platforma = remember(kontext) { BluetoothAndroid(kontext) }
+    val bluetooth = remember(platforma) { BluetoothStav(platforma) }
+    val zadost = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        bluetooth.poZadosti()
+    }
+    platforma.zadost = { zadost.launch(Manifest.permission.BLUETOOTH_CONNECT) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { bluetooth.obnov() }
+    return bluetooth
+}
+
+private class BluetoothAndroid(private val kontext: Context) : BluetoothPlatformy {
+    var zadost: () -> Unit = {}
+
+    override fun stav(): StavBluetoothUi = when (stavBluetooth(kontext)) {
+        ChybaTisku.BT_NEPODPOROVAN -> StavBluetoothUi.NEDOSTUPNY
+        ChybaTisku.CHYBI_OPRAVNENI -> StavBluetoothUi.CHYBI_OPRAVNENI
+        ChybaTisku.BT_VYPNUTY -> StavBluetoothUi.VYPNUTY
+        else -> StavBluetoothUi.ZAPNUTY
+    }
+
+    override fun zadejOpravneni() = zadost()
+
+    override fun zapni() = otevri(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+
+    override fun otevriParovani() = otevri(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+
+    override fun otevriNastaveniAplikace() = otevri(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", kontext.packageName, null)),
+    )
+
+    // nepodařené otevření (chybí aktivita, odebrané oprávnění) = návod v UI; výjimka nenese data
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private fun otevri(zamer: Intent): Boolean {
+        val activity = kontext.najdiActivity() ?: return false
+        return try {
+            activity.startActivity(zamer)
+            true
+        } catch (e: RuntimeException) {
+            false
+        }
+    }
+}
+
+/** Podmínky před tiskem (docs/47 kap. 8.3): adaptér, oprávnění, zapnuto. `null` = lze tisknout. */
+internal class StavBluetoothAndroid(private val kontext: Context) : PodminkyTisku {
+    override suspend fun over(druh: DruhPripojeni): ChybaTisku? = stavBluetooth(kontext)
+}
+
+private fun stavBluetooth(kontext: Context): ChybaTisku? {
+    val adapter = kontext.getSystemService(BluetoothManager::class.java)?.adapter
+    val povoleno =
+        kontext.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+    return when {
+        adapter == null -> ChybaTisku.BT_NEPODPOROVAN
+        !povoleno -> ChybaTisku.CHYBI_OPRAVNENI
+        !adapter.isEnabled -> ChybaTisku.BT_VYPNUTY
+        else -> null
+    }
+}

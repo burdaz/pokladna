@@ -8,9 +8,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_back
 import cz.ok3nko.pokladna.resources.common_understood
+import cz.ok3nko.pokladna.resources.komb_assigned
+import cz.ok3nko.pokladna.resources.komb_cancel_unknown
 import cz.ok3nko.pokladna.resources.qr_amount_unknown
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm_title
@@ -66,6 +69,13 @@ class ProdejQrAkce(
     val onPropadlaNeprisla: (PropadlaQrKarta) -> Unit,
     val onPotvrditNeprislou: () -> Unit,
     val onZavritNeprislou: () -> Unit,
+    /** „Část hotově“: QR na zbytek po zadané hotové části (docs/50 kap. 3). */
+    val onQrSCasti: (Halere) -> Unit = {},
+    /** „Prodat jen za X hotově“ v dialogu zrušení karty (docs/50 kap. 4.2). */
+    val onProdatZaHotove: () -> Unit = {},
+    /** Totéž v dialogu „Platba nepřišla“ propadlé QR (kap. 4.3). */
+    val onProdatPropadlouZaHotove: () -> Unit = {},
+    val onZavritPripominku: () -> Unit = {},
 ) {
     companion object {
         val Zadne = ProdejQrAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -75,14 +85,14 @@ class ProdejQrAkce(
 /** Karty QR nad košíkem: nedokončená QR (z `otevrenaRezervace()`) a propadlá QR po restartu řady. */
 @Composable
 internal fun QrKarty(uiState: ProdejUiState, akce: ProdejQrAkce) {
+    // po „Jen zrušit QR“ (až karta QR zmizí): převzatá hotovost se vrátí, nebo doplatí tlačítkem Hotově
+    if (uiState.nedokoncenaQr == null) {
+        uiState.pripominkaHotovosti?.let { KartaPripominky(it, akce.onZavritPripominku) }
+    }
     uiState.nedokoncenaQr?.let { k ->
         KartaBlokace(
             titulek = stringResource(Res.string.qr_card_title),
-            text = MistoZkousky.QR_KARTA.text(
-                k.poradCis,
-                k.celkem?.let { formatKc(it) } ?: stringResource(Res.string.qr_amount_unknown),
-                formatCas(k.pridelen),
-            ),
+            text = textNedokoncene(k),
             uroven = UrovenStavu.VAROVANI,
         ) {
             PrimaryActionButton(
@@ -100,7 +110,16 @@ internal fun QrKarty(uiState: ProdejUiState, akce: ProdejQrAkce) {
     uiState.propadleQr.forEach { k ->
         KartaBlokace(
             titulek = stringResource(Res.string.qr_lost_title),
-            text = stringResource(Res.string.qr_lost_text, k.poradCis, formatKc(k.celkem)),
+            text = if (k.castHotove.hodnota > 0) {
+                MistoZkousky.KOMB_KARTA_PROPADLA.text(
+                    k.poradCis,
+                    formatKc(k.castkaQr),
+                    formatKc(k.castHotove),
+                    formatKc(k.celkem),
+                )
+            } else {
+                stringResource(Res.string.qr_lost_text, k.poradCis, formatKc(k.celkem))
+            },
             uroven = UrovenStavu.VAROVANI,
         ) {
             PrimaryActionButton(
@@ -114,6 +133,26 @@ internal fun QrKarty(uiState: ProdejUiState, akce: ProdejQrAkce) {
                 enabled = uiState.prodejDostupny,
             )
         }
+    }
+}
+
+@Composable
+private fun textNedokoncene(k: NedokoncenaQrKarta): String {
+    val r = k.rozpad
+    return if (r != null) {
+        MistoZkousky.KOMB_KARTA.text(
+            k.poradCis,
+            formatKc(r.qr),
+            formatKc(r.hotove),
+            formatKc(r.celkem),
+            casPrideleni(k.pridelen),
+        )
+    } else {
+        MistoZkousky.QR_KARTA.text(
+            k.poradCis,
+            k.celkem?.let { formatKc(it) } ?: stringResource(Res.string.qr_amount_unknown),
+            formatCas(k.pridelen),
+        )
     }
 }
 
@@ -144,20 +183,11 @@ internal fun QrDialogy(uiState: ProdejUiState, akce: ProdejQrAkce) {
             },
         )
     }
-    uiState.dialogZrusitQr?.let {
-        AlertDialog(
-            onDismissRequest = akce.onZavritZruseni,
-            title = { Text(stringResource(Res.string.qr_cancel_confirm_title)) },
-            text = { Text(MistoZkousky.QR_KARTA_ZRUSIT.text()) },
-            confirmButton = {
-                TextButton(onClick = akce.onPotvrditZruseni) { Text(stringResource(Res.string.qr_cancel_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = akce.onZavritZruseni) { Text(stringResource(Res.string.qr_stay)) }
-            },
-        )
+    uiState.dialogZrusitQr?.let { DialogZruseniKarty(it, akce) }
+    uiState.dialogNeprisla?.takeIf { it.castHotove.hodnota > 0 }?.let { k ->
+        KombNeprislaDialog(k, akce.onPotvrditNeprislou, akce.onProdatPropadlouZaHotove, akce.onZavritNeprislou)
     }
-    uiState.dialogNeprisla?.let { k ->
+    uiState.dialogNeprisla?.takeIf { it.castHotove.hodnota <= 0 }?.let { k ->
         // odmítnutí je nevratné (smaže položky rezervace): potvrzení s číslem a částkou
         AlertDialog(
             onDismissRequest = akce.onZavritNeprislou,
@@ -180,7 +210,12 @@ internal fun QrDialogy(uiState: ProdejUiState, akce: ProdejQrAkce) {
             title = { Text(MistoZkousky.QR_ULOZIT.text()) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
-                    Text(stringResource(Res.string.qr_lost_warning_time, k.poradCis, formatCas(k.pridelen)))
+                    if (k.castHotove.hodnota > 0) {
+                        Text(MistoZkousky.KOMB_PRISLA.text(formatKc(k.castkaQr), formatKc(k.castHotove)))
+                        Text(stringResource(Res.string.komb_assigned, k.poradCis, casPrideleni(k.pridelen)))
+                    } else {
+                        Text(stringResource(Res.string.qr_lost_warning_time, k.poradCis, formatCas(k.pridelen)))
+                    }
                     Text(stringResource(Res.string.qr_lost_warning_other_copy))
                 }
             },
@@ -194,6 +229,42 @@ internal fun QrDialogy(uiState: ProdejUiState, akce: ProdejQrAkce) {
             },
         )
     }
+}
+
+/**
+ * Zrušení nedokončené QR z karty: čistá QR jedním potvrzením, kombinace nabídne i prodej převzaté hotovosti
+ * (docs/50 kap. 4.2). U neznámých částek zbývá jen zrušení s obecnou radou.
+ */
+@Composable
+private fun DialogZruseniKarty(k: NedokoncenaQrKarta, akce: ProdejQrAkce) {
+    val r = k.rozpad
+    if (r != null) {
+        KombZruseniDialog(
+            castkaQr = r.qr,
+            castHotove = r.hotove,
+            karta = k.poradCis to k.pridelen,
+            onZrusit = akce.onPotvrditZruseni,
+            onProdat = akce.onProdatZaHotove,
+            onZpet = akce.onZavritZruseni,
+        )
+        return
+    }
+    AlertDialog(
+        onDismissRequest = akce.onZavritZruseni,
+        title = { Text(stringResource(Res.string.qr_cancel_confirm_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
+                Text(MistoZkousky.QR_KARTA_ZRUSIT.text())
+                if (k.castHotove == null) Text(stringResource(Res.string.komb_cancel_unknown))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = akce.onPotvrditZruseni) { Text(stringResource(Res.string.qr_cancel_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = akce.onZavritZruseni) { Text(stringResource(Res.string.qr_stay)) }
+        },
+    )
 }
 
 internal fun textHlasky(h: HlaskaQr): StringResource = when (h) {

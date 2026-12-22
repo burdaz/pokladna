@@ -77,6 +77,22 @@ interface ProdejService {
     suspend fun zrusQr(poradCis: String): ProdejVysledek<Unit>
 
     /**
+     * Kombinovaná platba, QR nepřišla a hotovost je převzatá (docs/50 kap. 2): v **jedné transakci** číslo QR propadne
+     * (jako [zrusQr]) a vznikne hotovostní tržba na `celkem − castka_qr` z rezervace pod novým číslem, **bez položek**,
+     * s `dat_trzby` = okamžik potvrzení; vazba jen v auditu `OPRAVA_PLATBY`. Čistá QR → `CastHotoveNeplatna`; zapsaný
+     * stisk „Zaplaceno“ → [ProdejVysledek.ZaplacenoPredRestartem]. Po chybě se nic v číslech, rezervaci ani tržbách
+     * nezmění.
+     */
+    suspend fun zrusQrProdejHotove(poradCis: String): ProdejVysledek<NovaTrzba>
+
+    /**
+     * Jako [zrusQrProdejHotove] pro QR propadlou po restartu řady: platba nepřišla (audit odmítnutí jako
+     * [odmitniPropadlouQr]) a převzatá hotovost se zaeviduje jako samostatná tržba. Způsobilost a jednorázovost jako
+     * [odmitniPropadlouQr] ([ProdejVysledek.RezervaceNeplatna], [ProdejVysledek.UzVyrizeno]).
+     */
+    suspend fun odmitniPropadlouQrProdejHotove(poradCis: String): ProdejVysledek<NovaTrzba>
+
+    /**
      * T3: storno jako samostatná záporná tržba (`celk_trzba = −castka`). [doplnek] jen [Doplnek.Zaokrouhleni]
      * a jen [ZpusobVraceni.HOTOVE] (kontrolor N5). P3 A: storno odmítnuté tržby jde (varování).
      *

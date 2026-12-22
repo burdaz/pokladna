@@ -228,7 +228,7 @@ class ObnovaProdukceAndroidTest {
 
     private companion object {
         const val VERZE = 1
-        const val EIC = "CZ12345678"
+        const val EIC = "CZ00000019"
         const val KOD_NEDOSTUPNY = 7
         const val MS = 1000L
         const val NS_NA_MS = 1_000_000L

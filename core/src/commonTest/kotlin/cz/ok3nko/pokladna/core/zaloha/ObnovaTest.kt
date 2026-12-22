@@ -5,6 +5,7 @@ import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.UlozisteDbImpl
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.db.EIC
+import cz.ok3nko.pokladna.core.db.FALESNA_VERZE
 import cz.ok3nko.pokladna.core.db.Otevirac
 import cz.ok3nko.pokladna.core.db.ProudovyZapis
 import cz.ok3nko.pokladna.core.db.SouborDb
@@ -168,7 +169,7 @@ class ObnovaTest {
             val novejsiAplikace = zabalDb(db, aplikace = 50)
             val (v2, n2) = nactiDoNovehoTelefonu(novejsiAplikace, verzeAplikace = 40)
             val (v3, n3) = nactiDoNovehoTelefonu(novejsiAplikace, verzeAplikace = 50)
-            val (v4, n4) = nactiDoNovehoTelefonu(zabalDb(db, schema = 2))
+            val (v4, n4) = nactiDoNovehoTelefonu(zabalDb(db, schema = FALESNA_VERZE))
             try {
                 assertIs<ObnovaVysledek.NovejsiVerze>(v2)
                 assertIs<ObnovaVysledek.Ok<NahledObnovy>>(v3, "stejná verze aplikace projde")

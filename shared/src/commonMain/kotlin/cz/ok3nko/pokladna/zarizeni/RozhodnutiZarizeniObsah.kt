@@ -79,6 +79,8 @@ import cz.ok3nko.pokladna.resources.dev_qr_yes
 import cz.ok3nko.pokladna.resources.dev_read_failed
 import cz.ok3nko.pokladna.resources.dev_unsent_note
 import cz.ok3nko.pokladna.resources.dev_unsent_note_restored
+import cz.ok3nko.pokladna.resources.komb_dev_clone
+import cz.ok3nko.pokladna.resources.komb_dev_no_confirm_text
 import cz.ok3nko.pokladna.resources.onb_dev_z_incomplete
 import cz.ok3nko.pokladna.resources.onb_dev_z_none
 import cz.ok3nko.pokladna.resources.onb_dev_z_proposal
@@ -192,7 +194,8 @@ private fun QrOtazka(stav: DialogZarizeniUi, akce: AkceZarizeni, vlastnosti: Dia
     AlertDialog(
         onDismissRequest = {},
         properties = vlastnosti,
-        title = { Text(stringResource(Res.string.dev_qr_title, q.poradCis, formatKc(q.celkem))) },
+        // otázka i potvrzení na QR část (u čisté QR shodná s celkem, docs/50 kap. 4.4)
+        title = { Text(stringResource(Res.string.dev_qr_title, q.poradCis, formatKc(q.castkaQr))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
                 Text(stringResource(Res.string.dev_qr_text, formatCas(q.pridelen)))
@@ -217,7 +220,20 @@ private fun QrOtazka(stav: DialogZarizeniUi, akce: AkceZarizeni, vlastnosti: Dia
         AlertDialog(
             onDismissRequest = akce.onQrNeZrusit,
             title = { Text(stringResource(Res.string.dev_qr_no_confirm_title)) },
-            text = { Text(stringResource(Res.string.dev_qr_no_confirm_text, q.poradCis, formatKc(q.celkem))) },
+            text = {
+                Text(
+                    if (q.castHotove.hodnota > 0) {
+                        stringResource(
+                            Res.string.komb_dev_no_confirm_text,
+                            q.poradCis,
+                            formatKc(q.castkaQr),
+                            formatKc(q.castHotove),
+                        )
+                    } else {
+                        stringResource(Res.string.dev_qr_no_confirm_text, q.poradCis, formatKc(q.celkem))
+                    },
+                )
+            },
             confirmButton = {
                 TextButton(onClick = akce.onQrNePotvrd) { Text(stringResource(Res.string.dev_qr_no_confirm)) }
             },
@@ -280,6 +296,14 @@ private fun VolbaDialog(stav: DialogZarizeniUi, akce: AkceZarizeni, vlastnosti: 
     if (stav.potvrzeniPuvodni) PotvrzeniPuvodniDialog(akce)
 }
 
+/** Klon „originál prodává dál“: otevřená kombinovaná QR tu propadne bez karty (docs/50 kap. 4.4). */
+@Composable
+private fun VarovaniPropadneQr(stav: DialogZarizeniUi) {
+    val q = stav.qr ?: return
+    if (stav.puvodniProdava != true || q.castHotove.hodnota <= 0) return
+    StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.komb_dev_clone, formatKc(q.castHotove)))
+}
+
 @Composable
 @Suppress("LongMethod") // odpovědi o klonu + volba Z + potvrzení neúplné volby na jednom místě
 private fun JinyTelefon(stav: DialogZarizeniUi, akce: AkceZarizeni) {
@@ -296,6 +320,7 @@ private fun JinyTelefon(stav: DialogZarizeniUi, akce: AkceZarizeni) {
         RadekVolby(stringResource(Res.string.dev_dialog_original_sells_no), stav.puvodniProdava == false) {
             akce.onPuvodniProdava(false)
         }
+        VarovaniPropadneQr(stav)
         if (stav.puvodniProdava == false) {
             // docs/25 kap. 6.4: „ne“ → `id_pokl` beze změny + upozornění
             StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.dev_dialog_original_unused_note))

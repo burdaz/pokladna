@@ -5,6 +5,7 @@ import cz.ok3nko.eet.crypto.Sha256
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.db.NazevSouboru
+import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.STARSI
 import cz.ok3nko.pokladna.core.db.SouborDb
 import cz.ok3nko.pokladna.core.db.TestDb
@@ -122,7 +123,7 @@ internal fun zabalDb(
     adresar: String,
     prostredi: EetEnvironment = EetEnvironment.PLAYGROUND,
     aplikace: Int = 0,
-    schema: Long = 1,
+    schema: Long = PokladnaDb.Schema.version,
     vytvoreno: Long = CAS_ZALOHY,
 ): ByteArray {
     val u = platforma.uloziste(adresar)

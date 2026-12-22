@@ -130,6 +130,7 @@ private fun prodej(
     nastaveniCasu: NastaveniCasuUi = NastaveniCasuUi.Zadne,
     predvolbyVse: Boolean = false,
 ) = ProdejUiState(
+    qrZapnuto = true, // jako v aplikaci, jinak náhledy ukážou víc místa, než je
     predvolbyNactene = true,
     nastaveniCasu = nastaveniCasu,
     predvolbyVse = predvolbyVse,

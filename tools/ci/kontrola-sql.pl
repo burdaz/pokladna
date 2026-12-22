@@ -22,6 +22,9 @@
 #                                          FileOutputStream (soubor trezoru: .tmp → rename; nikdy mazání)
 #   core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/platform/AndroidZarizeniTrezor.kt   Z12 jen deleteEntry(
 #                                          (stará značka instalace v AndroidKeyStore; aliasy podle regexu v kódu)
+# PT2a (docs/47 kap. 7.3, autor 22. 12. 2026) – profil tiskárny noBackupFilesDir/tiskarna.cfg, jen přesné tvary:
+#   shared/src/androidMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnySoubor.kt   Z12 jen tmp.renameTo(soubor)
+#                                          a soubor.delete(), Z12b jen FileOutputStream(tmp)
 # Cesta se porovnává od kořene repa, kotveně ^ (git ls-files dává relativní cesty). Samotest předá
 # KONTROLA_SQL_KOREN = dočasný adresář; z cesty se pak odřízne prefix „<koren>/<číslo vzorku>/“.
 #
@@ -136,6 +139,7 @@ sub relativni {
 
 # Z12/Z12b: jen .kt; výjimky vázané na přesné cesty (viz hlavička)
 my $BALICEK = 'kotlin/cz/ok3nko/pokladna/core';
+my $PROFIL_TISKARNY = 'shared/src/androidMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnySoubor.kt';
 sub vyjimka_souboru {
     my ($f) = @_;
     return 1 if $f !~ /\.kt$/;
@@ -185,7 +189,7 @@ my @ZAKAZY = (
     #      (smaz, zápis příznaku); jen .kt (SQL DELETE v .sq řeší triggery). Výjimky: viz hlavička.
     #      PR 4b (docs/31 kap. 4.2): KeyStore.deleteEntry( (mazání klíče v AndroidKeyStore, ne souboru) jen
     #      v eet/…/crypto/AndroidKlice.kt
-    { id => 'Z12', re => qr/\b\w+\s*\.\s*(?:delete\w*|renameTo)\s*\(\s*\w+\s*\)|\bdelete\w*\s*\(|\bREPLACE_EXISTING\b|\bATOMIC_MOVE\b|\bremoveItemAt(?:Path|URL)\b|\breplaceItemAt\w*|\brenameTo\s*\(|\b(?:rename|renameat|unlink|unlinkat|rmdir)\s*\(|\bplatform\.posix\.(?:rename\w*|unlink\w*|remove|rmdir|\*)|\bOs\.(?:remove|unlink|rename|rmdir)\b/,
+    { id => 'Z12', re => qr/\b\w+\s*\.\s*(?:delete\w*|renameTo)\s*\(\s*\w*\s*\)|\bdelete\w*\s*\(|\bREPLACE_EXISTING\b|\bATOMIC_MOVE\b|\bremoveItemAt(?:Path|URL)\b|\breplaceItemAt\w*|\brenameTo\s*\(|\b(?:rename|renameat|unlink|unlinkat|rmdir)\s*\(|\bplatform\.posix\.(?:rename\w*|unlink\w*|remove|rmdir|\*)|\bOs\.(?:remove|unlink|rename|rmdir)\b/,
       povoleno => sub {
           my ($f, $m) = @_;
           vyjimka_souboru($f)
@@ -196,7 +200,10 @@ my @ZAKAZY = (
               || (relativni($f) eq "core/src/androidMain/$BALICEK/platform/SouborTrezoru.android.kt"
                   && $m =~ /^(?:tmp\s*\.\s*renameTo\s*\(\s*soubor\s*\)|soubor\s*\.\s*renameTo\s*\(\s*cil\s*\))$/)
               || (relativni($f) eq "core/src/androidMain/$BALICEK/platform/AndroidZarizeniTrezor.kt"
-                  && $m =~ /^ks\s*\.\s*deleteEntry\s*\(\s*a\s*\)$/);
+                  && $m =~ /^ks\s*\.\s*deleteEntry\s*\(\s*a\s*\)$/)
+              # PT2a (docs/47 kap. 7.3): profil tiskárny – zápis .tmp → rename a „Zapomenout tiskárnu“
+              || (relativni($f) eq $PROFIL_TISKARNY
+                  && $m =~ /^(?:tmp\s*\.\s*renameTo\s*\(\s*soubor\s*\)|soubor\s*\.\s*delete\s*\(\s*\))$/);
       } },
     # Z12b: přepis obsahu, zkrácení, kopie a přesun souborů (bz 1); stejné výjimky jako Z12.
     #       appendText záměrně ne (koliduje s MiniXml / StringBuilder).
@@ -205,7 +212,8 @@ my @ZAKAZY = (
           my ($f, $m) = @_;
           # PR 7a: soubor trezoru zapisuje jen SouborTrezoru.android.kt a jen přes FileOutputStream (.tmp → rename)
           vyjimka_souboru($f)
-              || (relativni($f) eq "core/src/androidMain/$BALICEK/platform/SouborTrezoru.android.kt" && $m =~ /^FileOutputStream\s*\(\s*tmp\s*\)$/);
+              || (relativni($f) eq "core/src/androidMain/$BALICEK/platform/SouborTrezoru.android.kt" && $m =~ /^FileOutputStream\s*\(\s*tmp\s*\)$/)
+              || (relativni($f) eq $PROFIL_TISKARNY && $m =~ /^FileOutputStream\s*\(\s*tmp\s*\)$/);
       } },
     # Z13: typované názvy souborů DB vznikají jen v SouborDb (bz 3, ověření oprav 2b); přesná cesta
     { id => 'Z13', re => qr/\bzeSouboruDb\s*\(|::\s*zeSouboruDb\b/,
@@ -245,11 +253,10 @@ my @ZAKAZY = (
     #       přímý přístup k DB (PokladnaDb, Schema, *Queries) mimo core/src nikde
     { id => 'Z15b', jen_kt => 1, re => qr/\bPokladnaDb\s*\(|\bPokladnaDb\s*\.\s*Schema\b|\b\w+Queries\b/,
       povoleno => sub { relativni($_[0]) =~ m{^core/src/} } },
-    # Z15d: surové SQL (driver.execute/executeQuery) jen v db/; výjimky: PokladnaCore.kt (allowlistVlastniDb)
-    #       a zarizeni/CteniZarizeni.kt (hlídá Z14a)
+    # Z15d: surové SQL (driver.execute/executeQuery) jen v db/; výjimka zarizeni/CteniZarizeni.kt (hlídá Z14a)
     #       (bezpecak 1) i reference ::execute, volání bez tečky (with(d) { execute(null, …) })
     { id => 'Z15d', jen_kt => 1, re => qr/\bdriver\s*\.\s*execute\s*\(|\bexecuteQuery\s*\(|\.\s*execute\s*\(\s*(?:null|-?\d+)\s*,|\bexecute\s*\(\s*null\s*,|::\s*execute(?:Query)?\b/,
-      povoleno => sub { relativni($_[0]) =~ m{^(?:$DB_KT|$CORE/PokladnaCore\.kt|$CTENI_ZARIZENI)$} } },
+      povoleno => sub { relativni($_[0]) =~ m{^(?:$DB_KT|$CTENI_ZARIZENI)$} } },
     #       driver (SqlDriver) mimo db/ jen PokladnaCore.kt (drží ho), CteniZarizeni.kt a PrideleniCisla.kt
     #       (currentTransaction()) – jinak with(driver) { … } obejde vzory výše (bezpecak 1)
     { id => 'Z15d', jen_kt => 1, re => qr/\bdriver\b|\bSqlDriver\b/,

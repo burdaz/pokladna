@@ -1,0 +1,79 @@
+package cz.ok3nko.pokladna.printing
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** Stav Bluetooth pro obrazovku Tiskárna (docs/47 kap. 10.2). */
+internal enum class StavBluetoothUi {
+    /** Telefon Bluetooth nemá (nebo platforma tisk zatím neumí). */
+    NEDOSTUPNY,
+
+    /** Chybí `BLUETOOTH_CONNECT` („Zařízení v okolí“). */
+    CHYBI_OPRAVNENI,
+    VYPNUTY,
+    ZAPNUTY,
+}
+
+/** Co umí platforma. */
+internal interface BluetoothPlatformy {
+    fun stav(): StavBluetoothUi
+
+    /** Systémová žádost o oprávnění; po jejím skončení platforma zavolá [BluetoothStav.poZadosti]. */
+    fun zadejOpravneni()
+
+    /** Systémový dotaz „Zapnout Bluetooth?“; `false` = nešel otevřít. */
+    fun zapni(): Boolean
+
+    /** Nastavení telefonu › Bluetooth (párování); `false` = nešlo otevřít. */
+    fun otevriParovani(): Boolean
+
+    /** Nastavení aplikace v telefonu (trvale zamítnuté oprávnění); `false` = nešlo otevřít. */
+    fun otevriNastaveniAplikace(): Boolean
+}
+
+/**
+ * Stav a kroky Bluetooth bez ukládání (vzor `OznameniStav`). Trvalé zamítnutí nejde předem poznat, proto rozhoduje
+ * výsledek žádosti: skončí-li bez povolení, přibude cesta do nastavení aplikace.
+ */
+internal class BluetoothStav(private val platforma: BluetoothPlatformy) {
+    var stav by mutableStateOf(platforma.stav())
+        private set
+    var odmitnuto by mutableStateOf(false)
+        private set
+
+    /** Nastavení telefonu nešlo otevřít: UI ukáže slovní návod. */
+    var nastaveniSelhalo by mutableStateOf(false)
+        private set
+
+    /** Návrat na obrazovku (i z nastavení telefonu). */
+    fun obnov() {
+        stav = platforma.stav()
+        if (stav != StavBluetoothUi.CHYBI_OPRAVNENI) odmitnuto = false
+        if (stav == StavBluetoothUi.ZAPNUTY) nastaveniSelhalo = false
+    }
+
+    fun povolit() = platforma.zadejOpravneni()
+
+    fun poZadosti() {
+        obnov()
+        odmitnuto = stav == StavBluetoothUi.CHYBI_OPRAVNENI
+    }
+
+    fun zapnout() {
+        nastaveniSelhalo = !platforma.zapni()
+    }
+
+    fun otevriParovani() {
+        nastaveniSelhalo = !platforma.otevriParovani()
+    }
+
+    fun otevriNastaveniAplikace() {
+        nastaveniSelhalo = !platforma.otevriNastaveniAplikace()
+    }
+}
+
+/** [BluetoothStav] pro tuto obrazovku; stav se obnoví při každém návratu. */
+@Composable
+internal expect fun rememberBluetooth(): BluetoothStav

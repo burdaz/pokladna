@@ -48,6 +48,9 @@ internal object PragmySchematu {
     /** `PRAGMA quick_check(10)` uvnitř transakce = jediný řádek `ok` (synchronní kontrola, krok 4). */
     fun quickCheckOk(d: SqlDriver): Boolean = radky(d, "PRAGMA quick_check(10)", 1).map { it[0] } == listOf("ok")
 
+    /** `PRAGMA foreign_key_check` uvnitř transakce = žádný řádek. */
+    fun ciziKliceOk(d: SqlDriver): Boolean = radky(d, "PRAGMA foreign_key_check", 1).isEmpty()
+
     /** `PRAGMA integrity_check(10)` uvnitř transakce = jediný řádek `ok`. */
     fun integrityCheckOk(d: SqlDriver): Boolean =
         radky(d, "PRAGMA integrity_check(10)", 1).map { it[0] } == listOf("ok")
