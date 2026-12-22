@@ -64,8 +64,8 @@ private val LIMIT_SIT: Duration = 2.minutes
 internal fun limitPro(s: Spoustec): Duration = if (s == Spoustec.SIT) LIMIT_SIT else LIMIT_PLAN
 
 /**
- * Nejpozdější další průchod po dávce; `null` = plánuje jen `core`. Po `Chyba` stejná mez jako v `core` (docs/16
- * kap. 5.8), takže jeho plán zůstane a tento platí, jen když `core` nenaplánoval nic.
+ * Nejpozdější další průchod po dávce; `null` = plánuje jen `core`. Po `Chyba` mez `core` s rezervou popředí (docs/16
+ * kap. 5.8), takže jeho plán zůstane v pozadí i v popředí a tento platí, jen když `core` nenaplánoval nic.
  */
 internal fun planPoDavce(v: VysledekDavky): Duration? = when (v) {
     VysledekDavky.Limit -> PLAN_PO_LIMITU

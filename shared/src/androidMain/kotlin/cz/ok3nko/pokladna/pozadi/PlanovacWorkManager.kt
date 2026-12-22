@@ -179,5 +179,8 @@ internal class PlanovacWorkManager(
 /** Plán po `Limit` dávky: nejvýš za 30 s. */
 internal val PLAN_PO_LIMITU: Duration = 30.seconds
 
-/** Plán po `Chyba` dávky: nejvýš za 1 min (jako `core`). */
-internal val PLAN_PO_CHYBE: Duration = 1.minutes
+/**
+ * Pojistka po `Chyba` dávky, kdyby `core` nenaplánoval nic: mez `core` (1 min) + [REZERVA_POPREDI]. Plán `core` tak
+ * zůstane i v popředí, kde ho [PlanovacOdesilaniImpl] odsouvá o rezervu za časovač.
+ */
+internal val PLAN_PO_CHYBE: Duration = 1.minutes + REZERVA_POPREDI
