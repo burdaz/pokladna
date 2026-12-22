@@ -38,6 +38,7 @@ import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Celý nákup po „Jen zrušit QR“ za hotové: stejná částka jako na tlačítku Hotově (250,50 → 251 Kč). */
@@ -138,13 +139,13 @@ internal fun KartaPripominky(p: PripominkaHotovosti, onRozumim: () -> Unit) {
 
 /** Selhání prodeje převzaté hotovosti v Prodeji: vlastní nadpis, po restartu řady nic o potvrzené platbě. */
 @Composable
-internal fun KartaSelhaniHotovosti(vysledek: ProdejVysledek<Any?>, chyba: ChybaProdeje?, onRozumim: () -> Unit) {
+internal fun KartaSelhaniHotovosti(vysledek: ProdejVysledek<Any?>, text: StringResource, onRozumim: () -> Unit) {
     KartaBlokace(
         titulek = MistoZkousky.KOMB_NEULOZENO_NADPIS.text(),
         text = if (vysledek is ProdejVysledek.RestartRady) {
             MistoZkousky.KOMB_NEULOZENO_RESTART.text()
         } else {
-            textChyby(chyba ?: ChybaProdeje.CHYBA)
+            stringResource(text)
         },
     ) {
         PrimaryActionButton(stringResource(Res.string.common_understood), onRozumim)

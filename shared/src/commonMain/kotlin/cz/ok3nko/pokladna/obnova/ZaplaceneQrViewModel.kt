@@ -50,8 +50,14 @@ enum class HlaskaQrPoObnove {
     /** Zaevidování se nepodařilo. */
     CHYBA,
 
+    /** Zaevidování selhalo, v telefonu došlo místo; platba v seznamu zůstává. */
+    PLNE_ULOZISTE,
+
     /** „Neevidovat“ se nepodařilo uložit. */
     CHYBA_ULOZENI,
+
+    /** „Neevidovat“ se neuložilo, v telefonu došlo místo; platba v seznamu zůstává. */
+    CHYBA_ULOZENI_PLNE_ULOZISTE,
 }
 
 /** Stav karet zaplacených QR po obnově: [polozky] a probíhající akce pro [prace] číslo. */
@@ -124,7 +130,16 @@ class ZaplaceneQrViewModel(
 
         is ProdejVysledek.NeverohodnyCas -> HlaskaQrPoObnove.CAS
 
+        is ProdejVysledek.Chyba -> if (v.plneUloziste) HlaskaQrPoObnove.PLNE_ULOZISTE else HlaskaQrPoObnove.CHYBA
+
         else -> HlaskaQrPoObnove.CHYBA
+    }
+
+    private fun hlaskaOdmitnuti(v: ProdejVysledek<Unit>): HlaskaQrPoObnove? = when {
+        v is ProdejVysledek.Ok -> null
+        v == ProdejVysledek.RezervaceNeplatna -> HlaskaQrPoObnove.VYRIZENO
+        v is ProdejVysledek.Chyba && v.plneUloziste -> HlaskaQrPoObnove.CHYBA_ULOZENI_PLNE_ULOZISTE
+        else -> HlaskaQrPoObnove.CHYBA_ULOZENI
     }
 
     /** „Zaevidovat“: platba přišla; tržba vznikne s časem stisku z původního telefonu. */
@@ -162,12 +177,7 @@ class ZaplaceneQrViewModel(
             val hlaska = try {
                 when (val o = relace.odmitniQrPoObnove(poradCis)) {
                     is Odpoved.Obsazeno -> HlaskaQrPoObnove.OBSAZENO
-
-                    is Odpoved.Hotova -> when (o.hodnota) {
-                        is ProdejVysledek.Ok -> null
-                        ProdejVysledek.RezervaceNeplatna -> HlaskaQrPoObnove.VYRIZENO
-                        else -> HlaskaQrPoObnove.CHYBA_ULOZENI
-                    }
+                    is Odpoved.Hotova -> hlaskaOdmitnuti(o.hodnota)
                 }
             } catch (e: CancellationException) {
                 throw e

@@ -155,6 +155,15 @@ private fun VratkaHlaskaPreview() = Obal {
     VratkaObsah(vychozi().copy(chyba = ChybaStorna.OBSAZENO), VratkaAkce.Zadne)
 }
 
+@Preview(widthDp = 320, heightDp = 568)
+@Composable
+private fun VratkaPlneUlozisteMalyDisplejPreview() = Obal(pismo = 1.3f) {
+    VratkaObsah(
+        vychozi().copy(zpusob = ZpusobVraceni.PREVOD, chyba = ChybaStorna.PLNE_ULOZISTE_PREVOD),
+        VratkaAkce.Zadne,
+    )
+}
+
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun VratkaNejasnaPreview() = Obal { VratkaObsah(vychozi().copy(nejasny = true), VratkaAkce.Zadne) }

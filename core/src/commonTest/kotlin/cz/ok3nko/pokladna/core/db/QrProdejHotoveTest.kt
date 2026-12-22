@@ -216,6 +216,7 @@ class QrProdejHotoveTest {
         o.trezor.casyFs[PROD] = o.hodiny.cas - 60
         val c = o.prod()
         val t = c.prodej.zrusQrProdejHotove(porad).ok()
+        realne { c.stavRady.dokonci() } // zápis do trezoru běží po commitu asynchronně
         assertEquals(listOf(StavRady(ROK, 1, 3)), o.trezor.stavy[PROD].orEmpty().toList())
         assertEquals("2710000003", t.poradCis)
         // druhá rezervace; trezor zná vyšší pořadí → restart řady zjištěný až touto operací

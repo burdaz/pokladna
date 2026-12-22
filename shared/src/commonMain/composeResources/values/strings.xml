@@ -28,7 +28,7 @@
     <string name="evidence_title">Evidence neběží</string>
     <string name="evidence_locked">Odemkněte telefon a otevřete aplikaci znovu.</string>
     <string name="evidence_damaged">Databáze se poškodila a byla odložena. Neodeslané tržby mohou být v odložené kopii.</string>
-    <string name="evidence_io">Úložiště je nedostupné.</string>
+    <string name="evidence_io">Úložiště je nedostupné. Zkontrolujte, jestli v telefonu není plno, a otevřete aplikaci znovu.</string>
     <string name="evidence_newer">Data jsou novější než tato verze aplikace. Aplikaci neodinstalovávejte, aktualizujte ji.</string>
     <string name="evidence_migration">Aktualizace dat selhala. Aplikaci neodinstalovávejte a nahlaste chybu.</string>
     <string name="evidence_generic">Evidenci se nepodařilo spustit. Aplikaci neodinstalovávejte a nahlaste chybu.</string>
@@ -75,6 +75,7 @@
     <string name="error_cannot_complete">Prodej nelze dokončit. Nahlaste chybu (Nastavení › O aplikaci).</string>
     <string name="error_db">Databáze není dostupná.</string>
     <string name="error_generic">Něco se nepovedlo, tržba nevznikla. Zkuste to znovu.</string>
+    <string name="error_storage_full">V telefonu došlo místo, tržba nevznikla. Uvolněte místo a zkuste to znovu.</string>
     <string name="error_program">Tržba nevznikla, chyba programu. Nahlaste ji (Nastavení › O aplikaci).</string>
 
     <!-- Pruhy: fronta, čas, upozornění -->

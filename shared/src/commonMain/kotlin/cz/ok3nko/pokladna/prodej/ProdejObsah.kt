@@ -2,6 +2,7 @@
 
 package cz.ok3nko.pokladna.prodej
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,10 +69,14 @@ import cz.ok3nko.pokladna.resources.error_not_configured
 import cz.ok3nko.pokladna.resources.error_paid_before_restart
 import cz.ok3nko.pokladna.resources.error_program
 import cz.ok3nko.pokladna.resources.error_restart_series
+import cz.ok3nko.pokladna.resources.error_storage_full
 import cz.ok3nko.pokladna.resources.error_time
 import cz.ok3nko.pokladna.resources.history_open
+import cz.ok3nko.pokladna.resources.komb_lost_storage_full
+import cz.ok3nko.pokladna.resources.komb_res_storage_full
 import cz.ok3nko.pokladna.resources.komb_unclear_text
 import cz.ok3nko.pokladna.resources.komb_unclear_title
+import cz.ok3nko.pokladna.resources.qr_lost_storage_full
 import cz.ok3nko.pokladna.resources.qr_unclear_text
 import cz.ok3nko.pokladna.resources.sale_cash
 import cz.ok3nko.pokladna.resources.sale_confirm_cash
@@ -192,7 +198,7 @@ fun ProdejObsah(
         // volné místo mezi lištou a předvolbami dostane `weight(1f)` oblast s pruhy, kartami a košíkem (vlastní
         // posuv, bez pevné minimální výšky). Při velkém písmu se posouvá jen tato horní část.
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            modifier = Modifier.weight(1f).verticalScroll(posunKVysledku(uiState)),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
             // chybové karty (čas, výsledek prodeje, připravenost) jsou nad pruhy; čas je vždy první
@@ -241,6 +247,14 @@ fun ProdejObsah(
     if (uiState.predvolbyVse) PredvolbySheet(uiState, akce)
     uiState.cas.dialog?.let { DialogPotvrzeniCasu(it, akce.cas) }
     QrDialogy(uiState, akce.qr)
+}
+
+/** Posun horní části: karta výsledku je nahoře, po volbě na kartě QR níž by byla mimo zobrazenou část. */
+@Composable
+private fun posunKVysledku(uiState: ProdejUiState): ScrollState {
+    val posun = rememberScrollState()
+    LaunchedEffect(uiState.stavProdeje) { if (uiState.maKartuVysledku) posun.animateScrollTo(0) }
+    return posun
 }
 
 @Composable
@@ -342,11 +356,11 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
         }
 
         is StavProdeje.Selhal -> if (s.typ == TypOperace.QR_PRODEJ_HOTOVE) {
-            KartaSelhaniHotovosti(s.vysledek, uiState.chyba, akce.onZahodChybu)
+            KartaSelhaniHotovosti(s.vysledek, textSelhani(uiState, s), akce.onZahodChybu)
         } else {
             KartaBlokace(
                 titulek = stringResource(Res.string.sale_failed_title),
-                text = textChyby(uiState.chyba ?: ChybaProdeje.CHYBA),
+                text = stringResource(textSelhani(uiState, s)),
             ) {
                 SekundarniAkce(text = stringResource(Res.string.common_understood), onClick = akce.onZahodChybu)
                 if (s.vysledek is ProdejVysledek.DbNedostupna) HlaseniALog()
@@ -763,8 +777,25 @@ private fun VolbaPrijato(text: String, vybrano: Boolean, onClick: () -> Unit) {
     }
 }
 
-@Composable
-internal fun textChyby(c: ChybaProdeje): String = stringResource(textChybyRes(c))
+/**
+ * Text neúspěšné operace v Prodeji. Při plném úložišti se u už zaplacené QR a u převzaté hotovosti musí zopakovat
+ * tatáž volba na kartě (ne nový prodej) a zákazník znovu neplatí. Cestu k prodeji hotovosti text jmenuje podle karty:
+ * [propadla] = „Platba nepřišla“, jinak „Zrušit“ na kartě Nedokončená QR.
+ */
+internal fun textSelhani(typ: TypOperace, c: ChybaProdeje, propadla: Boolean): StringResource = when {
+    c != ChybaProdeje.PLNE_ULOZISTE -> textChybyRes(c)
+    typ == TypOperace.QR_PRODEJ_HOTOVE && propadla -> Res.string.komb_lost_storage_full
+    typ == TypOperace.QR_PRODEJ_HOTOVE -> Res.string.komb_res_storage_full
+    typ == TypOperace.PROPADLA_ZAEVIDOVANA -> Res.string.qr_lost_storage_full
+    else -> textChybyRes(c)
+}
+
+/** Neúspěch [s] v Prodeji; propadlou QR pozná podle čísla mezi jejími kartami (po neúspěchu zůstávají). */
+internal fun textSelhani(uiState: ProdejUiState, s: StavProdeje.Selhal): StringResource = textSelhani(
+    typ = s.typ,
+    c = uiState.chyba ?: ChybaProdeje.CHYBA,
+    propadla = uiState.propadleQr.any { it.poradCis == s.hotovost?.poradCis },
+)
 
 internal fun textChybyRes(c: ChybaProdeje): StringResource = when (c) {
     ChybaProdeje.ZARIZENI_CEKA -> Res.string.error_device_waiting
@@ -775,6 +806,7 @@ internal fun textChybyRes(c: ChybaProdeje): StringResource = when (c) {
     ChybaProdeje.NELZE_DOKONCIT -> Res.string.error_cannot_complete
     ChybaProdeje.DB_NEDOSTUPNA -> Res.string.error_db
     ChybaProdeje.CHYBA -> Res.string.error_generic
+    ChybaProdeje.PLNE_ULOZISTE -> Res.string.error_storage_full
     ChybaProdeje.CHYBA_PROGRAMU -> Res.string.error_program
     ChybaProdeje.PROSTREDI_NEPOVOLENO -> Res.string.error_environment_closed
     ChybaProdeje.ZAPLACENO_PRED_RESTARTEM -> Res.string.error_paid_before_restart

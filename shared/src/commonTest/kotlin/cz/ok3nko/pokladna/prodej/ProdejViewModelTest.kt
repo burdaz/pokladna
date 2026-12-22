@@ -304,6 +304,7 @@ class ProdejViewModelTest {
             ProdejVysledek.RadaVycerpana to ChybaProdeje.NELZE_DOKONCIT,
             ProdejVysledek.DbNedostupna(ZdraviDb.POSKOZENA) to ChybaProdeje.DB_NEDOSTUPNA,
             ProdejVysledek.Chyba("X") to ChybaProdeje.CHYBA,
+            ProdejVysledek.Chyba("X", plneUloziste = true) to ChybaProdeje.PLNE_ULOZISTE,
             ProdejVysledek.JenOvereni to ChybaProdeje.CHYBA_PROGRAMU,
             ProdejVysledek.NeplatnyVstup(ChybaVstupu.SoucetPolozek) to ChybaProdeje.CHYBA_PROGRAMU,
             ProdejVysledek.RezervaceExistuje("1") to ChybaProdeje.CHYBA_PROGRAMU,

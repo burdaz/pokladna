@@ -3,7 +3,9 @@
 package cz.ok3nko.pokladna.qr
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,12 +21,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,6 +55,8 @@ import cz.ok3nko.pokladna.resources.error_environment_closed
 import cz.ok3nko.pokladna.resources.error_generic
 import cz.ok3nko.pokladna.resources.error_not_configured
 import cz.ok3nko.pokladna.resources.error_paid_before_restart
+import cz.ok3nko.pokladna.resources.komb_paid_storage_full
+import cz.ok3nko.pokladna.resources.komb_res_storage_full
 import cz.ok3nko.pokladna.resources.komb_time_note
 import cz.ok3nko.pokladna.resources.komb_unclear_text
 import cz.ok3nko.pokladna.resources.komb_unclear_title
@@ -50,6 +64,8 @@ import cz.ok3nko.pokladna.resources.qr_back_to_sale
 import cz.ok3nko.pokladna.resources.qr_cancel
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm_title
+import cz.ok3nko.pokladna.resources.qr_cancel_failed
+import cz.ok3nko.pokladna.resources.qr_cancel_failed_storage_full
 import cz.ok3nko.pokladna.resources.qr_err_account_invalid
 import cz.ok3nko.pokladna.resources.qr_err_account_missing
 import cz.ok3nko.pokladna.resources.qr_err_build
@@ -59,6 +75,7 @@ import cz.ok3nko.pokladna.resources.qr_err_title
 import cz.ok3nko.pokladna.resources.qr_leave_text
 import cz.ok3nko.pokladna.resources.qr_leave_title
 import cz.ok3nko.pokladna.resources.qr_loading
+import cz.ok3nko.pokladna.resources.qr_msg_title
 import cz.ok3nko.pokladna.resources.qr_open_seller
 import cz.ok3nko.pokladna.resources.qr_paid
 import cz.ok3nko.pokladna.resources.qr_paid_confirm
@@ -69,6 +86,7 @@ import cz.ok3nko.pokladna.resources.qr_res_device_unverified
 import cz.ok3nko.pokladna.resources.qr_res_mismatch
 import cz.ok3nko.pokladna.resources.qr_res_not_open
 import cz.ok3nko.pokladna.resources.qr_res_restart
+import cz.ok3nko.pokladna.resources.qr_res_storage_full
 import cz.ok3nko.pokladna.resources.qr_res_title
 import cz.ok3nko.pokladna.resources.qr_res_verify_only
 import cz.ok3nko.pokladna.resources.qr_stay
@@ -90,8 +108,13 @@ import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /** Akce QR obrazovky (volá ViewModel, navigace přichází z NavHostu). */
 class QrAkce(
@@ -123,34 +146,59 @@ class QrAkce(
 @Composable
 fun QrObsah(stav: QrUiState, akce: QrAkce, modifier: Modifier = Modifier) {
     val rozmery = PokladnaTheme.rozmery
+    val posun = rememberScrollState()
     Column(
         modifier = modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = rozmery.okraj),
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
         ObrazovkaHlavicka(stringResource(Res.string.qr_title), akce.onZpet)
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            modifier = Modifier.weight(1f).verticalScroll(posun),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
             if (stav.test) StavovyPruh(UrovenStavu.VAROVANI, MistoZkousky.QR_PRUH.text())
             Telo(stav, akce)
-            stav.hlaska?.let { Hlaska(it, stav, akce) }
-            if (stav.nejasny) {
-                val hotovost = stav.nejasnaHotovost
-                KartaBlokace(
-                    titulek = stringResource(
-                        if (hotovost) Res.string.komb_unclear_title else Res.string.qr_unclear_title,
-                    ),
-                    text = stringResource(if (hotovost) Res.string.komb_unclear_text else Res.string.qr_unclear_text),
-                ) {
-                    PrimaryActionButton(stringResource(Res.string.qr_verify_again), akce.onOverZnovu)
-                }
-            }
+            if (stav.maVysledek) Vysledek(stav, akce, posun)
         }
         Akce(stav, akce)
     }
     stav.dialog?.let { Dialogy(it, stav, akce) }
     stav.cas.dialog?.let { DialogPotvrzeniCasu(it, akce.cas) }
+}
+
+/** Karty výsledku pod QR kódem; na malém displeji jsou mimo obrazovku, proto se obsah posune k jejich začátku. */
+@Composable
+private fun Vysledek(stav: QrUiState, akce: QrAkce, posun: ScrollState) {
+    // poloha v posouvaném sloupci, známá až po rozložení
+    var zacatek by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(stav.hlaska, stav.nejasny, stav.probiha) {
+        if (stav.probiha) return@LaunchedEffect
+        // Po operaci se rezervace načítá znovu a QR se na okamžik schová; jeho návrat kartu odsune, takže první
+        // poloha nestačí. Posun ji sleduje při každé změně obsahu nad ní, dokud obsluha sama neposune prstem.
+        val sledovani = launch {
+            snapshotFlow { zacatek }.filterNotNull().collectLatest { posun.animateScrollTo(it) }
+        }
+        posun.interactionSource.interactions.first { it is DragInteraction.Start }
+        sledovani.cancel()
+    }
+    Column(
+        // výsledek přijde bez dotyku karty: čtečka obrazovky ho má přečíst sama
+        modifier = Modifier
+            .onPlaced { zacatek = it.positionInParent().y.roundToInt() }
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
+    ) {
+        stav.hlaska?.let { Hlaska(it, stav, akce) }
+        if (stav.nejasny) {
+            val hotovost = stav.nejasnaHotovost
+            KartaBlokace(
+                titulek = stringResource(if (hotovost) Res.string.komb_unclear_title else Res.string.qr_unclear_title),
+                text = stringResource(if (hotovost) Res.string.komb_unclear_text else Res.string.qr_unclear_text),
+            ) {
+                PrimaryActionButton(stringResource(Res.string.qr_verify_again), akce.onOverZnovu)
+            }
+        }
+    }
 }
 
 @Composable
@@ -291,22 +339,37 @@ private fun Hlaska(h: HlaskaZaplaceno, stav: QrUiState, akce: QrAkce) {
     val hotovost = stav.hlaskaHotovosti
     val nadpisHotovosti = MistoZkousky.KOMB_NEULOZENO_NADPIS.klic(zkusebni)
     KartaBlokace(
-        titulek = stringResource(if (hotovost) nadpisHotovosti else Res.string.qr_res_title),
-        text = stringResource(if (hotovost) textHlaskyHotovosti(h, zkusebni) else textHlasky(h, zkusebni)),
+        titulek = stringResource(if (hotovost) nadpisHotovosti else titulekHlasky(stav.hlaskaZruseni)),
+        text = stringResource(textVysledku(h, hotovost, kombinace = stav.castHotove != null, zkusebni)),
     ) {
         SekundarniAkce(stringResource(Res.string.common_back), akce.onZavriHlasku)
     }
 }
 
+/** Titulek „Zaplaceno se nepodařilo“ nesmí být u neúspěšného zrušení. */
+internal fun titulekHlasky(zruseni: Boolean): StringResource =
+    if (zruseni) Res.string.qr_msg_title else Res.string.qr_res_title
+
+/**
+ * Text výsledku: [hotovost] = prodej převzaté hotovosti, [kombinace] = platba má hotovou část (při plném úložišti
+ * u „Zaplaceno“ zákazník neplatí znovu ani převod, ani hotovost).
+ */
+internal fun textVysledku(h: HlaskaZaplaceno, hotovost: Boolean, kombinace: Boolean, zkusebni: Boolean) = when {
+    hotovost -> textHlaskyHotovosti(h, zkusebni)
+    kombinace && h == HlaskaZaplaceno.PLNE_ULOZISTE -> Res.string.komb_paid_storage_full
+    else -> textHlasky(h, zkusebni)
+}
+
 /** Prodej hotovosti nic neříká o potvrzené platbě ani o „Zaplaceno“ (docs/50 kap. 5). */
 private fun textHlaskyHotovosti(h: HlaskaZaplaceno, zkusebni: Boolean): StringResource = when (h) {
+    HlaskaZaplaceno.PLNE_ULOZISTE -> Res.string.komb_res_storage_full
     HlaskaZaplaceno.RESTART_RADY -> MistoZkousky.KOMB_NEULOZENO_RESTART.klic(zkusebni)
     HlaskaZaplaceno.NEVEROHODNY_CAS -> Res.string.komb_time_note
     else -> textHlasky(h, zkusebni)
 }
 
 @Suppress("CyclomaticComplexMethod") // vyčerpávající mapování enumu na texty
-private fun textHlasky(h: HlaskaZaplaceno, zkusebni: Boolean): StringResource = when (h) {
+internal fun textHlasky(h: HlaskaZaplaceno, zkusebni: Boolean): StringResource = when (h) {
     HlaskaZaplaceno.NEVEROHODNY_CAS -> MistoZkousky.QR_POZDE.klic(zkusebni)
     HlaskaZaplaceno.RESTART_RADY -> Res.string.qr_res_restart
     HlaskaZaplaceno.UZ_VYRIZENO -> MistoZkousky.QR_UZ_VYRIZENO.klic(zkusebni)
@@ -318,6 +381,9 @@ private fun textHlasky(h: HlaskaZaplaceno, zkusebni: Boolean): StringResource = 
     HlaskaZaplaceno.NELZE_DOKONCIT -> Res.string.error_cannot_complete
     HlaskaZaplaceno.DB_NEDOSTUPNA -> Res.string.error_db
     HlaskaZaplaceno.CHYBA -> Res.string.error_generic
+    HlaskaZaplaceno.PLNE_ULOZISTE -> Res.string.qr_res_storage_full
+    HlaskaZaplaceno.ZRUSENI_SELHALO -> Res.string.qr_cancel_failed
+    HlaskaZaplaceno.ZRUSENI_PLNE_ULOZISTE -> Res.string.qr_cancel_failed_storage_full
     HlaskaZaplaceno.OBSAZENO -> Res.string.qr_res_busy
     HlaskaZaplaceno.PROSTREDI_NEPOVOLENO -> Res.string.error_environment_closed
     HlaskaZaplaceno.ZAPLACENO_PRED_RESTARTEM -> Res.string.error_paid_before_restart

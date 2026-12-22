@@ -60,5 +60,22 @@ sealed interface HlaskaQr {
     /** `rezervujQr` → `ProstrediNepovoleno`: vypnutý `PolitikaProstredi.QR_V_PRODUKCI` (od 19. 12. 2026 zapnuto). */
     data object NedostupnaVProdukci : HlaskaQr
 
+    /** `zrusQr` skončil chybou a rezervace zůstala otevřená; [plneUloziste] = v telefonu došlo místo. */
+    data class ZruseniSelhalo(val plneUloziste: Boolean) : HlaskaQr
+
+    /** „Platba nepřišla“ se neuložilo, v telefonu došlo místo; karta propadlé QR zůstává. */
+    data object OdmitnutiPlneUloziste : HlaskaQr
+
     data class Chyba(val chyba: ChybaProdeje) : HlaskaQr
+}
+
+/** Neúspěšné odmítnutí propadlé QR: obecné „tržba nevznikla“ by tu bylo zavádějící, tržba vzniknout neměla. */
+internal fun ChybaProdeje.naHlaskuOdmitnuti(): HlaskaQr =
+    if (this == ChybaProdeje.PLNE_ULOZISTE) HlaskaQr.OdmitnutiPlneUloziste else HlaskaQr.Chyba(this)
+
+/** Neúspěšné zrušení QR: chyba jádra má vlastní text, odmítnutí s významem (např. platba před restartem) zůstávají. */
+internal fun ChybaProdeje.naHlaskuZruseni(): HlaskaQr = when (this) {
+    ChybaProdeje.PLNE_ULOZISTE -> HlaskaQr.ZruseniSelhalo(plneUloziste = true)
+    ChybaProdeje.CHYBA, ChybaProdeje.DB_NEDOSTUPNA -> HlaskaQr.ZruseniSelhalo(plneUloziste = false)
+    else -> HlaskaQr.Chyba(this)
 }

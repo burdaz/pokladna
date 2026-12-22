@@ -22,6 +22,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -175,5 +176,11 @@ internal class PlanovacWorkManager(
     }
 }
 
-/** Plán `Limit`/`Chyba` dávky: nejvýš za 30 s. */
+/** Plán po `Limit` dávky: nejvýš za 30 s. */
 internal val PLAN_PO_LIMITU: Duration = 30.seconds
+
+/**
+ * Pojistka po `Chyba` dávky, kdyby `core` nenaplánoval nic: mez `core` (1 min) + [REZERVA_POPREDI]. Plán `core` tak
+ * zůstane i v popředí, kde ho [PlanovacOdesilaniImpl] odsouvá o rezervu za časovač.
+ */
+internal val PLAN_PO_CHYBE: Duration = 1.minutes + REZERVA_POPREDI

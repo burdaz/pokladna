@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.prodej
 
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
+import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.nastaveni.UdajeProdejce
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
@@ -16,6 +17,10 @@ import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.predvolby.NactenePredvolby
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.error_paid_before_restart
+import cz.ok3nko.pokladna.resources.qr_cancel_failed
+import cz.ok3nko.pokladna.resources.qr_cancel_failed_storage_full
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -294,6 +299,28 @@ class ProdejViewModelQrTest {
         assertEquals(listOf("2710000002"), s.jadro.prodej.zrusena)
         assertNull(s.vm.uiState.value.nedokoncenaQr)
         assertEquals(2, s.vm.uiState.value.kosik.single().mnozstvi)
+    }
+
+    /** Neúspěšné zrušení z karty: rezervace zůstává a text to řekne (při plném úložišti i příčinu). */
+    @Test
+    fun neuspesneZruseniNedokonceneQrMaVlastniText() = testVm {
+        val ocekavano = listOf(
+            ProdejVysledek.Chyba("x", plneUloziste = true) to Res.string.qr_cancel_failed_storage_full,
+            ProdejVysledek.Chyba("x") to Res.string.qr_cancel_failed,
+            ProdejVysledek.DbNedostupna(ZdraviDb.POSKOZENA) to Res.string.qr_cancel_failed,
+            ProdejVysledek.ZaplacenoPredRestartem to Res.string.error_paid_before_restart, // význam zůstává
+        )
+        for ((v, text) in ocekavano) {
+            val j = FakeJadro()
+            val s = sestav(j)
+            s.vm.naplnKosik()
+            s.vm.qr()
+            j.prodej.zrus = v
+            s.vm.zeptejSeNaZruseniQr(assertNotNull(s.vm.uiState.value.nedokoncenaQr))
+            s.vm.zrusQr()
+            assertEquals(text, textHlasky(assertNotNull(s.vm.uiState.value.qrHlaska)), "$v")
+            assertNotNull(s.vm.uiState.value.nedokoncenaQr)
+        }
     }
 
     @Test

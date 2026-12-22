@@ -241,6 +241,7 @@ class FrontaSoubehTest {
         val v = realne { c.fronta.zpracuj(Spoustec.RUCNE) }
         assertIs<VysledekDavky.Chyba>(v)
         assertEquals("TimeoutCancellationException", v.typ)
+        assertEquals(listOf(1.minutes), f.eet.planovac.plany.load(), "další průchod je v plánu")
         f.odesilac.odpoved = { zp, _ -> f.odesilac.prijato(zp) }
         assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.RUCNE) })
         assertEquals(listOf("PRERUSENO|||1", "PRIJATO|||0"), c.pokusy())

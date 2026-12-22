@@ -67,6 +67,7 @@ import cz.ok3nko.pokladna.resources.dev_dialog_z_exhausted
 import cz.ok3nko.pokladna.resources.dev_dialog_z_taken
 import cz.ok3nko.pokladna.resources.dev_incomplete_confirm
 import cz.ok3nko.pokladna.resources.dev_qr_failed
+import cz.ok3nko.pokladna.resources.dev_qr_failed_storage_full
 import cz.ok3nko.pokladna.resources.dev_qr_no
 import cz.ok3nko.pokladna.resources.dev_qr_no_confirm
 import cz.ok3nko.pokladna.resources.dev_qr_no_confirm_text
@@ -430,6 +431,7 @@ private fun textDuvodu(d: DuvodRozhodnuti): StringResource = when (d) {
     DuvodRozhodnuti.OBNOVA -> Res.string.dev_dialog_restored
 }
 
+@Suppress("CyclomaticComplexMethod") // vyčerpávající mapování enumu na texty
 private fun textHlasky(h: HlaskaZarizeni): StringResource = when (h) {
     HlaskaZarizeni.NEAKTUALNI -> Res.string.dev_dialog_stale
     HlaskaZarizeni.Z_NENI_VOLNE -> Res.string.dev_dialog_z_taken
@@ -444,4 +446,5 @@ private fun textHlasky(h: HlaskaZarizeni): StringResource = when (h) {
     HlaskaZarizeni.CHYBA -> Res.string.dev_dialog_error
     HlaskaZarizeni.QR_NEZAPSANO -> Res.string.dev_qr_not_recorded
     HlaskaZarizeni.QR_CHYBA -> Res.string.dev_qr_failed
+    HlaskaZarizeni.QR_PLNE_ULOZISTE -> Res.string.dev_qr_failed_storage_full
 }

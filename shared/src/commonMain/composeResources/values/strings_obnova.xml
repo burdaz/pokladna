@@ -114,6 +114,7 @@
     <string name="restore_qr_declined_yes">Ano, neevidovat</string>
     <string name="restore_qr_declined_no">Zpět</string>
     <string name="restore_qr_err">Platbu se nepodařilo zaevidovat. Zkuste to znovu.</string>
+    <string name="restore_qr_err_storage_full">V telefonu došlo místo, platba zatím není zaevidovaná. Uvolněte místo a stiskněte Zaevidovat znovu.</string>
     <string name="restore_qr_err_blocked">Prodej je zastaven, dokud nezvolíte číslo zařízení.</string>
     <string name="restore_qr_err_time">Čas telefonu není věrohodný. Potvrďte ho v kartě času a zkuste to znovu.</string>
     <string name="restore_qr_err_busy">Nejdřív dokončete předchozí operaci s tržbou.</string>
@@ -121,4 +122,5 @@
     <string name="restore_qr_err_open_qr">Nejdřív dokončete nebo zrušte otevřenou QR platbu.</string>
     <string name="restore_qr_err_unverified">Výsledek se nepodařilo ověřit. Platbu znovu neprodávejte, nejdřív ji najděte v Historii.</string>
     <string name="restore_qr_err_save">Změnu se nepodařilo uložit.</string>
+    <string name="restore_qr_err_save_storage_full">V telefonu došlo místo, změna se neuložila. Uvolněte místo a zkuste to znovu.</string>
 </resources>

@@ -71,6 +71,8 @@ import cz.ok3nko.pokladna.resources.storno_err_original_missing
 import cz.ok3nko.pokladna.resources.storno_err_over
 import cz.ok3nko.pokladna.resources.storno_err_program
 import cz.ok3nko.pokladna.resources.storno_err_restart
+import cz.ok3nko.pokladna.resources.storno_err_storage_full
+import cz.ok3nko.pokladna.resources.storno_err_storage_full_transfer
 import cz.ok3nko.pokladna.resources.storno_err_sum
 import cz.ok3nko.pokladna.resources.storno_err_supplement
 import cz.ok3nko.pokladna.resources.storno_err_time
@@ -359,6 +361,8 @@ internal fun textChyby(c: ChybaStorna): StringResource = when (c) {
     ChybaStorna.PROSTREDI_NEPOVOLENO -> Res.string.error_environment_closed
     ChybaStorna.DB_NEDOSTUPNA -> Res.string.storno_err_db
     ChybaStorna.CHYBA -> Res.string.storno_err_generic
+    ChybaStorna.PLNE_ULOZISTE -> Res.string.storno_err_storage_full
+    ChybaStorna.PLNE_ULOZISTE_PREVOD -> Res.string.storno_err_storage_full_transfer
     ChybaStorna.CHYBA_PROGRAMU -> Res.string.storno_err_program
 }
 

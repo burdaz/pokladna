@@ -310,6 +310,10 @@ class RozhodnutiZarizeniViewModelTest {
         s.vm.qrAno()
         assertEquals(HlaskaZarizeni.QR_CHYBA, s.dialog?.hlaska)
         assertEquals(FazeDialogu.QR_OTAZKA, s.dialog?.faze)
+        s.j.prodej.zaplaceno = ProdejVysledek.Chyba("x", plneUloziste = true)
+        s.vm.qrAno()
+        assertEquals(HlaskaZarizeni.QR_PLNE_ULOZISTE, s.dialog?.hlaska)
+        assertEquals(FazeDialogu.QR_OTAZKA, s.dialog?.faze)
     }
 
     @Test

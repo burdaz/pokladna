@@ -18,6 +18,13 @@ import cz.ok3nko.pokladna.jadro.testQr
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.overeneProTest
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.error_paid_before_restart
+import cz.ok3nko.pokladna.resources.qr_cancel_failed
+import cz.ok3nko.pokladna.resources.qr_cancel_failed_storage_full
+import cz.ok3nko.pokladna.resources.qr_msg_title
+import cz.ok3nko.pokladna.resources.qr_res_storage_full
+import cz.ok3nko.pokladna.resources.qr_res_title
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
@@ -194,6 +201,65 @@ class QrPlatbaViewModelTest {
         s.vm.potvrdZaplaceno()
         assertEquals(HlaskaZaplaceno.DB_NEDOSTUPNA, s.vm.uiState.value.hlaska)
         assertNotNull(s.jadro.prodej.rezervace)
+    }
+
+    /** Plné úložiště: hláška o místě, rezervace zůstane a „Zaplaceno“ jde zopakovat; ověření tržby běží dál. */
+    @Test
+    fun plneUlozistePriZaplacenoNechaRezervaciAJdeZopakovat() = testVm {
+        val s = sestav()
+        s.jadro.prodej.zaplaceno = ProdejVysledek.Chyba("x", plneUloziste = true)
+        s.vm.potvrdZaplaceno()
+        assertEquals(HlaskaZaplaceno.PLNE_ULOZISTE, s.vm.uiState.value.hlaska)
+        assertEquals(Res.string.qr_res_storage_full, textHlasky(HlaskaZaplaceno.PLNE_ULOZISTE, zkusebni = false))
+        assertEquals(Res.string.qr_res_title, titulekHlasky(s.vm.uiState.value.hlaskaZruseni))
+        assertNotNull(s.jadro.prodej.rezervace)
+        assertTrue(s.vm.uiState.value.lzeJednat)
+        // tržba přesto vznikla → Potvrzení, ne hláška
+        s.jadro.prodej.posledniPoZaplaceno = ProdejVysledek.Ok(hotova(8, "2710000002"))
+        s.vm.potvrdZaplaceno()
+        assertEquals(listOf<UdalostQr>(UdalostQr.Potvrzeni(8)), s.udalosti)
+    }
+
+    /** Posun ke kartě (`QrObsah`) řídí `maVysledek`: platí pro hlášku i nejasný výsledek a zavřením hlášky končí. */
+    @Test
+    fun kartaSVysledkemVyvolaPosun() = testVm {
+        val s = sestav()
+        assertFalse(s.vm.uiState.value.maVysledek)
+        s.jadro.prodej.zaplaceno = ProdejVysledek.Chyba("x", plneUloziste = true)
+        s.vm.potvrdZaplaceno()
+        assertTrue(s.vm.uiState.value.maVysledek)
+        assertFalse(s.vm.uiState.value.probiha) // posouvá se až po doběhnutí operace
+        s.vm.zavriHlasku()
+        assertFalse(s.vm.uiState.value.maVysledek)
+        s.jadro.prodej.vyjimkaPriZaplaceno = IllegalStateException("x")
+        s.vm.potvrdZaplaceno()
+        assertTrue(s.vm.uiState.value.nejasny && s.vm.uiState.value.maVysledek)
+    }
+
+    /** Neúspěšné zrušení: vlastní text podle příčiny a nikdy titulek „Zaplaceno se nepodařilo“. */
+    @Test
+    fun neuspesneZruseniMaVlastniTextATitulek() = testVm {
+        val ocekavano = listOf(
+            ProdejVysledek.Chyba("x", plneUloziste = true) to Res.string.qr_cancel_failed_storage_full,
+            ProdejVysledek.Chyba("x") to Res.string.qr_cancel_failed,
+            ProdejVysledek.DbNedostupna(ZdraviDb.POSKOZENA) to Res.string.qr_cancel_failed,
+            ProdejVysledek.ZaplacenoPredRestartem to Res.string.error_paid_before_restart, // význam zůstává
+        )
+        for ((v, text) in ocekavano) {
+            val s = sestav()
+            s.jadro.prodej.zrus = v
+            s.vm.zrus()
+            val st = s.vm.uiState.value
+            assertEquals(text, textHlasky(assertNotNull(st.hlaska), zkusebni = false), "$v")
+            assertEquals(Res.string.qr_msg_title, titulekHlasky(st.hlaskaZruseni), "$v")
+            assertNotNull(st.rezervace)
+            assertTrue(s.udalosti.isEmpty())
+            // další neúspěšné „Zaplaceno“ má zase svůj titulek
+            s.jadro.prodej.zaplaceno = ProdejVysledek.Chyba("x")
+            s.vm.potvrdZaplaceno()
+            assertEquals(HlaskaZaplaceno.CHYBA, s.vm.uiState.value.hlaska)
+            assertFalse(s.vm.uiState.value.hlaskaZruseni)
+        }
     }
 
     @Test

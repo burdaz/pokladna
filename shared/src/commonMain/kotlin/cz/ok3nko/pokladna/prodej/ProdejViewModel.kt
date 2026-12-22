@@ -121,6 +121,9 @@ data class ProdejUiState(
     val probiha: Boolean get() = stavProdeje is StavProdeje.Probiha && stavProdeje.typ != TypOperace.POTVRZENI_CASU
     val nejasny: Boolean get() = stavProdeje is StavProdeje.Nejasny
 
+    /** Nahoře je karta neúspěšné nebo nejasné operace; UI k ní horní část posune. */
+    val maKartuVysledku: Boolean get() = nejasny || stavProdeje is StavProdeje.Selhal
+
     /** Číselník a předvolby jsou aktivní jen při povolené připravenosti a bez rozpracovaného prodeje. */
     val prodejDostupny: Boolean
         get() = pripravenost?.prodejPovolen == true &&
@@ -236,7 +239,7 @@ class ProdejViewModel(
     /** Do logu jen typ výsledku (nikdy data); chyba programu a rollback jsou pro vývojáře. */
     private fun zalogujSelhani(s: StavProdeje.Selhal) {
         val c = s.vysledek.naChybu()
-        if (c == ChybaProdeje.CHYBA_PROGRAMU || c == ChybaProdeje.CHYBA || c == ChybaProdeje.NELZE_DOKONCIT) {
+        if (c in LOGOVANE_CHYBY) {
             logger?.w(tag = "Prodej") { "prodej selhal: ${s.vysledek::class.simpleName} ($c)" }
         }
     }
@@ -677,7 +680,7 @@ class ProdejViewModel(
                         lokalni.update { it.copy(vazba = null) }
                     }
 
-                    is VysledekZruseni.Selhalo -> hlaska(HlaskaQr.Chyba(v.vysledek.naChybu()))
+                    is VysledekZruseni.Selhalo -> hlaska(v.vysledek.naChybu().naHlaskuZruseni())
 
                     // zrušení mohlo proběhnout: připomínka se ukáže, jen když karta QR zmizí
                     VysledekZruseni.Nejasne -> pripomen(k)
@@ -741,7 +744,10 @@ class ProdejViewModel(
         viewModelScope.launch {
             when (val o = relace.odmitniPropadlouQr(k.poradCis)) {
                 is Odpoved.Obsazeno -> hlaska(HlaskaQr.Obsazeno)
-                is Odpoved.Hotova -> if (o.hodnota !is ProdejVysledek.Ok) hlaska(HlaskaQr.Chyba(o.hodnota.naChybu()))
+
+                is Odpoved.Hotova -> if (o.hodnota !is ProdejVysledek.Ok) {
+                    hlaska(o.hodnota.naChybu().naHlaskuOdmitnuti())
+                }
             }
         }
     }
@@ -821,6 +827,12 @@ class ProdejViewModel(
     }
 
     private companion object {
+        val LOGOVANE_CHYBY = setOf(
+            ChybaProdeje.CHYBA_PROGRAMU,
+            ChybaProdeje.CHYBA,
+            ChybaProdeje.PLNE_ULOZISTE,
+            ChybaProdeje.NELZE_DOKONCIT,
+        )
         const val MAX_CISLIC = 7
         const val HALERU_NA_KC = 100L
         const val TISICIN = 1_000L

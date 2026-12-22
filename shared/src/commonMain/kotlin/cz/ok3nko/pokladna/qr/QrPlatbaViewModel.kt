@@ -59,6 +59,9 @@ enum class HlaskaZaplaceno {
     DB_NEDOSTUPNA,
     CHYBA,
 
+    /** V telefonu došlo místo; rezervace zůstává, po uvolnění místa jde „Zaplaceno“ zopakovat. */
+    PLNE_ULOZISTE,
+
     /** Jiná operace běží nebo čeká na ověření. */
     OBSAZENO,
 
@@ -67,6 +70,12 @@ enum class HlaskaZaplaceno {
 
     /** `zrusQr` odmítnuto: platba byla potvrzena před restartem řady; Zrušit je skryté, nabídne se Zaplaceno. */
     ZAPLACENO_PRED_RESTARTEM,
+
+    /** `zrusQr` skončil chybou a rezervace zůstala otevřená. */
+    ZRUSENI_SELHALO,
+
+    /** Jako [ZRUSENI_SELHALO], v telefonu došlo místo. */
+    ZRUSENI_PLNE_ULOZISTE,
 }
 
 /** Dialogy QR obrazovky; Zpět nikdy nezahodí rezervaci (docs/36 kap. 5.3). */
@@ -89,6 +98,8 @@ data class QrUiState(
     val chyba: ChybaQr? = null,
     val dialog: DialogQr? = null,
     val hlaska: HlaskaZaplaceno? = null,
+    /** [hlaska] patří k neúspěšnému „Zrušit“ (jiný titulek než u „Zaplaceno“). */
+    val hlaskaZruseni: Boolean = false,
     val probiha: Boolean = false,
     /** „Ukládám…“ jen u operací s tržbou (potvrzení času tržbu nevytváří). */
     val ukladam: Boolean = false,
@@ -110,6 +121,9 @@ data class QrUiState(
     val castHotove: Halere? get() = rezervace?.castHotove?.takeIf { it.hodnota > 0 }
 
     val lzeJednat: Boolean get() = qr != null && rezervace != null && !probiha && !nejasny
+
+    /** Pod QR kódem je karta s výsledkem; UI k ní obsah posune. */
+    val maVysledek: Boolean get() = hlaska != null || nejasny
 
     /**
      * Obrazovka nemá co ukázat (načítání, chyba čtení, zavřené jádro, rezervace už není): Zpět nabídne „Zpět do
@@ -149,6 +163,7 @@ class QrPlatbaViewModel(
         val chyba: ChybaQr? = null,
         val dialog: DialogQr? = null,
         val hlaska: HlaskaZaplaceno? = null,
+        val hlaskaZruseni: Boolean = false,
         val zrusitSkryto: Boolean = false,
         val hlaskaHotovosti: Boolean = false,
     )
@@ -175,6 +190,7 @@ class QrPlatbaViewModel(
             chyba = l.chyba,
             dialog = l.dialog,
             hlaska = l.hlaska,
+            hlaskaZruseni = l.hlaskaZruseni,
             probiha = s is StavProdeje.Probiha,
             ukladam = s is StavProdeje.Probiha && s.typ != TypOperace.POTVRZENI_CASU,
             nejasny = s is StavProdeje.Nejasny,
@@ -376,7 +392,7 @@ class QrPlatbaViewModel(
         iniciovano = true
         if (!relace.zaplacenoQr(r.poradCis, r.celkem, r.castHotove)) {
             iniciovano = bezela
-            lokalni.update { it.copy(hlaska = HlaskaZaplaceno.OBSAZENO) }
+            lokalni.update { it.copy(hlaska = HlaskaZaplaceno.OBSAZENO, hlaskaZruseni = false) }
         }
     }
 
@@ -390,7 +406,7 @@ class QrPlatbaViewModel(
         iniciovano = true
         if (!relace.zrusQrProdejHotove(r.poradCis, r.castHotove, VlastnikVysledku.QR)) {
             iniciovano = bezela
-            lokalni.update { it.copy(hlaska = HlaskaZaplaceno.OBSAZENO) }
+            lokalni.update { it.copy(hlaska = HlaskaZaplaceno.OBSAZENO, hlaskaZruseni = false) }
         }
     }
 
@@ -403,7 +419,8 @@ class QrPlatbaViewModel(
         lokalni.update { it.copy(dialog = null, hlaska = null, hlaskaHotovosti = false) }
         viewModelScope.launch {
             when (val o = relace.zrusQr(r?.poradCis ?: poradCis)) {
-                is Odpoved.Obsazeno -> lokalni.update { it.copy(hlaska = HlaskaZaplaceno.OBSAZENO) }
+                is Odpoved.Obsazeno ->
+                    lokalni.update { it.copy(hlaska = HlaskaZaplaceno.OBSAZENO, hlaskaZruseni = true) }
 
                 is Odpoved.Hotova -> when (val v = o.hodnota) {
                     VysledekZruseni.Zruseno -> {
@@ -429,8 +446,10 @@ class QrPlatbaViewModel(
         kanal.trySend(UdalostQr.ZpetDoProdeje)
     }
 
+    /** Neúspěch operace; [operace] `null` = „Zrušit“ (tržbu nevytváří, po potvrzení času se neopakuje). */
     private fun zobrazVysledek(v: ProdejVysledek<Any?>, operace: OperaceCasu?) {
-        val h = naHlasku(v)
+        val zruseni = operace == null
+        val h = if (zruseni) naHlaskuZruseni(v) else naHlasku(v)
         if (v is ProdejVysledek.NeverohodnyCas) {
             operaceCasu = operace
             cas.prijmi(v)
@@ -438,7 +457,14 @@ class QrPlatbaViewModel(
         val hotovost = operace == OperaceCasu.PRODEJ_HOTOVE
         // prodej hotovosti po restartu řady se neuložil: platba potvrzená není, Zrušit zůstává
         val skryt = skryjeZrusit(h) && !(hotovost && h == HlaskaZaplaceno.RESTART_RADY)
-        lokalni.update { it.copy(hlaska = h, hlaskaHotovosti = hotovost, zrusitSkryto = it.zrusitSkryto || skryt) }
+        lokalni.update {
+            it.copy(
+                hlaska = h,
+                hlaskaZruseni = zruseni,
+                hlaskaHotovosti = hotovost,
+                zrusitSkryto = it.zrusitSkryto || skryt,
+            )
+        }
         // rezervace už není otevřená / platba už je vyřízená: QR se skryje a ukáže se „QR už neplatí“
         if (h == HlaskaZaplaceno.REZERVACE_NEPLATNA || h == HlaskaZaplaceno.UZ_VYRIZENO) nacti()
     }
@@ -446,6 +472,14 @@ class QrPlatbaViewModel(
     private fun skryjeZrusit(h: HlaskaZaplaceno) =
         h == HlaskaZaplaceno.RESTART_RADY || h == HlaskaZaplaceno.ZAPLACENO_PRED_RESTARTEM
 
+    /** Neúspěšné „Zrušit“: chyba jádra má vlastní text, odmítnutí s významem (už vyřízeno, restart) zůstávají. */
+    private fun naHlaskuZruseni(v: ProdejVysledek<Any?>): HlaskaZaplaceno = when (val h = naHlasku(v)) {
+        HlaskaZaplaceno.PLNE_ULOZISTE -> HlaskaZaplaceno.ZRUSENI_PLNE_ULOZISTE
+        HlaskaZaplaceno.CHYBA, HlaskaZaplaceno.DB_NEDOSTUPNA -> HlaskaZaplaceno.ZRUSENI_SELHALO
+        else -> h
+    }
+
+    @Suppress("CyclomaticComplexMethod") // mapování výsledků na hlášky
     internal fun naHlasku(v: ProdejVysledek<Any?>): HlaskaZaplaceno = when (v) {
         ProdejVysledek.ProstrediNepovoleno -> HlaskaZaplaceno.PROSTREDI_NEPOVOLENO
         ProdejVysledek.ZaplacenoPredRestartem -> HlaskaZaplaceno.ZAPLACENO_PRED_RESTARTEM
@@ -459,6 +493,7 @@ class QrPlatbaViewModel(
         ProdejVysledek.Nenakonfigurovano -> HlaskaZaplaceno.NENAKONFIGUROVANO
         ProdejVysledek.NeplatnaData, ProdejVysledek.RadaVycerpana -> HlaskaZaplaceno.NELZE_DOKONCIT
         is ProdejVysledek.DbNedostupna -> HlaskaZaplaceno.DB_NEDOSTUPNA
+        is ProdejVysledek.Chyba -> if (v.plneUloziste) HlaskaZaplaceno.PLNE_ULOZISTE else HlaskaZaplaceno.CHYBA
         else -> HlaskaZaplaceno.CHYBA
     }
 }
