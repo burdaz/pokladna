@@ -19,6 +19,7 @@ fun StavEetRoute(
     onZpet: () -> Unit,
     onImportovatCertifikat: () -> Unit,
     onOdmitnute: () -> Unit,
+    onCekajici: () -> Unit,
     viewModel: StavEetViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -39,6 +40,7 @@ fun StavEetRoute(
                 onZavrit = viewModel::zavriDialogCasu,
             ),
             onOdmitnute,
+            onCekajici,
         )
     }
     // zkouška: oznámení ani certifikát v ní nejsou (docs/45 kap. 3.3), o oprávnění se nežádá

@@ -13,8 +13,8 @@ import cz.ok3nko.pokladna.certifikat.CertifikatAkce
 import cz.ok3nko.pokladna.certifikat.CertifikatObsah
 import cz.ok3nko.pokladna.certifikat.CertifikatUiState
 import cz.ok3nko.pokladna.certifikat.ChybaCertifikatu
-import cz.ok3nko.pokladna.certifikat.PlatnostCertifikatu
 import cz.ok3nko.pokladna.certifikat.PopisCertifikatu
+import cz.ok3nko.pokladna.core.fronta.PasmoCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu
 import cz.ok3nko.pokladna.ui.components.PlaygroundPruh
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
@@ -32,7 +32,7 @@ private fun Obal(tmave: Boolean = false, pismo: Float = 1f, obsah: @Composable (
 }
 
 private const val EIC = "CZ12345678"
-private val AKTIVNI = AktivniCertifikat.Je(EIC, 1_797_000_000, 1_828_600_000, PlatnostCertifikatu.PLATI)
+private val AKTIVNI = AktivniCertifikat.Je(EIC, 1_797_000_000, 1_828_600_000)
 private val NOVY = PopisCertifikatu(EIC, 1_860_200_000)
 
 @Preview
@@ -53,7 +53,7 @@ private fun CertifikatDialogPreview() = Obal {
 @Composable
 private fun CertifikatJineEicPreview() = Obal(tmave = true) {
     val stav = CertifikatUiState(chyba = ChybaCertifikatu.JINE_EIC)
-    val aktivni = AKTIVNI.copy(platnost = PlatnostCertifikatu.BRZY_VYPRSI)
+    val aktivni = AKTIVNI.copy(pasmo = PasmoCertifikatu.BRZY)
     CertifikatObsah(stav, aktivni, null, null, CertifikatAkce.Zadne)
 }
 

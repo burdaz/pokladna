@@ -5,8 +5,8 @@ import cz.ok3nko.pokladna.core.uctenka.RadekVystupu
 import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.TextyUctenky
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
-import cz.ok3nko.pokladna.core.uctenka.Zarovnani
-import kotlin.math.ceil
+import cz.ok3nko.pokladna.printing.RozmeryVystupu
+import cz.ok3nko.pokladna.printing.StranaVystupu
 
 /** Výsledek vytvoření PDF účtenky. Bez citlivých údajů: cesta nese jen číslo dokladu. */
 sealed interface VysledekPdf {
@@ -85,23 +85,10 @@ internal object NazvyPdf {
         (if (prostredi == EetEnvironment.PLAYGROUND) texty.pdfNazevTest else texty.pdfNazev) + " " + poradCis
 }
 
-/** Prvek stránky PDF ve značkách (1 b = 1/72 palce), počátek vlevo nahoře. */
-internal sealed interface PrvekPdf {
-    /** [y] = horní okraj řádku. */
-    class Text(val x: Float, val y: Float, val text: String, val styl: StylRadku) : PrvekPdf {
-        override fun toString() = "PrvekPdf.Text"
-    }
-
-    /** Vodorovná čára přes celou šířku obsahu ([dvojita] = dvě čáry). */
-    class Cara(val y: Float, val dvojita: Boolean) : PrvekPdf {
-        override fun toString() = "PrvekPdf.Cara"
-    }
-}
-
-/** Jedna stránka: [vyska] celé body (zaokrouhleno nahoru) a prvky k vykreslení. */
-internal class StranaPdf(val vyska: Int, val prvky: List<PrvekPdf>)
-
-/** Rozměry a přepočet rozvržení na prvky stránky; společné pro Android a iOS (testy v `commonTest`). */
+/**
+ * Rozměry PDF v bodech (1 b = 1/72 palce) a přepočet na prvky stránky; společné pro Android a iOS
+ * (testy v `commonTest`). Výpočet je v [RozmeryVystupu].
+ */
 internal object RozmeryPdf {
     /** 80 mm = 226,8 b. */
     const val SIRKA = 227
@@ -114,39 +101,23 @@ internal object RozmeryPdf {
     private const val ODSAZENI_RADKU = 1.3f
     private const val VYSKA_CARY = 8f
     private const val MEZERA_DVOJITE = 2f
+    private const val POSUN_DVOJITE = 1f
 
-    fun pismo(styl: StylRadku): Float = if (styl == StylRadku.NADPIS) PISMO_NADPIS else PISMO
+    private val rozmery = RozmeryVystupu(
+        sirka = SIRKA,
+        okraj = OKRAJ,
+        pismo = PISMO,
+        pismoNadpis = PISMO_NADPIS,
+        radkovani = ODSAZENI_RADKU,
+        vyskaCary = VYSKA_CARY,
+        tloustkaCary = SIRKA_CARY,
+        mezeraDvojite = MEZERA_DVOJITE,
+        posunDvojite = POSUN_DVOJITE,
+    )
+
+    fun pismo(styl: StylRadku): Float = rozmery.pismo(styl)
 
     /** Přepočet rozvržení na prvky stránky; [meridlo] měří text písmem platformy. */
-    fun sestav(radky: List<RadekVystupu>, meridlo: (String, StylRadku) -> Float): StranaPdf {
-        val prvky = mutableListOf<PrvekPdf>()
-        var y = OKRAJ.toFloat()
-        val pravy = (SIRKA - OKRAJ).toFloat()
-        for (r in radky) {
-            when (r) {
-                is RadekVystupu.Text -> {
-                    val sirka = meridlo(r.text, r.styl)
-                    val x = when (r.zarovnani) {
-                        Zarovnani.VLEVO -> OKRAJ.toFloat()
-                        Zarovnani.STRED -> OKRAJ + (SIRKA_OBSAHU - sirka) / 2
-                        Zarovnani.VPRAVO -> pravy - sirka
-                    }
-                    prvky += PrvekPdf.Text(x, y, r.text, r.styl)
-                    y += pismo(r.styl) * ODSAZENI_RADKU
-                }
-
-                is RadekVystupu.Dvojice -> {
-                    prvky += PrvekPdf.Text(OKRAJ.toFloat(), y, r.vlevo, r.styl)
-                    prvky += PrvekPdf.Text(pravy - meridlo(r.vpravo, r.styl), y, r.vpravo, r.styl)
-                    y += pismo(r.styl) * ODSAZENI_RADKU
-                }
-
-                is RadekVystupu.Cara -> {
-                    prvky += PrvekPdf.Cara(y + VYSKA_CARY / 2, r.dvojita)
-                    y += VYSKA_CARY + if (r.dvojita) MEZERA_DVOJITE else 0f
-                }
-            }
-        }
-        return StranaPdf(ceil(y + OKRAJ).toInt(), prvky)
-    }
+    fun sestav(radky: List<RadekVystupu>, meridlo: (String, StylRadku) -> Float): StranaVystupu =
+        rozmery.sestav(radky, meridlo)
 }

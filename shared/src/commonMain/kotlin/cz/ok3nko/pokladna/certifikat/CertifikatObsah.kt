@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.core.fronta.PasmoCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.StavKlice
 import cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu
 import cz.ok3nko.pokladna.overeni.AkceTestu
@@ -108,7 +109,7 @@ fun CertifikatObsah(
             if (cert.aktivovano) {
                 TestSpojeniKarta(test, akceTestu)
             } else {
-                val stary = aktivni is AktivniCertifikat.Je && aktivni.platnost != PlatnostCertifikatu.VYPRSEL
+                val stary = aktivni is AktivniCertifikat.Je && aktivni.pasmo != PasmoCertifikatu.NEPOUZITELNY
                 NovyCertifikat(cert, stary, nazevSouboru, chybaSouboru, akce)
             }
         }
@@ -174,13 +175,15 @@ private fun AktivniCertifikatUdaje(aktivni: AktivniCertifikat) {
 
                 StavKlice.POUZITELNY, StavKlice.BEZ_CERTIFIKATU, StavKlice.NEPODPOROVANO -> Unit
             }
-            when (aktivni.platnost) {
-                PlatnostCertifikatu.PLATI -> Unit
+            when (aktivni.pasmo) {
+                null -> Unit
 
-                PlatnostCertifikatu.BRZY_VYPRSI ->
-                    StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.cert_current_soon))
+                PasmoCertifikatu.BRZY, PasmoCertifikatu.VELMI_BRZY -> StavovyPruh(
+                    if (aktivni.pasmo == PasmoCertifikatu.BRZY) UrovenStavu.VAROVANI else UrovenStavu.CHYBA,
+                    stringResource(Res.string.cert_current_soon),
+                )
 
-                PlatnostCertifikatu.VYPRSEL ->
+                PasmoCertifikatu.NEPOUZITELNY ->
                     StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.cert_current_expired))
             }
         }

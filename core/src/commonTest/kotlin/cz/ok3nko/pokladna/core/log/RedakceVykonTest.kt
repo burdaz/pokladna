@@ -45,6 +45,8 @@ internal fun nepratelskeVstupy(): Map<String, String> {
         "heslo identifikátor" to opak("x_") + "pin=1",
         "heslo mezery" to opak("pass          "),
         "heslo pin=" to opak("pin="),
+        "mac řada" to opak("aa:"),
+        "mac bez konce" to opak("aa:aa:aa:aa:aa:g"),
         "řídicí znaky" to opak("\u0001"),
         "náhodný mix" to CharArray(n) { znaky[nahoda.nextInt(znaky.length)] }.concatToString(),
     )
