@@ -1,7 +1,5 @@
 package cz.ok3nko.pokladna.core.db
 
-import app.cash.sqldelight.db.QueryResult
-import app.cash.sqldelight.db.SqlDriver
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.DuvodNecitelnosti
 import cz.ok3nko.pokladna.core.Neuplnost
@@ -13,7 +11,6 @@ import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.ZdrojZ
 import cz.ok3nko.pokladna.core.zarizeni.CteniZ
 import cz.ok3nko.pokladna.core.zarizeni.CteniZarizeni
-import cz.ok3nko.pokladna.core.zarizeni.ObjektDdl
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -40,29 +37,16 @@ class CteniZarizeniTest {
         return t
     }
 
-    private fun allowlist(d: SqlDriver): Set<ObjektDdl> = d.executeQuery(
-        null,
-        "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE tbl_name IN " +
-            "('db_info', 'pokladna', 'ciselna_rada', 'cislo_dokladu', 'trzba')",
-        { c ->
-            val v = mutableSetOf<ObjektDdl>()
-            while (c.next().value) v += ObjektDdl.z(c.getString(0), c.getString(1), c.getString(2), c.getString(3))
-            QueryResult.Value(v)
-        },
-        0,
-    ).value
-
-    /** Allowlist ze vzorové DB téže verze. */
-    private fun allowlistVzoru(adresar: String): Set<ObjektDdl> {
+    /** Schéma čtených tabulek vzorové DB (verze kódu) pro podvržené odpovědi. */
+    private fun schemaVzoru(adresar: String): List<List<String?>> {
         val a = cesta(adresar, "vzor")
         platforma.mkdir(a)
-        var v = emptySet<ObjektDdl>()
-        pripravDb(a, PROD) { v = allowlist(it.d) }
+        var v = emptyList<List<String?>>()
+        pripravDb(a, PROD) { v = it.d.schemaCtenychTabulek() }
         return v
     }
 
-    private fun cteni(adresar: String, u: UlozisteDb = platforma.uloziste(adresar)) =
-        CteniZarizeni(u, prod, allowlistVzoru(adresar), PokladnaDb.Schema.version)
+    private fun cteni(adresar: String, u: UlozisteDb = platforma.uloziste(adresar)) = CteniZarizeni(u, prod)
 
     /** Úložiště s podvrženým zpevněným spojením (nevěrohodná data, která omezení schématu nepustí). */
     private fun sFalesnymSpojenim(adresar: String, odpovedi: (String) -> List<List<String?>>): UlozisteDb {
@@ -236,13 +220,35 @@ class CteniZarizeniTest {
         assertEquals(CteniZ.Necitelne(DuvodNecitelnosti.NEZNAME_SCHEMA), c.precti(v, PROD, 2_000))
     }
 
+    /**
+     * Odložená DB starší verze se přečte (docs/48 kap. 4.1): kód zná falešnou novější verzi se změněným triggerem,
+     * soubor je ve verzi o jednu nižší. Verze bez otisku a schéma, které patří jiné verzi, se odmítnou.
+     */
+    @Test
+    fun odlozenaStarsiVerze() = sCore { adresar ->
+        val trigger = "trigger:rada_nemazat:ciselna_rada"
+        val otisky = OTISKY + (FALESNA_VERZE to OTISKY.getValue(VERZE_KODU) + (trigger to setOf("0".repeat(64))))
+        val cteni = CteniZarizeni(platforma.uloziste(adresar), prod, otisky)
+        val stara = odlozKopii(adresar, 20) { db -> db.provoz(z = 6) }
+        val v = assertIs<CteniZ.Precteno>(cteni.precti(stara, PROD, 2_000))
+        assertEquals(setOf(6), v.zPokladna)
+        assertTrue(ROK to 6 in v.rady)
+        assertFalse(v.neverohodne)
+        // starý trigger v souboru, který se vydává za novější verzi
+        val nezname = CteniZ.Necitelne(DuvodNecitelnosti.NEZNAME_SCHEMA)
+        val vydavana = odlozKopii(adresar, 21) { db -> db.sql("PRAGMA user_version = $FALESNA_VERZE") }
+        assertEquals(nezname, cteni.precti(vydavana, PROD, 2_000))
+        // verze bez otisku
+        val bezOtisku = CteniZarizeni(platforma.uloziste(adresar), prod, otisky - VERZE_KODU)
+        assertEquals(nezname, bezOtisku.precti(stara, PROD, 2_000))
+    }
+
     /** Nevěrohodná data (podvržený soubor obejde omezení schématu): věrohodná Z zůstanou + `NEVEROHODNA_DATA`. */
     @Test
     fun neverohodnaData() = sCore { adresar ->
         val t = prod.odlozeny(9, 1)
         platforma.zapis(cesta(adresar, t.nazev), ByteArray(4096))
-        val allow = allowlistVzoru(adresar)
-        val schema = allow.map { listOf(it.typ, it.nazev, it.tabulka, it.sql, "0") }
+        val schema = schemaVzoru(adresar)
         fun spoj(pokladna: List<List<String?>>, rady: List<List<String?>>, trzby: List<List<String?>> = emptyList()) =
             sFalesnymSpojenim(adresar) { sql ->
                 when {
@@ -256,8 +262,7 @@ class CteniZarizeniTest {
                     else -> error(sql)
                 }
             }
-        fun precti(u: UlozisteDb) =
-            assertIs<CteniZ.Precteno>(CteniZarizeni(u, prod, allow, PokladnaDb.Schema.version).precti(t, PROD, 2_000))
+        fun precti(u: UlozisteDb) = assertIs<CteniZ.Precteno>(CteniZarizeni(u, prod).precti(t, PROD, 2_000))
         // dva řádky pokladna, Z = 0 a 12
         val p = precti(spoj(listOf(listOf("0"), listOf("12")), emptyList()))
         assertTrue(p.neverohodne)
@@ -320,8 +325,7 @@ class CteniZarizeniTest {
     fun dlouheSqlSchematu() = sCore { adresar ->
         val t = prod.odlozeny(13, 1)
         platforma.zapis(cesta(adresar, t.nazev), ByteArray(4096))
-        val allow = allowlistVzoru(adresar)
-        val schema = allow.map { listOf(it.typ, it.nazev, it.tabulka, it.sql, "0") }
+        val schema = schemaVzoru(adresar)
         val u = sFalesnymSpojenim(adresar) { sql ->
             when {
                 sql.startsWith("PRAGMA user_version") -> listOf(listOf("${PokladnaDb.Schema.version}"))
@@ -331,7 +335,7 @@ class CteniZarizeniTest {
         }
         assertEquals(
             CteniZ.Necitelne(DuvodNecitelnosti.NEZNAME_SCHEMA),
-            CteniZarizeni(u, prod, allow, PokladnaDb.Schema.version).precti(t, PROD, 2_000),
+            CteniZarizeni(u, prod).precti(t, PROD, 2_000),
         )
     }
 

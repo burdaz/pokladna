@@ -198,19 +198,25 @@ BEGIN SELECT RAISE(ABORT, 'radu nelze smazat'); END;
 
 ### 4.1 Starší verze schématu (PR 2, beze změny schématu)
 
-`overSchema` vrátí pro starší schéma `StarsiSchema` (`K/zaloha/ObnovaZalohyDb.kt:292`), `SnimekZalohy.over` chce aktuální verzi (`K/db/SnimekZalohy.kt:109`) a migrace v `PripravaObnovy` by selhala (`K/db/PripravaObnovy.kt:56`). `43` kap. 7 s dluhem počítá.
+**Stav před PR 2:** `overSchema` vrátí pro starší schéma `StarsiSchema` (`K/zaloha/ObnovaZalohyDb.kt:292`), `SnimekZalohy.over` chce aktuální verzi (`K/db/SnimekZalohy.kt:109`) a migrace v `PripravaObnovy` by selhala (`K/db/PripravaObnovy.kt:56`). `43` kap. 7 s dluhem počítá.
 
 ```text
 overSchema   verze = user_version, až po shodě s manifestem A otiskem OTISKY[verze]; starší známá projde
 over(...)    parametr overenaVerze z předchozího kroku; otisk podle ní
 validuj      nad PŮVODNÍ verzí (v1 a v2 mají stejné tabulky)
 proved       po overKopii: otevřít .tmp → migrace bez snímku + audit MIGRACE → otisk aktuální verze
+             → quick_check a foreign_key_check nad .tmp (neshoda = konec, .tmp se smaže)
              → teprve potom dnešní transakce uprav(); OBNOVA_ZALOHY zůstává poslední před změnou instalace
 ```
 
 - `ZalozeniDb` dostane místo `null` výslovný typ `Snimek.ZeZalohy`. **Smí ho předat jen `PripravaObnovy`** (hlídá test nad zdrojovými soubory). Provozní DB bez snímkovače dál skončí chybou „Migrace bez snímku“ (`K/db/SpravaSchematu.kt:99, 112`).
+- Bez otisku výchozí verze se kopie ze zálohy nemigruje (`MigraceException`), kontrola se nepřeskočí.
 - Audit `MIGRACE` má v tomto případě `snimek=zaloha`, ne název souboru, který neexistuje.
+- Značka `kontrola_po_migraci` v obnovené DB zůstane, první otevření tak udělá ještě jednou synchronní `quick_check` a značku vynuluje.
+- Výsledek `ObnovaVysledek.StarsiSchema` i jeho text v UI zanikly. Verze, kterou `OTISKY` neznají, končí jako `KontrolaSelhala("schema")`.
 - `CteniZarizeni` nepřečte odloženou DB jiné verze (`K/zarizeni/CteniZarizeni.kt:105`) a obsluha by použitá čísla zařízení zadávala ručně. Povolit verze s otiskem v `OTISKY` a schéma čtených tabulek porovnat s nimi.
+- Porovnává se **otisk syrového** `sql` z `sqlite_master` (SHA-256 jako v `OtiskSchematu`), ne DDL s normalizovanými mezerami z vlastní DB. Soubor, který se liší jen bílými znaky, je `NEZNAME_SCHEMA`.
+- Při každé nové verzi schématu přidat test čtení odložené DB všech vydaných verzí.
 - Přidá-li pozdější migrace sloupec, musí validátor znát verzi zdroje.
 
 ### 4.2 Validátor (PR 3)
@@ -399,7 +405,7 @@ Po smrti procesu se nic neopakuje, návrh se zahodí. **Nikde se neříká „sm
 
 `core` je hotové (`pripominky()`, `odloz()`, `zapisUzaverky()`) a `shared` má příkaz `PrikazExportu.Uzaverky`. **Chybí volající:** `pripominky()` nikdo z UI nevolá a uzávěrky nemají tlačítko.
 
-- Platí `40` kap. 5: vlastní `PripominkaExportuViewModel`, načtení v ON_RESUME a po návratu z Exportu, jeden pruh pro nejstarší rok, jen není-li kritická karta.
+- Platí `40` kap. 5: vlastní `PripominkaExportuViewModel`, načtení v ON_RESUME a po návratu z Exportu, jeden pruh pro nejstarší rok, jen není-li kritická karta. Odložená DB ho neskrývá, jinak by telefon po poškození databáze export už nikdy nepřipomněl (změna proti návrhu, autor 22. 12. 2026).
 - Pruh nedávat do `PruhProdeje` ani `ProdejViewModel`, ale jako samostatný composable pod `ProdejPruhy` (menší střet s `feat/upozorneni-obsluze`).
 - Týká se jen exportu, na mazání aplikace neupozorňuje. Tlačítko „Exportovat uzávěrky“ patří nahoru na obrazovku Export (`40` kap. 4.1, 4.4).
 

@@ -142,15 +142,16 @@ class PoruchyOtevreniTest {
     }
 
     /**
-     * Snímek před migrací (testovací v2): porucha na každé operaci → `ChybaIo`, DB ve verzi 1 se stejnou
-     * evidencí, nebo (porucha až po commitu migrace) ve verzi 2 s platným snímkem. Další otevření bez
-     * poruchy → verze 2, **právě jeden** snímek `v1` se stejnou evidencí a jedna `udalost(MIGRACE)`.
+     * Snímek před migrací na [FALESNA_VERZE]: porucha na každé operaci → `ChybaIo`, DB v původní verzi se stejnou
+     * evidencí, nebo (porucha až po commitu migrace) v nové verzi s platným snímkem. Další otevření bez
+     * poruchy → nová verze, **právě jeden** snímek se stejnou evidencí a jedna `udalost(MIGRACE)`.
      */
     @Suppress("CyclomaticComplexMethod") // výčet tolerovaných operací při jednorázové poruše
     @Test
     fun snimekPoruchaNaKazdeOperaci() = sCore { adresar ->
-        val v2 =
-            HakyOtevreni(verze = 2, migrace = { d, _, _ -> d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0) })
+        val falesna = hakyFalesneMigrace()
+        val upozorneniMigrace =
+            listOf(UpozorneniPriOtevreni.Migrace(VERZE_KODU, FALESNA_VERZE, pg.snimek(VERZE_KODU, 1).nazev))
         var k = 1
         var posledniPocet = 0
         while (k < 80) {
@@ -163,7 +164,7 @@ class PoruchyOtevreniTest {
             }
             val porucha = PoruchoveUpravyVse(platforma.uloziste(a).upravy, k)
             val o = Otevirac(a, upravy = { porucha })
-            val r1 = o.otevri(haky = v2)
+            val r1 = o.otevri(haky = falesna)
             posledniPocet = porucha.operace.size
             if (!porucha.nastala) {
                 assertIs<OtevreniVysledek.Ok>(r1)
@@ -183,7 +184,7 @@ class PoruchyOtevreniTest {
                     "k=$k ($operace): $r1",
                 )
                 assertEquals(
-                    listOf(UpozorneniPriOtevreni.Migrace(1, 2, pg.snimek(1, 1).nazev)),
+                    upozorneniMigrace,
                     r1.upozorneni.filterIsInstance<UpozorneniPriOtevreni.Migrace>(),
                     "k=$k",
                 )
@@ -192,32 +193,32 @@ class PoruchyOtevreniTest {
                 assertEquals(OtevreniVysledek.ChybaIo(KodSqlite.IOERR), r1, "k=$k (${porucha.operace[k - 1]})")
             }
             val verze = userVersionZHlavicky(platforma.cti(cesta(a, pg.nazev)))
-            assertTrue(verze == 1L || verze == 2L, "k=$k: verze $verze")
+            assertTrue(verze == VERZE_KODU || verze == FALESNA_VERZE, "k=$k: verze $verze")
             val snimky = platforma.vypis(a).filter { "pred-migraci" in it && !it.endsWith(".tmp") }
-            if (verze == 2L) assertEquals(listOf(pg.snimek(1, 1).nazev), snimky, "k=$k: migrace bez snímku")
+            if (verze == FALESNA_VERZE) {
+                assertEquals(listOf(pg.snimek(VERZE_KODU, 1).nazev), snimky, "k=$k: migrace bez snímku")
+            }
             for (sn in snimky) overSnimek(a, sn, otisk, k)
             o.upravy = { it }
-            val c = o.ok(haky = v2)
-            assertEquals(2L, c.driver.userVersion(), "k=$k")
+            val c = o.ok(haky = falesna)
+            assertEquals(FALESNA_VERZE, c.driver.userVersion(), "k=$k")
             assertEquals(
                 1L,
                 c.driver.dotazLong("SELECT count(*) FROM udalost WHERE typ = '${TypUdalosti.MIGRACE}'"),
                 "k=$k",
             )
             val migrace = c.upozorneni.value.filterIsInstance<UpozorneniPriOtevreni.Migrace>()
-            if (verze == 1L) {
-                assertEquals(listOf(UpozorneniPriOtevreni.Migrace(1, 2, pg.snimek(1, 1).nazev)), migrace, "k=$k")
-            }
+            if (verze == VERZE_KODU) assertEquals(upozorneniMigrace, migrace, "k=$k")
             // evidence beze změny migrací (testovací DDL jen přidá tabulku); PROBIHA → PRERUSENO až v kroku 8
             assertEquals(5L, c.driver.dotazLong("SELECT count(*) FROM trzba"), "k=$k")
             assertEquals(5L, c.driver.dotazLong("SELECT count(*) FROM pokus_odeslani"), "k=$k")
             c.zavri()
             assertEquals(
-                listOf(pg.snimek(1, 1).nazev),
+                listOf(pg.snimek(VERZE_KODU, 1).nazev),
                 platforma.vypis(a).filter { "pred-migraci" in it && !it.endsWith(".tmp") },
                 "k=$k: čekán právě jeden snímek",
             )
-            overSnimek(a, pg.snimek(1, 1).nazev, otisk, k)
+            overSnimek(a, pg.snimek(VERZE_KODU, 1).nazev, otisk, k)
             k++
         }
         println("PoruchyOtevreni ${platforma.nazev} snímek: operací $posledniPocet, k do $k")
@@ -225,9 +226,10 @@ class PoruchyOtevreniTest {
     }
 
     private fun overSnimek(a: String, nazev: String, otisk: String, k: Int) {
-        val n = pg.snimek(1, nazev.substringAfter("v1").removePrefix("-").ifEmpty { "1" }.toInt())
+        val poradi = nazev.substringAfter("v$VERZE_KODU").removePrefix("-").ifEmpty { "1" }.toInt()
+        val n = pg.snimek(VERZE_KODU, poradi)
         CteciDb(platforma.uloziste(a).otevriJenProCteni(n)).use { c ->
-            assertEquals(1L, c.userVersion(), "k=$k $nazev")
+            assertEquals(VERZE_KODU, c.userVersion(), "k=$k $nazev")
             assertEquals(otisk, c.otiskObsahu(), "k=$k $nazev")
             assertTrue(c.integrityCheck(), "k=$k $nazev")
         }

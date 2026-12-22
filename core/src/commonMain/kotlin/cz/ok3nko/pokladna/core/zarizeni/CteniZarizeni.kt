@@ -8,21 +8,12 @@ import cz.ok3nko.pokladna.core.ZdrojZ
 import cz.ok3nko.pokladna.core.db.CasovyLimitCteniException
 import cz.ok3nko.pokladna.core.db.CteciSpojeni
 import cz.ok3nko.pokladna.core.db.NazevSouboru
+import cz.ok3nko.pokladna.core.db.OTISKY
+import cz.ok3nko.pokladna.core.db.OtiskSchematu
 import cz.ok3nko.pokladna.core.db.SouborDb
 import cz.ok3nko.pokladna.core.db.UpravySouboruDb
 import cz.ok3nko.pokladna.core.db.kodDb
 import kotlin.coroutines.cancellation.CancellationException
-
-/** Objekt schématu `(type, name, tbl_name, sql)` s normalizovaným `sql` (allowlist DDL, docs/24 kap. 5.3). */
-internal data class ObjektDdl(val typ: String, val nazev: String, val tabulka: String, val sql: String?) {
-    companion object {
-        fun z(typ: String?, nazev: String?, tabulka: String?, sql: String?) =
-            ObjektDdl(typ.orEmpty(), nazev.orEmpty(), tabulka.orEmpty(), sql?.let(::normalizuj))
-
-        /** Bílé znaky → jedna mezera (DDL po `ALTER TABLE` může mít jiné zalomení). */
-        fun normalizuj(sql: String): String = sql.trim().replace(Regex("""\s+"""), " ")
-    }
-}
 
 /** Nález Z pro volbu (docs/24 kap. 5.2); [vynutitTvrde] jen u `ODLOZENA_POKLADNA` (K4 A). */
 internal data class NalezZ(val z: Int, val rok: Int?, val zdroj: ZdrojZ, val vynutitTvrde: Boolean = false)
@@ -63,14 +54,14 @@ internal sealed interface CteniZ {
  * **Bez [cz.ok3nko.pokladna.core.db.BranaDb]**: CORRUPT odloženého souboru nesmí přepnout zdraví aktuální DB;
  * každá výjimka kromě zrušení → [CteniZ.Necitelne]. Volá se jen z `nactiVolbuZ` pod zámkem záznamu.
  *
- * @param allowlist objekty schématu čtených tabulek z vlastní DB (stejná verze kódu)
- * @param verze verze schématu kódu; jiná `user_version` odložené DB → `NEZNAME_SCHEMA`
+ * @param otisky povolené otisky schématu podle verze: čte se odložená DB každé známé verze (docs/48 kap. 4.1), jiná
+ *   `user_version` → `NEZNAME_SCHEMA`. Čtené tabulky mají ve všech známých verzích stejné sloupce. **Při každé nové
+ *   verzi schématu přidat test čtení odložené DB všech vydaných verzí.**
  */
 internal class CteniZarizeni(
     private val u: UlozisteDb,
     private val s: SouborDb,
-    private val allowlist: Set<ObjektDdl>,
-    private val verze: Long,
+    private val otisky: Map<Long, Map<String, Set<String>>> = OTISKY,
 ) {
     fun precti(n: NazevSouboru.Odlozeny, prostredi: EetEnvironment, rozpocetMs: Long): CteniZ {
         val (hlavni, wal, shm, zurnal) = s.sPomocnymi(n)
@@ -102,14 +93,14 @@ internal class CteniZarizeni(
 
     private fun cti(c: CteciSpojeni, prostredi: EetEnvironment): CteniZ {
         val uv = c.dotaz("PRAGMA user_version").singleOrNull()?.singleOrNull()?.toLongOrNull()
-        if (uv == null || uv != verze) return CteniZ.Necitelne(DuvodNecitelnosti.NEZNAME_SCHEMA)
+        val povolene = otisky[uv] ?: return CteniZ.Necitelne(DuvodNecitelnosti.NEZNAME_SCHEMA)
         // bz 2: každá čtená hodnota omezená (substr, typeof); delší sql než 8192 znaků → neznámé schéma
         val schema = c.dotaz(
             "SELECT substr(type, 1, 16), substr(name, 1, 128), substr(tbl_name, 1, 128), substr(sql, 1, 8192), " +
                 "length(sql) > 8192 FROM sqlite_master " +
                 "WHERE tbl_name IN ('db_info', 'pokladna', 'ciselna_rada', 'cislo_dokladu', 'trzba') LIMIT 64",
         )
-        if (!schemaZnama(schema)) return CteniZ.Necitelne(DuvodNecitelnosti.NEZNAME_SCHEMA)
+        if (!schemaZnama(schema, povolene)) return CteniZ.Necitelne(DuvodNecitelnosti.NEZNAME_SCHEMA)
         val p = c.dotaz("SELECT substr(prostredi, 1, 16) FROM db_info WHERE id = 1 LIMIT 2")
         if (p.size != 1 || p[0].singleOrNull() != prostredi.kodDb) {
             return CteniZ.Necitelne(DuvodNecitelnosti.JINE_PROSTREDI)
@@ -197,18 +188,18 @@ internal class CteniZarizeni(
     }
 
     /**
-     * Každý řádek `sqlite_master` s `tbl_name` čtených tabulek musí být v allowlistu (bz N-b: i index
-     * a trigger) a každá čtená tabulka musí existovat jako `table`; view, virtuální tabulka, cizí DDL
-     * nebo dosažený `LIMIT` → neznámé schéma.
+     * Otisk každého řádku `sqlite_master` s `tbl_name` čtených tabulek musí patřit mezi [povolene] otisky verze souboru
+     * (bz N-b: i index a trigger) a každá čtená tabulka musí existovat jako `table`; view, virtuální tabulka,
+     * cizí DDL nebo dosažený `LIMIT` → neznámé schéma. Chybějící trigger nevadí, čtení žádný nespouští.
      */
-    private fun schemaZnama(radky: List<List<String?>>): Boolean {
+    private fun schemaZnama(radky: List<List<String?>>, povolene: Map<String, Set<String>>): Boolean {
         if (radky.size >= LIMIT_SCHEMATU) return false
         val objekty = radky.map { r ->
             if (r.size != 5 || r[4] == "1") return false // sql delší než 8192 znaků (bz 2)
-            ObjektDdl.z(r[0], r[1], r[2], r[3])
+            "${r[0]}:${r[1]}:${r[2]}" to OtiskSchematu.otisk(r[3].orEmpty())
         }
-        if (!objekty.all { it in allowlist }) return false
-        return TABULKY.all { t -> objekty.any { it.typ == "table" && it.nazev == t && it.tabulka == t } }
+        if (!objekty.all { (klic, otisk) -> otisk in povolene[klic].orEmpty() }) return false
+        return TABULKY.all { t -> objekty.any { it.first == "table:$t:$t" } }
     }
 
     companion object {

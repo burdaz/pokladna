@@ -138,9 +138,6 @@ sealed interface ObnovaVysledek<out T> {
     /** Schéma DB nebo aplikace v manifestu je novější než tato aplikace („nejdřív ji aktualizujte“). */
     data object NovejsiVerze : ObnovaVysledek<Nothing>
 
-    /** Starší schéma (rozpoznáno; migraci a ověření dělá Z3b); [verze] = `user_version` zálohy. */
-    class StarsiSchema(val verze: Long) : ObnovaVysledek<Nothing>
-
     /** Záloha je z jiného prostředí (PLAYGROUND × PRODUKCE) nebo v jiném režimu. */
     data object JineProstredi : ObnovaVysledek<Nothing>
 

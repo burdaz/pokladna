@@ -48,9 +48,9 @@ internal fun pripominkaNabizena(zkusebni: Boolean, exportDostupny: Boolean): Boo
 
 /**
  * Smí se informační pruh ukázat? Ne během načítání, s neprázdným košíkem, vedle karty (připravenost, čas, výsledek
- * prodeje) ani vedle kritického pruhu: blokace fronty, tržby přes 48 h nebo opakovaný kód 8, čas, odložené a
- * poškozené databáze, dlouhodobě nedostupný trezor, chybějící klíč (docs/40 kap. 5), certifikát končící do 7 dnů.
- * Odmítnuté tržby ani certifikát končící do 30 dnů ho neskrývají: ten stav v praxi trvá.
+ * prodeje) ani vedle kritického pruhu: blokace fronty, tržby přes 48 h nebo opakovaný kód 8, čas, poškozená
+ * databáze, dlouhodobě nedostupný trezor, chybějící klíč (docs/40 kap. 5), certifikát končící do 7 dnů.
+ * Odmítnuté tržby, odložené databáze ani certifikát končící do 30 dnů ho neskrývají: ten stav v praxi trvá.
  */
 internal fun pripominkaNerusi(ui: ProdejUiState, klic: PruhKlice): Boolean {
     val p = ui.pripravenost ?: return false
@@ -76,13 +76,13 @@ private fun jeKriticky(pruh: PruhProdeje): Boolean = when (pruh) {
     -> true
 
     is PruhProdeje.Upozorneni -> when (val u = pruh.upozorneni) {
-        is UpozorneniPriOtevreni.OdlozeneDb,
         is UpozorneniPriOtevreni.PoskozeniNepotvrzeno,
         UpozorneniPriOtevreni.OdchylkaPoPotvrzeniCasu,
         -> true
 
         is UpozorneniPriOtevreni.TrezorNedostupny -> u.dlouhodobe
 
+        is UpozorneniPriOtevreni.OdlozeneDb,
         is UpozorneniPriOtevreni.PrerusenePokusy,
         is UpozorneniPriOtevreni.Migrace,
         is UpozorneniPriOtevreni.NedokoncenaQr,

@@ -386,12 +386,13 @@ ocekavej 1 "Z15c BEGIN"                  "$(vzorekCesta $K/prodej/A.kt 'd.x("BEG
 ocekavej 1 "Z15c SAVEPOINT"              "$(vzorekCesta $K/prodej/A.kt 'd.x("SAVEPOINT sp")')"
 ocekavej 0 "Z15c v db/"                  "$(vzorekCesta $K/db/A.kt 'd.x("UPDATE ciselna_rada SET posledni = 1"); d.x("BEGIN")')"
 ocekavej 0 "Z15c SELECT a release"       "$(vzorekCesta $K/prodej/A.kt 'val s = "SELECT * FROM trzba"; val b = "release"; val r = "Rollback selhal"')"
-# Z15d: driver.execute/executeQuery jen v db/ (výjimky PokladnaCore.kt, CteniZarizeni.kt)
+# Z15d: driver.execute/executeQuery jen v db/ (výjimka CteniZarizeni.kt); PokladnaCore.kt smí driver jen držet
 ocekavej 1 "Z15d driver.execute v prodej/" "$(vzorekCesta $K/prodej/A.kt 'driver.execute(null, sql, 0)')"
 ocekavej 1 "Z15d execute(null, …) jiným jménem" "$(vzorekCesta $K/rada/A.kt 'd.execute(null, sql, 0)')"
 ocekavej 1 "Z15d executeQuery v shared"  "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'd.executeQuery(null, sql, m, 0)')"
 ocekavej 0 "Z15d v db/"                  "$(vzorekCesta $K/db/A.kt 'driver.execute(null, sql, 0)')"
-ocekavej 0 "Z15d PokladnaCore allowlist" "$(vzorekCesta $K/PokladnaCore.kt 'driver.executeQuery(null, sql, m, 0)')"
+ocekavej 1 "Z15d executeQuery v PokladnaCore" "$(vzorekCesta $K/PokladnaCore.kt 'driver.executeQuery(null, sql, m, 0)')"
+ocekavej 0 "Z15d driver v PokladnaCore"  "$(vzorekCesta $K/PokladnaCore.kt 'internal val driver: SqlDriver = o.driver')"
 # Z16: transakce jen v ZapisDb (BranaDb.kt) a migracích (SpravaSchematu.kt)
 ocekavej 1 "Z16 .transaction{ v prodej/" "$(vzorekCesta $K/prodej/A.kt 'db.transaction{ x() }')"
 ocekavej 1 "Z16 transactionWithResult (" "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'db.transactionWithResult (false) { x() }')"
