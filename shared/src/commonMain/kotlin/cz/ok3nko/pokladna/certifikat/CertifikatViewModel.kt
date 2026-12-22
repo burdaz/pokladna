@@ -14,7 +14,7 @@ import cz.ok3nko.eet.crypto.ChybaP12
 import cz.ok3nko.eet.crypto.NactenyP12
 import cz.ok3nko.eet.crypto.P12Import
 import cz.ok3nko.eet.crypto.VysledekNacteni
-import cz.ok3nko.eet.epochSecondsNow
+import cz.ok3nko.pokladna.core.fronta.PasmoCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.DuvodOdmitnutiImportu
 import cz.ok3nko.pokladna.core.konfigurace.ImportVysledek
 import cz.ok3nko.pokladna.core.konfigurace.StavKlice
@@ -82,9 +82,6 @@ enum class ChybaCertifikatu {
     JINE_EIC,
 }
 
-/** Platnost aktivního certifikátu podle hodin telefonu (jen zobrazení). */
-enum class PlatnostCertifikatu { PLATI, BRZY_VYPRSI, VYPRSEL }
-
 /** Aktivní certifikát v DB; zvlášť od [CertifikatUiState], kroky importu ho nepřepisují. */
 sealed interface AktivniCertifikat {
     data object Nacita : AktivniCertifikat
@@ -98,11 +95,12 @@ sealed interface AktivniCertifikat {
         val eic: String?,
         val platnyOd: Long,
         val platnyDo: Long,
-        val platnost: PlatnostCertifikatu,
+        /** Pásmo konce platnosti z `core` (docs/49); `null` = platí déle než 30 dní. */
+        val pasmo: PasmoCertifikatu? = null,
         val klic: StavKlice = StavKlice.POUZITELNY,
     ) : AktivniCertifikat {
         /** `toString` bez EIČ. */
-        override fun toString(): String = "Je(platnyDo=$platnyDo, $platnost)"
+        override fun toString(): String = "Je(platnyDo=$platnyDo, $pasmo)"
     }
 }
 
@@ -140,7 +138,6 @@ class CertifikatViewModel internal constructor(
     private val io: CoroutineDispatcher,
     private val zavri: (NactenyP12) -> Unit = { it.close() },
     private val platnostP12Ms: Long = PLATNOST_P12_MS,
-    private val ted: () -> Long = ::epochSecondsNow,
 ) : ViewModel() {
 
     constructor(zdroj: ZdrojJadra, sestaveni: SestaveniInfo) :
@@ -272,8 +269,7 @@ class CertifikatViewModel internal constructor(
             val jadro = (s as? StavJadra.Otevreno)?.jadro
             _aktivni.value = when (val v = jadro?.certifikaty?.aktivni()) {
                 is ProdejVysledek.Ok -> v.hodnota?.let {
-                    val platnost = platnost(it.platnyDo, ted())
-                    AktivniCertifikat.Je(it.eic, it.platnyOd, it.platnyDo, platnost, jadro.stavKlice())
+                    AktivniCertifikat.Je(it.eic, it.platnyOd, it.platnyDo, it.pasmo, jadro.stavKlice())
                 } ?: AktivniCertifikat.Zadny
 
                 else -> AktivniCertifikat.Nedostupny
@@ -419,15 +415,6 @@ class CertifikatViewModel internal constructor(
     internal companion object {
         /** `NactenyP12` se zahodí nejpozději za 5 min (docs/31 kap. 5.1). */
         const val PLATNOST_P12_MS = 5 * 60 * 1_000L
-
-        /** „Brzy vyprší“: 21 dní před koncem platnosti, stejně jako `BRZY_KONCI` v `core` (docs/31 kap. 12 [D]). */
-        const val BRZY_VYPRSI_S = 21L * 86_400
-
-        fun platnost(platnyDo: Long, ted: Long): PlatnostCertifikatu = when {
-            platnyDo <= ted -> PlatnostCertifikatu.VYPRSEL
-            platnyDo < ted + BRZY_VYPRSI_S -> PlatnostCertifikatu.BRZY_VYPRSI
-            else -> PlatnostCertifikatu.PLATI
-        }
 
         fun chybaP12(d: ChybaP12): ChybaCertifikatu = when (d) {
             ChybaP12.PRILIS_VELKY -> ChybaCertifikatu.P12_PRILIS_VELKY

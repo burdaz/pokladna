@@ -7,6 +7,7 @@ import cz.ok3nko.eet.certifikat.VarovaniCertifikatu
 import cz.ok3nko.eet.crypto.NactenyP12
 import cz.ok3nko.eet.crypto.TestovaciApiEet
 import cz.ok3nko.eet.crypto.VysledekNacteni
+import cz.ok3nko.pokladna.core.fronta.PasmoCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.ImportVysledek
 import cz.ok3nko.pokladna.core.konfigurace.InfoCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu
@@ -41,6 +42,9 @@ class VymenaCertifikatuTest {
     private fun info(platnyDo: Long = TED + ROK, eic: String? = EIC, id: Long = 1) =
         InfoCertifikatu(id, eic, TED - 1, platnyDo, "0123456789abcdef", "CA")
 
+    private fun InfoCertifikatu.sPasmem(pasmo: PasmoCertifikatu) =
+        InfoCertifikatu(id, eic, platnyOd, platnyDo, otisk16, vydavatel, pasmo)
+
     private fun TestScope.sestav(
         aktivni: InfoCertifikatu? = info(),
         popis: PopisCertifikatu? = PopisCertifikatu(EIC, TED + 2 * ROK),
@@ -54,7 +58,6 @@ class VymenaCertifikatuTest {
             posud = { _, _ -> PosudekP12(false, popis) },
             io = UnconfinedTestDispatcher(testScheduler),
             zavri = { s.zavrenych++ },
-            ted = { TED },
         )
         s.vm.nactiAktivni()
         return s
@@ -64,14 +67,13 @@ class VymenaCertifikatuTest {
     fun aktivniCertifikatAPlatnost() = testVm {
         val s = sestav()
         assertEquals(
-            AktivniCertifikat.Je(EIC, TED - 1, TED + ROK, PlatnostCertifikatu.PLATI),
+            AktivniCertifikat.Je(EIC, TED - 1, TED + ROK),
             s.vm.aktivni.value,
         )
         assertEquals(AktivniCertifikat.Zadny, sestav(aktivni = null).vm.aktivni.value)
-        assertEquals(PlatnostCertifikatu.VYPRSEL, CertifikatViewModel.platnost(TED, TED))
-        val mez = TED + CertifikatViewModel.BRZY_VYPRSI_S
-        assertEquals(PlatnostCertifikatu.BRZY_VYPRSI, CertifikatViewModel.platnost(mez - 1, TED))
-        assertEquals(PlatnostCertifikatu.PLATI, CertifikatViewModel.platnost(mez, TED))
+        // pásmo určuje `core`, ViewModel ho jen převezme (docs/49)
+        val brzy = sestav(aktivni = info().sPasmem(PasmoCertifikatu.BRZY)).vm.aktivni.value
+        assertEquals(PasmoCertifikatu.BRZY, assertIs<AktivniCertifikat.Je>(brzy).pasmo)
         s.nacti()
         assertFalse(EIC in "${s.vm.aktivni.value} ${s.stav}", "toString bez EIČ")
     }
@@ -225,7 +227,6 @@ class VymenaCertifikatuTest {
             nactiP12 = { _, _ -> error("nenačítá se") },
             posud = { _, _ -> error("neposuzuje se") },
             io = UnconfinedTestDispatcher(testScheduler),
-            ted = { TED },
         )
         vm.nactiAktivni()
         zdroj.stavFlow.value = StavJadra.Otevira

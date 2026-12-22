@@ -74,6 +74,12 @@ sealed interface AktivitaFronty {
     data class Neaktivni(val duvod: DuvodNeaktivity) : AktivitaFronty
 }
 
+/** Pásmo konce platnosti certifikátu (docs/49 kap. 2.1); prahy v [PrahyCertifikatu]. */
+enum class PasmoCertifikatu { BRZY, VELMI_BRZY, NEPOUZITELNY }
+
+/** Konec platnosti aktivního certifikátu, je-li do 30 dnů nebo už je. */
+data class KonecCertifikatu(val pasmo: PasmoCertifikatu, val platnyDo: Long)
+
 /**
  * Souhrn fronty (docs/28 kap. 2.1, 8). Lhůty od `tedRef = max(teď, čas FS, ověřený dat_prij)` [F5]; `CEKA`
  * i `ODMITNUTA` se počítají do [po24h]/[po48h] (R7), tržba s `dat_trzby > tedRef + 300 s` do [po24h]
@@ -115,6 +121,8 @@ data class StavFronty(
     val odmitnutePo24h: Int = 0,
     /** Kolik z [po48h] je `ODMITNUTA`. */
     val odmitnutePo48h: Int = 0,
+    /** `null` i bez certifikátu a před prvním přepočtem (docs/49). */
+    val konecCertifikatu: KonecCertifikatu? = null,
 ) {
     /** Hlavní blokace (nejnižší priorita), nebo `null`. */
     val hlavniBlokace: Blokace? get() = blokace.minByOrNull { it.priorita }

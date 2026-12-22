@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.certifikat.PruhKlice
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
+import cz.ok3nko.pokladna.core.fronta.PasmoCertifikatu
 import cz.ok3nko.pokladna.jadro.PruhProdeje
 import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.prodej.ProdejUiState
@@ -48,8 +49,8 @@ internal fun pripominkaNabizena(zkusebni: Boolean, exportDostupny: Boolean): Boo
 /**
  * Smí se informační pruh ukázat? Ne během načítání, s neprázdným košíkem, vedle karty (připravenost, čas, výsledek
  * prodeje) ani vedle kritického pruhu: blokace fronty, tržby přes 48 h nebo opakovaný kód 8, čas, odložené a
- * poškozené databáze, dlouhodobě nedostupný trezor, chybějící klíč (docs/40 kap. 5). Odmítnuté tržby ho neskrývají:
- * ten stav v praxi trvá.
+ * poškozené databáze, dlouhodobě nedostupný trezor, chybějící klíč (docs/40 kap. 5), certifikát končící do 7 dnů.
+ * Odmítnuté tržby ani certifikát končící do 30 dnů ho neskrývají: ten stav v praxi trvá.
  */
 internal fun pripominkaNerusi(ui: ProdejUiState, klic: PruhKlice): Boolean {
     val p = ui.pripravenost ?: return false
@@ -64,6 +65,9 @@ internal fun pripominkaNerusi(ui: ProdejUiState, klic: PruhKlice): Boolean {
 
 private fun jeKriticky(pruh: PruhProdeje): Boolean = when (pruh) {
     is PruhProdeje.Fronta -> pruh.blokace != null || pruh.po48h > 0 || pruh.opakovana8 > 0
+
+    // BRZY trvá až 30 dní a není naléhavé; prošlý certifikát nese pruh blokace (docs/49 kap. 2.2)
+    is PruhProdeje.Certifikat -> pruh.konec.pasmo != PasmoCertifikatu.BRZY
 
     is PruhProdeje.CasVarovani,
     is PruhProdeje.CasPosledniMereni,

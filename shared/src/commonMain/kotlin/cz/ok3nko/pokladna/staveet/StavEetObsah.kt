@@ -18,9 +18,14 @@ import cz.ok3nko.pokladna.cas.DialogPotvrzeniCasu
 import cz.ok3nko.pokladna.cas.KartaCasu
 import cz.ok3nko.pokladna.core.cas.PasmoCasu
 import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.core.fronta.KonecCertifikatu
+import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.jadro.BarvaChipu
+import cz.ok3nko.pokladna.jadro.blizkyKonecCertifikatu
 import cz.ok3nko.pokladna.jadro.cekajiciPres24h
+import cz.ok3nko.pokladna.jadro.opakovana8KZobrazeni
 import cz.ok3nko.pokladna.prodej.AkceNastaveniCasu
+import cz.ok3nko.pokladna.prodej.PruhCertifikatu
 import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.chip_unknown
@@ -44,6 +49,10 @@ import cz.ok3nko.pokladna.resources.eet_open_rejected
 import cz.ok3nko.pokladna.resources.eet_status_title
 import cz.ok3nko.pokladna.resources.eet_time_deviation
 import cz.ok3nko.pokladna.resources.eet_time_unverified
+import cz.ok3nko.pokladna.resources.repeated8_open
+import cz.ok3nko.pokladna.resources.repeated8_steps
+import cz.ok3nko.pokladna.resources.repeated8_text
+import cz.ok3nko.pokladna.resources.repeated8_title
 import cz.ok3nko.pokladna.resources.zk_eet_explain_live
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
@@ -69,6 +78,8 @@ class StavEetAkce(
     val cas: AkceCasu = AkceCasu.Zadne,
     /** Odmítnuté tržby → Historie s filtrem Odmítnuto (docs/36 kap. 2.3, REQ 7). */
     val onOdmitnute: () -> Unit = {},
+    /** Karta opakované chyby 8 → Historie s filtrem Čeká (docs/49 kap. 3.2). */
+    val onCekajici: () -> Unit = {},
 ) {
     companion object {
         val Zadne = StavEetAkce({}, {}, {}, {}, {})
@@ -125,10 +136,11 @@ fun StavEetObsah(
                         ?: stringResource(Res.string.eet_last_accepted_none),
                     style = MaterialTheme.typography.bodyLarge,
                 )
+                UpozorneniObsluze(f, akce)
             }
             KartaCasu(uiState.potvrzeniCasu, uiState.nastaveniCasu, akce.cas, zakazProdeje = false)
             CasKarta(uiState, akce)
-            uiState.blokace.forEach { b -> BlokaceKarta(b, akce) }
+            uiState.blokace.forEach { b -> BlokaceKarta(b, uiState.fronta?.konecCertifikatu, akce) }
             uiState.akce.vysledek?.let {
                 Text(text = stringResource(textVysledku(it)), style = MaterialTheme.typography.bodyMedium)
             }
@@ -157,11 +169,31 @@ private fun CasKarta(uiState: StavEetUiState, akce: StavEetAkce) {
     }
 }
 
+/** Blížící se konec certifikátu a postup při opakované chybě 8 (docs/49). */
 @Composable
-private fun BlokaceKarta(b: RadekBlokace, akce: StavEetAkce) {
+private fun UpozorneniObsluze(f: StavFronty, akce: StavEetAkce) {
+    f.blizkyKonecCertifikatu()?.let { PruhCertifikatu(it, akce.onImportovatCertifikat) }
+    val opakovana8 = f.opakovana8KZobrazeni()
+    if (opakovana8 > 0) KartaOpakovane8(opakovana8, akce.onCekajici)
+}
+
+@Composable
+private fun KartaOpakovane8(pocet: Int, onCekajici: () -> Unit) {
+    KartaBlokace(
+        titulek = stringResource(Res.string.repeated8_title),
+        text = stringResource(Res.string.repeated8_text, pocet),
+        uroven = UrovenStavu.VAROVANI,
+    ) {
+        Text(stringResource(Res.string.repeated8_steps), style = MaterialTheme.typography.bodyMedium)
+        SekundarniAkce(stringResource(Res.string.repeated8_open), onCekajici)
+    }
+}
+
+@Composable
+private fun BlokaceKarta(b: RadekBlokace, konec: KonecCertifikatu?, akce: StavEetAkce) {
     KartaBlokace(
         titulek = stringResource(Res.string.eet_block_title),
-        text = textBlokaceSPoznamkou(b.blokace, b.podpisAutomatPo),
+        text = textBlokaceSPoznamkou(b.blokace, b.podpisAutomatPo, konec),
     ) {
         AkceBlokaceSada(b.blokace, akce.onImportovatCertifikat, akce.onZkusitZnovu)
     }

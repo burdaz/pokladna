@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.nastaveni
 
 import cz.ok3nko.pokladna.core.UdajePokladny
 import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.fronta.PasmoCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.InfoCertifikatu
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.prodej.ChybaVstupu
@@ -54,6 +55,11 @@ class NastaveniViewModelTest {
         jadro.cteniPokladny = CtenaPokladna.Nedostupna
         v.nactiPrehled()
         assertNull(v.uiState.value.prehled.udaje)
+        // pásmo konce platnosti z `core` (docs/49)
+        jadro.certifikaty.aktivniInfo =
+            InfoCertifikatu(1, "CZ12345678", 0, 99, "abcd", "CA", PasmoCertifikatu.VELMI_BRZY)
+        v.nactiPrehled()
+        assertEquals(PasmoCertifikatu.VELMI_BRZY, v.uiState.value.prehled.certifikatPasmo)
     }
 
     private class Sestava(val jadro: FakeJadro, val nastaveni: NastaveniProdejeJadro, val vm: NastaveniViewModel)

@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
 import cz.ok3nko.pokladna.core.historie.DetailTrzby
@@ -116,6 +115,7 @@ import cz.ok3nko.pokladna.resources.detail_transaction_id
 import cz.ok3nko.pokladna.resources.detail_vratka_label
 import cz.ok3nko.pokladna.resources.history_waiting_db
 import cz.ok3nko.pokladna.resources.queue_blocked_note
+import cz.ok3nko.pokladna.resources.repeated8_detail
 import cz.ok3nko.pokladna.resources.storno_rejected_title
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
@@ -398,7 +398,7 @@ private fun EetKarta(uiState: DetailUiState, vBudoucnosti: Boolean, sdiletLog: @
             s.varovani.forEach { StavovyPruh(UrovenStavu.INFO, textVarovaniFs(it.kod, it.text)) }
         }
 
-        is StavEetTrzby.Ceka -> CekaKarta(titulek, s, uiState.blokace, uiState.odesilaniStoji, vBudoucnosti)
+        is StavEetTrzby.Ceka -> CekaKarta(titulek, s, uiState, vBudoucnosti)
 
         is StavEetTrzby.Odmitnuta -> OdmitnutaKarta(titulek, s, uiState.transactionId, vBudoucnosti, sdiletLog)
     }
@@ -410,13 +410,8 @@ private fun textVarovaniFs(kod: Int, text: String): String = textVarovaniFsRes(k
 
 /** Čekající tržba: blokace fronty přebíjí lhůty, pak odesílání, jinak čekání (stejná priorita jako Potvrzení). */
 @Composable
-private fun CekaKarta(
-    titulek: String,
-    s: StavEetTrzby.Ceka,
-    blokace: Blokace?,
-    stoji: Boolean,
-    vBudoucnosti: Boolean,
-) {
+private fun CekaKarta(titulek: String, s: StavEetTrzby.Ceka, uiState: DetailUiState, vBudoucnosti: Boolean) {
+    val blokace = uiState.blokace
     val (uroven, text) = when {
         blokace != null -> UrovenStavu.CHYBA to textBlokaceSPoznamkou(blokace)
 
@@ -424,7 +419,11 @@ private fun CekaKarta(
         vBudoucnosti -> UrovenStavu.VAROVANI to stringResource(Res.string.detail_time_future)
 
         s.lhuta == Lhuta.KRITICKE_48H -> UrovenStavu.CHYBA to stringResource(
-            if (stoji) Res.string.confirm_eet_over_48h_stopped else Res.string.confirm_eet_over_48h,
+            if (uiState.odesilaniStoji) {
+                Res.string.confirm_eet_over_48h_stopped
+            } else {
+                Res.string.confirm_eet_over_48h
+            },
         )
 
         s.lhuta == Lhuta.VAROVANI_24H -> UrovenStavu.VAROVANI to stringResource(Res.string.confirm_eet_over_24h)
@@ -436,7 +435,12 @@ private fun CekaKarta(
                 ?: stringResource(Res.string.detail_eet_waiting)
             )
     }
-    KartaBlokace(titulek, text, uroven = uroven)
+    KartaBlokace(titulek, text, uroven = uroven) {
+        // odkaz na pokus s kódem 8 níže; kód a ID posledního pokusu patří jinam (docs/49 kap. 3.2)
+        if (s.opakovana8 && uiState.odesilaniBezi) {
+            Text(stringResource(Res.string.repeated8_detail), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }
 
 @Composable

@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.nastaveni
 
 import cz.ok3nko.pokladna.core.UdajePokladny
+import cz.ok3nko.pokladna.core.fronta.PasmoCertifikatu
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.prodej.NastaveniProdeje
 
@@ -23,6 +24,8 @@ data class PrehledNastaveni(
     val certifikatDo: Long? = null,
     /** Záznam certifikátu je, klíč v tomto telefonu ne (po obnově): řádek neukazuje platnost, ale chybu. */
     val klicChybi: Boolean = false,
+    /** Pásmo konce platnosti (docs/49): řádek Certifikát změní text a barvu; chybějící klíč má přednost. */
+    val certifikatPasmo: PasmoCertifikatu? = null,
 )
 
 /** Úprava limitu vratky: [text] jsou celé Kč, [chyba] se ukáže pod polem. */

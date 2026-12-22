@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Upozornění obsluze: konec certifikátu a opakovaná chyba 8 (docs/49 kap. 5). -->
+<resources>
+    <string name="cert_end_soon">Certifikát platí jen do %1$s.</string>
+    <string name="cert_end_very_soon">Certifikát platí už jen do %1$s. Bez nového se tržby přestanou evidovat.</string>
+    <string name="cert_end_unusable">Certifikát už nejde použít, konec platnosti: %1$s. Dokud nenahrajete nový, neprodávejte. Tržby by se uložily, ale NEBYLY by evidované.</string>
+    <string name="cert_end_action">Vyměnit certifikát</string>
+    <string name="cert_row_soon">Vyměňte ho, platí jen do %1$s</string>
+    <string name="cert_row_expired">Už nejde použít, nahrajte nový</string>
+    <string name="repeated8_strip">FS opakovaně nezpracovala tržby: %1$d. Nezadávejte je znovu.</string>
+    <string name="repeated8_action">Co dělat</string>
+    <string name="repeated8_title">FS tržbu opakovaně nezpracovala</string>
+    <string name="repeated8_text">Týká se tržeb: %1$d. Finanční správa je zatím nepotvrdila. Jsou uložené a aplikace je zkouší odeslat dál sama, proto tu není tlačítko „Odeslat nyní“. Řešte to ještě dnes, tržba má být zaevidovaná do 48 hodin od prodeje. Odesílá se i potom.</string>
+    <string name="repeated8_steps">1. Tržbu nezadávejte znovu a kvůli této chybě ji nestornujte. Storno udělejte, jen když zákazníkovi opravdu vracíte peníze.\n2. Nechte telefon zapnutý a připojený k internetu.\n3. V Nastavení ťukněte na „Otestovat spojení“. Ukáže-li chybu v údajích nebo certifikátu, opravte ji. Oprava údajů platí jen pro další tržby.\n4. Když tržba čeká dál, i když test prošel nebo hlásí dočasnou chybu, opište si z jejího detailu číslo dokladu a u pokusu s kódem 8 čas a ID. Obraťte se na podporu EET: eet.gov.cz/cs/podpora.</string>
+    <string name="repeated8_open">Zobrazit čekající tržby</string>
+    <string name="repeated8_detail">Finanční správa tuto tržbu opakovaně nezpracovala a zatím ji nepotvrdila. Aplikace ji zkouší odeslat dál sama. Řešte to ještě dnes, tržba má být zaevidovaná do 48 hodin od prodeje. Odesílá se i potom. Nezadávejte ji znovu a kvůli této chybě ji nestornujte. Postup je ve Stavu EET, čas a ID pro podporu najdete níže u pokusu s kódem 8.</string>
+</resources>

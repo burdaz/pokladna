@@ -46,10 +46,13 @@ class NastaveniViewModel(
         cteniPrehledu?.cancel()
         cteniPrehledu = viewModelScope.launch {
             val jadro = (zdroj.stav.first { it is StavJadra.Otevreno } as StavJadra.Otevreno).jadro
+            val udaje = (jadro.pokladna() as? CtenaPokladna.Existuje)?.udaje
+            val certifikat = (jadro.certifikaty.aktivni() as? ProdejVysledek.Ok)?.hodnota
             prehled.value = PrehledNastaveni(
-                udaje = (jadro.pokladna() as? CtenaPokladna.Existuje)?.udaje,
-                certifikatDo = (jadro.certifikaty.aktivni() as? ProdejVysledek.Ok)?.hodnota?.platnyDo,
+                udaje = udaje,
+                certifikatDo = certifikat?.platnyDo,
                 klicChybi = jadro.stavKlice() == StavKlice.CHYBI,
+                certifikatPasmo = certifikat?.pasmo,
             )
         }
     }

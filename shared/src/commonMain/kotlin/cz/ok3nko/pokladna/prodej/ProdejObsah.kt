@@ -151,6 +151,8 @@ class ProdejAkce(
     val onUzaverka: () -> Unit = {},
     /** Menu ☰ › Export dat (docs/40 kap. 2); na iOS se řádek nezobrazí. */
     val onExport: () -> Unit = {},
+    /** Pruh certifikátu: obrazovka Certifikát (docs/49). */
+    val onCertifikat: () -> Unit = {},
 ) {
     companion object {
         val Zadne = ProdejAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -193,14 +195,7 @@ fun ProdejObsah(
             // chybové karty (čas, výsledek prodeje, připravenost) jsou nad pruhy; čas je vždy první
             KartaCasu(uiState.cas, uiState.nastaveniCasu, akce.cas)
             StavovaKarta(uiState, akce)
-            uiState.pripravenost?.let {
-                ProdejPruhy(
-                    it.pruhy,
-                    akce.onZavriUpozorneni,
-                    nastaveniCasu = uiState.nastaveniCasu,
-                    onNastavitCas = akce.onNastavitCas,
-                )
-            }
+            Pruhy(uiState, akce)
             zaplaceneQr()
             QrKarty(uiState, akce.qr)
             pripominka()
@@ -235,6 +230,19 @@ fun ProdejObsah(
     if (uiState.predvolbyVse) PredvolbySheet(uiState, akce)
     uiState.cas.dialog?.let { DialogPotvrzeniCasu(it, akce.cas) }
     QrDialogy(uiState, akce.qr)
+}
+
+@Composable
+private fun Pruhy(uiState: ProdejUiState, akce: ProdejAkce) {
+    val pripravenost = uiState.pripravenost ?: return
+    ProdejPruhy(
+        pripravenost.pruhy,
+        akce.onZavriUpozorneni,
+        nastaveniCasu = uiState.nastaveniCasu,
+        onNastavitCas = akce.onNastavitCas,
+        onCertifikat = akce.onCertifikat,
+        onStavEet = akce.onStavEet,
+    )
 }
 
 @Composable

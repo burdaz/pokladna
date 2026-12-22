@@ -195,6 +195,9 @@ internal class PrepocetStavu(
             opakovanaChybaSite = r.sit,
             odmitnutePo24h = r.odmitnutePo24h,
             odmitnutePo48h = r.odmitnutePo48h,
+            konecCertifikatu = r.snimek.certifikat?.let { c ->
+                PrahyCertifikatu.pasmo(c.platnyDo, r.ref)?.let { KonecCertifikatu(it, c.platnyDo) }
+            },
         )
         return Prepocet(
             stav,
