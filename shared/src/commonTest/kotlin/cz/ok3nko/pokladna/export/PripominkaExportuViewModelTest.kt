@@ -24,12 +24,12 @@ import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.HotovaTrzba
 import cz.ok3nko.pokladna.jadro.KartaProdeje
 import cz.ok3nko.pokladna.jadro.NapovedaCasu
+import cz.ok3nko.pokladna.jadro.PripominkaHotovosti
 import cz.ok3nko.pokladna.jadro.Pripravenost
 import cz.ok3nko.pokladna.jadro.PruhProdeje
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.jadro.testVm
-import cz.ok3nko.pokladna.prodej.PripominkaHotovosti
 import cz.ok3nko.pokladna.prodej.ProdejUiState
 import cz.ok3nko.pokladna.prodej.RadekKosiku
 import cz.ok3nko.pokladna.prostredi.ZachytLogu
