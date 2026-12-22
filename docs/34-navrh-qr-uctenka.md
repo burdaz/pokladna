@@ -464,7 +464,7 @@ Kaskáda při mazání tržby se testuje jen u fake; nad DB ji nelze vyvolat př
 
 - **Limity prodejce:** CHECKy podle kap. 3.2, včetně `iban` [U12].
 - **CSV:** počet vydání se neexportuje ([35] P8).
-- **Pořadí PR ([35] P11):** PR A [35] schéma (DDL, CHECKy prodejce, `uctenka.eic`) → tento PR (port, fake, kontrakt; **bez DDL**) → PR B [35] implementace portu.
+- **Pořadí PR ([35] P11):** PR A [35] schéma (DDL, CHECKy prodejce) → tento PR (port, fake, kontrakt; **bez DDL**) → PR B [35] implementace portu.
 
 **Okamžik zápisu ([35] P4) [U23]:** záznam vzniká **před** výstupem a zůstává tak. Pád mezi výstupem a zápisem by jinak vydal dva originály a u sdílení PDF systém zrušení nehlásí. Cena: nepovedený výstup spotřebuje originál a další vydání nese „KOPIE“, což je pro zákazníka neškodné. UI před PDF a tiskem ukáže „Další vydání bude označeno KOPIE“ jen u kopie. Pro tisk (`47`, TI4, rozhodnuto 22. 12. 2026): zápis vydání `TISK` po připojení a prvním úspěšném zápisu `ESC @`, před daty účtenky (varianta Z-B′).
 
@@ -551,7 +551,7 @@ Trasa `Uctenka(trzbaId)`, `UctenkaViewModel`, `UctenkaRoute`, `UctenkaObsah`, `U
 
 ## 13. Otázky na autora (dialogem přes řídicí session)
 
-U Q1, Q2, Q4 a Q5 zvolila řídicí session doporučenou variantu (U1, U18, U11, U15); autor ji potvrdí. Q3 je nahrazena U7.
+U Q1, Q4 a Q5 zvolila řídicí session doporučenou variantu (U1, U11, U15); autor ji potvrdí. Q2: autor 20. 12. 2026 zvolil (B) nikdy (U18). Q3 je nahrazena U7.
 
 - **Q1 – Generátor QR?**
   - (A) vlastní port Nayuki (Recommended);
