@@ -12,7 +12,7 @@
     <string name="cert_current_key_missing">Klíč tohoto certifikátu v telefonu chybí (běžné po obnově ze zálohy). Tržby se do FS neodešlou, dokud nenahrajete soubor .p12.</string>
     <string name="cert_current_key_unknown">Nepodařilo se ověřit, zda je klíč certifikátu v tomto telefonu.</string>
     <string name="cert_current_soon">Certifikát brzy vyprší. Vytvořte si nový na portálu MOJE daně a nahrajte ho sem.</string>
-    <string name="cert_current_expired">Certifikát vypršel. Tržby se do FS neodešlou, dokud nenahrajete platný.</string>
+    <string name="cert_current_expired">Certifikát už nejde použít. Tržby se do FS neodešlou, dokud nenahrajete platný.</string>
     <string name="cert_new_title">Nový certifikát</string>
     <string name="cert_new_text">Vyberte soubor .p12 a zadejte heslo.</string>
     <string name="cert_new_text_replace">Vyberte soubor .p12 a zadejte heslo. Dosavadní certifikát se používá, dokud výměnu nepotvrdíte.</string>

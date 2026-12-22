@@ -151,6 +151,8 @@ class ProdejAkce(
     val onUzaverka: () -> Unit = {},
     /** Menu ☰ › Export dat (docs/40 kap. 2); na iOS se řádek nezobrazí. */
     val onExport: () -> Unit = {},
+    /** Pruh certifikátu: obrazovka Certifikát (docs/49). */
+    val onCertifikat: () -> Unit = {},
 ) {
     companion object {
         val Zadne = ProdejAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -166,6 +168,8 @@ fun ProdejObsah(
     modifier: Modifier = Modifier,
     /** Karty QR plateb zaplacených před obnovou ze zálohy (docs/43); ve výchozím stavu prázdné. */
     zaplaceneQr: @Composable () -> Unit = {},
+    /** Informační připomenutí ročního exportu (docs/40 kap. 5): pod pruhy a kartami, které chtějí zásah. */
+    pripominka: @Composable () -> Unit = {},
 ) {
     val rozmery = PokladnaTheme.rozmery
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -191,16 +195,10 @@ fun ProdejObsah(
             // chybové karty (čas, výsledek prodeje, připravenost) jsou nad pruhy; čas je vždy první
             KartaCasu(uiState.cas, uiState.nastaveniCasu, akce.cas)
             StavovaKarta(uiState, akce)
-            uiState.pripravenost?.let {
-                ProdejPruhy(
-                    it.pruhy,
-                    akce.onZavriUpozorneni,
-                    nastaveniCasu = uiState.nastaveniCasu,
-                    onNastavitCas = akce.onNastavitCas,
-                )
-            }
+            Pruhy(uiState, akce)
             zaplaceneQr()
             QrKarty(uiState, akce.qr)
+            pripominka()
             PosledniTrzba(uiState, akce)
             if (povoleno) Kosik(uiState, akce)
         }
@@ -232,6 +230,19 @@ fun ProdejObsah(
     if (uiState.predvolbyVse) PredvolbySheet(uiState, akce)
     uiState.cas.dialog?.let { DialogPotvrzeniCasu(it, akce.cas) }
     QrDialogy(uiState, akce.qr)
+}
+
+@Composable
+private fun Pruhy(uiState: ProdejUiState, akce: ProdejAkce) {
+    val pripravenost = uiState.pripravenost ?: return
+    ProdejPruhy(
+        pripravenost.pruhy,
+        akce.onZavriUpozorneni,
+        nastaveniCasu = uiState.nastaveniCasu,
+        onNastavitCas = akce.onNastavitCas,
+        onCertifikat = akce.onCertifikat,
+        onStavEet = akce.onStavEet,
+    )
 }
 
 @Composable

@@ -18,7 +18,7 @@ Audit počítá jako s hotovým: QR v PRODUKCI (`feat/qr-v-produkci`), uzávěrk
 1. **Vlastní provoz začne až s celou obnovou ze zálohy**, včetně doslání neodeslaných tržeb ze zálohy i z odložené databáze (poškozená DB, kterou aplikace uložila stranou). Platí i za cenu termínu 1. 1. 2027. Po každé uzávěrce aplikace nabídne zálohu. → A6
 2. **Zkušební režim (otázka 1): realizuje se** v samostatné session „Testovací režim“ (autor své dřívější odložení téhož dne změnil). **Google Play (otázka 2): ANO, od začátku produkce.** Cílem je aplikace pro lidi, ne jen pro autora. Účet Play Console existuje, zbývá dokončit jeho nastavení. Příprava B proto běží souběžně s A, ne až po ní (kap. 9).
 3. **Odmítnutá tržba (`26` D1, otázka 3): stejné číslo dokladu, opravená data.** Udělá se po obnově, do té doby platí ruční postup z kap. 3.
-4. **Účtenka v aplikaci (B2) přijde po obnově.** Vlastní provoz začne s papírovým blokem. Tisk se do produkce nedělá.
+4. **Účtenka v aplikaci (B2) přijde po obnově.** Vlastní provoz začne s papírovým blokem. Tisk účtenky se vrací (autor 22. 12. 2026, `47`).
 5. **Podpora jen přes GitHub.** E-mail pro Google Play autor založil (19. 12. 2026): `pokladna@ok3nko.cz`. V zásadách soukromí a v aplikaci je uvedený jen pro osobní údaje, podpora na něm není. Texty musí varovat, ať nikdo nevkládá do veřejného issue EIČ, log ani doklady (B3, kap. 7).
 6. **Probíhá** (session „Výměna certifikátu“): výměna certifikátu kdykoli, oprava evidenční jednotky a ID pokladny v Nastavení, žádost o oznámení.
 
@@ -34,7 +34,7 @@ Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
 | Aktualizace s daty | Před migrací vzniká snímek DB, migrace se ověřují v CI. Schéma v1 je od #116 vydané, **skutečná migrace ale ještě žádná neproběhla** | A1; první migrace s B-D2 |
 | Ztracený telefon | Potvrzené tržby má FS. **Neodeslané jsou ztracené**, dokud nejde obnovit záloha. Ztrátu je třeba bez zbytečného odkladu **oznámit správci daně a zneplatnit certifikát** v DIS+ (`06` kap. 5.7). Na novém telefonu: nové založení, nové číslo zařízení Z, nový certifikát | A6; tržby od poslední zálohy chrání jen včasné odeslání |
 | Výměna telefonu | Odeslat frontu, exportovat CSV, na novém telefonu založit znovu. Historie a předvolby se nepřenesou | vyřeší A6, popsat v návodu (B6) |
-| Certifikát vypršel | Prodej běží dál, tržby čekají a po importu nového certifikátu se odešlou. Předem aplikace neupozorní a v Nastavení není výměna (kap. 4, B-D3) | výměna probíhá (kap. 1a bod 6); u autora až v prosinci 2027 |
+| Certifikát vypršel | Prodej běží dál, tržby čekají a po importu nového certifikátu se odešlou. Předem aplikace neupozorní a v Nastavení není výměna (kap. 4, B-D3). Od `49` (22. 12. 2026, ve větvi) upozorní 30 a 7 dní předem | výměna probíhá (kap. 1a bod 6); u autora až v prosinci 2027 |
 | FS tržbu odmítne (kódy 2, 3, 6, 7) | Výrazné upozornění a „Zařadit znovu“ se stejnými daty. Oprava dat **neexistuje** (`26` D1) | A4, B5 |
 | Plné úložiště | Uložené tržby zůstanou, nový prodej skončí chybou, že tržba nevznikla. U QR mohl zákazník už zaplatit: uvolnit místo a stisknout „Zaplaceno“ znovu. Hláška neříká, že došlo místo | stačí návod (B6) |
 | FS vymění certifikát, kterým podepisuje odpovědi (dnešní končí 8. 6. 2027) | **Od stejné vydávající CA: nic se nestane**, aplikace věří CA a údajům GFŘ, ne konkrétnímu certifikátu (`KontrolaCertifikatuFs.kt`). **Od jiné vydávající CA:** aplikace zná jen `I.CA Public CA/RSA 06/2022` (`KotvyFs.kt:39`), takže tržby u FS evidované budou, ale povede je jako čekající až do aktualizace (`37` kap. 6.6) | riziko nízké: dnešní CA platí do 17. 6. 2032 a I.CA k 19. 12. 2026 [žádnou novější toho druhu](https://www.ica.cz/korenove-certifikaty) neuvádí; hlídat jen změnu CA (kap. 3 DOBRÉ, B10) |
@@ -64,7 +64,7 @@ Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
 | Každý večer: fronta prázdná, uzávěrka; export nebo záloha mimo telefon | Omezí ztrátu při krádeži na jeden den | autor | S |
 | Zkusit QR ještě v jedné až dvou bankách | Zatím ověřeno v jedné (`34` na větvi `feat/qr-v-produkci`) | autor | S |
 | Na jaře 2027 zkontrolovat, zda FS nepřechází na jinou vydávající CA | Dnešní certifikát FS končí 8. 6. 2027. Obnova od stejné CA nevadí, při jiné CA je potřeba aktualizace (kap. 2) | autor | S |
-| Poznamenat si konec platnosti certifikátu (366 dní od vydání) | Aplikace upozorní jen při importu (`SpravaCertifikatuImpl.kt:215`) | autor | S |
+| Poznamenat si konec platnosti certifikátu (366 dní od vydání) | Aplikace upozorní jen při importu (`SpravaCertifikatuImpl.kt:215`); od `49` (ve větvi) i v Prodeji, Stavu EET a Nastavení | autor | S |
 
 ### POČKÁ
 
@@ -93,10 +93,10 @@ Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
 |---|---|---|---|
 | B-D1 | **Obnova ze zálohy** | Vznikne už kvůli A6; jestli je podmínkou i pro B, je otázka 4 | viz A6 |
 | B-D2 | **Oprava odmítnuté tržby přímo v aplikaci** podle `26` D1 | Rozhodnuto: stejné číslo, opravená data, hned po obnově. Nahradí ruční postup. Schéma v1 je vydané, takže půjde o první skutečnou migraci: ověřit ji nad kopií reálných dat | L |
-| B-D3 | Upozornění na **blížící se konec certifikátu** a výměna v Nastavení | Dnes jde nový certifikát nahrát až po vypršení, kdy už tržby čekají. Výměna kdykoli **probíhá** (kap. 1a bod 6), upozornění předem nejpozději do podzimu 2027 | S–M |
+| B-D3 | Upozornění na **blížící se konec certifikátu** a výměna v Nastavení | Dnes jde nový certifikát nahrát až po vypršení, kdy už tržby čekají. Výměna kdykoli **probíhá** (kap. 1a bod 6), upozornění předem nejpozději do podzimu 2027. **Upozornění hotové ve větvi `feat/upozorneni-obsluze` (22. 12. 2026, `49`)**, nesloučeno | S–M |
 | B-D4 | Návod k úsporám baterie podle výrobce, upozornění po vynuceném ukončení | Agresivní správa baterie zastaví dosílání; slíbeno v `32` Q8 | S |
 | B-D5 | **Zápis pádu do lokálního logu** – **hotovo v kódu 19. 12. 2026 pro Android** (`shared/…/log/ZachytPadu.kt`: čas, verze, druhy výjimek a místa v kódu, nikdy text výjimky; nezachytí nativní pád ani zamrznutí) | Dřív se pád nikam nezapsal (v kódu nebyl žádný záchyt). Google ukáže pády jen u instalací z Play a jen od uživatelů, kteří sdílejí diagnostiku ([9859174](https://support.google.com/googleplay/android-developer/answer/9859174)). U APK z GitHubu se autor nedozví nic | S |
-| B-D6 | Odebrat z vydané verze **oprávnění Bluetooth** | Tisk je odložený, oprávnění nemá využití a vyvolává otázky. **Hotovo v kódu 19. 12. 2026** (i z ladicí verze; kontrola M8 ho odmítne) | S |
+| B-D6 | Odebrat z vydané verze **oprávnění Bluetooth** | Tisk je odložený, oprávnění nemá využití a vyvolává otázky. **Hotovo v kódu 19. 12. 2026** (i z ladicí verze; kontrola M8 ho odmítne). **Vrátí se v PT2a** (`47`, kontrola M8/M8b/M8c) | S |
 | B-D7 | **Nouzový postup** při změně u FS: odebírat novinky FS pro vývojáře, umět rychle vydat opravu | Schválení aktualizace u Googlu může trvat dny, proto je potřeba vědět o změně předem | S |
 | B-D8 | Jednou se poradit s **právníkem** (kap. 7) | Odpovědnost, status obchodníka, GDPR u podpory | S |
 | B-D9 | Vyzkoušet **tablet**, největší písmo a čitelnost na slunci | Na displeji od 600 dp Android u cílového API 37 zámek na výšku ignoruje ([Android 17](https://developer.android.com/blog/posts/prepare-your-app-for-the-resizability-and-orientation-changes-in-android-17)), rozložení na šířku nikdo neviděl | S |
@@ -105,7 +105,7 @@ Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
 
 ### POČKÁ
 
-PIN (hotový na větvi), tisk, kombinovaná platba QR + hotovost, automatická obnova certifikátu, roční mazání, podepisování v CI (`21` varianta C), oddělený upload klíč (nutný až s variantou C), `RESTRICTED_TLS`, hodiny se spánkem, F-Droid, iPhone.
+PIN (hotový na větvi), tisk, kombinovaná platba QR + hotovost, ~~automatická obnova certifikátu~~ (nedělá se, autor 22. 12. 2026), roční mazání, podepisování v CI (`21` varianta C), oddělený upload klíč (nutný až s variantou C), `RESTRICTED_TLS`, hodiny se spánkem, F-Droid, iPhone.
 
 ## 5. Technika: co je v pořádku
 
@@ -114,7 +114,7 @@ PIN (hotový na větvi), tisk, kombinovaná platba QR + hotovost, automatická o
 | Verze SDK | Cílové API 37; Play dnes vyžaduje 36 ([11926878](https://support.google.com/googleplay/android-developer/answer/11926878)). Nejstarší Android 12 (API 31) |
 | Nativní knihovny 16 KB | Jediná `.so` (`libandroidx.graphics.path`) je v 64bitové ARM verzi zarovnaná na 16 KB, ověřeno v APK 0.1.0 |
 | Velikost | APK 38 MB, AAB pro obchod 13,6 MB |
-| Oprávnění | Internet, stav sítě, oznámení a běžná oprávnění plánovače úloh (WorkManager). Žádná poloha, úložiště ani kontakty |
+| Oprávnění | Internet, stav sítě, oznámení a běžná oprávnění plánovače úloh (WorkManager). Žádná poloha, úložiště ani kontakty. *Zařízení v okolí (`BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` s `neverForLocation`) jen pro tisk účtenky se doplní s PT2a (`47`, kap. 10.7)* |
 | Zabití procesu | Ověřeno na Motorole: `am kill`, zavření z přehledu, vynucené ukončení (`32`) |
 | Databáze | Migrace ověřuje CI, snímek před migrací (`Snimkovac.kt:36`), otisk schématu v1 uložený jako vydaný (#116) |
 | Přístupnost | Téma počítá s velkými tlačítky a kontrastem; čtečka obrazovky neprověřena. Play po nahrání nabízí automatický průchod s nálezy (pre-launch report; z paměti, neověřeno), stačí je projít |

@@ -8,6 +8,7 @@ import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.export.ExportVysledek
 import cz.ok3nko.pokladna.core.export.RokEvidence
+import cz.ok3nko.pokladna.core.uzaverka.UzaverkaVysledek
 import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
@@ -44,6 +45,8 @@ data class ExportUiState(
     val odlozeneDb: Int = 0,
     /** Karta „Záloha“ (docs/41 kap. 6.1); `null` = skrytá (iOS, `JEN_OVERENI`). */
     val zaloha: PrehledZalohyUi = PrehledZalohyUi.Skryto,
+    /** Jistě není žádná uzávěrka (tlačítka exportu uzávěrek vypnutá); při chybě čtení `false`. */
+    val bezUzaverek: Boolean = false,
 )
 
 /**
@@ -126,6 +129,7 @@ class ExportViewModel(
         val odlozena = j.upozorneni.value.filterIsInstance<UpozorneniPriOtevreni.OdlozeneDb>()
         val zUpozorneni = odlozena.sumOf { it.nazvy.size }
         val zaloha = nactiPrehledZalohy(j, logger)
+        val bezUzaverek = bezUzaverek(j)
         stav.value = when (v) {
             is ExportVysledek.Ok -> {
                 val roky = v.hodnota.sortedByDescending { it.rok }
@@ -135,6 +139,7 @@ class ExportViewModel(
                     playground = playground,
                     odlozeneDb = odlozene(roky, zUpozorneni),
                     zaloha = zaloha,
+                    bezUzaverek = bezUzaverek,
                 )
             }
 
@@ -149,9 +154,21 @@ class ExportViewModel(
                     playground = playground,
                     odlozeneDb = zUpozorneni,
                     zaloha = zaloha,
+                    bezUzaverek = bezUzaverek,
                 )
             }
         }
+    }
+
+    /** `true` jen po úspěšném přečtení prázdného seznamu; chyba export nezakazuje (tu ohlásí tok). */
+    private suspend fun bezUzaverek(j: Jadro): Boolean = try {
+        val v = j.uzaverky.seznam(limit = 1)
+        v is UzaverkaVysledek.Ok && v.hodnota.isEmpty()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        logger?.w { "export uzaverky vyjimka=${e::class.simpleName}" }
+        false
     }
 
     /** −1 (nezjištěno) má přednost před počtem; jinak největší z počtů v rocích a z upozornění jádra. */
@@ -184,6 +201,9 @@ class ExportViewModel(
 
     /** Karta „Záloha“: uložit zálohu, nebo ji poslat či sdílet (dialog 6.2 je jediné potvrzení obsluhy). */
     fun zalohuj(cil: CilAkce) = tok.zahaj(PrikazExportu.Zaloha, cil, stav.value.zaloha.odlozeneDb)
+
+    /** Všechny uzávěrky (docs/40 kap. 4.4): uložit, nebo poslat; nic se nepotvrzuje ani nezaznamenává. */
+    fun exportujUzaverky(cil: CilAkce) = tok.zahaj(PrikazExportu.Uzaverky, cil, stav.value.odlozeneDb)
 
     /** Neúplný export probíhajícího nebo blokovaného roku: uložit, nebo poslat (sdílení se nepotvrzuje). */
     fun ulozNeuplny(rok: Int, cil: CilAkce = CilAkce.ULOZIT) =

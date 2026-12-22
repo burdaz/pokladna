@@ -600,7 +600,9 @@ Ke každému výsledku se zapíše `http_status`, `transaction_id`, `trvani_ms`,
 
 ### 5.3 D3 – opakovaná chyba 8
 
-Odvozeno bez auditu: tržba `CEKA` s ≥ 5 pokusy `DOCASNA_CHYBA`/8, z nichž první je starší než 24 h [F4]. Backoff tržby se nemění. UI fáze 4 nabídne postup podle `26` D1.
+Odvozeno bez auditu: tržba `CEKA` s ≥ 5 pokusy `DOCASNA_CHYBA`/8, z nichž první je starší než 24 h [F4]. Backoff tržby se nemění. UI ukáže postup pro obsluhu podle `49` kap. 3 (původně zamýšlený postup podle `26` D1 se u chyby 8 nenabízí).
+
+`StavFronty` má od `49` navíc pole `konecCertifikatu: KonecCertifikatu?` (pásmo konce platnosti aktivního certifikátu z přepočtu fronty, prahy `PrahyCertifikatu`; `49` kap. 6).
 
 ### 5.4 D1 – fronta nebrání žádné variantě
 
