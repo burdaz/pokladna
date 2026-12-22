@@ -1,0 +1,236 @@
+package cz.ok3nko.pokladna.uctenka
+
+import cz.ok3nko.pokladna.core.uctenka.KanalUctenky
+import cz.ok3nko.pokladna.core.uctenka.VydanaUctenka
+import cz.ok3nko.pokladna.core.uctenka.VysledekUctenky
+import cz.ok3nko.pokladna.jadro.FakeJadro
+import cz.ok3nko.pokladna.jadro.FakePdfUctenky
+import cz.ok3nko.pokladna.jadro.FakeZdroj
+import cz.ok3nko.pokladna.jadro.detail
+import cz.ok3nko.pokladna.jadro.radek
+import cz.ok3nko.pokladna.jadro.testTextyUctenky
+import cz.ok3nko.pokladna.jadro.testUctenka
+import cz.ok3nko.pokladna.jadro.testVm
+import cz.ok3nko.pokladna.printing.ChybaTisku
+import cz.ok3nko.pokladna.printing.FakeKreslic
+import cz.ok3nko.pokladna.printing.FakePodminky
+import cz.ok3nko.pokladna.printing.FakeTransport
+import cz.ok3nko.pokladna.printing.FakeUloziste
+import cz.ok3nko.pokladna.printing.FakeVydavatel
+import cz.ok3nko.pokladna.printing.FakeZamek
+import cz.ok3nko.pokladna.printing.ProfilTiskarny
+import cz.ok3nko.pokladna.printing.StavTisku
+import cz.ok3nko.pokladna.printing.TiskPlatformy
+import cz.ok3nko.pokladna.printing.TiskovaSluzba
+import cz.ok3nko.pokladna.printing.ZadaniTisku
+import cz.ok3nko.pokladna.printing.testProfil
+import cz.ok3nko.pokladna.printing.testTextyStranky
+import cz.ok3nko.pokladna.printing.testZadani
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.testTimeSource
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+/** Tisk z obrazovky Účtenka (docs/47 kap. 8) se skutečnou `TiskovaSluzba` nad fake porty. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class UctenkaTiskViewModelTest {
+    private class T(scope: TestScope, profil: ProfilTiskarny?) {
+        val transport = FakeTransport()
+        val uloziste = FakeUloziste(profil)
+        val vydavatel = FakeVydavatel()
+        val jadro = FakeJadro()
+        val pdf = FakePdfUctenky()
+        val sluzba = TiskovaSluzba(
+            transporty = listOf(transport),
+            uloziste = uloziste,
+            zamek = FakeZamek(),
+            kreslic = FakeKreslic(),
+            vydavatel = vydavatel,
+            podminky = FakePodminky(),
+            textyStranky = { testTextyStranky() },
+            scope = scope,
+            cas = scope.testTimeSource,
+        )
+        val tisk = TiskPlatformy(sluzba, uloziste, listOf(transport))
+
+        init {
+            jadro.historie.detaily[1] = detail(radek(1))
+            jadro.uctenky.vydani = { _, _ ->
+                VysledekUctenky.Ok(VydanaUctenka(testUctenka(), 1, zaznamenano = true, jeKopie = false))
+            }
+        }
+
+        /** Data se zdrží, dokud se brána neotevře. */
+        fun zadrz(): CompletableDeferred<Unit> {
+            val brana = CompletableDeferred<Unit>()
+            transport.spojeni.priZapisu = { poradi, _ -> if (poradi == 1) brana.await() }
+            return brana
+        }
+
+        fun vm(tiskarna: TiskPlatformy? = tisk) = UctenkaViewModel(
+            trzbaId = 1,
+            zdroj = FakeZdroj(jadro),
+            pdf = pdf,
+            texty = { testTextyUctenky() },
+            sdilej = {},
+            tisk = tiskarna,
+        )
+    }
+
+    private fun TestScope.sestav(profil: ProfilTiskarny? = testProfil()) = T(this, profil)
+
+    private val UctenkaViewModel.prubeh get() = uiState.value.tisk.prubeh
+
+    @Test
+    fun bezPodporyTiskuSeNicNenabizi() = testVm {
+        val t = sestav()
+        val vm = t.vm(tiskarna = null)
+        assertEquals(DostupnostTisku.NEPODPOROVANO, vm.uiState.value.tisk.dostupnost)
+        vm.vytiskni()
+        advanceUntilIdle()
+        assertEquals(PrubehUctenky.Nic, vm.prubeh)
+    }
+
+    @Test
+    fun tiskarnaSeZnovuCtePoNavratu() = testVm {
+        val t = sestav(profil = null)
+        val vm = t.vm()
+        assertEquals(DostupnostTisku.BEZ_OVERENE, vm.uiState.value.tisk.dostupnost)
+        t.uloziste.profil = testProfil()
+        vm.poNavratu()
+        assertEquals(DostupnostTisku.OVERENA, vm.uiState.value.tisk.dostupnost)
+    }
+
+    @Test
+    fun chybaCteniProfiluNechaUctenku() = testVm {
+        val t = sestav()
+        t.uloziste.vyjimkaNacti = RuntimeException("x")
+        val vm = t.vm()
+        assertEquals(FazeUctenky.HOTOVO, vm.uiState.value.faze)
+        assertEquals(DostupnostTisku.BEZ_OVERENE, vm.uiState.value.tisk.dostupnost)
+    }
+
+    @Test
+    fun tiskVydavaJenSluzbaADalsiVydaniJeKopie() = testVm {
+        val t = sestav()
+        val vm = t.vm()
+        vm.vytiskni()
+        advanceUntilIdle()
+        assertEquals(PrubehUctenky.Hotovo(kopie = false, nouzove = false), vm.prubeh)
+        assertTrue(vm.uiState.value.dalsiVydaniJeKopie)
+        assertEquals(1, t.vydavatel.volani)
+        assertEquals(0, t.jadro.uctenky.pocet(KanalUctenky.TISK))
+    }
+
+    @Test
+    fun nouzovyTiskUkazeVarovaniBezPriznakuKopie() = testVm {
+        val t = sestav()
+        t.vydavatel.vysledek = {
+            VysledekUctenky.Ok(VydanaUctenka(testUctenka(), null, zaznamenano = false, jeKopie = true))
+        }
+        val vm = t.vm()
+        vm.vytiskni()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.nouzove)
+        assertFalse(vm.uiState.value.dalsiVydaniJeKopie)
+    }
+
+    @Test
+    fun dvojiTuknutiJedenTiskAPdfBehemNejNejde() = testVm {
+        val t = sestav()
+        val brana = t.zadrz()
+        val vm = t.vm()
+        vm.vytiskni()
+        vm.vytiskni()
+        assertTrue(vm.uiState.value.tisk.tiskne)
+        vm.poslatPdf()
+        assertEquals(0, t.jadro.uctenky.pocet(KanalUctenky.PDF))
+        brana.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, t.vydavatel.volani)
+        assertIs<PrubehUctenky.Hotovo>(vm.prubeh)
+    }
+
+    @Test
+    fun behemPdfNelzeTisknout() = testVm {
+        val t = sestav()
+        val vm = t.vm()
+        vm.poslatPdf()
+        vm.vytiskni()
+        advanceUntilIdle()
+        assertEquals(0, t.vydavatel.volani)
+    }
+
+    @Test
+    fun prerusenyTiskPoZapisuOznaciDalsiJakoKopii() = testVm {
+        val t = sestav()
+        t.transport.spojeni.priZapisu = { poradi, _ -> if (poradi == 1) throw IllegalArgumentException() }
+        val vm = t.vm()
+        vm.vytiskni()
+        advanceUntilIdle()
+        assertEquals(PrubehUctenky.Chyba(ChybaTisku.JINA, vydaniZapsano = true), vm.prubeh)
+        assertTrue(vm.uiState.value.dalsiVydaniJeKopie)
+    }
+
+    @Test
+    fun jinaUlohaJenBlokujeAJejiVysledekSeNepotvrzuje() = testVm {
+        val t = sestav()
+        val brana = t.zadrz()
+        assertTrue(t.sluzba.tiskni(testZadani(trzba = 2)))
+        val vm = t.vm()
+        assertEquals(PrubehUctenky.CiziUloha(zkusebniStranka = false), vm.prubeh)
+        vm.vytiskni()
+        assertEquals(PrubehUctenky.CiziUloha(zkusebniStranka = false), vm.prubeh)
+        brana.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(PrubehUctenky.Nic, vm.prubeh)
+        vm.onCleared()
+        assertIs<StavTisku.Hotovo>(t.sluzba.stav.value)
+    }
+
+    @Test
+    fun zkusebniStrankaMaVlastniHlasku() = testVm {
+        val t = sestav()
+        val brana = t.zadrz()
+        assertTrue(t.sluzba.tiskni(ZadaniTisku.ZkusebniStranka))
+        val vm = t.vm()
+        assertEquals(PrubehUctenky.CiziUloha(zkusebniStranka = true), vm.prubeh)
+        brana.complete(Unit)
+    }
+
+    @Test
+    fun novyViewModelPrevezmeBeziciIKoncovyStav() = testVm {
+        val t = sestav()
+        val brana = t.zadrz()
+        val prvni = t.vm()
+        prvni.vytiskni()
+        prvni.onCleared() // běžící tisk se neruší
+        val druhy = t.vm()
+        assertTrue(druhy.uiState.value.tisk.tiskne)
+        brana.complete(Unit)
+        advanceUntilIdle()
+        assertIs<PrubehUctenky.Hotovo>(druhy.prubeh)
+        val treti = t.vm()
+        assertIs<PrubehUctenky.Hotovo>(treti.prubeh)
+        assertTrue(treti.uiState.value.dalsiVydaniJeKopie)
+        treti.onCleared()
+        assertEquals(StavTisku.Necinny, t.sluzba.stav.value)
+    }
+
+    @Test
+    fun pdfUzavreVysledekTisku() = testVm {
+        val t = sestav()
+        val vm = t.vm()
+        vm.vytiskni()
+        advanceUntilIdle()
+        vm.poslatPdf()
+        assertEquals(PrubehUctenky.Nic, vm.prubeh)
+        assertEquals(StavTisku.Necinny, t.sluzba.stav.value)
+    }
+}

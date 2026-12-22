@@ -13,22 +13,41 @@ import cz.ok3nko.pokladna.core.uctenka.SestaveniUctenky
 import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.TextovaUctenka
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
+import cz.ok3nko.pokladna.core.uctenka.VydanaUctenka
 import cz.ok3nko.pokladna.core.uctenka.Vydani
+import cz.ok3nko.pokladna.core.uctenka.VysledekUctenky
+import cz.ok3nko.pokladna.printing.FakeKreslic
+import cz.ok3nko.pokladna.printing.FakePodminky
+import cz.ok3nko.pokladna.printing.FakeTransport
+import cz.ok3nko.pokladna.printing.FakeUloziste
+import cz.ok3nko.pokladna.printing.FakeVydavatel
+import cz.ok3nko.pokladna.printing.FakeZamek
 import cz.ok3nko.pokladna.printing.ProfilTiskarny
 import cz.ok3nko.pokladna.printing.PrvekVystupu
+import cz.ok3nko.pokladna.printing.RezimTisku
 import cz.ok3nko.pokladna.printing.RozmeryVystupu
+import cz.ok3nko.pokladna.printing.StavTisku
+import cz.ok3nko.pokladna.printing.TiskovaSluzba
+import cz.ok3nko.pokladna.printing.testProfil
+import cz.ok3nko.pokladna.printing.testTextyStranky
+import cz.ok3nko.pokladna.printing.testZadani
 import cz.ok3nko.pokladna.uctenka.nactiTextyUctenky
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
  * Zkušební výtisk se skutečnými českými texty ze `strings_*.xml` a skutečným sestavením v `core` (docs/45 kap. 3.3).
  * Náhled i PDF vykreslují tytéž řádky. Testy běží v adresáři `shared/`.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ZkusebniVytiskTest {
     private val retezce: Map<String, String> = listOf("strings_uctenka.xml", "strings_zkouska.xml")
         .map { File("src/commonMain/composeResources/values/$it").readText() }
@@ -136,6 +155,36 @@ class ZkusebniVytiskTest {
                 }
             }
         }
+    }
+
+    /** Bajty, které služba skutečně pošle tiskárně (textový režim; rastr kreslí platforma). */
+    @Test
+    fun odeslaneBajtyMajiUpozorneniNahoreIDole() = runTest {
+        val vydana = uctenka(zkusebni = true)
+        val profil = testProfil().copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY)
+        val transport = FakeTransport()
+        val vydavatel = FakeVydavatel()
+        vydavatel.vysledek = { VysledekUctenky.Ok(VydanaUctenka(vydana, 1, zaznamenano = true, jeKopie = false)) }
+        val sluzba = TiskovaSluzba(
+            transporty = listOf(transport),
+            uloziste = FakeUloziste(profil),
+            zamek = FakeZamek(),
+            kreslic = FakeKreslic(),
+            vydavatel = vydavatel,
+            podminky = FakePodminky(),
+            textyStranky = { testTextyStranky() },
+            scope = this,
+            cas = testTimeSource,
+        )
+        assertTrue(sluzba.tiskni(testZadani()))
+        advanceUntilIdle()
+        assertIs<StavTisku.Hotovo>(sluzba.stav.value)
+
+        // bez úvodního ESC @ a závěrečného posunu papíru zbývá jen text
+        val bajty = transport.spojeni.bloky.drop(1).dropLast(1).fold(ByteArray(0)) { a, b -> a + b }
+        val radky = bajty.decodeToString().lines()
+        overUpozorneni(radky.filter { r -> r.any { it != '=' && it != '-' } }, UPOZORNENI_ASCII, "odeslané bajty")
+        assertTrue("Trzba nebyla zaevidovana" in radky.joinToString("\n"))
     }
 
     /** Rastr tiskárny: tytéž prvky, které kreslí platforma. */
