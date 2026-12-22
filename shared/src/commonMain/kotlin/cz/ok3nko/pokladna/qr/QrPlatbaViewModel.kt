@@ -347,10 +347,8 @@ class QrPlatbaViewModel(
         lokalni.update { it.copy(dialog = DialogQr.ZAPLACENO, hlaska = null) }
     }
 
-    fun zeptejSeNaZruseni() {
-        operaceCasu = null
-        lokalni.update { it.copy(dialog = DialogQr.ZRUSIT) }
-    }
+    /** Jen otevře dialog: operace k zopakování zůstává, dokud obsluha zrušení nepotvrdí ([zrus]). */
+    fun zeptejSeNaZruseni() = lokalni.update { it.copy(dialog = DialogQr.ZRUSIT) }
 
     fun zavriDialog() = lokalni.update { it.copy(dialog = null) }
 
@@ -373,9 +371,11 @@ class QrPlatbaViewModel(
     fun potvrdZaplaceno() {
         val r = lokalni.value.rezervace ?: return
         lokalni.update { it.copy(dialog = null, hlaska = null, hlaskaHotovosti = false) }
+        // odmítnutý druhý stisk nesmí zahodit zájem o výsledek běžící první operace
+        val bezela = iniciovano
         iniciovano = true
         if (!relace.zaplacenoQr(r.poradCis, r.celkem, r.castHotove)) {
-            iniciovano = false
+            iniciovano = bezela
             lokalni.update { it.copy(hlaska = HlaskaZaplaceno.OBSAZENO) }
         }
     }
@@ -386,9 +386,10 @@ class QrPlatbaViewModel(
         if (r.castHotove.hodnota <= 0) return
         operaceCasu = null
         lokalni.update { it.copy(dialog = null, hlaska = null, hlaskaHotovosti = true) }
+        val bezela = iniciovano
         iniciovano = true
         if (!relace.zrusQrProdejHotove(r.poradCis, r.castHotove, VlastnikVysledku.QR)) {
-            iniciovano = false
+            iniciovano = bezela
             lokalni.update { it.copy(hlaska = HlaskaZaplaceno.OBSAZENO) }
         }
     }
@@ -399,7 +400,7 @@ class QrPlatbaViewModel(
     fun zrus() {
         val r = lokalni.value.rezervace
         operaceCasu = null
-        lokalni.update { it.copy(dialog = null, hlaskaHotovosti = false) }
+        lokalni.update { it.copy(dialog = null, hlaska = null, hlaskaHotovosti = false) }
         viewModelScope.launch {
             when (val o = relace.zrusQr(r?.poradCis ?: poradCis)) {
                 is Odpoved.Obsazeno -> lokalni.update { it.copy(hlaska = HlaskaZaplaceno.OBSAZENO) }

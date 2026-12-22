@@ -12,6 +12,7 @@ import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_back
 import cz.ok3nko.pokladna.resources.common_understood
+import cz.ok3nko.pokladna.resources.komb_assigned
 import cz.ok3nko.pokladna.resources.komb_cancel_unknown
 import cz.ok3nko.pokladna.resources.qr_amount_unknown
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm
@@ -142,7 +143,7 @@ private fun textNedokoncene(k: NedokoncenaQrKarta): String {
             formatKc(r.qr),
             formatKc(r.hotove),
             formatKc(r.celkem),
-            formatCas(k.pridelen),
+            casPrideleni(k.pridelen),
         )
     } else {
         MistoZkousky.QR_KARTA.text(
@@ -209,8 +210,10 @@ internal fun QrDialogy(uiState: ProdejUiState, akce: ProdejQrAkce) {
                 Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
                     if (k.castHotove.hodnota > 0) {
                         Text(MistoZkousky.KOMB_PRISLA.text(formatKc(k.castkaQr), formatKc(k.castHotove)))
+                        Text(stringResource(Res.string.komb_assigned, k.poradCis, casPrideleni(k.pridelen)))
+                    } else {
+                        Text(stringResource(Res.string.qr_lost_warning_time, k.poradCis, formatCas(k.pridelen)))
                     }
-                    Text(stringResource(Res.string.qr_lost_warning_time, k.poradCis, formatCas(k.pridelen)))
                     Text(stringResource(Res.string.qr_lost_warning_other_copy))
                 }
             },

@@ -43,8 +43,6 @@ import cz.ok3nko.pokladna.resources.error_environment_closed
 import cz.ok3nko.pokladna.resources.error_generic
 import cz.ok3nko.pokladna.resources.error_not_configured
 import cz.ok3nko.pokladna.resources.error_paid_before_restart
-import cz.ok3nko.pokladna.resources.komb_res_restart
-import cz.ok3nko.pokladna.resources.komb_res_title
 import cz.ok3nko.pokladna.resources.komb_time_note
 import cz.ok3nko.pokladna.resources.komb_unclear_text
 import cz.ok3nko.pokladna.resources.komb_unclear_title
@@ -291,8 +289,9 @@ private fun Hlaska(h: HlaskaZaplaceno, stav: QrUiState, akce: QrAkce) {
     }
     val zkusebni = LocalZkusebni.current
     val hotovost = stav.hlaskaHotovosti
+    val nadpisHotovosti = MistoZkousky.KOMB_NEULOZENO_NADPIS.klic(zkusebni)
     KartaBlokace(
-        titulek = stringResource(if (hotovost) Res.string.komb_res_title else Res.string.qr_res_title),
+        titulek = stringResource(if (hotovost) nadpisHotovosti else Res.string.qr_res_title),
         text = stringResource(if (hotovost) textHlaskyHotovosti(h, zkusebni) else textHlasky(h, zkusebni)),
     ) {
         SekundarniAkce(stringResource(Res.string.common_back), akce.onZavriHlasku)
@@ -301,7 +300,7 @@ private fun Hlaska(h: HlaskaZaplaceno, stav: QrUiState, akce: QrAkce) {
 
 /** Prodej hotovosti nic neříká o potvrzené platbě ani o „Zaplaceno“ (docs/50 kap. 5). */
 private fun textHlaskyHotovosti(h: HlaskaZaplaceno, zkusebni: Boolean): StringResource = when (h) {
-    HlaskaZaplaceno.RESTART_RADY -> Res.string.komb_res_restart
+    HlaskaZaplaceno.RESTART_RADY -> MistoZkousky.KOMB_NEULOZENO_RESTART.klic(zkusebni)
     HlaskaZaplaceno.NEVEROHODNY_CAS -> Res.string.komb_time_note
     else -> textHlasky(h, zkusebni)
 }

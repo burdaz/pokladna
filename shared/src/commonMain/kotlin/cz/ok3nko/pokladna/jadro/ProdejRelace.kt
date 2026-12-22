@@ -282,8 +282,7 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
         ucet: ParametryQr,
         castHotove: Halere = Halere(0),
     ): Odpoved<VysledekRezervace> = behRezervace(TypOperace.QR_REZERVACE, VysledekRezervace.Nejasna) { p ->
-        zapomenHotovost()
-        when (val v = p.rezervujQr(polozky, celkem, castHotove)) {
+        val vysledek = when (val v = p.rezervujQr(polozky, celkem, castHotove)) {
             is ProdejVysledek.Ok -> sestavNeboZrus(p, v.hodnota, ucet)
 
             // rollback nebo ztracený výsledek: rezervace mohla vzniknout → ověřit čtením
@@ -294,6 +293,9 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
 
             else -> VysledekRezervace.Selhala(v)
         }
+        // neúspěšný pokus o novou QR převzatou hotovost nevyřešil, připomínka zůstává
+        if (vysledek is VysledekRezervace.Ok) zapomenHotovost()
+        vysledek
     }
 
     /**
@@ -456,6 +458,7 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
                     Konec.Nejasny(z, s.typ, shoda)
                 }
                 pouzij(konec, s.hotovost)
+                if (s.typ.meniRezervaci) zmenaRezervace()
             } else {
                 // operace nad rezervací: stačí, že se rezervace dá přečíst; kartu „Nedokončená QR“ odvodí obrazovka
                 val cteni = nactiRezervaci()
@@ -573,7 +576,8 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
             ?: Konec.Selhal(ProdejVysledek.Chyba("Vyjimka"), typ)
 
     private fun pouzij(k: Konec, hotovost: HotovostZaQr?) {
-        if (k is Konec.Hotovo) zapomenHotovost()
+        // jen prodej tohoto nákupu; storno, vratka ani zaevidování jiné platby převzatou hotovost neřeší
+        if (k is Konec.Hotovo && k.typ.resiPrevzatou) zapomenHotovost()
         _stav.value = when (k) {
             is Konec.Hotovo -> StavProdeje.Hotovo(k.trzba, k.dohledana, k.celkem, k.typ, hotovost)
 
@@ -643,6 +647,11 @@ private val TypOperace.vytvariTrzbu: Boolean
     get() = this == TypOperace.PRODEJ_HOTOVE || this == TypOperace.QR_ZAPLACENO ||
         this == TypOperace.PROPADLA_ZAEVIDOVANA || this == TypOperace.QR_PO_OBNOVE_ZAEVIDOVANA ||
         this == TypOperace.STORNO || this == TypOperace.VRATKA || this == TypOperace.QR_PRODEJ_HOTOVE
+
+/** Úspěch operace ukončí připomínku převzaté hotovosti. */
+private val TypOperace.resiPrevzatou: Boolean
+    get() = this == TypOperace.PRODEJ_HOTOVE || this == TypOperace.QR_ZAPLACENO ||
+        this == TypOperace.QR_PRODEJ_HOTOVE
 
 /** Operace, po které se znovu čte otevřená rezervace (ne prodej hotově, storno ani vratka). */
 private val TypOperace.meniRezervaci: Boolean

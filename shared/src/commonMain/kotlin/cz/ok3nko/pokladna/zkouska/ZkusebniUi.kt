@@ -33,7 +33,9 @@ import cz.ok3nko.pokladna.resources.export_title
 import cz.ok3nko.pokladna.resources.history_eet_pending
 import cz.ok3nko.pokladna.resources.history_title
 import cz.ok3nko.pokladna.resources.komb_advice
+import cz.ok3nko.pokladna.resources.komb_cancel_only_note
 import cz.ok3nko.pokladna.resources.komb_cancel_text
+import cz.ok3nko.pokladna.resources.komb_cancel_text_card
 import cz.ok3nko.pokladna.resources.komb_card_text
 import cz.ok3nko.pokladna.resources.komb_leave
 import cz.ok3nko.pokladna.resources.komb_lost_decline_text
@@ -43,6 +45,9 @@ import cz.ok3nko.pokladna.resources.komb_paid_title
 import cz.ok3nko.pokladna.resources.komb_qr_below
 import cz.ok3nko.pokladna.resources.komb_reminder
 import cz.ok3nko.pokladna.resources.komb_reminder_halers
+import cz.ok3nko.pokladna.resources.komb_res_restart
+import cz.ok3nko.pokladna.resources.komb_res_title
+import cz.ok3nko.pokladna.resources.komb_sell_note
 import cz.ok3nko.pokladna.resources.menu_export
 import cz.ok3nko.pokladna.resources.qr_account
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm_text
@@ -106,6 +111,7 @@ import cz.ok3nko.pokladna.resources.zk_export_unconfirmed
 import cz.ok3nko.pokladna.resources.zk_history_eet
 import cz.ok3nko.pokladna.resources.zk_history_title
 import cz.ok3nko.pokladna.resources.zk_komb_advice
+import cz.ok3nko.pokladna.resources.zk_komb_cancel_only_note
 import cz.ok3nko.pokladna.resources.zk_komb_cancel_text
 import cz.ok3nko.pokladna.resources.zk_komb_card_text
 import cz.ok3nko.pokladna.resources.zk_komb_leave
@@ -116,6 +122,9 @@ import cz.ok3nko.pokladna.resources.zk_komb_paid_title
 import cz.ok3nko.pokladna.resources.zk_komb_qr_below
 import cz.ok3nko.pokladna.resources.zk_komb_reminder
 import cz.ok3nko.pokladna.resources.zk_komb_reminder_halers
+import cz.ok3nko.pokladna.resources.zk_komb_res_restart
+import cz.ok3nko.pokladna.resources.zk_komb_res_title
+import cz.ok3nko.pokladna.resources.zk_komb_sell_note
 import cz.ok3nko.pokladna.resources.zk_qr_account
 import cz.ok3nko.pokladna.resources.zk_qr_already_done
 import cz.ok3nko.pokladna.resources.zk_qr_banner
@@ -206,6 +215,11 @@ internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: Stri
     KOMB_RADA(Res.string.komb_advice, Res.string.zk_komb_advice),
     KOMB_ODCHOD(Res.string.komb_leave, Res.string.zk_komb_leave),
     KOMB_ZRUSENI(Res.string.komb_cancel_text, Res.string.zk_komb_cancel_text),
+    KOMB_ZRUSENI_KARTA(Res.string.komb_cancel_text_card, Res.string.zk_komb_cancel_text),
+    KOMB_JEN_ZRUSIT(Res.string.komb_cancel_only_note, Res.string.zk_komb_cancel_only_note),
+    KOMB_PRODAT(Res.string.komb_sell_note, Res.string.zk_komb_sell_note),
+    KOMB_NEULOZENO_NADPIS(Res.string.komb_res_title, Res.string.zk_komb_res_title),
+    KOMB_NEULOZENO_RESTART(Res.string.komb_res_restart, Res.string.zk_komb_res_restart),
     KOMB_PRIPOMINKA(Res.string.komb_reminder, Res.string.zk_komb_reminder),
     KOMB_PRIPOMINKA_HALERE(Res.string.komb_reminder_halers, Res.string.zk_komb_reminder_halers),
     KOMB_KARTA(Res.string.komb_card_text, Res.string.zk_komb_card_text),

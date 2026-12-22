@@ -49,7 +49,7 @@
     <string name="restore_warning_title">Pozor</string>
     <string name="restore_warning_sales_after">Prodeje po %1$s v záloze nejsou. Pokud je starý telefon nestihl odeslat, aplikace je už neodešle.</string>
     <string name="restore_warning_old_phone">Na starém telefonu přestaňte prodávat. Funguje-li, nechte ho připojený, dokud neodešle všechny tržby; aplikaci na něm do té doby nemažte.</string>
-    <string name="restore_warning_qr">Číslo %1$s propadne. Pokud QR platba přišla a starý telefon ji nezaevidoval, zaevidujte po obnově novým QR prodejem jen nezaevidovanou část (u platby s hotovostí částku na QR). Pokud QR nepřišla, převzatou hotovost vraťte, nebo ji prodejte tlačítkem Hotově. Nabídne-li platbu karta na obrazovce Prodej, použijte jen kartu.</string>
+    <string name="restore_warning_qr">Číslo %1$s propadne. Zkontrolujte banku a starý telefon. Co jste přijali a starý telefon nezaevidoval, zaevidujte po obnově: částku přes QR novým QR prodejem (kód neukazujte, hned zvolte Zaplaceno), převzatou hotovost prodejem Hotově. Pokud QR nepřišla, můžete hotovost i vrátit. Nabídne-li platbu karta na obrazovce Prodej, použijte jen kartu.</string>
     <string name="restore_warning_iban_from">Číslo účtu se změní z </string>
     <string name="restore_warning_iban_to"> na </string>
     <string name="restore_warning_iban_removed">Záloha nemá číslo účtu. Účet nastavený v tomto telefonu se obnovou odstraní, pro QR platby ho pak zadejte znovu v Nastavení.</string>

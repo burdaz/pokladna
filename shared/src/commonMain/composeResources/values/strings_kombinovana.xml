@@ -13,29 +13,31 @@
     <string name="komb_part_show_qr_disabled">Zobrazit QR</string>
 
     <!-- QR obrazovka, Zaplaceno a Zpět (kap. 4.1) -->
-    <string name="komb_qr_below">Po zaplacení QR vyberte hotově %1$s · celkem %2$s</string>
+    <string name="komb_qr_below">Po zaplacení QR převezměte hotově %1$s · celkem %2$s</string>
     <string name="komb_paid_title">Vidíte odeslanou platbu %1$s a máte hotově %2$s?</string>
-    <string name="komb_advice">QR přišla, ale zákazník hotovost nemá: nerušte. Potvrďte Zaplaceno a hned stornujte %1$s hotově z Detailu.</string>
+    <string name="komb_advice">QR přišla, ale zákazník hotovost nemá: nerušte. Potvrďte Zaplaceno a hned stornujte %1$s hotově v detailu tržby (Historie).</string>
     <string name="komb_leave">Převzatých %1$s zatím není zaevidováno.</string>
 
     <!-- zrušení na QR obrazovce a u karty (kap. 4.2) -->
     <string name="komb_cancel_title">Zrušit QR platbu %1$s?</string>
     <string name="komb_cancel_text">Nejdřív ověřte, že platba nepřišla. Pokud přišla, nerušte a dejte Zaplaceno.</string>
+    <string name="komb_cancel_text_card">Nejdřív ověřte, že platba nepřišla. Pokud přišla, nerušte, zvolte Dokončit a Zaplaceno.</string>
     <string name="komb_cancel_only">Jen zrušit QR</string>
-    <string name="komb_cancel_only_note">Hotovost vraťte, nebo prodejte celý nákup tlačítkem Hotově.</string>
+    <string name="komb_cancel_only_note">Hotovost vraťte, nebo prodejte celý nákup (%1$s) hotově. Není-li v košíku, zadejte ho znovu.</string>
     <string name="komb_sell_cash">Prodat jen za %1$s hotově</string>
-    <string name="komb_sell_note">Zbytek %1$s zákazník nezaplatí, košík se vyprázdní.</string>
+    <string name="komb_sell_note">Zbytek %1$s zákazník nezaplatí, zaeviduje se jen hotovost.</string>
     <string name="komb_today_time">Tržba se zapíše s dnešním časem.</string>
-    <string name="komb_cancel_unknown">Pokud jste převzali hotovost, vraťte ji, nebo ji zaevidujte prodejem Hotově.</string>
+    <string name="komb_assigned">Číslo QR č. %1$s přiděleno: %2$s.</string>
+    <string name="komb_cancel_unknown">Pokud jste převzali hotovost, vraťte ji, nebo zadejte celý nákup znovu a prodejte ho Hotově.</string>
     <string name="komb_reminder_title">Převzatá hotovost</string>
-    <string name="komb_reminder">Převzali jste %1$s? Vraťte je, nebo dejte Hotově a doberte %2$s.</string>
-    <string name="komb_reminder_halers">Převzali jste %1$s? Vraťte je, nebo dejte Hotově a doberte zbytek do částky na tlačítku Hotově.</string>
-    <string name="komb_card_text">Doklad č. %1$s: QR %2$s · hotově %3$s (celkem %4$s), číslo přiděleno v %5$s. Vyřešte hned: pokud zákazník platbu odeslal, zvolte Dokončit a Zaplaceno.</string>
+    <string name="komb_reminder">Převzali jste %1$s? Vraťte je, nebo prodejte celý nákup za %2$s tlačítkem Hotově a doberte %3$s. Není-li nákup v košíku, zadejte ho znovu.</string>
+    <string name="komb_reminder_halers">Převzali jste %1$s? Vraťte je, nebo prodejte celý nákup za %2$s tlačítkem Hotově a doberte zbytek do částky na tlačítku. Není-li nákup v košíku, zadejte ho znovu.</string>
+    <string name="komb_card_text">Doklad č. %1$s: QR %2$s · hotově %3$s (celkem %4$s), číslo přiděleno: %5$s. Vyřešte hned: pokud zákazník platbu odeslal, zvolte Dokončit a Zaplaceno.</string>
 
     <!-- propadlá QR po restartu řady (kap. 4.3) -->
     <string name="komb_lost_text">Platba QR č. %1$s: QR %2$s · hotově %3$s (celkem %4$s) – zákazník mohl QR odeslat. Ověřte to v jeho telefonu nebo v bance. Doklad už nelze dokončit pod původním číslem.</string>
     <string name="komb_lost_question">Přišlo %1$s a máte hotově %2$s?</string>
-    <string name="komb_lost_decline_text">Platba QR č. %1$s: QR %2$s nepřišla, hotově %3$s z celkem %4$s máte převzato.</string>
+    <string name="komb_lost_decline_text">Platba QR č. %1$s: QR %2$s · hotově %3$s (celkem %4$s), hotovost máte převzatou. Nejdřív zkontrolujte banku a telefon zákazníka, zda QR platbu neodeslal. Odmítnutí nejde vrátit.</string>
     <string name="komb_lost_decline">Odmítnout platbu, hotovost vracím</string>
 
     <!-- prodej převzaté hotovosti (kap. 5) -->
@@ -55,10 +57,14 @@
     <string name="zk_komb_advice">Zkouška: hotovost %1$s nikdo nepředává, nic se neodešle.</string>
     <string name="zk_komb_leave">Zkušební hotovost %1$s zatím není zaznamenaná.</string>
     <string name="zk_komb_cancel_text">Zkušební platba. Nic se neplatí a nic nepřijde.</string>
-    <string name="zk_komb_reminder">Zkouška: hotovost %1$s byste vrátili, nebo dali Hotově a dobrali %2$s.</string>
-    <string name="zk_komb_reminder_halers">Zkouška: hotovost %1$s byste vrátili, nebo dali Hotově a dobrali zbytek do částky na tlačítku Hotově.</string>
-    <string name="zk_komb_card_text">Zkušební doklad č. %1$s: QR %2$s · hotově %3$s (celkem %4$s), číslo přiděleno v %5$s. Nic se neplatí.</string>
+    <string name="zk_komb_cancel_only_note">Zkouška: nic se nevrací ani neplatí. Celý zkušební nákup (%1$s) můžete prodat Hotově.</string>
+    <string name="zk_komb_sell_note">Zkouška: zbytek %1$s nikdo neplatí, zaznamená se jen hotovost.</string>
+    <string name="zk_komb_res_title">Zkušební prodej se neuložil</string>
+    <string name="zk_komb_res_restart">Zkušební prodej se neuložil. Nejdřív zvolte číslo zařízení, pak zkušební platbu vyřešte na kartě.</string>
+    <string name="zk_komb_reminder">Zkouška: hotovost %1$s byste vrátili, nebo prodali celý nákup za %2$s a dobrali %3$s.</string>
+    <string name="zk_komb_reminder_halers">Zkouška: hotovost %1$s byste vrátili, nebo prodali celý nákup za %2$s a dobrali zbytek do částky na tlačítku Hotově.</string>
+    <string name="zk_komb_card_text">Zkušební doklad č. %1$s: QR %2$s · hotově %3$s (celkem %4$s), číslo přiděleno: %5$s. Nic se neplatí.</string>
     <string name="zk_komb_lost_text">Zkušební QR č. %1$s: QR %2$s · hotově %3$s (celkem %4$s). Nic se neplatí, doklad už nelze dokončit pod původním číslem.</string>
     <string name="zk_komb_lost_question">Zkušební platba %1$s a hotově %2$s?</string>
-    <string name="zk_komb_lost_decline_text">Zkušební QR č. %1$s: QR %2$s a hotově %3$s z celkem %4$s. Nic se neplatí.</string>
+    <string name="zk_komb_lost_decline_text">Zkušební QR č. %1$s: QR %2$s a hotově %3$s z celkem %4$s. Nic se neplatí. Odmítnutí nejde vrátit.</string>
 </resources>
