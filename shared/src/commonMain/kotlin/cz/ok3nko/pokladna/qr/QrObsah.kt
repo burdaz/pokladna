@@ -42,11 +42,12 @@ import cz.ok3nko.pokladna.resources.error_environment_closed
 import cz.ok3nko.pokladna.resources.error_generic
 import cz.ok3nko.pokladna.resources.error_not_configured
 import cz.ok3nko.pokladna.resources.error_paid_before_restart
-import cz.ok3nko.pokladna.resources.error_storage_full
 import cz.ok3nko.pokladna.resources.qr_back_to_sale
 import cz.ok3nko.pokladna.resources.qr_cancel
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm_title
+import cz.ok3nko.pokladna.resources.qr_cancel_failed
+import cz.ok3nko.pokladna.resources.qr_cancel_failed_storage_full
 import cz.ok3nko.pokladna.resources.qr_err_account_invalid
 import cz.ok3nko.pokladna.resources.qr_err_account_missing
 import cz.ok3nko.pokladna.resources.qr_err_build
@@ -56,6 +57,7 @@ import cz.ok3nko.pokladna.resources.qr_err_title
 import cz.ok3nko.pokladna.resources.qr_leave_text
 import cz.ok3nko.pokladna.resources.qr_leave_title
 import cz.ok3nko.pokladna.resources.qr_loading
+import cz.ok3nko.pokladna.resources.qr_msg_title
 import cz.ok3nko.pokladna.resources.qr_open_seller
 import cz.ok3nko.pokladna.resources.qr_paid
 import cz.ok3nko.pokladna.resources.qr_paid_confirm
@@ -66,6 +68,7 @@ import cz.ok3nko.pokladna.resources.qr_res_device_unverified
 import cz.ok3nko.pokladna.resources.qr_res_mismatch
 import cz.ok3nko.pokladna.resources.qr_res_not_open
 import cz.ok3nko.pokladna.resources.qr_res_restart
+import cz.ok3nko.pokladna.resources.qr_res_storage_full
 import cz.ok3nko.pokladna.resources.qr_res_title
 import cz.ok3nko.pokladna.resources.qr_res_verify_only
 import cz.ok3nko.pokladna.resources.qr_stay
@@ -266,15 +269,19 @@ private fun Hlaska(h: HlaskaZaplaceno, stav: QrUiState, akce: QrAkce) {
         return
     }
     KartaBlokace(
-        titulek = stringResource(Res.string.qr_res_title),
+        titulek = stringResource(titulekHlasky(stav.hlaskaZruseni)),
         text = stringResource(textHlasky(h, LocalZkusebni.current)),
     ) {
         SekundarniAkce(stringResource(Res.string.common_back), akce.onZavriHlasku)
     }
 }
 
+/** Titulek „Zaplaceno se nepodařilo“ nesmí být u neúspěšného zrušení. */
+internal fun titulekHlasky(zruseni: Boolean): StringResource =
+    if (zruseni) Res.string.qr_msg_title else Res.string.qr_res_title
+
 @Suppress("CyclomaticComplexMethod") // vyčerpávající mapování enumu na texty
-private fun textHlasky(h: HlaskaZaplaceno, zkusebni: Boolean): StringResource = when (h) {
+internal fun textHlasky(h: HlaskaZaplaceno, zkusebni: Boolean): StringResource = when (h) {
     HlaskaZaplaceno.NEVEROHODNY_CAS -> MistoZkousky.QR_POZDE.klic(zkusebni)
     HlaskaZaplaceno.RESTART_RADY -> Res.string.qr_res_restart
     HlaskaZaplaceno.UZ_VYRIZENO -> MistoZkousky.QR_UZ_VYRIZENO.klic(zkusebni)
@@ -286,7 +293,9 @@ private fun textHlasky(h: HlaskaZaplaceno, zkusebni: Boolean): StringResource = 
     HlaskaZaplaceno.NELZE_DOKONCIT -> Res.string.error_cannot_complete
     HlaskaZaplaceno.DB_NEDOSTUPNA -> Res.string.error_db
     HlaskaZaplaceno.CHYBA -> Res.string.error_generic
-    HlaskaZaplaceno.PLNE_ULOZISTE -> Res.string.error_storage_full
+    HlaskaZaplaceno.PLNE_ULOZISTE -> Res.string.qr_res_storage_full
+    HlaskaZaplaceno.ZRUSENI_SELHALO -> Res.string.qr_cancel_failed
+    HlaskaZaplaceno.ZRUSENI_PLNE_ULOZISTE -> Res.string.qr_cancel_failed_storage_full
     HlaskaZaplaceno.OBSAZENO -> Res.string.qr_res_busy
     HlaskaZaplaceno.PROSTREDI_NEPOVOLENO -> Res.string.error_environment_closed
     HlaskaZaplaceno.ZAPLACENO_PRED_RESTARTEM -> Res.string.error_paid_before_restart

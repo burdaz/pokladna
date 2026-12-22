@@ -50,6 +50,9 @@ enum class HlaskaQrPoObnove {
     /** Zaevidování se nepodařilo. */
     CHYBA,
 
+    /** Zaevidování selhalo, v telefonu došlo místo; platba v seznamu zůstává. */
+    PLNE_ULOZISTE,
+
     /** „Neevidovat“ se nepodařilo uložit. */
     CHYBA_ULOZENI,
 }
@@ -123,6 +126,8 @@ class ZaplaceneQrViewModel(
             HlaskaQrPoObnove.ZASTAVEN
 
         is ProdejVysledek.NeverohodnyCas -> HlaskaQrPoObnove.CAS
+
+        is ProdejVysledek.Chyba -> if (v.plneUloziste) HlaskaQrPoObnove.PLNE_ULOZISTE else HlaskaQrPoObnove.CHYBA
 
         else -> HlaskaQrPoObnove.CHYBA
     }

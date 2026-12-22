@@ -632,7 +632,7 @@ class ProdejViewModel(
 
                 is Odpoved.Hotova -> when (val v = o.hodnota) {
                     VysledekZruseni.Zruseno -> lokalni.update { it.copy(vazba = null) }
-                    is VysledekZruseni.Selhalo -> hlaska(HlaskaQr.Chyba(v.vysledek.naChybu()))
+                    is VysledekZruseni.Selhalo -> hlaska(v.vysledek.naChybu().naHlaskuZruseni())
                     VysledekZruseni.Nejasne -> Unit
                 }
             }

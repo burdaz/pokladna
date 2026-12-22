@@ -65,6 +65,10 @@
     <string name="qr_res_device_unverified">Zařízení čeká na ověření, tržbu teď nelze zaevidovat. QR platba zůstává otevřená.</string>
     <string name="qr_res_verify_only">Tato databáze slouží jen k ověření spojení, tržby se neevidují.</string>
     <string name="qr_res_busy">Dokončete předchozí operaci a zkuste to znovu.</string>
+    <string name="qr_res_storage_full">V telefonu došlo místo, tržba zatím není uložená. Pokud zákazník zaplatil, znovu platit nemá a QR platbu nerušte. Uvolněte místo a stiskněte Zaplaceno znovu.</string>
+    <!-- neúspěšné zrušení (QR obrazovka i karta v Prodeji), titulek qr_msg_title -->
+    <string name="qr_cancel_failed">QR platbu se nepodařilo zrušit, zůstává otevřená.</string>
+    <string name="qr_cancel_failed_storage_full">QR platbu se nepodařilo zrušit, zůstává otevřená. V telefonu došlo místo.</string>
     <string name="qr_paid_confirm_title">Zákazník zaplatil %1$s?</string>
     <string name="qr_paid_confirm_text">Potvrďte hned, jak vidíte odeslanou platbu v telefonu zákazníka. Vznikne tržba a odešle se do EET.</string>
     <string name="qr_paid_confirm">Ano, zaplatil</string>

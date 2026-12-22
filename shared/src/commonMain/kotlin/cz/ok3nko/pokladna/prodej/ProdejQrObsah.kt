@@ -14,6 +14,8 @@ import cz.ok3nko.pokladna.resources.common_understood
 import cz.ok3nko.pokladna.resources.qr_amount_unknown
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm_title
+import cz.ok3nko.pokladna.resources.qr_cancel_failed
+import cz.ok3nko.pokladna.resources.qr_cancel_failed_storage_full
 import cz.ok3nko.pokladna.resources.qr_card_cancel
 import cz.ok3nko.pokladna.resources.qr_card_finish
 import cz.ok3nko.pokladna.resources.qr_card_title
@@ -194,7 +196,7 @@ internal fun QrDialogy(uiState: ProdejUiState, akce: ProdejQrAkce) {
     }
 }
 
-private fun textHlasky(h: HlaskaQr): StringResource = when (h) {
+internal fun textHlasky(h: HlaskaQr): StringResource = when (h) {
     HlaskaQr.BezUctu -> Res.string.qr_msg_no_account
     HlaskaQr.UcetNeplatny -> Res.string.qr_msg_invalid_account
     HlaskaQr.CastkaMimoRozsah -> Res.string.qr_msg_amount
@@ -203,5 +205,8 @@ private fun textHlasky(h: HlaskaQr): StringResource = when (h) {
     HlaskaQr.RezervaceExistuje -> Res.string.qr_msg_exists
     HlaskaQr.Obsazeno -> Res.string.qr_msg_busy
     HlaskaQr.NedostupnaVProdukci -> Res.string.qr_production_unavailable
+    is HlaskaQr.ZruseniSelhalo ->
+        if (h.plneUloziste) Res.string.qr_cancel_failed_storage_full else Res.string.qr_cancel_failed
+
     is HlaskaQr.Chyba -> textChybyRes(h.chyba)
 }

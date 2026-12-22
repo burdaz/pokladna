@@ -22,6 +22,8 @@ import cz.ok3nko.pokladna.predvolby.NactenePredvolby
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
 import cz.ok3nko.pokladna.prodej.NastaveniProdeje
 import cz.ok3nko.pokladna.prodej.ProdejViewModel
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.restore_qr_err_storage_full
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -194,6 +196,21 @@ class ZaplaceneQrViewModelTest {
         runCurrent()
         assertEquals(HlaskaQrPoObnove.CHYBA_ULOZENI, p.vm.stav.value.hlaska)
         assertEquals(1, p.vm.stav.value.polozky.size)
+    }
+
+    @Test
+    fun plneUlozistePriZaevidovaniMaVlastniTextAPlatbaZustava() = testVm {
+        val p = Prostredi(this, listOf(qr()))
+        p.jadro.prodej.zaevidujPoObnove = ProdejVysledek.Chyba("x", plneUloziste = true)
+        p.vm.zaevidovat(qr())
+        runCurrent()
+        assertEquals(HlaskaQrPoObnove.PLNE_ULOZISTE, p.vm.stav.value.hlaska)
+        assertEquals(Res.string.restore_qr_err_storage_full, textHlasky(HlaskaQrPoObnove.PLNE_ULOZISTE))
+        assertEquals(1, p.vm.stav.value.polozky.size)
+        p.jadro.prodej.zaevidujPoObnove = ProdejVysledek.Chyba("x")
+        p.vm.zaevidovat(qr())
+        runCurrent()
+        assertEquals(HlaskaQrPoObnove.CHYBA, p.vm.stav.value.hlaska)
     }
 
     @Test
