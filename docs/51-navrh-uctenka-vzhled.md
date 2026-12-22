@@ -1,6 +1,6 @@
 # 51 – Návrh: vzhled účtenky (údaje prodejce, logo, vlastní text)
 
-Verze v2, 22. 12. 2026, architekt. Zapracované posudky oponenta, bezpecaka a kontrolora-eet (kolo 2 ze 2). **Stav: čeká na rozhodnutí autora (Q1–Q11).** Kód se nepíše.
+Verze v2, 22. 12. 2026, architekt. Zapracované posudky oponenta, bezpecaka a kontrolora-eet (kolo 2 ze 2). **Stav: schváleno autorem 22. 12. 2026, Q1–Q11 všude doporučená varianta (kap. 15).** Realizace: UV0 hned, UV1a → UV1b → UV2 po PT3 (`47`).
 
 **Zadání autora 22. 12. 2026:** „Chtěl bych na účtenku dát povinné údaje o prodejci, ale také chci umožnit dát na začátek lístku logo a na konec lístku mít možnost napsat třeba i odstavec vlastního textu (s možností nějak základně formátovat – velikost textu, tučné, zarovnání řádku apod.).“
 
@@ -418,6 +418,8 @@ Karta: víceřádkové pole · [S|M|L] · [B] · [⇤|↔|⇥] · Smazat · poč
 - `13`, `CLAUDE.md`: beze změny.
 
 ## 15. Otázky pro autora
+
+**Rozhodnuto autorem 22. 12. 2026:** u všech otázek Q1–Q11 platí doporučená varianta (uvedená jako první); varianty níže ponechány pro historii.
 
 - **Q1 IČO a zápis v rejstříku**
   - (A) IČO povinné ve formuláři s kontrolní číslicí (ZOS § 16 ho vyžaduje), DB beze změny; zápis v rejstříku nebo evidenci nápovědou do textu na konci (Recommended);
