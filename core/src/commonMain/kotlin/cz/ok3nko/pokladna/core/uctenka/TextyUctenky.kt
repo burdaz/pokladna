@@ -25,7 +25,6 @@ data class TextyUctenky(
     val eetCeka: String,
     val ej: String,
     val pokladna: String,
-    val eic: String,
     /** Za ním číslo původního dokladu (U9). */
     val vraceniKDokladu: String,
     val vraceni: String,

@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
 
 /**
  * Kontrakt portu [EvidenceUctenek] nad DB (docs/35 kap. 5, 10, P10) a testy jen pro DB: zápis v transakci,
- * `Soubeh`, `LimitVydani`, P12 (`uctenka.eic` jen 0/1), VS z auditu `QR_PO_RESTARTU`, kanál přes adaptér.
+ * `Soubeh`, `LimitVydani`, EIČ ani s klíčem `uctenka.eic`, VS z auditu `QR_PO_RESTARTU`, kanál přes adaptér.
  */
 class EvidenceUctenekDbTest : EvidenceUctenekKontrakt() {
     private val uklid = mutableListOf<() -> Unit>()
@@ -139,12 +139,19 @@ class EvidenceUctenekDbTest : EvidenceUctenekKontrakt() {
     }
 
     @Test
-    fun eicJenNulaNeboJedna() = runTest {
-        val p = db()
-        val t = p.trzba()
-        for ((hodnota, zobrazit) in listOf("2" to false, "true" to false, "" to false, "0" to false, "1" to true)) {
-            p.t.db.konfiguraceQueries.ulozitNastaveni("uctenka.eic", hodnota)
-            assertEquals(zobrazit, p.vydano(t, KanalUctenky.DISPLEJ).zobrazitEic, "hodnota „$hodnota“")
+    fun eicSeNevytiskneAniSeStarymKlicem() = runTest {
+        for (prostredi in EetEnvironment.entries) {
+            val p = db(prostredi)
+            val t = p.trzba(prostredi = prostredi)
+            val bezKlice = SestaveniUctenky.sestav(p.vydano(t, KanalUctenky.DISPLEJ), TEXTY)
+            // volba zrušená v UV0 (docs/34 kap. 9.3): klíč mohl zůstat v DB nebo ve staré záloze
+            p.t.db.konfiguraceQueries.ulozitNastaveni("uctenka.eic", "1")
+            val v = p.vydano(t, KanalUctenky.DISPLEJ)
+            val text = TextovaUctenka.vykresli(SestaveniUctenky.sestav(v, TEXTY), 48)
+            assertTrue(v.doklad.eicPopl.startsWith("CZ"), "tržba EIČ má")
+            assertFalse(v.doklad.eicPopl in text, "$prostredi")
+            assertFalse("EIČ" in text, "$prostredi")
+            assertEquals(TextovaUctenka.vykresli(bezKlice, 48), text, "klíč účtenku nemění")
         }
     }
 

@@ -51,7 +51,6 @@ class RezervaVyskyTest {
             polozky = List(3) { PolozkaUctenky("Párek v rohlíku", 2_000, Halere(4_500), Halere(9_000)) },
             prodejce = ProdejceUctenky("Stánek Novák", "12345678", "Hlavní 1, Praha", "U nádraží", "Děkujeme"),
             popisSortimentu = null,
-            zobrazitEic = true,
         )
         val r = RozmeryVystupu.rastr(sirkaBodu)
         val meridlo = { t: String, s: StylRadku -> t.length * sirkaZnaku * r.pismo(s) }

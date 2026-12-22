@@ -31,11 +31,7 @@ import kotlin.test.assertTrue
 class UctenkaNahledTest {
     private val eic = "CZ1234567890"
 
-    private fun vydani(
-        prostredi: EetEnvironment = EetEnvironment.PRODUKCE,
-        zobrazitEic: Boolean = false,
-        jeKopie: Boolean = false,
-    ) = Vydani(
+    private fun vydani(prostredi: EetEnvironment = EetEnvironment.PRODUKCE, jeKopie: Boolean = false) = Vydani(
         poradi = 1,
         jeKopie = jeKopie,
         doklad = DokladUctenky(
@@ -58,7 +54,6 @@ class UctenkaNahledTest {
         polozky = listOf(PolozkaUctenky("Párek v rohlíku", 2_000, Halere(4_500), Halere(9_000))),
         prodejce = ProdejceUctenky("Stánek Novák", "12345678", "Hlavní 1, Praha", null, "Děkujeme"),
         popisSortimentu = null,
-        zobrazitEic = zobrazitEic,
     )
 
     private class FakeEvidence(private val v: Vydani) : EvidenceUctenek {
@@ -87,8 +82,8 @@ class UctenkaNahledTest {
     }
 
     @Test
-    fun naUctenceNeniEicKdyzJeVolbaVypnutaAJeToVychoziStav() = runTest {
-        val u = vydej(vydani(zobrazitEic = false))
+    fun naUctenceNeniEic() = runTest {
+        val u = vydej(vydani())
         val vse = texty(radkyNahledu(u)).joinToString("\n")
         assertFalse(eic in vse, "EIČ se na účtenku netiskne")
         assertFalse("EIČ" in vse)

@@ -50,7 +50,6 @@ class PrvkyPdfSnapshotTest {
         eetCeka = "EET: čeká na potvrzení",
         ej = "EJ",
         pokladna = "pokladna",
-        eic = "EIČ",
         vraceniKDokladu = "Vrácení k dokladu č.",
         vraceni = "Vrácení",
         zbozi = "Zboží",
@@ -99,7 +98,6 @@ class PrvkyPdfSnapshotTest {
         polozky = polozky,
         prodejce = ProdejceUctenky("Stánek Novák", "12345678", "Hlavní 1, Praha", "Stánek u nádraží", "Děkujeme"),
         popisSortimentu = popis,
-        zobrazitEic = false,
     )
 
     private fun snapshot(v: Vydani, t: TextyUctenky = texty): String {

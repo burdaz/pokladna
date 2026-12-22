@@ -115,10 +115,6 @@ internal class DbPripravaUctenek(
         t.sql("UPDATE trzba SET castka_hotove = $hotove, castka_qr = celk_trzba - $hotove WHERE id = ${trzba.hodnota}")
     }
 
-    override suspend fun nastavZobrazitEic(zobrazit: Boolean) {
-        t.db.konfiguraceQueries.ulozitNastaveni("uctenka.eic", if (zobrazit) "1" else "0")
-    }
-
     override suspend fun potvrd(trzba: TrzbaId, pok: String): String = t.potvrd(trzba.hodnota)
 
     override suspend fun pripravSoubeh(trzba: TrzbaId): Boolean {

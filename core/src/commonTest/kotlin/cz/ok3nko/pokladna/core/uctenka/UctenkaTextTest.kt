@@ -402,9 +402,11 @@ class UctenkaTextTest {
     }
 
     @Test
-    fun eicJenPodleVolby() {
-        assertEquals(false, text(vydani(eic = false), 32).contains("CZ12345678"))
-        assertEquals(true, text(vydani(eic = true), 32).endsWith("         EIČ CZ12345678"))
+    fun eicSeNikdyNetiskne() {
+        val v = vydani()
+        assertEquals("CZ12345678", v.doklad.eicPopl)
+        assertEquals(false, text(v, 32).contains("CZ12345678"))
+        assertEquals(false, text(v, 32).contains("EIČ"))
     }
 
     @Test

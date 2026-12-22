@@ -78,17 +78,17 @@
 
     <!-- Nastavení › Údaje prodejce a účet pro QR (+ krok onboardingu) -->
     <string name="seller_row_title">Údaje prodejce a účet pro QR</string>
-    <string name="seller_row_hint">Jméno, adresa, číslo účtu a výchozí popis zboží</string>
+    <string name="seller_row_hint">Jméno, IČO, sídlo, číslo účtu a výchozí popis zboží</string>
     <string name="seller_title">Údaje prodejce</string>
     <string name="seller_onb_title">Krok %1$d z %2$d · Prodejce a účet pro QR</string>
-    <string name="seller_onb_intro">Jméno a adresa jsou povinné (potřebuje je účtenka). Číslo účtu můžete doplnit i později v Nastavení; bez něj nepůjde platit přes QR.</string>
+    <string name="seller_onb_intro">Jméno, IČO a sídlo jsou povinné (patří na účtenku). Číslo účtu můžete doplnit i později v Nastavení; bez něj nepůjde platit přes QR.</string>
     <string name="seller_loading">Načítám údaje prodejce…</string>
     <string name="seller_load_failed">Údaje prodejce se nepodařilo načíst. Zkuste to znovu.</string>
-    <string name="seller_name">Jméno nebo název</string>
-    <string name="seller_address">Adresa</string>
-    <string name="seller_ico">IČO (nepovinné)</string>
+    <string name="seller_name">Jméno a příjmení nebo obchodní firma</string>
+    <string name="seller_address">Sídlo nebo místo podnikání</string>
+    <string name="seller_ico">IČO</string>
     <string name="seller_premises">Provozovna (nepovinné)</string>
-    <string name="seller_footer">Patička účtenky (nepovinné)</string>
+    <string name="seller_footer">Text na konci účtenky (nepovinné)</string>
     <string name="seller_default_description">Výchozí popis zboží</string>
     <string name="seller_default_description_hint">Použije se u prodeje zadaného jen částkou. Prázdné = Zboží.</string>
     <string name="seller_account">Číslo účtu pro QR (nepovinné)</string>

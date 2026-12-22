@@ -56,9 +56,6 @@ interface PripravaUctenek {
     /** Oprava rozpadu platby (audit `OPRAVA_PLATBY`): hotově [hotove], zbytek QR. */
     suspend fun opravPlatbu(trzba: TrzbaId, hotove: Long)
 
-    /** Nastavení `uctenka.eic`: `true` = 1, `false` = 0; výchozí stav (chybí) = vypnuto. */
-    suspend fun nastavZobrazitEic(zobrazit: Boolean)
-
     /**
      * Potvrdí tržbu s POK; vrací POK, který je u tržby skutečně uložen (DB fixture nemůže uložit libovolný řetězec:
      * CHECK délky 39 a tvar podle prostředí, proto vrátí platný POK; fake vrací [pok]).
@@ -243,17 +240,6 @@ abstract class EvidenceUctenekKontrakt {
             p.evidence.zaznamenejVydani(neexistujici, KanalUctenky.PDF, CAS, null),
         )
         assertEquals(VysledekUctenky.TrzbaNeexistuje, p.evidence.nacti(neexistujici))
-    }
-
-    @Test
-    fun eicVychoziVypnutoAPodleNastaveni() = runTest {
-        val p = priprava()
-        val t = p.trzba()
-        assertFalse(p.vydani(t).zobrazitEic, "chybějící nastavení = 0")
-        p.nastavZobrazitEic(true)
-        assertTrue(p.vydani(t).zobrazitEic)
-        p.nastavZobrazitEic(false)
-        assertFalse(p.vydani(t).zobrazitEic)
     }
 
     @Test

@@ -55,7 +55,8 @@ internal object ValidacePokladny {
         }
     }
 
-    private fun icoOk(c: String): Boolean {
+    /** Kontrolní číslice IČO (mod 11); [c] musí být už ověřených 8 číslic. */
+    fun icoOk(c: String): Boolean {
         val s = (0 until DELKA_ICO - 1).sumOf { i -> (c[i] - '0') * (DELKA_ICO - i) }
         val kontrolni = (MOD - s % MOD) % DESET
         return kontrolni == c[DELKA_ICO - 1] - '0'

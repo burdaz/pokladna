@@ -80,7 +80,7 @@ class NastaveniPokladnyDbTest {
         val o = otevri()
         val vstup = udaje(
             "Jan Novák",
-            "12345678",
+            "12345679",
             "Náměstí 1, Praha",
             "Stánek 7",
             "Děkujeme",
@@ -98,9 +98,9 @@ class NastaveniPokladnyDbTest {
     fun normalizaceOrezuAPrazdnychVolitelnych() = runTest {
         val o = otevri()
         val u = ulozeno(
-            o.n.ulozProdejce(udaje("  Jan  ", " 1234 5678 ", " Adresa ", "   ", "", "\t", "  ", "!!!")),
+            o.n.ulozProdejce(udaje("  Jan  ", " 1234 5679 ", " Adresa ", "   ", "", "\t", "  ", "!!!")),
         ).udaje
-        assertEquals(udaje("Jan", "12345678", "Adresa"), u)
+        assertEquals(udaje("Jan", "12345679", "Adresa"), u)
         assertEquals(u, o.nactene())
     }
 
@@ -218,10 +218,51 @@ class NastaveniPokladnyDbTest {
         assertEquals(ChybaPoleProdejce.Format, chyby(o.n.ulozProdejce(udaje(ico = "123456789")))[PoleProdejce.ICO])
     }
 
+    /** Zbytek 0 dává kontrolní číslici 1, zbytek 1 číslici 0 (ručně spočítané vektory, váhy 8 až 2). */
+    @Test
+    fun icoSKontrolniCislici() = runTest {
+        val o = otevri()
+        // 12345679: součet 112, zbytek 2 → 9; 10000101: součet 11, zbytek 0 → 1; 00000060: součet 12, zbytek 1 → 0
+        for (ico in listOf("12345679", "10000101", "00000060")) {
+            assertEquals(ico, ulozeno(o.n.ulozProdejce(udaje(ico = ico))).udaje.ico, ico)
+        }
+        for (ico in listOf("12345678", "10000100", "10000102", "00000061", "00000069")) {
+            assertEquals(
+                mapOf(PoleProdejce.ICO to ChybaPoleProdejce.KontrolniCislice),
+                chyby(o.n.ulozProdejce(udaje(ico = ico))),
+                ico,
+            )
+        }
+        // prázdné IČO core přijímá (povinnost hlídá formulář)
+        for (ico in listOf(null, "", "   ")) assertNull(ulozeno(o.n.ulozProdejce(udaje(ico = ico))).udaje.ico)
+    }
+
+    /** Aktualizace aplikace: IČO uložené před kontrolní číslicí se načte, ale bez opravy nejde nic uložit. */
+    @Test
+    fun drivUlozeneNeplatneIcoSeNacteAUlozeniVyzadujeOpravu() = runTest {
+        val o = otevri()
+        o.t.sql(
+            "INSERT INTO prodejce (id, jmeno, ico, adresa, zmeneno) " +
+                "VALUES (1, 'Jan Novák', '12345678', 'Náměstí 1, Praha', 1)",
+        )
+        val stare = checkNotNull(o.nactene())
+        assertEquals("12345678", stare.ico)
+        val pred = o.t.tabulka("prodejce")
+
+        val sUctem = stare.copy(iban = "19-2000145399/0800")
+        assertEquals(
+            mapOf(PoleProdejce.ICO to ChybaPoleProdejce.KontrolniCislice),
+            chyby(o.n.ulozProdejce(sUctem)),
+        )
+        assertEquals(pred, o.t.tabulka("prodejce"))
+
+        assertEquals("12345679", ulozeno(o.n.ulozProdejce(sUctem.copy(ico = "12345679"))).udaje.ico)
+    }
+
     @Test
     fun toStringNeprozradiHodnoty() = runTest {
         val o = otevri()
-        val vstup = udaje(ico = "12345678", iban = "19-2000145399/0800")
+        val vstup = udaje(ico = "12345679", iban = "19-2000145399/0800")
         val s = vstup.toString()
         assertEquals("UdajeProdejce(vyplneno=[jmeno, ico, adresa, iban])", s)
         val u = ulozeno(o.n.ulozProdejce(vstup))

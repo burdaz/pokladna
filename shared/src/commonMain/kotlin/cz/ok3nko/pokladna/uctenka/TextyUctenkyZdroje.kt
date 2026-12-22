@@ -13,7 +13,6 @@ import cz.ok3nko.pokladna.resources.receipt_qr_payment_vs
 import cz.ok3nko.pokladna.resources.receipt_refund
 import cz.ok3nko.pokladna.resources.receipt_register
 import cz.ok3nko.pokladna.resources.receipt_storno_refund
-import cz.ok3nko.pokladna.resources.receipt_taxpayer_id
 import cz.ok3nko.pokladna.resources.receipt_total
 import cz.ok3nko.pokladna.resources.receipt_unit
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
@@ -53,7 +52,6 @@ suspend fun nactiTextyUctenky(zkusebni: Boolean, nacti: CtecRetezcu = { getStrin
     eetCeka = nacti(MistoZkousky.UCTENKA_EET.klic(zkusebni)),
     ej = nacti(Res.string.receipt_unit),
     pokladna = nacti(Res.string.receipt_register),
-    eic = nacti(Res.string.receipt_taxpayer_id),
     vraceniKDokladu = nacti(MistoZkousky.UCTENKA_VRACENI.klic(zkusebni)),
     vraceni = nacti(Res.string.receipt_refund),
     zbozi = nacti(Res.string.receipt_goods),

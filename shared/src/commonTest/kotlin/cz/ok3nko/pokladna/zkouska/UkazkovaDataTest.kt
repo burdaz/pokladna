@@ -1,9 +1,18 @@
 package cz.ok3nko.pokladna.zkouska
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.model.PredvolbaId
+import cz.ok3nko.pokladna.core.nastaveni.UdajeProdejce
 import cz.ok3nko.pokladna.core.predvolby.NovaPredvolba
+import cz.ok3nko.pokladna.core.predvolby.Predvolba
+import cz.ok3nko.pokladna.core.predvolby.Predvolby
+import cz.ok3nko.pokladna.core.predvolby.PredvolbyVysledek
+import cz.ok3nko.pokladna.jadro.FakeKonfigurace
+import cz.ok3nko.pokladna.jadro.FakeNastaveni
 import cz.ok3nko.pokladna.prostredi.Provoz
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,6 +22,31 @@ import kotlin.test.assertTrue
 
 /** docs/45 kap. 3.5: ukázková data, pořadí kroků, přerušení po každém kroku a opakované otevření. */
 class UkazkovaDataTest {
+
+    /**
+     * Co skutečná implementace pošle do `core` jako prodejce: bez IČO. Že tyto hodnoty projdou skutečnou validací,
+     * ověřuje `UkazkovaDataZkouskyTest` v `core` (povinné IČO je jen ve formuláři, docs/51 kap. 8.3).
+     */
+    @Test
+    fun prodejceUkazkyJdeDoCoreBezIca() = runTest {
+        val nastaveni = FakeNastaveni()
+        val data = ZdrojeUkazkovychDatCore(FakeKonfigurace(), nastaveni, NevolanePredvolby)
+        assertTrue(data.ulozProdejce())
+        assertEquals(
+            UdajeProdejce(UKAZKA_PRODEJCE, null, UKAZKA_ADRESA, null, null, null, UKAZKA_UCET, null),
+            nastaveni.ulozene.single(),
+        )
+    }
+
+    private object NevolanePredvolby : Predvolby {
+        override val aktivni: Flow<List<Predvolba>> = emptyFlow()
+        override suspend fun vsechny(): PredvolbyVysledek<List<Predvolba>> = error("nevolá se")
+        override suspend fun pridej(p: NovaPredvolba): PredvolbyVysledek<Predvolba> = error("nevolá se")
+        override suspend fun uprav(id: PredvolbaId, p: NovaPredvolba): PredvolbyVysledek<Predvolba> = error("nevolá se")
+        override suspend fun archivuj(id: PredvolbaId): PredvolbyVysledek<Unit> = error("nevolá se")
+        override suspend fun obnov(id: PredvolbaId): PredvolbyVysledek<Unit> = error("nevolá se")
+        override suspend fun serad(poradi: List<PredvolbaId>): PredvolbyVysledek<Unit> = error("nevolá se")
+    }
 
     /** Náhrada `core`: stav v paměti, krok číslo [selheKrok] (1 = prodejce, 2–4 předvolby, 5 = pokladna) selže. */
     private class FakeData(var selheKrok: Int? = null) : ZdrojeUkazkovychDat {

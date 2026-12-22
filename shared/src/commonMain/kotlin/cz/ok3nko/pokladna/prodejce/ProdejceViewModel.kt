@@ -47,6 +47,12 @@ enum class VysledekUlozeni {
 
     /** Údaje prodejce se uložily, ale `nastavQrOkamzita` selhalo. */
     OKAMZITA_NEULOZENA,
+
+    /** IČO není vyplněné: nic se neuložilo (karta dole, protože pole může být odscrollované). */
+    CHYBI_ICO,
+
+    /** Některé pole je neplatné (např. dřív uložené IČO s překlepem): nic se neuložilo, chyba je u pole. */
+    NEPLATNE_UDAJE,
     DB_NEDOSTUPNA,
     CHYBA,
     ZAVRENO,
@@ -72,6 +78,7 @@ data class ProdejceUiState(
  * ViewModel formuláře Nastavení › Prodejce a kroku onboardingu „Prodejce a účet pro QR“ (docs/36 kap. 1, REQ 16 bez
  * PINu a auditu: autor 16. 12. 2026). Doménu nerozhoduje: validace a normalizace jsou v `core`
  * (`NastaveniPokladny.ulozProdejce`), ViewModel jen posílá **všechna pole** (úplná náhrada řádku) a zobrazuje chyby.
+ * Výjimka: povinné IČO hlídá jen formulář (docs/51 kap. 2, `core` ho prázdné přijímá kvůli ukázkovým datům zkoušky).
  */
 class ProdejceViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
     private val _stav = MutableStateFlow(ProdejceUiState())
@@ -150,7 +157,7 @@ class ProdejceViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
     /** Uloží údaje; účet je volitelný (prázdný účet = bez QR). Bez PINu a auditu. */
     fun uloz() = ulozFormular(_stav.value.formular)
 
-    /** „Přeskočit účet“ (onboarding): uloží jméno a adresu bez účtu. */
+    /** „Přeskočit účet“ (onboarding): uloží povinné údaje (jméno, IČO, sídlo) bez účtu. */
     fun preskocUcet() {
         val f = _stav.value.formular.copy(ucet = "")
         _stav.update { it.copy(formular = f) }
@@ -166,6 +173,10 @@ class ProdejceViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
         val s = _stav.value
         if (s.nacitam || s.nacteniSelhalo || s.uklada) return
         val j = jadro() ?: return _stav.update { it.copy(vysledek = VysledekUlozeni.ZAVRENO) }
+        if (f.ico.isBlank()) _stav.update { it.odmitnutoBezIca(f) } else odesli(j, f)
+    }
+
+    private fun odesli(j: Jadro, f: FormularProdejce) {
         _stav.update { it.copy(uklada = true, vysledek = null, chyby = emptyMap(), varovaniUctu = emptySet()) }
         viewModelScope.launch {
             val v = try {
@@ -200,7 +211,9 @@ class ProdejceViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
                 }
             }
 
-            is VysledekProdejce.NeplatneUdaje -> _stav.update { it.copy(uklada = false, chyby = v.chyby) }
+            is VysledekProdejce.NeplatneUdaje -> _stav.update {
+                it.copy(uklada = false, chyby = v.chyby, vysledek = VysledekUlozeni.NEPLATNE_UDAJE)
+            }
 
             VysledekProdejce.JenOvereni -> _stav.update {
                 it.copy(uklada = false, vysledek = VysledekUlozeni.JEN_OVERENI)
@@ -212,6 +225,21 @@ class ProdejceViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
             is VysledekProdejce.Chyba -> _stav.update { it.copy(uklada = false, vysledek = VysledekUlozeni.CHYBA) }
         }
     }
+}
+
+/** Bez IČO se `core` nevolá; chyby ostatních prázdných povinných polí se ukážou najednou. */
+private fun ProdejceUiState.odmitnutoBezIca(f: FormularProdejce): ProdejceUiState {
+    val prazdna = listOf(
+        PoleProdejce.JMENO to f.jmeno,
+        PoleProdejce.ICO to f.ico,
+        PoleProdejce.ADRESA to f.adresa,
+    ).filter { it.second.isBlank() }
+    return copy(
+        chyby = prazdna.associate { (pole, _) -> pole to ChybaPoleProdejce.Povinne },
+        vysledek = VysledekUlozeni.CHYBI_ICO,
+        varovaniUctu = emptySet(),
+        hotovo = false,
+    )
 }
 
 private fun UdajeProdejce.naFormular(okamzita: Boolean) = FormularProdejce(
