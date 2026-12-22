@@ -61,9 +61,12 @@ fun ZaplaceneQrObsah(
 ) {
     // číslo čekající na potvrzení „Platba nepřišla“ (jen číslo, žádné údaje; přežije otočení)
     var dotaz by rememberSaveable { mutableStateOf<String?>(null) }
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
-        ui.polozky.forEach { Karta(it, ui.prace != null, onZaevidovat) { dotaz = it.poradCis } }
-        ui.hlaska?.let { StavovyPruh(UrovenStavu.CHYBA, stringResource(textHlasky(it))) }
+    // bez karet a hlášky nic nevykreslit: i prázdný uzel by v Prodeji přidal mezeru a ubral místo nad částkou
+    if (ui.polozky.isNotEmpty() || ui.hlaska != null) {
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
+            ui.polozky.forEach { Karta(it, ui.prace != null, onZaevidovat) { dotaz = it.poradCis } }
+            ui.hlaska?.let { StavovyPruh(UrovenStavu.CHYBA, stringResource(textHlasky(it))) }
+        }
     }
     dotaz?.let { cislo ->
         AlertDialog(

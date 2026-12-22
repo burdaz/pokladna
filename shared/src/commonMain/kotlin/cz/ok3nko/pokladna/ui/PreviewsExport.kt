@@ -20,6 +20,8 @@ import cz.ok3nko.pokladna.export.ExportObsah
 import cz.ok3nko.pokladna.export.ExportUiState
 import cz.ok3nko.pokladna.export.KartaRoku
 import cz.ok3nko.pokladna.export.PrikazExportu
+import cz.ok3nko.pokladna.export.PripominkaExportu
+import cz.ok3nko.pokladna.export.PripominkaExportuObsah
 import cz.ok3nko.pokladna.export.StavRoku
 import cz.ok3nko.pokladna.export.StavToku
 import cz.ok3nko.pokladna.export.VysledekToku
@@ -68,6 +70,36 @@ private fun Obal(tmave: Boolean = false, pismo: Float = 1f, obsah: @Composable (
             }
         }
     }
+}
+
+@Preview(widthDp = 360)
+@Composable
+private fun PripominkaExportuPreview() = Obal {
+    PripominkaExportuObsah(PripominkaExportu(2027, 0), {}, {}, {})
+}
+
+@Preview(widthDp = 360)
+@Composable
+private fun PripominkaNepotvrzeneTmavaPreview() = Obal(tmave = true, pismo = 1.3f) {
+    PripominkaExportuObsah(PripominkaExportu(2027, 3), {}, {}, {})
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ExportBezUzaverekPreview() = Obal {
+    val bez = ExportUiState(nacita = false, bezUzaverek = true)
+    ExportObsah(bez, StavToku.Klid, neulozeno = false, akce = ExportAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ExportDialogUzaverkyPreview() = Obal {
+    ExportObsah(
+        stav(),
+        StavToku.PotvrditUdaje(PrikazExportu.Uzaverky, CilAkce.ULOZIT, odlozeneDb = 0),
+        neulozeno = false,
+        akce = ExportAkce.Zadne,
+    )
 }
 
 @Preview(widthDp = 360, heightDp = 1400)

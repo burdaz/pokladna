@@ -140,6 +140,7 @@
     <string name="zk_export_title">Export dat</string>
     <string name="zk_export_banner">Zkušební režim – soubory mají TEST v názvu a obsahují jen zkušební prodeje.</string>
     <string name="zk_export_personal">Položky, částky a časy zkušebních prodejů. Prodeje v souboru NEJSOU zaevidované. Stav CEKA neznamená, že prodej čeká na odeslání: neodešle se ani později. EIČ CZ00000019 a pokladna UKAZKA jsou ukázkové. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
+    <string name="zk_export_closures">Součty zkušebních prodejů. Nic z toho NENÍ zaevidované. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
     <string name="zk_export_incomplete_only">Ve zkušebním režimu jde uložit jen neúplný export.</string>
     <string name="zk_export_unconfirmed">Zkušební, neodesláno: %1$d tržeb roku.</string>
 

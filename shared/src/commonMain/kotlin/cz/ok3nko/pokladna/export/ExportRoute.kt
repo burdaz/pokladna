@@ -56,6 +56,8 @@ fun ExportRoute(
             onUlozitZalohu = { viewModel.zalohuj(CilAkce.ULOZIT) },
             onPoslatZalohu = { viewModel.zalohuj(CilAkce.SDILET) },
             onObnovit = onObnovit,
+            onUlozitUzaverky = { viewModel.exportujUzaverky(CilAkce.ULOZIT) },
+            onPoslatUzaverky = { viewModel.exportujUzaverky(CilAkce.SDILET) },
         )
     }
     ExportObsah(uiState, tok, neulozeno, akce, zvyraznenyRok = viewModel.rokVstup, druhToku = viewModel.tok.druhTextu)

@@ -307,6 +307,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onExport = { navController.navigate(Export()) { launchSingleTop = true } },
                 onDetailPosledni = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
                 onImportovatCertifikat = naCertifikat,
+                onExportRoku = { rok -> navController.navigate(Export(rok)) { launchSingleTop = true } },
             )
         }
         composable<Historie> { entry ->

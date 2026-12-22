@@ -114,6 +114,8 @@ class PouzitiZkusebnichTextuTest {
             "prodej/ProdejRoute.kt" to "onQr = { brana.pust(viewModel::qr) }",
             "prodej/ProdejRoute.kt" to "onDokoncit = { cislo -> brana.pust { viewModel.dokonciQr(cislo) } }",
             "prodej/ProdejPruhy.kt" to "if (!LocalZkusebni.current) StavovyPruh(",
+            // věta o připomenutí exportu jen v ostré pokladně
+            "export/ExportObsah.kt" to "pripominkaPlati = !uiState.playground && !LocalZkusebni.current",
             "staveet/StavEetRoute.kt" to "if (zkusebni) null else rememberOznameni()",
             "staveet/StavEetRoute.kt" to "if (!zkusebni) PruhKlicCertifikatu(",
             "staveet/StavEetObsah.kt" to "if (LocalZkusebni.current) return@Column VysvetleniZkousky()",
