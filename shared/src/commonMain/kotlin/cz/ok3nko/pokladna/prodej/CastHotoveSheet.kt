@@ -41,6 +41,7 @@ import cz.ok3nko.pokladna.resources.komb_part_total
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -49,9 +50,9 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 internal fun CastHotove(uiState: ProdejUiState, akce: ProdejQrAkce, podKosikem: Boolean) {
-    // velké písmo: tlačítko je v posuvné části pod košíkem, dole by na košík nezbylo místo
-    val velkePismo = LocalDensity.current.fontScale > FONT_JEDNORADKOVA_LISTA
-    if (podKosikem != velkePismo || !uiState.qrZapnuto || uiState.kartaQrVidet) return
+    // velké písmo a zkouška (akce pod sebou): tlačítko je v posuvné části pod košíkem, dole by na košík nezbylo místo
+    val maloMista = LocalZkusebni.current || LocalDensity.current.fontScale > FONT_JEDNORADKOVA_LISTA
+    if (podKosikem != maloMista || !uiState.qrZapnuto || uiState.kartaQrVidet) return
     var otevreno by rememberSaveable { mutableStateOf(false) }
     val lze = uiState.lzeCastHotove
     LaunchedEffect(lze) { if (!lze) otevreno = false }
