@@ -381,8 +381,8 @@ class MazaniViewModel(
             beziciMazani.odeber(rok)
             val j = jadroBehu ?: jadro()
             val v = (konec as? KonecMazani.Vysledek)?.vysledek
-            // bez výsledku zůstává KLIC_MAZE: doklad přečte až `nacti`
-            if (v != null) handle.remove<String>(KLIC_MAZE)
+            // bez výsledku drží KLIC_MAZE (i obrazovka jen připojená k běhu): doklad přečte až `nacti`
+            if (v != null) handle.remove<String>(KLIC_MAZE) else handle[KLIC_MAZE] = "1"
             when {
                 v is MazaniVysledek.Ok -> hotovo(v.hodnota, j?.let { roky(it) })
                 j == null -> stav.value = MazaniUiState(rok, FazeMazani.Nenacteno, naProblemBehu(v))

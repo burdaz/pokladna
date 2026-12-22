@@ -505,6 +505,25 @@ class MazaniViewModelTest {
     }
 
     @Test
+    fun pripojenaObrazovkaBezPriznakuNetvrdiZeSeNicNesmazalo() = testVm {
+        val p = prostredi {
+            j.mazani.brana = CompletableDeferred()
+            j.mazani.smazVysledek = MazaniVysledek.Chyba("X")
+        }
+        val prvni = p.vm()
+        prvni.ulozAZkontroluj()
+        prvni.potvrdSmazani()
+        // nová obrazovka bez obnoveného stavu se jen připojí k běhu
+        val druhy = p.vm()
+        assertEquals(FazeMazani.Maze, druhy.faze)
+        p.j.mazani.smazaneVysledek = MazaniVysledek.DbNedostupna(ZdraviDb.ZAVRENA)
+        p.j.mazani.prehledy[ROK] = MazaniVysledek.DbNedostupna(ZdraviDb.ZAVRENA)
+        p.j.mazani.brana?.complete(Unit)
+        assertEquals(FazeMazani.Nenacteno, druhy.faze)
+        assertEquals(ProblemMazani.Neovereno, druhy.problem)
+    }
+
+    @Test
     fun zruseneMazaniNeuvizne() = testVm {
         val p = prostredi { j.mazani.smazVyjimka = CancellationException("zrušeno") }
         val vm = p.vm()
