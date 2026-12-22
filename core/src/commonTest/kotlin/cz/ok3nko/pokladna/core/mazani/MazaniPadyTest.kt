@@ -4,6 +4,7 @@ import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.db.exec
 import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.pol
+import cz.ok3nko.pokladna.core.db.pragma
 import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
@@ -63,15 +64,19 @@ class MazaniPadyTest {
         val m = c.mazani as RocniMazaniDb
         val n = c.navrhOk(y)
         val pred = c.obsah()
+        var chyba: Throwable? = null
         m.poKroku = {
             if (it == RocniMazaniDb.Krok.REZERVACE) {
                 c.driver.exec("CREATE TABLE plny (x BLOB)")
-                c.driver.exec("PRAGMA max_page_count = 1")
-                c.driver.exec("INSERT INTO plny VALUES (zeroblob(10000000))")
+                c.driver.pragma("PRAGMA max_page_count = 1", 1)
+                val zapis = runCatching { c.driver.exec("INSERT INTO plny VALUES (zeroblob(10000000))") }
+                chyba = zapis.exceptionOrNull()
+                zapis.getOrThrow()
             }
         }
         assertIs<MazaniVysledek.Chyba>(c.mazani.smaz(n, "$y"))
-        c.driver.exec("PRAGMA max_page_count = 1073741823")
+        assertTrue(chyba?.message.orEmpty().contains("full"), "zápis selhal na plné databázi: $chyba")
+        c.driver.pragma("PRAGMA max_page_count = 1073741823", 1)
         assertEquals(pred, c.obsah())
         m.poKroku = null
         c.mazani.smaz(n, "$y").ok()
