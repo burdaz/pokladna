@@ -187,6 +187,13 @@ tools/claude/gradle.sh :core:connectedAndroidDeviceTest   # běží na všech p�
 
 - `--rerun` se píše **za každou testovací úlohu zvlášť** (platí jen pro úlohu před ním): `:core:jvmTest --rerun :core:iosSimulatorArm64Test --rerun`.
 - Výsledky instrumentovaných testů: `core/build/outputs/androidTest-results/connected/`.
+- **Skutečně plné úložiště (`AndroidPlneUlozisteTest`), jen na emulátoru, nikdy na telefonu:** test opravdu zaplní `/data` výplňovým souborem, takže po dobu běhu nemají místo ani ostatní aplikace; výplň na konci smaže. Bez argumentu se přeskočí. `ANDROID_SERIAL` omezí běh na emulátor, jinak úloha běží na všech připojených zařízeních:
+  ```bash
+  ANDROID_SERIAL=emulator-5554 tools/claude/gradle.sh :core:connectedAndroidDeviceTest --rerun \
+    -Pandroid.testInstrumentationRunnerArguments.plneUloziste=1 \
+    -Pandroid.testInstrumentationRunnerArguments.class=cz.ok3nko.pokladna.core.db.AndroidPlneUlozisteTest
+  ```
+  Kdyby běh spadl (zabitý proces) a výplň zůstala, smaže ji odinstalace testovacího balíčku nebo vymazání dat emulátoru.
 
 Skript (`tools/claude/gradle.sh`):
 - pouští Gradle **bez `-q`** (s `-q` Gradle u selhaného testu nevypíše název ani assert) a plný log ukládá do vlastního souboru `build/gradle-logs/g-XXXXXX` – souběžné běhy agentů si ho nepřepisují;
