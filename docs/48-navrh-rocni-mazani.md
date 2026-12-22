@@ -51,7 +51,7 @@ Po smazání databáze nehlídá zbytek ke stornování: nová vratka bez vazby 
 | 5 | vše `POTVRZENA`, žádná nevyřízená QR po restartu | DB |
 | 6 | **žádná otevřená rezervace QR, ani letošní** (zákazník právě platí) | DB |
 | 7 | žádná QR v `obnova.zaplacene_qr` s číslem roku Y | Kotlin (`K/export/ExportDb.kt:373`) |
-| 8 | žádná tržba Y nemá `dat_trzby` v běžícím roce; Kotlin bere běžící rok nejvýš z posledního `dat_prij` FS (PRODUKCE: ověřený podpis), aby hodiny napřed nepustily QR přes Silvestra | DB + Kotlin |
+| 8 | žádná tržba Y nemá `dat_trzby` v běžícím roce; Kotlin bere běžící rok nejvýš z posledního `dat_prij` FS (PRODUKCE: ověřený podpis), aby hodiny napřed nepustily QR přes Silvestra. Překážka `TRZBA_V_BEZICIM_ROCE` proto trvá až do skončení nového roku **a** prvního přijatého prodeje po něm | DB + Kotlin |
 | 9 | žádné storno v Y k prodeji pozdějšího roku | DB |
 | 10 | **nejnovější** ověřený, nezastaralý úplný export roku a čerstvá kontrola souboru (kap. 5) | DB + Kotlin |
 | 11 | mazání nezmění výsledek blokace fronty | Kotlin, před a po |
@@ -282,7 +282,7 @@ class VstupyHodin(…, val smazanyRok: Int? = null)          // staví jediné m
 // predOdchylkou: rok <= smazanyRok → Neverohodne(ROK_PRED_POTVRZENYM, smazanyRok + 1, potvrditLze = false)
 ```
 
-**Omezení:** odložená DB po mazání nehlásí Z použitá ve smazaném roce, jejich řady v ní už nejsou (zůstanou jen v `rady=` auditu `hotovo`, volba Z ho nečte). Pozdější čísla mají jiné `RR`, kolidovat by mohla jen čísla vydaná v nové DB s hodinami vrácenými do smazaného roku. To zastaví potvrzený rok z odložené DB (pozdější rok v ní po mazání vždy zůstává, `25` kap. 4.3); jen po obnově ze zálohy ho obsluha smí potvrdit.
+**Omezení:** odložená DB po mazání nehlásí Z použitá ve smazaném roce, jejich řady v ní už nejsou (zůstanou jen v `rady=` auditu `hotovo`, volba Z ho nečte). Pozdější čísla mají jiné `RR`, kolidovat by mohla jen čísla vydaná v nové DB s hodinami vrácenými do smazaného roku. To zastaví rok z odložené DB (pozdější rok v ní po mazání vždy zůstává), **je-li její nejvyšší rok nejvýš o 1 vyšší než rok hodin**; po obnově ze zálohy ho obsluha smí potvrdit. Vyšší rok se ignoruje (`25` kap. 4.3) a riziko zůstává.
 
 ### 6.1 Snímek `idC` a `rowid`
 
@@ -397,7 +397,8 @@ Po smrti procesu se nic neopakuje, návrh se zahodí. **Nikde se neříká „sm
 | `delete_block_waiting` | Rok obsahuje tržby, které čekají na odeslání nebo na potvrzení. |
 | `delete_block_rejected` | Finanční správa odmítla tržby tohoto roku (počet: %1$d). Dokud nejsou zaevidované, smazat rok nejde. Oprava jejich údajů v aplikaci zatím není. |
 | `delete_block_open_qr` | Právě je otevřená QR platba. Nejdřív ji dokončete nebo zrušte. |
-| `delete_block_new_year_qr` | Některé QR platby s číslem roku %1$d byly zaplacené až v roce %2$d. Smazat půjde po jeho skončení. |
+| `delete_block_new_year_qr` | Některé QR platby s číslem roku %1$d byly zaplacené až v roce %2$d. Smazat půjde, až rok %2$d skončí a Finanční správa pak potvrdí první další prodej. |
+| `delete_block_older_export` | Rok %1$d má novější ověřený export. Použijte nejnovější soubor: %2$s |
 | `delete_block_refund` | Rok obsahuje storno prodeje z pozdějšího roku, proto smazat nejde. |
 | `delete_err_new_export` | Uložený export neodpovídá této verzi aplikace nebo obsahu roku. Nic se nesmazalo. Vytvořte nový export. |
 | `delete_err_expired` | Od kontroly souboru uplynulo víc než 30 minut. Uložte kopii znovu. |
@@ -405,6 +406,15 @@ Po smrti procesu se nic neopakuje, návrh se zahodí. **Nikde se neříká „sm
 | `delete_err_failed` | Smazání se nepodařilo. Nic se nesmazalo. |
 
 `STARSI_ROK_NEJDE` se ukáže, když starší rok drží odmítnutá tržba nebo storno pozdějšího prodeje, aby rada „nejdřív smažte starší“ nevedla do slepé uličky (u storna obdobný text bez zmínky o FS).
+
+**Doplněno po review PR 3 (závazné pro PR 4):**
+
+- **Starší ověřený export:** `navrh` pro něj vrací `BEZ_OVERENEHO_EXPORTU`. Existuje-li novější ověřený nezastaralý export roku, UI místo toho ukáže `delete_block_older_export` s jeho názvem.
+- **Pořadí exportů:** `relevantniExport` (`S/export/StavRoku.kt:34`) řadí podle `vytvoreno`, `core` podle `id`. Sjednotit na `id`, jinak po posunu hodin nabídne UI export, který `core` odmítne.
+- **`Zastaraly` u neúplného exportu** nabídne opakování téhož exportu, ne vytvoření nového úplného (dnes `export_err_outdated` „Vytvořte nový“).
+- **`navrh` volat jen s bajty zpětně přečtenými z cílového umístění**, nikdy s bajty z paměti před zápisem.
+- **Po smazání znovu načíst uzávěrky a exporty** (rozpracovaný návrh uzávěrky zahodit); otevřený detail smazané tržby skončí stavem „nenalezeno“ (kap. 7).
+- Skrytí ve zkušebním režimu platí podle kap. 10. Text o zbytcích dat (kap. 16) patří do `PRIVACY.md` **i** do `shared/src/commonMain/composeResources/files/zasady.md`.
 
 ### 11.2 Připomenutí a export uzávěrek (EX1b)
 
