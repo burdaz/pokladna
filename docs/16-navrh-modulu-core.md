@@ -1493,7 +1493,7 @@ suspend fun odesliJednu(t: TrzbaKOdeslani, spoustec: Spoustec, timeoutMs: Long, 
 - Přijal-li FS přerušenou zprávu, jde o případ z PP str. 5 a FS pozná tutéž tržbu podle klíče z `01` kap. 3.
 - **POK:** zapisuje se v `NonCancellable`. Při chybě zápisu se v `finally` zkusí znovu (T5r). Kdyby i to selhalo, pokus je `PRERUSENO`, tržba `CEKA` a příští pokus dostane POK díky deduplikaci FS. Pozdní zápis do ukončeného pokusu proto není potřeba (N15).
 - Transport neopakuje POST ani nenásleduje přesměrování (E6).
-- **Plné úložiště (22. 12. 2026):** zápis skončí `SQLITE_FULL` (13), nic se neuloží a číslo dokladu se nespotřebuje. SQLite přitom transakci vrátí sám a `ROLLBACK` ohlásí „cannot rollback“; `ZapisDb` proto pouští ven původní výjimku a chybu ukončení jen jako potlačenou (poškození DB se hledá v obou). Po uvolnění místa se prodává dál bez restartu. Na Androidu to zajišťuje vlastní správa transakce v `AndroidDriverSHelperem`: ovladač SQLDelight 2.4.1 nechal po chybě `BEGIN`/`COMMIT`/`ROLLBACK` na vlákně odkaz na transakci a každý další zápis skončil „Vnořená zápisová transakce“ (odstranění viz `12`, údržba).
+- **Plné úložiště (22. 12. 2026):** zápis skončí `SQLITE_FULL` (13), nic se neuloží a číslo dokladu se nespotřebuje. SQLite přitom transakci vrátí sám a `ROLLBACK` ohlásí „cannot rollback“; `ZapisDb` proto pouští ven původní výjimku a chybu ukončení jen jako potlačenou (poškození DB se hledá v obou). Po uvolnění místa se prodává dál bez restartu. Na Androidu to zajišťuje vlastní správa transakce v `AndroidDriverSHelperem`: ovladač SQLDelight 2.4.1 nechal po chybě `BEGIN`/`COMMIT`/`ROLLBACK` na vlákně odkaz na transakci a každý další zápis skončil „Vnořená zápisová transakce“ (odstranění viz `12`, údržba). Plný disk může přijít i jako `SQLITE_IOERR` (10); od jiné chyby I/O ho odlišit nejde, obsluha pak dostane obecný text místo „došlo místo“.
 
 ### 5.8 Backoff a spouštěče
 
@@ -1505,7 +1505,7 @@ suspend fun odesliJednu(t: TrzbaKOdeslani, spoustec: Spoustec, timeoutMs: Long, 
   - `SIT` resetuje jen backoff z `NEDORUCENO` (R-h).
 - **Backoff tržby** (`dalsi_pokus_po`): kód 8 a `NEPLATNA_ODPOVED`, exponenciálně od 1 min, strop 1 h. `PRIJATO` ruší backoff z kódu 8 (problém byl nejspíš u FS), backoff z neplatné odpovědi zůstává (N10).
 - **N1:** neúspěšný první pokus z prodeje projde `poVysledku`, takže doslání se naplánuje i bez změny sítě.
-- **Po chybě průchodu (22. 12. 2026):** skončí-li průchod dávky výjimkou (`VysledekDavky.Chyba`, např. plné úložiště), naplánuje se další nejpozději za 1 min, i když žádná tržba nemá termín nebo termín nejde přečíst. Dřív jen podle budoucího termínu backoffu tržby; prošlý termín se bere jako 1 min, aby trvalá chyba nevedla ke smyčce po sekundě. Naplánovaný průchod dál respektuje blokace a globální backoff.
+- **Po chybě průchodu (22. 12. 2026):** skončí-li průchod dávky výjimkou (`VysledekDavky.Chyba`, např. plné úložiště), naplánuje se další nejpozději za 1 min, i když žádná tržba nemá termín nebo termín nejde přečíst. Dřív jen podle budoucího termínu backoffu tržby; prošlý termín se bere jako 1 min, aby trvalá chyba nevedla ke smyčce po sekundě. Naplánovaný průchod dál respektuje blokace a globální backoff. Worker na Androidu má po `Chyba` stejnou mez 1 min, takže dřívější ani stejný plán `core` nepřepíše. **Omezení:** WorkManager ukládá plán do vlastní DB v témže úložišti, při plném disku se zápis plánu nemusí podařit; další pokus pak přijde až po otevření aplikace nebo z periodické pojistky (6 h).
 
 ### 5.9 Lhůty 24 / 48 h
 
