@@ -82,7 +82,7 @@ class ProdejQrAkce(
 /** Karty QR nad košíkem: nedokončená QR (z `otevrenaRezervace()`) a propadlá QR po restartu řady. */
 @Composable
 internal fun QrKarty(uiState: ProdejUiState, akce: ProdejQrAkce) {
-    // po „Jen zrušit QR“ (dokud karta QR zmizela): převzatá hotovost se vrátí, nebo doplatí tlačítkem Hotově
+    // po „Jen zrušit QR“ (až karta QR zmizí): převzatá hotovost se vrátí, nebo doplatí tlačítkem Hotově
     if (uiState.nedokoncenaQr == null) {
         uiState.pripominkaHotovosti?.let { KartaPripominky(it, akce.onZavritPripominku) }
     }

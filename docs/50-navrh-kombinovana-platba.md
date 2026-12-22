@@ -124,7 +124,7 @@ Zbytek QR  150 Kč
 
 - Jen celé Kč, `0 < hotově < celkem`; haléře nese QR. QR část nejvýš 9 999 999,99 Kč.
 - Při neplatném vstupu je tlačítko neaktivní a důvod je pod polem.
-- „Část hotově“ se ukáže za podmínek tlačítka QR a při celku nad 1 Kč.
+- „Část hotově“ je vidět, je-li QR zapnutá, a aktivní za podmínek tlačítka QR při celku nad 1 Kč (číselník při psaní neposkakuje).
 - Dál stejná cesta jako QR: ověření účtu na QR část, `rezervujQr(…, castHotove)`. `qrOkamzita` se nemění.
 - Zpět rozpad zahodí, košík zůstane. Spropitné UI dnes nemá, je mimo rozsah.
 
@@ -197,7 +197,7 @@ Prodej i QR obrazovka sledují stejný stav relace. Nová operace jde spustit z 
 
 - **Vlastník rozhoduje jen o automatické navigaci a o převzetí `Selhal`.** Karty `Nejasny` a `Hotovo` v Prodeji zůstávají pro každého vlastníka jako dnes (`ProdejObsah.kt:301–316`), aby šel stav vyřešit i po opuštění QR obrazovky. Jinak by `Nejasny` blokoval prodej až do restartu aplikace.
 - **Košík** vyprázdní vždy Prodej, porovnáním původního čísla s vazbou (`ProdejViewModel.kt:320`).
-- **Potvrzení času** na QR obrazovce dnes vždy opakuje Zaplaceno (`QrPlatbaViewModel.kt:252–259`). Musí si pamatovat a zopakovat **tutéž** operaci, jinak se místo 100 Kč zaeviduje 250 Kč. Operaci držet odděleně od `hlaska`, kterou sběrač v `init` může zavřít dřív, než opakování proběhne; zavření dialogu nebo jiná volba ji zahodí. V Prodeji se po potvrzení času nic samo neopakuje, obsluha akci spustí znovu.
+- **Potvrzení času** na QR obrazovce dnes vždy opakuje Zaplaceno (`QrPlatbaViewModel.kt:252–259`). Musí si pamatovat a zopakovat **tutéž** operaci, jinak se místo 100 Kč zaeviduje 250 Kč. Operaci držet odděleně od `hlaska`, kterou sběrač v `init` může zavřít dřív, než opakování proběhne; zavření hlášky nebo jiná volba (Zaplaceno, Zrušit) ji zahodí. Zavření samotného dialogu času ji nezahodí: karta času zůstává a říká, co se po potvrzení zopakuje. V Prodeji se po potvrzení času nic samo neopakuje, obsluha akci spustí znovu.
 - **Hlášky nové operace** mají vlastní nadpis a text. `RestartRady` nesmí ukázat „Platba je potvrzená“ (`qr_res_restart`) ani skrýt Zrušit (`zrusitSkryto`): „Prodej se neuložil. Nejdřív zvolte číslo zařízení, pak platbu vyřešte na kartě.“
 
 ## 6. Testy
