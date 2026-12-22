@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -194,8 +195,11 @@ fun ProdejObsah(
         // Ukotvení ke spodku: předvolby, součet, číselník a Hotově jsou pevně dole (nehýbou se při změně košíku);
         // volné místo mezi lištou a předvolbami dostane `weight(1f)` oblast s pruhy, kartami a košíkem (vlastní
         // posuv, bez pevné minimální výšky). Při velkém písmu se posouvá jen tato horní část.
+        val posun = rememberScrollState()
+        // karta výsledku je nahoře; po volbě na kartě QR níž by byla mimo zobrazenou část
+        LaunchedEffect(uiState.stavProdeje) { if (uiState.maKartuVysledku) posun.animateScrollTo(0) }
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            modifier = Modifier.weight(1f).verticalScroll(posun),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
             // chybové karty (čas, výsledek prodeje, připravenost) jsou nad pruhy; čas je vždy první

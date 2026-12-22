@@ -161,8 +161,10 @@ class ProdejViewModelKombinovanaTest {
         val s = sKombinaci()
         s.jadro.prodej.hotovostZaQr = plno
         s.vm.zeptejSeNaZruseniQr(s.karta())
+        assertFalse(s.vm.uiState.value.maKartuVysledku)
         s.vm.prodatZaHotove()
         assertEquals(Res.string.komb_res_storage_full, s.textSelhani())
+        assertTrue(s.vm.uiState.value.maKartuVysledku) // horní část se ke kartě posune
         assertNotNull(s.vm.uiState.value.nedokoncenaQr)
         assertEquals(2, s.vm.uiState.value.kosik.single().mnozstvi)
 

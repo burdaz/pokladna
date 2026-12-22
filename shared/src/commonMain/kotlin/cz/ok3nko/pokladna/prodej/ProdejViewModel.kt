@@ -120,6 +120,9 @@ data class ProdejUiState(
     val probiha: Boolean get() = stavProdeje is StavProdeje.Probiha && stavProdeje.typ != TypOperace.POTVRZENI_CASU
     val nejasny: Boolean get() = stavProdeje is StavProdeje.Nejasny
 
+    /** Nahoře je karta neúspěšné nebo nejasné operace; UI k ní horní část posune. */
+    val maKartuVysledku: Boolean get() = nejasny || stavProdeje is StavProdeje.Selhal
+
     /** Číselník a předvolby jsou aktivní jen při povolené připravenosti a bez rozpracovaného prodeje. */
     val prodejDostupny: Boolean
         get() = pripravenost?.prodejPovolen == true &&
