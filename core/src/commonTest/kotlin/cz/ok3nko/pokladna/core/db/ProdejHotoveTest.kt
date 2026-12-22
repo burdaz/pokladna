@@ -102,6 +102,15 @@ class ProdejHotoveTest {
             listOf("Zaokrouhlení|40", "Zaokrouhlení|50", "Zaokrouhlení|-49"),
             c.driver.radky("SELECT nazev, cena_celkem FROM polozka WHERE nazev = 'Zaokrouhlení' ORDER BY id", 2),
         )
+        // do EET jde skutečně přijatá (zaokrouhlená) částka
+        assertEquals(
+            listOf("8200|8200|1", "8200|8200|1", "8100|8100|1", "8100|8100|1"),
+            c.driver.radky(
+                "SELECT celk_trzba, castka_hotove, data_xml LIKE '%celk_trzba=\"' || (celk_trzba / 100) || '.00\"%' " +
+                    "FROM trzba ORDER BY id",
+                3,
+            ),
+        )
         // volající jen ověří celkem = Σ + x
         val v = c.prodej.prodejHotove(listOf(pol(cena = 8_160)), h(8_100), Doplnek.Zaokrouhleni)
         assertEquals(ProdejVysledek.NeplatnyVstup(ChybaVstupu.SoucetPolozek), v)

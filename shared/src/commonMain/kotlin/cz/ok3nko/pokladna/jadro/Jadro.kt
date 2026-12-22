@@ -13,6 +13,7 @@ import cz.ok3nko.pokladna.core.export.Export
 import cz.ok3nko.pokladna.core.fronta.EetFronta
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.StavKlice
+import cz.ok3nko.pokladna.core.model.Doplnek
 import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
@@ -67,6 +68,10 @@ data class QrRezervace(val poradCis: String, val castkaQr: Halere, val celkem: H
 /** Výřez `ProdejService`, který UI používá (docs/33 kap. 3.1, docs/36 kap. 5, REQ 21). */
 @Suppress("TooManyFunctions") // 1:1 výřez `ProdejService` (prodej, QR, storno, čas)
 interface ProdejPristup {
+    /**
+     * T1: [celkem] = přijatá hotovost, tedy součet položek na celé Kč (`zaokrouhlenaHotovost`); rozdíl doplní `core`
+     * jako položku „Zaokrouhlení“ (docs/25 kap. 5.1).
+     */
     suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere): ProdejVysledek<HotovaTrzba>
 
     suspend fun posledniTrzba(): ProdejVysledek<HotovaTrzba?>
@@ -220,7 +225,7 @@ class JadroCore(
     @Suppress("TooManyFunctions") // tenký adaptér 1:1 nad `ProdejService`
     override val prodej: ProdejPristup = object : ProdejPristup {
         override suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere) =
-            core.prodej.prodejHotove(polozky, celkem).mapuj { it.naHotovou() }
+            core.prodej.prodejHotove(polozky, celkem, Doplnek.Zaokrouhleni).mapuj { it.naHotovou() }
 
         override suspend fun posledniTrzba() = core.prodej.posledniTrzba().mapuj { it?.naHotovou() }
 
