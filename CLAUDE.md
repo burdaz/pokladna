@@ -35,7 +35,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - Klíč certifikátu jen v AndroidKeyStore / iOS Keychain `AfterFirstUnlockThisDeviceOnly` (Secure Enclave RSA neumí); DB bez SQLCipher; `allowBackup=false` + `dataExtractionRules` vše vyloučit (cloud i přenos zařízení).
 - **Neplátce DPH** (žádné DPH v modelu); účtenka jen na žádost (zákon o ochraně spotřebitele § 16).
 - Číslo účtenky = `porad_cis` = VS v QR: 10 číslic `RRZNNNNNNN`, přidělí se při zobrazení QR. QR platba: tržba vzniká ručním „Zaplaceno“; ověření v bance v1 není (později Air Bank přes notifikace, jen Android).
-- Tisk **BLE + ESC/POS**, účtenka rastrem (diakritika); iPhone neumí SPP bez MFi; BLE paket výchozí 20 B (větší jen po ověření tiskárny). E-mail v1 = sdílení PDF.
+- Tisk: obecný ovladač ESC/POS pro libovolnou 58/80mm tiskárnu, účtenka **rastrem** (diakritika, bez kódových stránek; pomalé tiskárny volitelně text bez diakritiky); Android **BLE i Bluetooth Classic (SPP)**, iPhone jen BLE (SPP bez MFi neumí); BLE paket výchozí 20 B (větší jen po potvrzeném zkušebním tisku); doplňkově systémový tisk Androidu z PDF (`docs/47`). E-mail v1 = sdílení PDF.
 
 ## EET – pravidla, která kód musí dodržet (rejstřík: `docs/17`)
 - `<soap:Body>` a `<ds:SignedInfo>` **přímo v kanonickém tvaru exc-c14n** (`EetXml`); změna šablon musí projít `GoldenTest`, `SignatureJvmTest` a `verify_template.py`.
