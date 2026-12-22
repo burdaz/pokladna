@@ -83,7 +83,6 @@
     <string name="queue_over_24h">Tržby čekají přes 24 hodin: %1$d.</string>
     <string name="queue_over_48h">Neodesláno přes 48 h – odesílá se dál. Tržby: %1$d.</string>
     <string name="queue_over_48h_blocked">Neodesláno přes 48 h, odesílání stojí. Tržby: %1$d.</string>
-    <string name="queue_repeated_8">Opakovaná odpověď FS „zkuste později“ u tržeb: %1$d.</string>
     <string name="time_warning">Hodiny telefonu se liší od času FS o ~%1$d min.</string>
     <string name="time_last_measurement">Při posledním odeslání se hodiny lišily o ~%1$d min. Zkontrolujte čas telefonu a zapněte automatické datum a čas.</string>
     <string name="time_critical">Hodiny telefonu se liší od času FS o ~%1$d min. Zkontrolujte čas telefonu a zapněte automatické datum a čas.</string>

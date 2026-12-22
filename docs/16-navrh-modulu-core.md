@@ -1517,6 +1517,7 @@ Od `dat_trzby`: `< 24 h` OK, `24–48 h` VAROVÁNÍ, `≥ 48 h` KRITICKÉ, posí
 data class StavFronty(
     val cekajici: Int, val po24h: Int, val po48h: Int, val odmitnute: Int,
     val nejstarsiBezPok: Long?, val blokace: Blokace?, val posledniPrijeti: Long?,   // v3.10: bez odchylkaCasuS (29 O-C6)
+    val konecCertifikatu: KonecCertifikatu? = null,   // pásmo konce platnosti (49 kap. 2.1, 6)
 )
 ```
 
@@ -1929,7 +1930,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 6. **HTTP/1.1:** nabízí server h2/h3? Je h2 přípustné? (zůstává jako potvrzení u FS)
 7. **`prvni_zaslani`** u tržby, jejíž první pokus selhal ještě v zařízení: je správně `true`?
 8. **OID politiky produkčního pokladního certifikátu** (`1.2.203.19122063.10.1.102.x.y`): jaké hodnoty x.y lze očekávat a mohou se měnit? Rozpor PG OID 10.2 (certifikáty) vs. 10.4 (seminář P s.45).
-9. Převzato z `00`: **minimální datum tržby** v produkci, **obnova certifikátu** na testu.
+9. Převzato z `00`: **minimální datum tržby** v produkci, **obnova certifikátu** na testu (nedělá se, `26` D9).
 
 ---
 

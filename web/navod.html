@@ -161,8 +161,8 @@
         <div class="stav ceka">
           <h3>Čeká ve frontě</h3>
           <p>Prodej je uložený v telefonu, jen zatím nepřišlo potvrzení. Nejčastěji vypadl internet. Aplikace to zkouší znovu sama.</p>
-          <p><strong>Prodej nezadávejte podruhé.</strong> Připojte telefon k internetu. Když to trvá, otevřete Stav EET a ťukněte na Odeslat nyní.</p>
-          <p>Když je nahoře „Zásah nutný“ nebo je ve Stavu EET karta „Blokace“, internetem to není. Řiďte se textem karty a do vyřešení neprodávejte.</p>
+          <p><strong>Prodej nezadávejte podruhé.</strong> Připojte telefon k internetu. Když to trvá, otevřete Stav EET a ťukněte na Odeslat nyní. Pokud tam tlačítko není, aplikace možná právě odesílá, chvíli počkejte. Je-li tam karta, řiďte se jí.</p>
+          <p>Když je ve Stavu EET karta „Blokace“, internetem to není. Řiďte se textem karty a do vyřešení neprodávejte. U karty „FS tržbu opakovaně nezpracovala“ prodávat můžete, dokud se ostatní tržby potvrzují. Když je nahoře „Odesílání vypnuto“, aplikace nic neodesílá. Restartujte telefon, aplikaci znovu otevřete a do té doby neprodávejte. „Zásah nutný“ znamená, že ve Stavu EET najdete blokaci, odmítnutou tržbu nebo tržbu čekající přes 48 hodin.</p>
         </div>
         <div class="stav chyba">
           <h3>Tržba NENÍ zaevidovaná</h3>
@@ -237,7 +237,8 @@
 
     <section id="certifikat">
       <h2>Výměna certifikátu</h2>
-      <p>Certifikát platí zhruba rok. Dva až tři týdny před koncem si v DIS+ vytvořte nový a soubor i heslo si uložte.</p>
+      <p>Certifikát platí zhruba rok. Měsíc před koncem vás aplikace začne upozorňovat v Prodeji, ve Stavu EET a v Nastavení. Doporučujeme vyměnit ho aspoň dva až tři týdny předem.</p>
+      <p>Nový vytvoříte v <a href="https://mojedane.gov.cz/pmd/home/prihlaseni-do-dis">DIS+</a> ve Správě pokladních certifikátů EET (<a href="https://podpora.mojedane.gov.cz/cs/seznam-okruhu/elektronicka-evidence-trzeb-2-0/pokladni-certifikaty/jak-vygeneruji-pokladni-certifikat_-2-4771">postup Finanční správy</a>). Obvykle je hotový do 30 sekund, někdy to trvá déle. Vyplňte při tom e-mail, portál vás na něj upozorní před koncem platnosti a později ho doplnit nejde. Soubor i heslo si uložte dřív, než na portálu potvrdíte převzetí. Potom už je znovu nestáhnete. Bez potvrzení tam zůstanou nejdéle 30 dní.</p>
       <p>Kdy certifikát končí, vidíte v Nastavení v řádku <span class="ui">Certifikát</span>. Vyměnit ho můžete kdykoli, nečekejte na poslední den:</p>
       <ol>
         <li>Nový soubor <code>.p12</code> zkopírujte do telefonu a v Nastavení otevřete <span class="ui">Certifikát</span>.</li>
@@ -249,7 +250,7 @@
       <p>Tržby, které zrovna čekají, se odešlou s novým certifikátem. Certifikát s jiným EIČ aplikace nepřijme. Pokud se vám EIČ změnilo, opravte ho nejdřív v Nastavení v řádku <span class="ui">Údaje pokladny</span>. Do výměny se tržby podepisují dosavadním certifikátem a Finanční správa je přijme s upozorněním.</p>
       <p>Dostal-li se starý soubor k někomu cizímu, hned po výměně ho v DIS+ zneplatněte. Výměna v aplikaci ho nezneplatní.</p>
       <div class="pozor vazne">
-        <p><strong>Bez platného certifikátu neprodávejte.</strong> Aplikace by tržbu uložila, ale neodeslala. Není to výpadek spojení, takže se na ni lhůta 48 hodin nevztahuje. Tržby, které takhle přece jen vzniknou, se odešlou hned po nahrání nového certifikátu.</p>
+        <p><strong>Bez platného certifikátu neprodávejte.</strong> Aplikace by tržbu uložila, ale neodeslala. Není to výpadek spojení, takže se na ni lhůta 48 hodin nevztahuje. Tržby, které takhle přece jen vzniknou, se odešlou hned po nahrání nového certifikátu. Když už certifikát vypršel, vytvořte si nový stejným postupem.</p>
       </div>
     </section>
 
@@ -284,6 +285,15 @@
         <li>V Nastavení ťukněte na <span class="ui">Otestovat spojení</span>. Pokud hláška ukáže na EIČ, evidenční jednotku nebo certifikát, opravte je. Dokud test neprojde nebo se odmítají i další tržby, neprodávejte.</li>
         <li>V detailu zkuste <strong>jednou</strong> <span class="ui">Zařadit znovu</span>. Pošlou se stejné údaje, takže to často nepomůže. Opakované odmítnutí navíc zastaví odesílání i ostatních čekajících tržeb. Znovu ho spustíte ve Stavu EET tlačítkem <span class="ui">Zkusit znovu</span>.</li>
         <li>Když tržba zůstane odmítnutá, aplikace ji zatím opravit neumí. Bez odkladu se obraťte na Finanční správu a chybu <a href="https://github.com/burdaz/pokladna/issues">nahlaste i nám</a>, bez EIČ a čísel dokladů.</li>
+      </ol>
+
+      <h3>„FS tržbu opakovaně nezpracovala“</h3>
+      <p>Finanční správa tržbu zatím nepotvrdila. Je uložená a aplikace ji zkouší odeslat dál sama. Řešte to ještě dnes, tržba má být zaevidovaná do 48 hodin od prodeje. Odesílá se i potom. Prodávat můžete dál, dokud se ostatní tržby potvrzují.</p>
+      <ol>
+        <li>Tržbu nezadávejte znovu a kvůli této chybě ji nestornujte. Storno udělejte, jen když zákazníkovi opravdu vracíte peníze.</li>
+        <li>Nechte telefon zapnutý a připojený k internetu.</li>
+        <li>V Nastavení ťukněte na <span class="ui">Otestovat spojení</span>. Ukáže-li chybu v údajích nebo certifikátu, opravte ji. Oprava údajů platí jen pro další tržby.</li>
+        <li>Když tržba čeká dál, i když test prošel nebo hlásí dočasnou chybu, opište si z jejího detailu číslo dokladu a u pokusu s kódem 8 čas a ID. Obraťte se na <a href="https://eet.gov.cz/cs/podpora">podporu EET</a> (953 109 109, Po–Čt 9–17, Pá 9–14). Chybu <a href="https://github.com/burdaz/pokladna/issues">nahlaste i nám</a>, bez EIČ a čísel dokladů.</li>
       </ol>
 
       <details>

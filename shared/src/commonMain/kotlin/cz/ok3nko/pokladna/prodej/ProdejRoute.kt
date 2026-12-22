@@ -75,6 +75,7 @@ fun ProdejRoute(
             onHistorie = onHistorie,
             onUzaverka = onUzaverka,
             onExport = onExport,
+            onCertifikat = onImportovatCertifikat,
             onOnboarding = onOnboarding,
             onNastavitCas = { viewModel.nastavitCas(kontext) },
             onZkusZnacku = viewModel::zkusZapsatZnacku,
