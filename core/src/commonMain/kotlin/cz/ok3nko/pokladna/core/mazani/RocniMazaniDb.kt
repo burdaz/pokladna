@@ -188,7 +188,7 @@ internal class RocniMazaniDb(private val core: PokladnaCore) : RocniMazani {
             mimoUzaverku = t.mimo_uzaverku.toInt(),
             odlozeneDb = odlozene,
             poObnove = udalostQueries.idPosledniObnovy().executeAsOne() > 0L,
-            castka = Halere(t.castka ?: 0L),
+            castka = Halere(requireNotNull(t.castka)), // `coalesce` NULL nevrátí
         )
     }
 
