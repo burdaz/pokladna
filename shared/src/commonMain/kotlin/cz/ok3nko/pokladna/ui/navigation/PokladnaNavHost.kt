@@ -24,6 +24,7 @@ import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.historie.DetailRoute
 import cz.ok3nko.pokladna.historie.HistorieRoute
 import cz.ok3nko.pokladna.nastaveni.NastaveniRoute
+import cz.ok3nko.pokladna.nastaveni.tiskarna.TiskarnaRoute
 import cz.ok3nko.pokladna.oaplikaci.DokumentRoute
 import cz.ok3nko.pokladna.oaplikaci.OAplikaciRoute
 import cz.ok3nko.pokladna.obnova.HlidacVstupuObnovy
@@ -37,6 +38,7 @@ import cz.ok3nko.pokladna.onboarding.POCET_KROKU_ONBOARDINGU
 import cz.ok3nko.pokladna.overeni.TestSpojeniKrokRoute
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniRoute
 import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyRoute
+import cz.ok3nko.pokladna.printing.TiskPlatformy
 import cz.ok3nko.pokladna.prodej.ProdejRoute
 import cz.ok3nko.pokladna.prodejce.ProdejceRoute
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
@@ -56,6 +58,7 @@ import cz.ok3nko.pokladna.zkouska.PrepinacZkousky
 import cz.ok3nko.pokladna.zkouska.RozcestnikObsah
 import cz.ok3nko.pokladna.zkouska.VstupZkouskyRoute
 import kotlinx.coroutines.launch
+import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -163,6 +166,8 @@ private fun PokladnaGraf(navController: NavHostController) {
     } else {
         null
     }
+    // tisk registruje jen platforma, která ho umí (Android); jinde se obrazovka ani řádek v Nastavení nenabízí
+    val umiTisk = getKoin().getOrNull<TiskPlatformy>() != null
     NavHost(navController = navController, startDestination = Start) {
         composable<Start> {
             StartRoute(
@@ -434,11 +439,19 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onUdajePokladny = { if (!zkusebni) navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },
                 onCertifikat = naCertifikat,
                 onZkouska = naZkousku,
+                onTiskarna = if (umiTisk) {
+                    { navController.navigate(Tiskarna) { launchSingleTop = true } }
+                } else {
+                    null
+                },
                 onOAplikaci = { navController.navigate(OAplikaci) { launchSingleTop = true } },
                 onOtevritDiagnostiku = {
                     if (sestaveni.jeLadici) navController.navigate(Diagnostika) { launchSingleTop = true }
                 },
             )
+        }
+        if (umiTisk) {
+            composable<Tiskarna> { TiskarnaRoute(onZpet = { navController.popBackStack() }) }
         }
         composable<OAplikaci> {
             OAplikaciRoute(

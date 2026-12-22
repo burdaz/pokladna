@@ -1,0 +1,339 @@
+package cz.ok3nko.pokladna.nastaveni.tiskarna
+
+import cz.ok3nko.pokladna.jadro.testVm
+import cz.ok3nko.pokladna.printing.ChybaTisku
+import cz.ok3nko.pokladna.printing.DruhPripojeni
+import cz.ok3nko.pokladna.printing.FakeKreslic
+import cz.ok3nko.pokladna.printing.FakePodminky
+import cz.ok3nko.pokladna.printing.FakeTransport
+import cz.ok3nko.pokladna.printing.FakeUloziste
+import cz.ok3nko.pokladna.printing.FakeVydavatel
+import cz.ok3nko.pokladna.printing.FakeZamek
+import cz.ok3nko.pokladna.printing.KandidatTiskarny
+import cz.ok3nko.pokladna.printing.ProfilTiskarny
+import cz.ok3nko.pokladna.printing.StavTisku
+import cz.ok3nko.pokladna.printing.TiskPlatformy
+import cz.ok3nko.pokladna.printing.TiskovaSluzba
+import cz.ok3nko.pokladna.printing.TransportTisku
+import cz.ok3nko.pokladna.printing.UlozisteTiskarny
+import cz.ok3nko.pokladna.printing.VysledekPripojeni
+import cz.ok3nko.pokladna.printing.ZadaniTisku
+import cz.ok3nko.pokladna.printing.testProfil
+import cz.ok3nko.pokladna.printing.testTextyStranky
+import cz.ok3nko.pokladna.printing.testZadani
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlin.coroutines.ContinuationInterceptor
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TiskarnaViewModelTest {
+    private class Uloziste(private val zaklad: FakeUloziste) : UlozisteTiskarny by zaklad {
+        var selhava = false
+        var profil: ProfilTiskarny?
+            get() = zaklad.profil
+            set(p) {
+                zaklad.profil = p
+            }
+
+        override suspend fun uloz(p: ProfilTiskarny) = !selhava && zaklad.uloz(p)
+
+        override suspend fun uprav(zmena: (ProfilTiskarny) -> ProfilTiskarny?): Boolean {
+            val novy = zaklad.profil?.let(zmena) ?: return true
+            return uloz(novy)
+        }
+    }
+
+    private class Transport(private val zaklad: FakeTransport, var seznam: List<KandidatTiskarny>) :
+        TransportTisku by zaklad {
+        override fun kandidati(trvaniMs: Long) = flowOf(seznam)
+    }
+
+    private class Sestava(
+        val vm: TiskarnaViewModel,
+        val sluzba: TiskovaSluzba,
+        val uloziste: Uloziste,
+        val transport: FakeTransport,
+    ) {
+        val stav get() = vm.uiState.value
+    }
+
+    private fun TestScope.sestav(profil: ProfilTiskarny? = null): Sestava {
+        val scope = CoroutineScope(coroutineContext[ContinuationInterceptor]!! + SupervisorJob())
+        val transport = FakeTransport()
+        val kandidati = Transport(transport, listOf(TISKARNA, NEZNAME))
+        val uloziste = Uloziste(FakeUloziste(profil))
+        val sluzba = TiskovaSluzba(
+            listOf(kandidati),
+            uloziste,
+            FakeZamek(),
+            FakeKreslic(),
+            FakeVydavatel(),
+            FakePodminky(),
+            { testTextyStranky() },
+            scope,
+            testScheduler.timeSource,
+        )
+        val vm = TiskarnaViewModel(TiskPlatformy(sluzba, uloziste, listOf(kandidati)), scope)
+        return Sestava(vm, sluzba, uloziste, transport)
+    }
+
+    private fun TestScope.sOtazkou(profil: ProfilTiskarny = testProfil()): Sestava {
+        val s = sestav(profil)
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        assertIs<TiskUi.Otazka>(s.stav.tisk)
+        return s
+    }
+
+    @Test
+    fun neznameZarizeniSeBezPotvrzeniNeuloziAniNetiskne() = testVm {
+        val s = sestav()
+        s.vm.otevriVyber()
+        s.vm.nactiSparovane()
+        assertEquals(2, s.stav.vyber.sparovane.size)
+
+        s.vm.vyber(NEZNAME)
+        advanceUntilIdle()
+        assertEquals(NEZNAME, s.stav.potvrditKandidata)
+        assertNull(s.uloziste.profil)
+        assertTrue(s.transport.spojeni.bloky.isEmpty())
+
+        s.vm.zrusKandidata()
+        advanceUntilIdle()
+        assertNull(s.uloziste.profil)
+        assertTrue(s.transport.spojeni.bloky.isEmpty())
+
+        s.vm.vyber(NEZNAME)
+        s.vm.potvrdKandidata()
+        advanceUntilIdle()
+        assertEquals(NEZNAME.adresa, s.uloziste.profil?.adresa)
+        assertTrue(s.transport.spojeni.bloky.isNotEmpty())
+        assertIs<TiskUi.Otazka>(s.stav.tisk)
+        assertFalse(s.stav.vyber.otevreny)
+    }
+
+    @Test
+    fun tiskarnaSeTiskneHnedAOvereniSeUlozi() = testVm {
+        val s = sestav()
+        s.vm.otevriVyber()
+        s.vm.vyber(TISKARNA)
+        advanceUntilIdle()
+        assertNull(s.stav.potvrditKandidata)
+        assertIs<TiskUi.Otazka>(s.stav.tisk)
+        assertEquals(StavTisku.Necinny, s.sluzba.stav.value)
+        assertFalse(s.uloziste.profil!!.overeno)
+
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        assertTrue(s.uloziste.profil!!.overeno)
+        assertEquals(ZpravaTiskarny.Overeno, s.stav.zprava)
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+        assertTrue(s.stav.lzeZrychlit)
+    }
+
+    @Test
+    fun zmenaProfiluMeziTiskemAOdpovediNeoveri() = testVm {
+        val s = sOtazkou(testProfil(overeno = false))
+        s.uloziste.profil = s.uloziste.profil!!.copy(sirkaBodu = 576)
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        assertFalse(s.uloziste.profil!!.overeno)
+        assertEquals(ZpravaTiskarny.ProfilZmenen, s.stav.zprava)
+    }
+
+    @Test
+    fun priznakySluzbyOvereniNebrani() = testVm {
+        val s = sOtazkou(testProfil(overeno = false))
+        s.uloziste.profil = s.uloziste.profil!!.copy(mozneRozpracovano = true, zmerenoBps = 123)
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        assertTrue(s.uloziste.profil!!.overeno)
+    }
+
+    @Test
+    fun pruvodceUloziZmenuATiskneZnovu() = testVm {
+        val s = sOtazkou()
+        val bloku = s.transport.spojeni.bloky.size
+        s.vm.odpovez(OdpovedTisku.NESMYSLY)
+        advanceUntilIdle()
+        assertEquals(ProfilTiskarny.PAKET_MIN, s.uloziste.profil!!.paketB)
+        assertFalse(s.uloziste.profil!!.overeno)
+        assertTrue(s.transport.spojeni.bloky.size > bloku)
+        assertIs<TiskUi.Otazka>(s.stav.tisk)
+        assertEquals(ZpravaTiskarny.Zkousim(ZmenaPruvodce.POMALEJSI_PRENOS), s.stav.zprava)
+    }
+
+    @Test
+    fun neuspesneZrychleniSeVrati() = testVm {
+        val s = sOtazkou(testProfil(overeno = false))
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        s.vm.zrychlit()
+        advanceUntilIdle()
+        assertTrue(s.uloziste.profil!!.preskakovatPrazdne)
+        assertFalse(s.uloziste.profil!!.overeno)
+
+        s.vm.odpovez(OdpovedTisku.ROZTAZENE)
+        advanceUntilIdle()
+        assertFalse(s.uloziste.profil!!.preskakovatPrazdne)
+        assertTrue(s.uloziste.profil!!.overeno)
+        assertEquals(ZpravaTiskarny.Vraceno, s.stav.zprava)
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+    }
+
+    @Test
+    fun zrychleniSChybouSeVrati() = testVm {
+        val s = sestav(testProfil())
+        s.transport.priPripojeni = { VysledekPripojeni.Nedostupna }
+        s.vm.zrychlit()
+        advanceUntilIdle()
+        assertEquals(testProfil(), s.uloziste.profil)
+        assertEquals(TiskUi.Chyba(ChybaTisku.NEDOSTUPNA), s.stav.tisk)
+        assertEquals(StavTisku.Necinny, s.sluzba.stav.value)
+    }
+
+    @Test
+    fun opusteniObrazovkyVratiNepotvrzenyTextovyRezim() = testVm {
+        val s = sestav(testProfil())
+        s.vm.rychlyTisk()
+        advanceUntilIdle()
+        assertIs<TiskUi.Otazka>(s.stav.tisk)
+        s.vm.onCleared()
+        advanceUntilIdle()
+        assertEquals(testProfil().rezim, s.uloziste.profil!!.rezim)
+        assertTrue(s.uloziste.profil!!.overeno)
+    }
+
+    @Test
+    fun novaObrazovkaSeNaCiziZkusebniStrankuNepta() = testVm {
+        val s = sestav(testProfil(overeno = false))
+        assertTrue(s.sluzba.tiskni(ZadaniTisku.ZkusebniStranka))
+        advanceUntilIdle()
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+        assertEquals(StavTisku.Necinny, s.sluzba.stav.value)
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        assertFalse(s.uloziste.profil!!.overeno)
+    }
+
+    @Test
+    fun ciziUlohaTiskIZmenyBlokuje() = testVm {
+        val s = sestav(testProfil())
+        val brana = CompletableDeferred<Unit>()
+        s.transport.priPripojeni = {
+            brana.await()
+            VysledekPripojeni.Nedostupna
+        }
+        assertTrue(s.sluzba.tiskni(testZadani()))
+        assertEquals(TiskUi.CiziUloha, s.stav.tisk)
+        assertTrue(s.stav.tiskBezi)
+
+        s.vm.zkusebniTisk()
+        s.vm.predvolbaSirky(true)
+        s.vm.zrychlit()
+        assertEquals(testProfil(), s.uloziste.profil)
+        assertEquals(TiskUi.CiziUloha, s.stav.tisk)
+
+        brana.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+        // koncový stav cizí úlohy patří jejímu vlastníkovi
+        assertIs<StavTisku.Chyba>(s.sluzba.stav.value)
+    }
+
+    @Test
+    fun behemVlastnihoTiskuSeProfilNemeni() = testVm {
+        val s = sestav(testProfil())
+        val brana = CompletableDeferred<Unit>()
+        s.transport.priPripojeni = {
+            brana.await()
+            VysledekPripojeni.Nedostupna
+        }
+        s.vm.zkusebniTisk()
+        s.vm.predvolbaSirky(true)
+        s.vm.nastavPreskakovani(true)
+        assertEquals(testProfil(), s.uloziste.profil)
+        brana.complete(Unit)
+    }
+
+    @Test
+    fun neulozenyProfilNetiskneAUkazeChybu() = testVm {
+        val s = sestav()
+        s.uloziste.selhava = true
+        s.vm.vyber(TISKARNA)
+        advanceUntilIdle()
+        assertTrue(s.stav.chybaUlozeni)
+        assertNull(s.stav.profil)
+        assertTrue(s.transport.spojeni.bloky.isEmpty())
+    }
+
+    @Test
+    fun neulozeneOvereniNechaOtazku() = testVm {
+        val s = sOtazkou(testProfil(overeno = false))
+        s.uloziste.selhava = true
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        assertTrue(s.stav.chybaUlozeni)
+        assertIs<TiskUi.Otazka>(s.stav.tisk)
+
+        s.uloziste.selhava = false
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        assertTrue(s.uloziste.profil!!.overeno)
+        assertFalse(s.stav.chybaUlozeni)
+    }
+
+    @Test
+    fun pokrocileOveriRozsahyAZrusiOvereni() = testVm {
+        val s = sestav(testProfil())
+        s.vm.prepniPokrocile()
+        s.vm.zmenPole(PoleProfilu.SIRKA, "300")
+        s.vm.zmenPole(PoleProfilu.BLOK, "")
+        s.vm.ulozPole()
+        assertEquals(setOf(PoleProfilu.SIRKA, PoleProfilu.BLOK), s.stav.pokrocile?.chyby)
+        assertEquals(testProfil(), s.uloziste.profil)
+
+        s.vm.zmenPole(PoleProfilu.SIRKA, "832")
+        s.vm.zmenPole(PoleProfilu.BLOK, "128")
+        s.vm.ulozPole()
+        val p = assertNotNull(s.uloziste.profil)
+        assertEquals(832, p.sirkaBodu)
+        assertEquals(128, p.paketB)
+        assertFalse(p.overeno)
+    }
+
+    @Test
+    fun zapomenutiAzPoPotvrzeni() = testVm {
+        val s = sestav(testProfil())
+        s.vm.chciZapomenout()
+        assertNotNull(s.uloziste.profil)
+        s.vm.zapomen()
+        assertNull(s.uloziste.profil)
+        assertNull(s.stav.profil)
+        assertFalse(s.stav.potvrditZapomenuti)
+    }
+
+    private companion object {
+        val TISKARNA = KandidatTiskarny(
+            DruhPripojeni.SPP,
+            "AA:BB:CC:DD:EE:01",
+            "PT-210",
+            "…:EE:01",
+            rssi = null,
+            pravdepodobneTiskarna = true,
+        )
+        val NEZNAME = KandidatTiskarny(
+            DruhPripojeni.SPP,
+            "AA:BB:CC:DD:EE:02",
+            "Neznámé",
+            "…:EE:02",
+            rssi = null,
+            pravdepodobneTiskarna = false,
+        )
+    }
+}

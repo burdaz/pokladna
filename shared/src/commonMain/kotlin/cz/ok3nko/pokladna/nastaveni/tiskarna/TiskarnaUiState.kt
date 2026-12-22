@@ -1,0 +1,82 @@
+package cz.ok3nko.pokladna.nastaveni.tiskarna
+
+import cz.ok3nko.pokladna.printing.ChybaTisku
+import cz.ok3nko.pokladna.printing.KandidatTiskarny
+import cz.ok3nko.pokladna.printing.ProfilTiskarny
+
+/** Stav obrazovky Nastavení › Tiskárna. */
+data class TiskarnaUiState(
+    /** `false` = profil se ještě čte ze souboru. */
+    val nacteno: Boolean = false,
+    val profil: ProfilTiskarny? = null,
+    val vyber: VyberUi = VyberUi(),
+    /** Čeká na potvrzení odeslání do zařízení, které možná není tiskárna (B1). */
+    val potvrditKandidata: KandidatTiskarny? = null,
+    val tisk: TiskUi = TiskUi.Nic,
+    val zprava: ZpravaTiskarny? = null,
+    /** Po „V pořádku“: nabídnout „Zrychlit tisk“. */
+    val lzeZrychlit: Boolean = false,
+    val pokrocile: PokrocileUi? = null,
+    val potvrditZapomenuti: Boolean = false,
+    /** Poslední zápis profilu se nepodařil. */
+    val chybaUlozeni: Boolean = false,
+) {
+    /** Běží úloha (naše i cizí): profil se nesmí měnit a další tisk nejde spustit. */
+    val tiskBezi: Boolean
+        get() = tisk == TiskUi.Pripojovani || tisk is TiskUi.Odesilani || tisk == TiskUi.Dotisk ||
+            tisk == TiskUi.CiziUloha
+
+    /** Otázka nebo chyba s vlastními tlačítky: spodní hlavní akce by je zdvojovala. */
+    val cekaNaObsluhu: Boolean get() = tisk is TiskUi.Otazka || tisk is TiskUi.Chyba
+}
+
+/** Výběr tiskárny; oddíl „Hledat v okolí (BLE)“ přibude vedle spárovaných (PT2b). */
+data class VyberUi(
+    val otevreny: Boolean = false,
+    val sparovane: List<KandidatTiskarny> = emptyList(),
+    val zobrazitVse: Boolean = false,
+    /** Seznam se nepodařilo přečíst. */
+    val chyba: Boolean = false,
+)
+
+/** Průběh zkušebního tisku. */
+sealed interface TiskUi {
+    data object Nic : TiskUi
+
+    data object Pripojovani : TiskUi
+
+    data class Odesilani(val radek: Int, val radku: Int) : TiskUi
+
+    data object Dotisk : TiskUi
+
+    /** Tiskne se něco jiného (účtenka). */
+    data object CiziUloha : TiskUi
+
+    /** Stránka odešla: „Jak zkušební stránka vypadá?“ */
+    data class Otazka(val dobaMs: Long) : TiskUi
+
+    data class Chyba(val druh: ChybaTisku) : TiskUi
+}
+
+/** Co se stalo po odpovědi nebo změně. */
+sealed interface ZpravaTiskarny {
+    data object Overeno : ZpravaTiskarny
+
+    data class Zkousim(val zmena: ZmenaPruvodce) : ZpravaTiskarny
+
+    data object NicNepomuze : ZpravaTiskarny
+
+    data object RucniSirka : ZpravaTiskarny
+
+    /** Zrychlení nebo textový režim se neosvědčily. */
+    data object Vraceno : ZpravaTiskarny
+
+    /** Uložený profil už není ten, který se tiskl. */
+    data object ProfilZmenen : ZpravaTiskarny
+}
+
+/** Ručně zadávané hodnoty v Pokročilých. */
+enum class PoleProfilu { SIRKA, ZNAKU, BLOK, PRODLEVA }
+
+/** Rozbalené Pokročilé: rozepsané texty polí; přepínače a volby se ukládají hned. */
+data class PokrocileUi(val texty: Map<PoleProfilu, String>, val chyby: Set<PoleProfilu> = emptySet())
