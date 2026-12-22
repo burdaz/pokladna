@@ -30,7 +30,7 @@ class FakeMazani : MazaniPristup {
     var smazProslo = false
     var po: () -> Unit = {}
 
-    /** Výjimka z `smaz` (i zrušení korutiny). */
+    /** Výjimka z `smaz` (i zrušení korutiny); se [smazProslo] až po zapsané transakci. */
     var smazVyjimka: Throwable? = null
 
     /** Vynucený výsledek `smazane` (nečitelná evidence). */
@@ -58,12 +58,12 @@ class FakeMazani : MazaniPristup {
     override suspend fun smaz(navrh: NavrhRoku, opsanyRok: String): MazaniVysledek<SmazanyRok> {
         volani += "smaz:$opsanyRok"
         brana?.await()
-        smazVyjimka?.let { throw it }
         val v = smazVysledek ?: MazaniVysledek.Ok(smazanyRok(navrh.prehled.rok))
-        if (v is MazaniVysledek.Ok || smazProslo) {
+        if ((v is MazaniVysledek.Ok && smazVyjimka == null) || smazProslo) {
             smazaneRoky += smazanyRok(navrh.prehled.rok)
             po()
         }
+        smazVyjimka?.let { throw it }
         return v
     }
 

@@ -123,6 +123,7 @@ class StavRokuTest {
         assertEquals(StavRoku.Overeno(8, 500, "aaaaaaaa"), stav(starsi, novejsi))
         assertEquals(StavRoku.Overeno(8, 500, "aaaaaaaa"), stav(novejsi, starsi))
         assertEquals(StavRoku.Zapsano(7), stav(e(7, vytvoreno = 100), e(6, vytvoreno = 100)))
+        assertEquals(StavRoku.Zapsano(7), stav(e(6, vytvoreno = 200), e(7, vytvoreno = 100)))
         val nizsiId = e(6, vytvoreno = 100, potvrzeno = 9)
         assertEquals(StavRoku.Potvrzeno(7, 1), stav(nizsiId, e(7, vytvoreno = 100, potvrzeno = 1)))
     }
