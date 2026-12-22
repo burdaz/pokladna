@@ -17,6 +17,7 @@ import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.prodej.ValidaceTextu
 import cz.ok3nko.pokladna.core.qr.NastaveniQr
 import cz.ok3nko.pokladna.core.qr.Spayd
+import cz.ok3nko.pokladna.core.rada.ValidacePokladny
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -206,6 +207,8 @@ internal object ValidaceProdejce {
         val ico = v.ico?.filter { !it.isWhitespace() }?.ifEmpty { null }
         if (ico != null && (ico.length != ICO_DELKA || !ico.all { it in '0'..'9' })) {
             chyby[PoleProdejce.ICO] = ChybaPoleProdejce.Format
+        } else if (ico != null && !ValidacePokladny.icoOk(ico)) {
+            chyby[PoleProdejce.ICO] = ChybaPoleProdejce.KontrolniCislice
         }
 
         var iban: String? = null
