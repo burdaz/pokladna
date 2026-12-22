@@ -51,9 +51,9 @@ Po smazání databáze nehlídá zbytek ke stornování: nová vratka bez vazby 
 | 5 | vše `POTVRZENA`, žádná nevyřízená QR po restartu | DB |
 | 6 | **žádná otevřená rezervace QR, ani letošní** (zákazník právě platí) | DB |
 | 7 | žádná QR v `obnova.zaplacene_qr` s číslem roku Y | Kotlin (`K/export/ExportDb.kt:373`) |
-| 8 | žádná tržba Y nemá `dat_trzby` v běžícím roce | DB |
+| 8 | žádná tržba Y nemá `dat_trzby` v běžícím roce; Kotlin bere běžící rok nejvýš z posledního `dat_prij` FS (PRODUKCE: ověřený podpis), aby hodiny napřed nepustily QR přes Silvestra | DB + Kotlin |
 | 9 | žádné storno v Y k prodeji pozdějšího roku | DB |
-| 10 | ověřený, nezastaralý úplný export a čerstvá kontrola souboru (kap. 5) | DB + Kotlin |
+| 10 | **nejnovější** ověřený, nezastaralý úplný export roku a čerstvá kontrola souboru (kap. 5) | DB + Kotlin |
 | 11 | mazání nezmění výsledek blokace fronty | Kotlin, před a po |
 | 12 | volné místo ≥ velikost DB + 10 MiB (růst WAL) | Kotlin |
 
@@ -184,13 +184,15 @@ BEGIN SELECT RAISE(ABORT, 'radu nelze smazat'); END;
 - **`hotovo` se píše před smazáním řad**, jinak by konce řad nebylo s čím porovnat. Ukončuje mazání tržeb a čísel, dovolí už jen smazat prázdné řady.
 - Detail `hotovo` má nejvýš zhruba 150 znaků. Sloupec délku neomezuje, `K/log/Redakce` pracuje jen s logem, obecný limit jsem nenašel ani ve validátoru.
 
+- **Zbytkové riziko:** stráže pustí smazání po jakémkoli platném oprávnění `rok=…`. Vlastní SQL v aplikaci by proto mohlo oprávnění zapsat, část roku smazat a potvrdit transakci bez závěrečného `hotovo`; konec transakce trigger nevidí. Brání tomu jen jediná cesta v `RocniMazaniDb` a test z kap. 3.3. Zálohu takové DB validátor odmítne (`rok=…` bez `hotovo`).
+
 ### 3.3 Migrace a kontroly
 
 - `1.sqm` musí být **znakově shodný** s `.sq`, jinak vzniknou dva otisky téhož objektu.
 - **`verifyMigrations`** poprvé něco skutečně ověří. `1.db` se nemění, přibudou `databases/2.db` a `2.sql`.
 - **Otisky:** `OTISKY[2]` vygeneruje `OtiskSchematuGenerator`. `OTISKY_VYDANE[2]` se doplní až při vydání (`21`), `[1]` se nesmí změnit. `kontrola-otisku.sh` chce otisky, `.sqm` a `2.db`/`2.sql` v jednom PR.
 - **`kontrola-sql-povoleno.txt`:** čtyři stráže jsou dnes nevyměnitelné. Nahradit je jde jen s řádkem `vymenitelny` a s řádkem pro `1.sqm` (`tools/ci/kontrola-sql.pl:67-92`). Řádek `vymenitelny` v seznamu **zůstane**; každou další změnu ale kontrola zachytí a vyžádá si nový řádek pro její `.sqm` s review. Potřebuje souhlas autora (Q2).
-- `ROCNI_MAZANI` a mazací labely smí použít jen `K/mazani/` (nové pravidlo kontroly SQL).
+- `ROCNI_MAZANI` a mazací labely smí použít jen `K/mazani/`. **Odchylka:** místo nového pravidla v `kontrola-sql.pl` to hlídá test `MazaniJenVBalikuJvmTest` nad produkčními zdroji `core` i `shared` (jsou vstupem úlohy `:core:jvmTest`, změna kteréhokoli ho spustí znovu; kap. 15).
 - **Downgrade nejde:** starší aplikace nad v2 skončí na `NovejsiSchemaException`.
 - **První ostrá migrace.** Potřebuje 2× velikost DB volného místa. Snímek `pred-migraci-v1` se nemaže, takže **trvale přidá zhruba velikost DB** a obsahuje i roky smazané později.
 
@@ -280,6 +282,8 @@ class VstupyHodin(…, val smazanyRok: Int? = null)          // staví jediné m
 // predOdchylkou: rok <= smazanyRok → Neverohodne(ROK_PRED_POTVRZENYM, smazanyRok + 1, potvrditLze = false)
 ```
 
+**Omezení:** odložená DB po mazání nehlásí Z použitá ve smazaném roce, jejich řady v ní už nejsou (zůstanou jen v `rady=` auditu `hotovo`, volba Z ho nečte). Pozdější čísla mají jiné `RR`, kolidovat by mohla jen čísla vydaná v nové DB s hodinami vrácenými do smazaného roku. To zastaví potvrzený rok z odložené DB (pozdější rok v ní po mazání vždy zůstává, `25` kap. 4.3); jen po obnově ze zálohy ho obsluha smí potvrdit.
+
 ### 6.1 Snímek `idC` a `rowid`
 
 - Mazání `rowid` zbylých řádků nemění a nejvyšší číslo zůstává, takže se uvolněný `rowid` nepřidělí. Potvrzení času se znovu nezapisuje.
@@ -296,8 +300,9 @@ class VstupyHodin(…, val smazanyRok: Int? = null)          // staví jediné m
 | hlídání času | `existujePrijato` zajišťuje bod 3. `datPrijOvereny` může klesnout, když starou tržbu FS přijala až opakováním; nevadí, rok hlídá `smazanyRok`, v PRODUKCI i trezor. Do porovnání nepatří |
 | historie, detail, účtenka | rok zmizí. Otevřený detail smazané tržby musí skončit stavem „nenalezeno“ |
 | storno a vratka | číslo ze smazaného roku nabídne vratku bez vazby |
-| uzávěrky | neměnné snímky zůstanou. Tržby Y mimo uzávěrku se už do žádné nedostanou → upozornění v dialogu |
+| uzávěrky | neměnné snímky zůstanou. Návrh uzávěrky z doby před mazáním se neuzavře (`Neaktualni`, porovnávají se i počty a částky). Tržby Y mimo uzávěrku se už do žádné nedostanou → upozornění v dialogu |
 | přehled za období ve smazaném roce | místo nul „Tržby roku %1$d už v aplikaci nejsou.“ |
+| rozběhlý neúplný nebo průběžný export | mazání mezi stránkami čtení → `Zastaraly`, nic se neuloží |
 | obrazovka Export | karta zmizí, zůstane řádek o smazaném roce s názvem souboru a otiskem (z `export_dat` a auditu) |
 
 ## 8. API a algoritmus (`K/mazani/`)

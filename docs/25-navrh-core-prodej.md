@@ -844,6 +844,7 @@ fun PokladnaDb.overRezervaciProtiTrezoru(rok: Int, z: Int): RozdilRady? {
 
 - **Vypuštěno `ROK_ZA_CASEM_FS`** (`rok > rok(dat_prij) + 1`) [ODCHYLKA `16` 6.2, `06` 11]. Po pauze delší než rok (sezónní prodej) by blokovalo natrvalo, protože bez tržby nepřijde odpověď FS a `dat_prij` se neposune. Hodiny napřed zachytí FS varováním 4 (`03` 1.3: `dat_trzby` > 2 h v budoucnosti) a PR 6/8 je ohlásí jako `ODCHYLKA_CASU`. Po návratu hodin platí pravidla 3 a 5.
 - **Pravidlo 2a (PR 8, implementováno):** jistá odchylka od času FS nad 600 s blokuje, před 3, aby jedno potvrzení pokrylo všechna potvrditelná pravidla; zasáhne-li nepotvrditelné pravidlo 4, vrací se jeho verdikt bez tokenu. Platí i na Zaplaceno. Pravidla 3 a 5 po opravě hodin automaticky splní živá kotva v pásmu `OK` z tržby tohoto běhu (O-C8, audit `potvrzeno;…;zdroj=FS`). V PRODUKCI do fáze 5 neaktivní (měření se bez ověřeného podpisu neukládá). Volbu Z 2a neblokuje (`29` kap. 4.2, 4.4, 19).
+- **Smazaný rok (`48` kap. 6):** `rok(ted)` ≤ poslední ročně smazaný rok (`VstupyHodin.smazanyRok`) → `ROK_PRED_POTVRZENYM` bez tokenu; vyhodnotí se hned po pravidlech 1 a 2 a výjimka po obnově z kap. 4.3 pro něj neplatí.
 - **Pravidlo 4 bere jen ověřený čas FS.** Jediná odpověď s budoucím `dat_prij` (podpis odpovědi se do fáze 5 neověřuje) tak trvale nezablokuje.
 - `MIN_DATUM_TRZBY`: PRODUKCE 1. 1. 2027 0:00, PG 1. 7. 2026 0:00 (`02` 1.1). Jde jen o varování, FS by vrátil varování 5 (kontrolor 6).
 - **PLAYGROUND:** pravidla 1–5 bez trezoru a bez pravidla 6. `JEN_OVERENI` kontrolu nespouští.
