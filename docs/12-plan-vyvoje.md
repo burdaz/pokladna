@@ -99,10 +99,10 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [x] **UI uzávěrka, UZ1** (19. 12. 2026, `40` kap. 3; core hotové v #89): menu ☰ na Prodeji, uzavření směny s hotovostí, přehled dne, seznam a detail uzávěrek
 - [x] **UI export CSV, EX1a** (19. 12. 2026, `40` kap. 4): uložení, zpětné ověření, sdílení i e-mailem
 - [x] **Záloha, vytvoření (Z1, 19. 12. 2026, `41` v3)**: ZIP s úplnou kopií DB a manifestem, karta „Záloha“ na obrazovce Export a záloha, nabídka „Zálohovat teď?“ po uzávěrce, uložení se zpětnou kontrolou, sdílení s kartou „Dorazila?“, úklid při startu. **Obnova zbývá (Z2 doslání, Z3 celá obnova, `43`); ostrý provoz až po Z3**
-- [ ] Připomenutí ročního exportu a export uzávěrek, EX1b (`40` kap. 5)
+- [x] (22. 12. 2026, hotovo ve větvi `feat/pripomenuti-exportu`) Připomenutí ročního exportu a export uzávěrek, EX1b (`40` kap. 5, `48` kap. 11.2). Zbývá: výška pruhu na 360 × 800 dp a uložení a sdílení uzávěrek na zařízení
 - [x] (20. 12. 2026, `43`) **Obnova ze zálohy**: kontrola souboru (Z3a, #133), příprava a výměna dat (Z3b, #137), obrazovky (Z3c); průchod na emulátoru API 31
 - [x] (20. 12. 2026) **Zkouška obnovy mezi dvěma telefony v TEST Pokladně** (postup `43` před kap. 7): prošla mezi dvěma emulátory (Android 12 → Android 17/API 37, PLAYGROUND, čekající prodej i storno, rozdělaná QR, export ověřený); autor rozhodl, že nahrazuje zkoušku na dvou telefonech, protože druhý telefon nemá. Ručně neověřená zůstává PRODUKCE (volba nového Z) a skutečný telefon
-- [ ] **PR D záloha a obnova** (`35`): záloha nešifrovaná, verzovaný formát, obnova jako nedůvěryhodný vstup; navazuje roční mazání (odloženo s PR D)
+- [ ] **PR D záloha a obnova** (`35`): záloha nešifrovaná, verzovaný formát, obnova jako nedůvěryhodný vstup; navazuje roční mazání – **návrh `48` schválen autorem 22. 12. 2026, celé do 0.3.0**: PR 1 připomenutí ☑ (ve větvi) · PR 2 obnova záloh se starším schématem ☐ · PR 3 schéma v2 a mazání v `core` ☐ · PR 4 UI mazání ☐
 - [x] **Nastavení › O aplikaci** (19. 12. 2026, `42` B3): verze, nahlášení chyby, zásady soukromí (kopie `PRIVACY.md`, shodu hlídá `PribaleneTextyTest`) a licence knihoven
 - [x] **Nastavení: výměna certifikátu (#123), údaje pokladny (#125), oznámení (#127)** (19. 12. 2026, `44`)
 - [x] **Drobnosti před zveřejněním** (19. 12. 2026, `42` B-D5, B-D6): zápis pádu do lokálního logu (Android), odebrání oprávnění Bluetooth
