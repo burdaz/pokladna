@@ -19,7 +19,10 @@ import kotlin.test.assertTrue
  * řešením. Společný průběh přes `ZapisDb` a prodej ověřuje [PlnyDiskTest] (běží i na zařízení).
  */
 class AndroidPlnyDiskTest {
-    /** Skutečný FULL na jednom stálém vlákně: framework hlásí „cannot rollback“, odkaz na transakci nezůstane. */
+    /**
+     * Skutečný FULL na jednom stálém vlákně: framework hlásí „cannot rollback“, odkaz na transakci nezůstane. Bez
+     * vlastní správy transakce spadne druhé opakování na „Vnořená zápisová transakce“.
+     */
     @Test
     fun plnyDiskNaJednomVlakne() = vAdresari { adresar ->
         val vlakno = Executors.newSingleThreadExecutor()
@@ -37,8 +40,8 @@ class AndroidPlnyDiskTest {
                         }
                         val zprava = e.suppressedExceptions.single().zpravy()
                         assertTrue(zprava.contains("cannot rollback"), zprava)
-                        assertNull(d.currentTransaction())
                     }
+                    assertNull(d.currentTransaction())
                     z.zapisovaTransakce {
                         d.uvolniDisk()
                         udalostQueries.zapsat(1, TypUdalosti.MIGRACE, null)
