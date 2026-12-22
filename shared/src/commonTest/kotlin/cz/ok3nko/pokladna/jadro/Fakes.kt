@@ -93,8 +93,12 @@ class FakeProdej : ProdejPristup {
     /** Položky posledního volání `prodejHotove`. */
     var poslednePolozky: List<NovaPolozka> = emptyList()
 
+    /** Částka posledního volání `prodejHotove`. */
+    var posledniCelkem: Halere? = null
+
     override suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere): ProdejVysledek<HotovaTrzba> {
         poslednePolozky = polozky
+        posledniCelkem = celkem
         pocetProdeju++
         blokaceCasu?.let { return it }
         soucasne++

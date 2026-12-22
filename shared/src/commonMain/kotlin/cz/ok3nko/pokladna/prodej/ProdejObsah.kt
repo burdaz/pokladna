@@ -578,7 +578,7 @@ private fun HlavniAkce(uiState: ProdejUiState, akce: ProdejAkce) {
                 text = if (uiState.probiha) {
                     stringResource(Res.string.sale_saving)
                 } else {
-                    stringResource(Res.string.sale_cash, formatKc(uiState.celkem))
+                    stringResource(Res.string.sale_cash, formatKc(uiState.celkemHotove))
                 },
                 onClick = akce.onHotove,
                 enabled = uiState.lzeHotove,
@@ -623,7 +623,7 @@ private fun HotoveZkouska(uiState: ProdejUiState, akce: ProdejAkce, modifier: Mo
             if (uiState.probiha) {
                 stringResource(Res.string.sale_saving)
             } else {
-                MistoZkousky.PRODEJ_HOTOVE.text(formatKc(uiState.celkem))
+                MistoZkousky.PRODEJ_HOTOVE.text(formatKc(uiState.celkemHotove))
             },
         )
     }
@@ -663,7 +663,7 @@ private fun HotoveSheet(uiState: ProdejUiState, akce: ProdejAkce) {
             verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
         ) {
             Text(text = stringResource(Res.string.sale_to_pay), style = MaterialTheme.typography.titleMedium)
-            CastkaText(uiState.celkem, modifier = Modifier.fillMaxWidth())
+            CastkaText(uiState.celkemHotove, modifier = Modifier.fillMaxWidth())
             Text(text = stringResource(Res.string.sale_received), style = MaterialTheme.typography.titleMedium)
             PrijatoVolby(uiState, akce)
             val vratit = uiState.vratit
@@ -699,7 +699,7 @@ private fun PrijatoVolby(uiState: ProdejUiState, akce: ProdejAkce) {
         verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
     ) {
         // jen částky, které pokryjí cenu (menší by nešlo potvrdit)
-        PRIJATO_PREDVOLBY.filter { it * HALERU_NA_KC >= uiState.celkem.hodnota }.forEach { kc ->
+        PRIJATO_PREDVOLBY.filter { it * HALERU_NA_KC >= uiState.celkemHotove.hodnota }.forEach { kc ->
             val h = Halere(kc * HALERU_NA_KC)
             VolbaPrijato(formatKc(h), uiState.prijato == h) { akce.onPrijato(h) }
         }

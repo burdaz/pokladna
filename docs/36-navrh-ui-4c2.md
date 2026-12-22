@@ -57,7 +57,7 @@
 | **7d1** (PR 7) | `RelaceDb`, skutečné služby, REQ 10, REQ 11; **jediný vlastník** `ModulyProstredi.kt`, `RelacePokladny.kt` | **7a** (`32` kap. 0.5); běží souběžně s U-PR (ty jeho soubory nemění) | PR 7 (`32`) | dle `32` |
 | **7d2** (PR 7) | pozadí Android | 7d1, 7c, 7b | PR 7 (`32`) | dle `32` |
 | **U8** QR | QR, kombinovaná, nedokončená a propadlá rezervace | U7, U2, C3, #75, REQ 21 | designer, **kontrolor-eet**, **bezpecak**, tester opus | 3,5 d |
-| **U9** haléře | haléřová částka, `Doplnek.Zaokrouhleni` | C0 (REQ 2, 6) | designer, **kontrolor-eet**, tester | 1,5 d |
+| **U9** haléře | haléřová částka, `Doplnek.Zaokrouhleni`. **Zaokrouhlení hotovosti hotovo ve větvi** `fix/zaokrouhleni-hotove` (schváleno 22. 12. 2026): `JadroCore` předává doplněk vždy, tlačítko Hotově a „Přijato → Vrátit“ počítají se zaokrouhlenou částkou, součet a QR zůstávají přesné; součet do 0,49 Kč jen QR. Zadávání haléřů v číselníku a předvolbách není | C0 (REQ 2, 6) | designer, **kontrolor-eet**, tester | 1,5 d |
 | **U10a** onboarding – zařízení | volba Z, klon, `RESTART_RADY` + QR | **7a, 7c, 7d2** (U10a zakládá produkční DB; `22` kap. 15, `32` kap. 0.5), 7d1 (REQ 11), U2, U8, C1 (REQ 4) | designer, **kontrolor-eet**, **bezpecak**, tester opus | 3 d |
 | **U10b** onboarding – ověření | test ověřovacím módem, účet, prodejce, datum | U10a, C4, U7 | designer, **kontrolor-eet**, bezpecak (diff), tester | 2 d |
 
