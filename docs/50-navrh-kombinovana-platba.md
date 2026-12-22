@@ -1,6 +1,6 @@
 # 50 – Návrh: kombinovaná platba hotově + QR (REQ 22)
 
-Stav: **schváleno autorem 22. 12. 2026, všude varianta A** včetně rizika z kap. 2.5; v realizaci (návrh nad `main` c512e44c). Navazuje na `06` kap. 5.1–5.2, `25` kap. 5.1–5.4, `36` kap. 2.6, 5.3, 5.4 a 10.1, `43` kap. 2.4.
+Stav: **implementováno ve větvi `feat/kombinovana-platba` (automatické testy hotové), čeká na průchod na emulátoru a PR.** Schváleno autorem 22. 12. 2026, všude varianta A včetně rizika z kap. 2.5 (návrh nad `main` c512e44c; kap. 1 popisuje stav před realizací). Navazuje na `06` kap. 5.1–5.2, `25` kap. 5.1–5.4, `36` kap. 2.6, 5.3, 5.4 a 10.1, `43` kap. 2.4.
 
 ## 0. Shrnutí
 
@@ -138,10 +138,10 @@ Změny platí jen pro kombinaci; čistá QR zůstává beze změny. Texty o pen�
 
 **Pořadí:** vidím odeslanou QR → převezmu hotovost → Zaplaceno.
 
-- **QR obrazovka:** velká částka = QR část. Pod ní „Po zaplacení QR vyberte hotově 100 Kč · celkem 250 Kč“.
+- **QR obrazovka:** velká částka = QR část. Pod ní „Po zaplacení QR převezměte hotově 100 Kč · celkem 250 Kč“.
 - **Dialog Zaplaceno:** „Vidíte odeslanou platbu 150 Kč a máte hotově 100 Kč?“ Vznikne tržba na 250 Kč.
-- **QR přišla, ale zákazník hotovost nemá:** nerušit. Potvrdit Zaplaceno a hned stornovat 100 Kč hotově z Detailu. Tuto radu nese dialog Zaplaceno i dialog zrušení.
-- **Dialog Zpět** (`qr_leave_text`) doplní: „Převzatých 100 Kč zatím není zaevidováno.“
+- **QR přišla, ale zákazník hotovost nemá:** nerušit. Potvrdit Zaplaceno a hned stornovat 100 Kč hotově v detailu tržby (Historie). Tuto radu nese dialog Zaplaceno i dialog zrušení.
+- **Dialog Zpět** doplní k `qr_leave_text`: „Převzatých 100 Kč zatím není zaevidováno.“
 
 ### 4.2 Zrušení na QR obrazovce a u karty Nedokončená QR
 
@@ -149,17 +149,19 @@ Změny platí jen pro kombinaci; čistá QR zůstává beze změny. Texty o pen�
 Zrušit QR platbu 150 Kč?
 Nejdřív ověřte, že platba nepřišla. Pokud přišla, nerušte a dejte Zaplaceno.
 
+QR přišla, ale zákazník hotovost nemá: nerušte. …          (rada z kap. 4.1)
+
 [ Jen zrušit QR ]
-  Hotovost vraťte, nebo prodejte celý nákup tlačítkem Hotově.
+  Hotovost vraťte, nebo prodejte celý nákup (250 Kč) hotově. Není-li v košíku, zadejte ho znovu.
 [ Prodat jen za 100 Kč hotově ]
-  Zbytek 150 Kč zákazník nezaplatí, košík se vyprázdní.
+  Zbytek 150 Kč zákazník nezaplatí, zaeviduje se jen hotovost.
 [ Zpět ]
 ```
 
-- **Jen zrušit QR** = `zrusQr`, košík zůstane. V Prodeji se ukáže připomínka: „Převzali jste 100 Kč? Vraťte je, nebo dejte Hotově a doberte 150 Kč.“
-- **Doplatek se ukáže jen u celých Kč.** U celku s haléři zazní jen „doberte zbytek do částky na tlačítku Hotově“. Prodej v UI totiž dnes hotovost nezaokrouhluje: `prodejHotove` se volá bez `Doplnek.Zaokrouhleni` (`Jadro.kt:216`), takže z 250,50 vznikne 250,50, ne 251. Zaokrouhlení je úkol U9 (`36`); pak bude doplatek `zaokrouhlenaHotovost(celkem) − hotově`, tedy 151.
-- **Karta Nedokončená QR** ukáže „QR 150 Kč · hotově 100 Kč (celkem 250 Kč)“, čas přidělení a výzvu vyřešit ji hned. Dialog přidá větu o dnešním čase (kap. 2.5).
-- **Neznámé částky** (karta jen z upozornění, `ProdejViewModel.kt:389`): pouze „Jen zrušit QR“ s obecnou větou „Pokud jste převzali hotovost, vraťte ji, nebo ji zaevidujte prodejem Hotově.“
+- **Jen zrušit QR** = `zrusQr`, košík zůstane. V Prodeji se ukáže připomínka „Převzatá hotovost“: „Převzali jste 100 Kč? Vraťte je, nebo prodejte celý nákup za 250 Kč tlačítkem Hotově a doberte 150 Kč. Není-li nákup v košíku, zadejte ho znovu.“
+- **Doplatek se ukáže jen u celých Kč.** U celku s haléři zazní jen „doberte zbytek do částky na tlačítku“. Prodej v UI totiž dnes hotovost nezaokrouhluje: `prodejHotove` se volá bez `Doplnek.Zaokrouhleni` (`Jadro.kt:216`), takže z 250,50 vznikne 250,50, ne 251. Zaokrouhlení je úkol U9 (`36`); pak bude doplatek `zaokrouhlenaHotovost(celkem) − hotově`, tedy 151.
+- **Karta Nedokončená QR:** „Doklad č. X: QR 150 Kč · hotově 100 Kč (celkem 250 Kč), číslo přiděleno: …. Vyřešte hned: pokud zákazník platbu odeslal, zvolte Dokončit a Zaplaceno.“ Dialog z karty má první větu zakončenou „nerušte, zvolte Dokončit a Zaplaceno.“ a navíc „Číslo QR č. X přiděleno: ….“ a „Tržba se zapíše s dnešním časem.“ (kap. 2.5).
+- **Neznámé částky** (karta jen z upozornění, `ProdejViewModel.kt:389`): pouze „Jen zrušit QR“ s obecnou větou „Pokud jste převzali hotovost, vraťte ji, nebo zadejte celý nákup znovu a prodejte ho Hotově.“
 
 ### 4.3 Propadlá QR po restartu řady
 
@@ -167,7 +169,7 @@ Vlastní texty, protože se nic neruší:
 
 - **Karta** a **Platba přišla:** rozpad a otázka „Přišlo 150 Kč a máte hotově 100 Kč?“
 - **Platba nepřišla:** „Odmítnout platbu, hotovost vracím“ (`odmitniPropadlouQr`) | „Prodat jen za 100 Kč hotově“ | Zpět.
-- **Před prodejem hotovosti** varování: „Pokud jste ji zaevidovali v jiné kopii nebo na jiném zařízení, nepokračujte.“ K tomu čas přidělení a věta o dnešním čase.
+- **Dialog Platba nepřišla** nese varování „Pokud jste platbu zaevidovali v jiné kopii nebo na jiném zařízení, nepokračujte.“, čas přidělení a větu „Tržba se zapíše s dnešním časem.“
 
 ### 4.4 Rozhodnutí o zařízení
 
