@@ -6,8 +6,9 @@ package cz.ok3nko.pokladna.core.log
  * escapování řídicích znaků → ořez (zpráva 8 kB, stacktrace 16 kB).
  *
  * Pravidla (v tomto pořadí): PEM → XML do konce řádku → base64 ≥ 64 znaků (vč. URL-safe; ne hex
- * do 128 znaků a ne cesty) → e-mail → IBAN → EIČ/DIČ → rodné číslo s lomítkem → tuzemské číslo
- * účtu → `heslo=…` a podobné (i jako součást identifikátoru: `p12Heslo=`, `storePassword:`).
+ * do 128 znaků a ne cesty) → e-mail → Bluetooth MAC adresa (6 dvojic hex s `:`) → IBAN → EIČ/DIČ
+ * → rodné číslo s lomítkem → tuzemské číslo účtu → `heslo=…` a podobné (i jako součást identifikátoru:
+ * `p12Heslo=`, `storePassword:`).
  * Ponechává se: `porad_cis`, BKP, FIK/POK, X-Global-Transaction-Id, UUID, `trzba.id`, hex otisk,
  * datum `12/2026`, cesty a URL, rámce stacktrace (`<init>`, generika).
  *
@@ -32,6 +33,7 @@ object Redakce {
     const val RC = "<rc>"
     const val UCET = "<ucet>"
     const val SKRYTO = "<skryto>"
+    const val MAC = "<mac>"
 
     internal const val MIN_BASE64 = 64
     private const val MAX_HEX = 128
@@ -41,7 +43,7 @@ object Redakce {
     private const val REZERVA_ESCAPOVANI = 16
 
     // Vlastní náhrady nesmí znovu chytit pravidlo XML (export rediguje podruhé).
-    private const val NAHRADY = "xml odstraněno|pem|email|iban|eic|rc|ucet|skryto|base64 \\d+|hex \\d+"
+    private const val NAHRADY = "xml odstraněno|pem|email|mac|iban|eic|rc|ucet|skryto|base64 \\d+|hex \\d+"
 
     // Názvy ze stacktrace JVM / Kotlin/Native, které nejsou XML (`at <anonymous>`).
     private const val RAMCE = "init|clinit|anonymous|lambda"
@@ -63,6 +65,10 @@ object Redakce {
     private val reUsekCesty = Regex("[0-9A-Fa-f-]+|[A-Za-z][a-z0-9_]*(?:[A-Z][a-z0-9_]+)*")
     private val reEmail = Regex("[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\\.[A-Za-z]{2,24}")
 
+    // Hranice na písmenu a číslici: adresa se chytí i po `adresa:` nebo `device:` (`ce` uvnitř slova začátek není).
+    // Delší řada (6 a víc dvojic) se skryje celá, aby nezůstal kus adresy.
+    private val reMac = Regex("(?<![0-9A-Za-z])(?:[0-9A-Fa-f]{2}:){5,}[0-9A-Fa-f]{2}(?![0-9A-Za-z])")
+
     // kód země bez ohledu na velikost (`cz65…`), skupiny jen velkými – jinak by pohltily i další slovo
     private val reIban = Regex(
         "(?<![A-Za-z0-9])(?i:[A-Z]{2})\\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,4})?(?![A-Za-z0-9])",
@@ -82,6 +88,7 @@ object Redakce {
         t = reXml.replace(t, XML)
         t = reBase64.replace(t, ::nahradBase64)
         t = reEmail.replace(t, EMAIL)
+        t = reMac.replace(t, MAC)
         t = reIban.replace(t) { m -> if (jeHexMalymi(m.value)) m.value else IBAN }
         t = reEic.replace(t, EIC)
         t = reRc.replace(t, RC)
