@@ -198,7 +198,7 @@ fun ProdejObsah(
             // chybové karty (čas, výsledek prodeje, připravenost) jsou nad pruhy; čas je vždy první
             KartaCasu(uiState.cas, uiState.nastaveniCasu, akce.cas)
             StavovaKarta(uiState, akce)
-            // karta QR nad pruhy: jde o peníze zákazníka a blokuje prodej; pruhy trvají i dny, frontu hlásí i chip
+            // karta QR nad pruhy: jde o peníze zákazníka a řeší se hned; pruhy trvají i dny, zásah hlásí i chip
             QrKarty(uiState, akce.qr)
             Pruhy(uiState, akce)
             zaplaceneQr()

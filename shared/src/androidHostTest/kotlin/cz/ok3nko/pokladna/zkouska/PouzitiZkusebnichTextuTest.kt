@@ -113,7 +113,7 @@ class PouzitiZkusebnichTextuTest {
             "prodej/ProdejRoute.kt" to "onHotove = { brana.pust(viewModel::hotove) }",
             "prodej/ProdejRoute.kt" to "onQr = { brana.pust(viewModel::qr) }",
             "prodej/ProdejRoute.kt" to "onQrSCasti = { hotove -> brana.pust { viewModel.qr(hotove) } }",
-            "prodej/ProdejRoute.kt" to "onDokoncit ={ cislo -> brana.pust { viewModel.dokonciQr(cislo) } }",
+            "prodej/ProdejRoute.kt" to "onDokoncit = { cislo -> brana.pust { viewModel.dokonciQr(cislo) } }",
             "prodej/ProdejPruhy.kt" to "if (!LocalZkusebni.current) StavovyPruh(",
             // věta o připomenutí exportu jen v ostré pokladně
             "export/ExportObsah.kt" to "pripominkaPlati = !uiState.playground && !LocalZkusebni.current",

@@ -125,7 +125,7 @@ Zbytek QR  150 Kč
 - Jen celé Kč, `0 < hotově < celkem`; haléře nese QR. QR část nejvýš 9 999 999,99 Kč.
 - Při neplatném vstupu je tlačítko neaktivní a důvod je pod polem.
 - „Část hotově“ je vidět, je-li QR zapnutá, a aktivní za podmínek tlačítka QR při celku nad 1 Kč (číselník při psaní neposkakuje). Ustoupí, dokud je vidět karta QR nebo připomínka hotovosti. Stojí na řádku částky (vlastní řádek pod tlačítky by vzal místo pruhům a košíku); částka se kvůli němu zmenší jen tehdy, když by se nevešla na jeden řádek.
-- Připomínka převzaté hotovosti dočasně schová předvolby a číselník (jako karta času), aby byla vidět celá; vrátí se po „Rozumím“. Číselník ustoupí i kartě nejasného a nepřevzatého výsledku. Karta QR je nad pruhy fronty a certifikátu.
+- Připomínka převzaté hotovosti dočasně schová předvolby a číselník (jako karta času), aby byla vidět celá; vrátí se po „Rozumím“. Číselník ustoupí i kartě nejasného výsledku. Karta QR je nad pruhy fronty a certifikátu.
 - Dál stejná cesta jako QR: ověření účtu na QR část, `rezervujQr(…, castHotove)`. `qrOkamzita` se nemění.
 - Zpět rozpad zahodí, košík zůstane. Spropitné UI dnes nemá, je mimo rozsah.
 
@@ -232,6 +232,8 @@ Kritické testy core píše `tester` (opus). Před PR iOS testy lokálně.
 - **Písmo 130 % a 200 %:** zadání a dialog zrušení jdou celé projít posunem.
 - **Zkušební režim (release podepsaný ladicím klíčem):** upozornění „Tohle není ostrý provoz“, ukázkový QR, zkušební texty obou dialogů, prodej hotové části.
 - **Nálezy opravené při průchodu:** uříznuté karty a košík bez místa kvůli tlačítku „Část hotově“ (kap. 3), nevystředěný dvouřádkový popisek, červená výzva v prázdném zadání.
+- **Po sloučení s pruhy z #144 a #145 (360 dp, PLAYGROUND, hodiny posunuté na 10. 5. 2027):** při písmu 100 % je červený pruh certifikátu vedle „Část hotově“ vidět celý; karta Nedokončená QR je nad ním; připomínka hotovosti je celá i při 130 %, pod ní pruh. Částka 123 596 Kč se při 200 % zmenší, ale vejde se. Při 130 % je z pruhu i z karty QR bez posunutí vidět jen začátek, jako u `49` kap. 12.
+- **V novém rozložení neprohlédnuto:** zkušební režim, karta nejasného výsledku a připomenutí ročního exportu (v PLAYGROUNDu se nezobrazuje).
 - **Jen automatické testy:** propadlá QR po restartu řady, dialog klonu, obnova ze zálohy, nevěrohodný čas, chyby DB; tmavý režim a iOS UI neprocházeny.
 
 ## 7. Rozdělení, rozsah, dokumentace

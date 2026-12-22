@@ -148,12 +148,11 @@ data class ProdejUiState(
 
     /**
      * Číselník a předvolby ustoupí kartě času a připomínce převzaté hotovosti (vrátí se po „Rozumím“). Nedokončené QR
-     * ne: s dřívější otevřenou QR se smí dál prodávat hotově. U nejasného a nepřevzatého výsledku je číselník stejně
-     * zakázaný, místo dostane karta s tlačítkem.
+     * ne: s dřívější otevřenou QR se smí dál prodávat hotově. U nejasného výsledku je číselník stejně zakázaný,
+     * místo dostane karta s tlačítkem (ne u `Hotovo`: po každém prodeji by probliklo rozložení).
      */
     val ciselnikVidet: Boolean
-        get() = !cas.blokuje && !nejasny && stavProdeje !is StavProdeje.Hotovo &&
-            (pripominkaHotovosti == null || nedokoncenaQr != null)
+        get() = !cas.blokuje && !nejasny && (pripominkaHotovosti == null || nedokoncenaQr != null)
 
     /** Vrácené drobné, jen je-li zadáno přijato. */
     val vratit: Halere? get() = prijato?.let { Halere(maxOf(0L, it.hodnota - celkem.hodnota)) }
