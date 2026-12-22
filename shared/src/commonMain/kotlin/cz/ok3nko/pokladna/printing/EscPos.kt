@@ -1,112 +1,164 @@
 package cz.ok3nko.pokladna.printing
 
 /**
- * Minimální generátor příkazů ESC/POS pro 58mm (384 bodů) a 80mm (576 bodů) termotiskárny.
+ * Jeden celý příkaz nebo pruh rastru.
  *
- * Pro ostrou účtenku budeme tisknout RASTREM (vykreslená bitmapa) kvůli diakritice;
- * textový režim s kódovou stránkou CP852 je tu jen pro test, jak se konkrétní tiskárna chová.
+ * @property hlavicka počet úvodních bajtů, které se při zrušení musí poslat skutečné (délky příkazu); zbytek smí jít
+ * nulami, aby tiskárna příkaz dočetla
+ * @property radku řádky rastru (nebo textu), které dávka tiskne; jen pro průběh
  */
-class EscPos(private val widthDots: Int = 384) {
-
-    private val buf = ArrayList<Byte>(4096)
-
-    fun bytes(): ByteArray = buf.toByteArray()
-
-    private fun raw(vararg b: Int) = apply { b.forEach { buf += it.toByte() } }
-    private fun raw(b: ByteArray) = apply { b.forEach { buf += it } }
-
-    /** ESC @ – reset tiskárny. */
-    fun init() = raw(0x1B, 0x40)
-
-    /** ESC a n – zarovnání 0 vlevo, 1 na střed, 2 vpravo. */
-    fun align(n: Int) = raw(0x1B, 0x61, n)
-
-    /** ESC E n – tučně. */
-    fun bold(on: Boolean) = raw(0x1B, 0x45, if (on) 1 else 0)
-
-    /** GS ! n – velikost písma (0x00 normál, 0x11 dvojnásobná). */
-    fun size(n: Int) = raw(0x1D, 0x21, n)
-
-    /** Text v ASCII (znaky mimo 0x20–0x7E se nahradí '?'). */
-    fun textAscii(s: String) = raw(
-        s.map {
-            if (it.code in 0x20..0x7E || it == '\n') {
-                it.code.toByte()
-            } else {
-                '?'.code.toByte()
-            }
-        }.toByteArray(),
-    )
-
-    /** ESC t 18 (PC852 Latin-2 u Epson-kompatibilních tiskáren) + text v CP852. */
-    fun textCp852(s: String) = raw(0x1B, 0x74, 18).raw(Cp852.encode(s))
-
-    fun newline(n: Int = 1) = apply { repeat(n) { buf += 0x0A.toByte() } }
-
-    /** ESC d n – posun papíru o n řádků. */
-    fun feed(lines: Int) = raw(0x1B, 0x64, lines)
-
-    /**
-     * GS v 0 – rastrový obrázek. [pixels] je `widthDots × height`, true = černý bod.
-     * Výška se posílá po pruzích max. 255 řádků (některé tiskárny delší pruh neumí).
-     */
-    fun raster(height: Int, pixel: (x: Int, y: Int) -> Boolean) = apply {
-        val bytesPerRow = widthDots / 8
-        var y0 = 0
-        while (y0 < height) {
-            val h = minOf(255, height - y0)
-            raw(0x1D, 0x76, 0x30, 0x00, bytesPerRow and 0xFF, bytesPerRow shr 8, h and 0xFF, h shr 8)
-            for (y in y0 until y0 + h) {
-                for (bx in 0 until bytesPerRow) {
-                    var b = 0
-                    for (bit in 0 until 8) {
-                        if (pixel(bx * 8 + bit, y)) b = b or (0x80 shr bit)
-                    }
-                    buf += b.toByte()
-                }
-            }
-            y0 += h
-        }
-    }
-
-    companion object {
-        /** Testovací účtenka pro ověření tiskárny (text, CP852, rastr). */
-        fun testReceipt(widthDots: Int = 384, platform: String): ByteArray = EscPos(widthDots)
-            .init()
-            .align(1).bold(true).size(0x11).textAscii("TEST TISKU").newline()
-            .size(0x00).bold(false).textAscii("Stankova pokladna (spike)").newline()
-            .textAscii(platform).newline(2)
-            .align(0)
-            .textAscii("1) ASCII: Prilis zlutoucky kun").newline()
-            .textAscii("2) CP852: ").textCp852("Příliš žluťoučký kůň úpěl ďábelské ódy").newline(2)
-            .textAscii("3) Rastr (ramecek, sachovnice, diagonala):").newline()
-            .raster(96) { x, y ->
-                val border = x < 4 || y < 4 || x >= widthDots - 4 || y >= 92
-                val checker = ((x / 16) + (y / 16)) % 2 == 0 && x in 40 until widthDots - 40
-                val diagonal = kotlin.math.abs(x * 96 / widthDots - y) < 2
-                border || diagonal || (checker && y in 16 until 80)
-            }
-            .newline()
-            .align(1).textAscii("--- konec testu ---").newline()
-            .feed(4)
-            .bytes()
-    }
+class DavkaTisku(val bajty: ByteArray, val hlavicka: Int, val radku: Int) {
+    override fun toString() = "DavkaTisku(bajtu=${bajty.size}, radku=$radku)"
 }
 
-/** Kódová stránka 852 (Latin-2) – jen znaky potřebné pro češtinu a slovenštinu. */
-object Cp852 {
-    private val map = mapOf(
-        'á' to 0xA0, 'č' to 0x9F, 'ď' to 0xD4, 'é' to 0x82, 'ě' to 0xD8, 'í' to 0xA1, 'ň' to 0xE5,
-        'ó' to 0xA2, 'ř' to 0xFD, 'š' to 0xE7, 'ť' to 0x9C, 'ú' to 0xA3, 'ů' to 0x85, 'ý' to 0xEC, 'ž' to 0xA7,
-        'Á' to 0xB5, 'Č' to 0xAC, 'Ď' to 0xD2, 'É' to 0x90, 'Ě' to 0xB7, 'Í' to 0xD6, 'Ň' to 0xD5,
-        'Ó' to 0xE0, 'Ř' to 0xFC, 'Š' to 0xE6, 'Ť' to 0x9B, 'Ú' to 0xE9, 'Ů' to 0xDE, 'Ý' to 0xED, 'Ž' to 0xA6,
-        'ä' to 0x84, 'ô' to 0x93, 'ľ' to 0x96, 'ĺ' to 0x92, 'ŕ' to 0xEA,
-    )
+/**
+ * Jen standardní příkazy ESC/POS (docs/47 kap. 6.2); žádné kódové stránky ani logika pro konkrétní model.
+ * Rastr se generuje líně po pruzích, celá účtenka se v paměti nedrží.
+ */
+object EscPos {
+    /** Pruh `GS v 0` (K2: přerušení ztratí nejvýš pruh). */
+    const val PRUH_GS = 24
+    private const val PRUH_HVEZDICKA_8 = 8
+    private const val PRUH_HVEZDICKA_24 = 24
+    private const val BITU = 8
+    private const val POSUV_MAX = 255
+    private const val HLAVICKA_GS = 8
+    private const val HLAVICKA_HVEZDICKA = 5
+    private const val ESC = 0x1B
+    private const val GS = 0x1D
+    private const val LF = 0x0A
+    private const val MODE_24 = 33
+    private const val MODE_8 = 1
+    private const val PRVNI_ASCII = 0x20
+    private const val POSLEDNI_ASCII = 0x7E
+    private const val RADKY_NA_KONCI = 4
 
-    fun encode(s: String): ByteArray = s.map { c ->
-        when {
-            c.code in 0x20..0x7E || c == '\n' -> c.code.toByte()
-            else -> (map[c] ?: '?'.code).toByte()
+    private fun prikaz(vararg b: Int) = ByteArray(b.size) { b[it].toByte() }
+
+    private fun cely(bajty: ByteArray, radku: Int = 0) = DavkaTisku(bajty, bajty.size, radku)
+
+    /** `ESC @` – reset tiskárny. */
+    fun init(): DavkaTisku = cely(prikaz(ESC, '@'.code))
+
+    /** Nulová výplň po přerušeném rastru: `24 × sirkaBodu / 8` bajtů (NUL mimo rastr tiskárna ignoruje). */
+    fun vypln(sirkaBodu: Int): DavkaTisku = DavkaTisku(ByteArray(PRUH_GS * sirkaBodu / BITU), hlavicka = 0, radku = 0)
+
+    /** `ESC d 4` – posun papíru na konci. */
+    fun konec(): DavkaTisku = cely(prikaz(ESC, 'd'.code, RADKY_NA_KONCI))
+
+    /** `ESC J n` pro [radku] prázdných řádků (po 255). */
+    fun posuv(radku: Int): Sequence<DavkaTisku> = sequence {
+        var zbyva = radku
+        while (zbyva > 0) {
+            val n = minOf(zbyva, POSUV_MAX)
+            yield(cely(prikaz(ESC, 'J'.code, n), n))
+            zbyva -= n
         }
-    }.toByteArray()
+    }
+
+    /** Text v ASCII 0x20–0x7E a `LF`; ostatní znaky `?`. */
+    fun textAscii(s: String): ByteArray = ByteArray(s.length) {
+        val c = s[it]
+        if (c.code in PRVNI_ASCII..POSLEDNI_ASCII || c == '\n') c.code.toByte() else '?'.code.toByte()
+    }
+
+    /** Řádky textového režimu: jedna dávka na řádek. */
+    fun text(radky: List<String>): Sequence<DavkaTisku> =
+        radky.asSequence().map { DavkaTisku(textAscii(it) + LF.toByte(), hlavicka = 0, radku = 1) }
+
+    /**
+     * Rastr po pruzích. S [preskakovat] se zcela bílé řádky posouvají přes `ESC J` (u `ESC *` po celých pruzích).
+     */
+    fun rastr(plan: PlanRastru, sirkaBodu: Int, prikaz: PrikazRastru, preskakovat: Boolean): Sequence<DavkaTisku> =
+        when (prikaz) {
+            PrikazRastru.GS_V_0 -> gs(plan, sirkaBodu, preskakovat)
+            PrikazRastru.ESC_HVEZDICKA_24 -> hvezdicka(plan, sirkaBodu, PRUH_HVEZDICKA_24, preskakovat)
+            PrikazRastru.ESC_HVEZDICKA_8 -> hvezdicka(plan, sirkaBodu, PRUH_HVEZDICKA_8, preskakovat)
+        }
+
+    private fun pruh(plan: PlanRastru, sirkaBodu: Int, y: Int, h: Int): ByteArray {
+        val bity = plan.pruh(y, h)
+        require(bity.size == sirkaBodu / BITU * h) { "Pruh nemá očekávanou velikost" }
+        return bity
+    }
+
+    private fun gs(plan: PlanRastru, sirkaBodu: Int, preskakovat: Boolean): Sequence<DavkaTisku> = sequence {
+        val naRadek = sirkaBodu / BITU
+        var y = 0
+        var prazdnych = 0
+        while (y < plan.vyska) {
+            val h = minOf(PRUH_GS, plan.vyska - y)
+            val bity = pruh(plan, sirkaBodu, y, h)
+            if (!preskakovat) {
+                yield(rastrGs(bity, naRadek, 0, h))
+            } else {
+                var od = 0
+                while (od < h) {
+                    val prazdny = jePrazdny(bity, od, naRadek)
+                    var konec = od + 1
+                    while (konec < h && jePrazdny(bity, konec, naRadek) == prazdny) konec++
+                    if (prazdny) {
+                        prazdnych += konec - od
+                    } else {
+                        yieldAll(posuv(prazdnych))
+                        prazdnych = 0
+                        yield(rastrGs(bity, naRadek, od, konec - od))
+                    }
+                    od = konec
+                }
+            }
+            y += h
+        }
+        yieldAll(posuv(prazdnych))
+    }
+
+    private fun rastrGs(bity: ByteArray, naRadek: Int, od: Int, h: Int): DavkaTisku {
+        val data = ByteArray(HLAVICKA_GS + naRadek * h)
+        prikaz(GS, 'v'.code, '0'.code, 0, naRadek and 0xFF, naRadek shr BITU, h and 0xFF, h shr BITU)
+            .copyInto(data)
+        bity.copyInto(data, HLAVICKA_GS, od * naRadek, (od + h) * naRadek)
+        return DavkaTisku(data, HLAVICKA_GS, h)
+    }
+
+    private fun jePrazdny(bity: ByteArray, radek: Int, naRadek: Int): Boolean =
+        (radek * naRadek until (radek + 1) * naRadek).all { bity[it] == 0.toByte() }
+
+    private fun hvezdicka(plan: PlanRastru, sirkaBodu: Int, vyskaPruhu: Int, preskakovat: Boolean) = sequence {
+        yield(cely(prikaz(ESC, '3'.code, vyskaPruhu)))
+        var y = 0
+        var prazdnych = 0
+        while (y < plan.vyska) {
+            val h = minOf(vyskaPruhu, plan.vyska - y)
+            val bity = pruh(plan, sirkaBodu, y, h)
+            if (preskakovat && bity.all { it == 0.toByte() }) {
+                prazdnych += vyskaPruhu
+            } else {
+                yieldAll(posuv(prazdnych))
+                prazdnych = 0
+                yield(sloupce(bity, sirkaBodu, vyskaPruhu, h))
+            }
+            y += h
+        }
+        yieldAll(posuv(prazdnych))
+        yield(cely(prikaz(ESC, '2'.code)))
+    }
+
+    /** Sloupcová data `ESC *` (bajt = 8 bodů pod sebou, MSB nahoře); kratší poslední pruh se doplní bílou. */
+    private fun sloupce(bity: ByteArray, sirkaBodu: Int, vyskaPruhu: Int, h: Int): DavkaTisku {
+        val naRadek = sirkaBodu / BITU
+        val naSloupec = vyskaPruhu / BITU
+        val data = ByteArray(HLAVICKA_HVEZDICKA + sirkaBodu * naSloupec + 1)
+        val mode = if (vyskaPruhu == PRUH_HVEZDICKA_24) MODE_24 else MODE_8
+        prikaz(ESC, '*'.code, mode, sirkaBodu and 0xFF, sirkaBodu shr BITU).copyInto(data)
+        for (y in 0 until h) {
+            for (x in 0 until sirkaBodu) {
+                if (bity[y * naRadek + x / BITU].toInt() and (0x80 shr (x % BITU)) != 0) {
+                    val i = HLAVICKA_HVEZDICKA + x * naSloupec + y / BITU
+                    data[i] = (data[i].toInt() or (0x80 shr (y % BITU))).toByte()
+                }
+            }
+        }
+        data[data.lastIndex] = LF.toByte()
+        return DavkaTisku(data, HLAVICKA_HVEZDICKA, vyskaPruhu)
+    }
 }
