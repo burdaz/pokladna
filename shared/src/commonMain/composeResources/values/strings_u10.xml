@@ -85,6 +85,7 @@
     <string name="dev_qr_no">Ne, nepřišla</string>
     <string name="dev_qr_not_recorded">Stisk se nezapsal. Opravte hodiny telefonu a zkuste to znovu; Z zatím nevolte.</string>
     <string name="dev_qr_failed">Platbu se nepodařilo poznamenat. Zkuste to znovu.</string>
+    <string name="dev_qr_failed_storage_full">V telefonu došlo místo, platbu se nepodařilo poznamenat. Uvolněte místo a zkuste to znovu.</string>
     <string name="dev_qr_no_confirm_title">Platba opravdu nepřišla?</string>
     <string name="dev_qr_no_confirm_text">QR č. %1$s (%2$s) propadne a nelze to vrátit. Nejdřív zkontrolujte banku a telefon zákazníka.</string>
     <string name="dev_qr_no_confirm">Ano, nepřišla</string>

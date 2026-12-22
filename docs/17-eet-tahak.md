@@ -42,7 +42,7 @@ Stav 14. 12. 2026. **Rejstřík, ne zdroj pravdy.** Výklad nejasností a rozhod
 - Po překročení doslat **bezodkladně po pominutí příčiny, nejpozději do 48 h** od tržby; **posílat i po 48 h** (§ 20) → `04` kap. 3.5, `03` kap. 3.3, `00` bod 4
 - Opakování = nové `uuid_zpravy`, nový `dat_odesl`, `prvni_zaslani=false`; **`Data` beze změny** (serializovat jednou a uložit) → `03` kap. 3.3, `01` kap. 3. Rozpor P s. 53 („stejné UUID“) je vyřešen: platí nové UUID → `00` Rozpory bod 1, `03` kap. 6 bod 1, `26` D4
 - Opakovat jen bez POK (i když server přijal a POK nedorazil); po obnovení spojení s backoffem, ne dávkově → `03` kap. 1.3 (`prvni_zaslani`), kap. 3.3. Potvrzená tržba se už nikdy neposílá → `16` kap. 1
-- Přijatý POK se zapisuje v `NonCancellable`, při chybě zápisu znovu (až 3×); selže-li i to, tržba zůstává `CEKA` a příští pokus dostane POK díky deduplikaci FS → `16` kap. 5.7
+- Přijatý POK se zapisuje v `NonCancellable`, při chybě zápisu znovu (až 3×); selže-li i to, tržba zůstává `CEKA` a příští pokus dostane POK díky deduplikaci FS → `16` kap. 5.7. Po chybě průchodu (i plné úložiště) další pokus nejpozději za 1 min [naše] → `16` kap. 5.8
 - Opakování: timeout `max(mezní doba, 10 s)` (R5); backoff exponenciální 15 s → 10 min, po −1/8/Fault `Server` min. 1 min; kód 8 a neplatná odpověď = backoff tržby (1 min → 1 h) → `16` kap. 5.8, 5.11
 - FS páruje duplicity podle `eic_popl|id_jednotky|id_pokl|porad_cis|dat_trzby|celk_trzba` (ROZH 4) → `01` kap. 3, `00` bod 4
 - Kontrola času tržby je jen propustná (4 = `dat_trzby` o > 2 h novější než přijetí, 5 = > 2 roky starší nebo před minimálním datem prostředí), pozdní doslání server neodmítne → `01` kap. 5.1, `02` kap. 1.3

@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.prodej
 
 import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.PripominkaHotovosti
@@ -115,6 +116,24 @@ class ProdejViewModelHalereTest {
         assertTrue(s.stav.lzeQr)
         s.vm.hotove()
         assertEquals(0, s.prodej.pocetProdeju)
+    }
+
+    /** Po neúspěchu při plném úložišti zůstane košík i zaokrouhlená částka a opakování pošle totéž. */
+    @Test
+    fun opakovaniPoPlnemUlozistiPosleStejnouCastku() = testVm {
+        val s = sestav()
+        s.pridej(25_050)
+        val ok = s.prodej.prodej
+        s.prodej.prodej = ProdejVysledek.Chyba("x", plneUloziste = true)
+        s.vm.hotove()
+        assertEquals(ChybaProdeje.PLNE_ULOZISTE, s.stav.chyba)
+        assertEquals(Halere(25_050), s.stav.celkem)
+        assertEquals(Halere(25_100), s.stav.celkemHotove)
+        s.prodej.prodej = ok
+        s.vm.hotove()
+        assertEquals(2, s.prodej.pocetProdeju)
+        assertEquals(Halere(25_100), s.prodej.posledniCelkem)
+        assertEquals(listOf(Halere(25_050)), s.prodej.poslednePolozky.map { it.cenaCelkem })
     }
 
     @Test

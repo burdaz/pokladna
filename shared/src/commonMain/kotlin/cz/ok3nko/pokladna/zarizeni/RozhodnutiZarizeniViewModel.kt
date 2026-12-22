@@ -66,6 +66,9 @@ enum class HlaskaZarizeni {
     /** `zaplacenoQr` nezapsalo stisk (`NeverohodnyCas`): na `zvolZ` se nepokračuje. */
     QR_NEZAPSANO,
     QR_CHYBA,
+
+    /** Stisk se nezapsal, v telefonu došlo místo. */
+    QR_PLNE_ULOZISTE,
 }
 
 /**
@@ -273,9 +276,15 @@ class RozhodnutiZarizeniViewModel(
                 }
 
                 // jiná chyba: fail-closed (nepokračovat bez zapsaného stisku)
-                else -> upravPro(r) { it.copy(prace = false, hlaska = HlaskaZarizeni.QR_CHYBA) }
+                else -> upravPro(r) { it.copy(prace = false, hlaska = hlaskaStisku(v)) }
             }
         }
+    }
+
+    /** Stisk se nezapsal; `null` = nečekaná výjimka. */
+    private fun hlaskaStisku(v: ProdejVysledek<*>?): HlaskaZarizeni {
+        val plno = (v as? ProdejVysledek.Chyba)?.plneUloziste == true
+        return if (plno) HlaskaZarizeni.QR_PLNE_ULOZISTE else HlaskaZarizeni.QR_CHYBA
     }
 
     // --- potvrzení času u K1 (bez PINu; dialog z U2b) ---

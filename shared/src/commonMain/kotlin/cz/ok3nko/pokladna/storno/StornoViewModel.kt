@@ -74,9 +74,19 @@ enum class ChybaStorna {
     DB_NEDOSTUPNA,
     CHYBA,
 
+    /** V telefonu došlo místo; nic se neuložilo. */
+    PLNE_ULOZISTE,
+
+    /** [PLNE_ULOZISTE] u vrácení převodem: převod se posílá před potvrzením, text varuje před druhým odesláním. */
+    PLNE_ULOZISTE_PREVOD,
+
     /** Větve, které `storno` nevrací (chyba programu). */
     CHYBA_PROGRAMU,
 }
+
+/** Plné úložiště podle potvrzeného způsobu vrácení; neznámý způsob (převzatá operace) dostane text s varováním. */
+internal fun ChybaStorna.proZpusob(zpusob: ZpusobVraceni?): ChybaStorna =
+    if (this == ChybaStorna.PLNE_ULOZISTE && zpusob != ZpusobVraceni.HOTOVE) ChybaStorna.PLNE_ULOZISTE_PREVOD else this
 
 /** Vyčerpávající převod výsledku `storno` na hlášku; obecné větve přes [naChybu] prodeje. */
 internal fun ProdejVysledek<*>.naChybuStorna(): ChybaStorna = when (this) {
@@ -113,6 +123,7 @@ private fun ChybaProdeje.naChybuStorna() = when (this) {
     ChybaProdeje.NELZE_DOKONCIT -> ChybaStorna.NEPLATNA_DATA
     ChybaProdeje.DB_NEDOSTUPNA -> ChybaStorna.DB_NEDOSTUPNA
     ChybaProdeje.CHYBA -> ChybaStorna.CHYBA
+    ChybaProdeje.PLNE_ULOZISTE -> ChybaStorna.PLNE_ULOZISTE
     ChybaProdeje.PROSTREDI_NEPOVOLENO -> ChybaStorna.PROSTREDI_NEPOVOLENO
     ChybaProdeje.CHYBA_PROGRAMU, ChybaProdeje.ZAPLACENO_PRED_RESTARTEM -> ChybaStorna.CHYBA_PROGRAMU
 }
@@ -208,6 +219,9 @@ class StornoViewModel(
 
     /** Storno spustila tato obrazovka (zná původní tržbu pro odkaz z Potvrzení). */
     private var vlastni = false
+
+    /** Způsob ze zmrazeného příkazu dialogu (formulář se může během ukládání změnit); převzaté storno ho nezná. */
+    private var potvrzenyZpusob: ZpusobVraceni? = null
 
     val uiState: StateFlow<StornoUiState> = combine(lokalni, relace.stav, cas.ui, nastaveniCasu.ui) { l, s, c, nc ->
         sestav(l, s, c, nc)
@@ -330,6 +344,7 @@ class StornoViewModel(
         if (!lokalni.compareAndSet(l, l.copy(dialog = null, chyba = null))) return
         prevzit = true
         vlastni = true
+        potvrzenyZpusob = d.zpusob
         if (!relace.storno(id, d.castka, d.zpusob)) {
             prevzit = false
             vlastni = false
@@ -365,6 +380,7 @@ class StornoViewModel(
         if (bezi == TypOperace.STORNO) prevzit = true
         if (!prevzit) return
         val puvodni = if (vlastni) trzbaId else null
+        val zpusob = if (vlastni) potvrzenyZpusob else null
         when {
             s is StavProdeje.Hotovo && s.typ == TypOperace.STORNO -> {
                 prevzit = false
@@ -377,7 +393,7 @@ class StornoViewModel(
             s is StavProdeje.Selhal && s.typ == TypOperace.STORNO -> {
                 prevzit = false
                 vlastni = false
-                val chyba = s.vysledek.naChybuStorna()
+                val chyba = s.vysledek.naChybuStorna().proZpusob(zpusob)
                 logger?.w(tag = "Storno") { "storno selhalo: puvodni=$trzbaId ${s.vysledek::class.simpleName}" }
                 if (s.vysledek is ProdejVysledek.NeverohodnyCas) cas.prijmi(s.vysledek)
                 lokalni.update { it.copy(chyba = chyba) }

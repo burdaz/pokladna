@@ -33,6 +33,7 @@ import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
 import cz.ok3nko.pokladna.core.qr.QrKoder
 import cz.ok3nko.pokladna.core.qr.VysledekQr
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
+import cz.ok3nko.pokladna.core.zaloha.ZaplacenaQr
 import cz.ok3nko.pokladna.export.PripominkaExportu
 import cz.ok3nko.pokladna.export.PripominkaExportuObsah
 import cz.ok3nko.pokladna.jadro.ChipFronty
@@ -48,6 +49,9 @@ import cz.ok3nko.pokladna.nastaveni.ChybaLimitu
 import cz.ok3nko.pokladna.nastaveni.EditaceLimitu
 import cz.ok3nko.pokladna.nastaveni.NastaveniObsah
 import cz.ok3nko.pokladna.nastaveni.NastaveniUiState
+import cz.ok3nko.pokladna.obnova.HlaskaQrPoObnove
+import cz.ok3nko.pokladna.obnova.ZaplaceneQrObsah
+import cz.ok3nko.pokladna.obnova.ZaplaceneQrUi
 import cz.ok3nko.pokladna.onboarding.FazeUdaju
 import cz.ok3nko.pokladna.onboarding.FormularUdaju
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
@@ -613,6 +617,45 @@ private fun QrPozdniEvidencePreview() = Obal {
 @Composable
 private fun QrRestartRadySkrytoZrusitPreview() = Obal(tmave = true) {
     QrObsah(qrStav(hlaska = HlaskaZaplaceno.RESTART_RADY, zrusitSkryto = true), QrAkce.Zadne)
+}
+
+// malá obrazovka a písmo 1,3: karta s hláškou je až pod kódem, proto vyšší náhled (obsah se posouvá)
+@Preview(widthDp = 320, heightDp = 1100)
+@Composable
+private fun QrPlneUlozisteMalyDisplejPreview() = Obal(pismo = 1.3f) {
+    QrObsah(qrStav(hlaska = HlaskaZaplaceno.PLNE_ULOZISTE), QrAkce.Zadne)
+}
+
+@Preview(widthDp = 320, heightDp = 1100)
+@Composable
+private fun QrZruseniPlneUlozisteMalyDisplejPreview() = Obal(pismo = 1.3f) {
+    QrObsah(
+        qrStav(hlaska = HlaskaZaplaceno.ZRUSENI_PLNE_ULOZISTE).copy(hlaskaZruseni = true),
+        QrAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 320, heightDp = 568)
+@Composable
+private fun ProdejZruseniQrPlneUlozisteMalyDisplejPreview() = Obal(pismo = 1.3f) {
+    ProdejObsah(
+        prodej("90", KOSIK_QR).copy(qrZapnuto = true, qrHlaska = HlaskaQr.ZruseniSelhalo(plneUloziste = true)),
+        true,
+        ProdejAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 320, heightDp = 568)
+@Composable
+private fun QrPoObnovePlneUlozisteMalyDisplejPreview() = Obal(pismo = 1.3f) {
+    ZaplaceneQrObsah(
+        ZaplaceneQrUi(
+            polozky = listOf(ZaplacenaQr("2710000123", 25_000, 1_800_000_000L)),
+            hlaska = HlaskaQrPoObnove.PLNE_ULOZISTE,
+        ),
+        onZaevidovat = {},
+        onOdmitnout = {},
+    )
 }
 
 @Preview(widthDp = 360, heightDp = 800)

@@ -117,6 +117,15 @@ private fun StornoKombinovanaPreview() = Obal {
     )
 }
 
+@Preview(widthDp = 320, heightDp = 568)
+@Composable
+private fun StornoPlneUlozisteMalyDisplejPreview() = Obal(pismo = 1.3f) {
+    StornoObsah(
+        hotove().copy(zpusob = ZpusobVraceni.PREVOD, chyba = ChybaStorna.PLNE_ULOZISTE_PREVOD),
+        StornoAkce.Zadne,
+    )
+}
+
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun StornoDialogPrevodPreview() = Obal(pismo = 1.3f) {

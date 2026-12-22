@@ -18,6 +18,10 @@ import cz.ok3nko.pokladna.jadro.testQr
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.overeneProTest
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.komb_paid_storage_full
+import cz.ok3nko.pokladna.resources.komb_res_storage_full
+import cz.ok3nko.pokladna.resources.qr_cancel_failed_storage_full
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
@@ -155,6 +159,40 @@ class QrPlatbaKombinovanaTest {
 
         s.jadro.prodej.posledni = ProdejVysledek.Ok(hotova(8, "2710000008", Halere(10_000)))
         s.vm.overZnovu()
+        assertEquals(listOf<UdalostQr>(UdalostQr.Potvrzeni(8)), s.udalosti)
+    }
+
+    private fun S.text() = vm.uiState.value.let {
+        textVysledku(assertNotNull(it.hlaska), it.hlaskaHotovosti, it.castHotove != null, zkusebni = false)
+    }
+
+    /** Plné úložiště: každá volba má svůj pravdivý text, rezervace i hotová část zůstávají, opakuje se totéž. */
+    @Test
+    fun plneUlozisteMaVlastniTextProZaplacenoProdejHotovostiIZruseni() = testVm {
+        val s = sestav()
+        val plno = ProdejVysledek.Chyba("x", plneUloziste = true)
+        s.jadro.prodej.zaplaceno = plno
+        s.jadro.prodej.hotovostZaQr = plno
+        s.jadro.prodej.zrus = plno
+
+        s.vm.potvrdZaplaceno()
+        assertEquals(Res.string.komb_paid_storage_full, s.text())
+
+        s.vm.prodatZaHotove()
+        assertTrue(s.vm.uiState.value.hlaskaHotovosti)
+        assertEquals(Res.string.komb_res_storage_full, s.text())
+        assertFalse(s.vm.uiState.value.zrusitSkryto)
+
+        s.vm.zrus()
+        assertTrue(s.vm.uiState.value.hlaskaZruseni && !s.vm.uiState.value.hlaskaHotovosti)
+        assertEquals(Res.string.qr_cancel_failed_storage_full, s.text())
+        assertNull(s.relace.pripominkaHotovosti.value)
+        assertEquals(Halere(10_000), s.vm.uiState.value.castHotove)
+        assertTrue(s.udalosti.isEmpty())
+
+        // po uvolnění místa projde tatáž volba
+        s.jadro.prodej.hotovostZaQr = ProdejVysledek.Ok(hotova(8, "2710000008", Halere(10_000)))
+        s.vm.prodatZaHotove()
         assertEquals(listOf<UdalostQr>(UdalostQr.Potvrzeni(8)), s.udalosti)
     }
 

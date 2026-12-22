@@ -5,7 +5,6 @@ import cz.ok3nko.pokladna.core.db.TestDb
 import cz.ok3nko.pokladna.core.db.exec
 import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.ok
-import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.db.pol
 import cz.ok3nko.pokladna.core.db.pragma
 import cz.ok3nko.pokladna.core.db.realne
@@ -83,13 +82,13 @@ class MazaniPadyTest {
         c.driver.pragma("PRAGMA max_page_count = 1073741823", 1)
         assertEquals(pred, c.obsah())
         m.poKroku = null
-        // Android: po SQLITE_FULL zůstane v driveru rozpracovaná transakce a každý další zápis v téže instanci selže
-        // („Vnořená zápisová transakce“, chyba mimo mazání); evidence je v pořádku až po novém otevření pokladny
-        if (!platforma.nazev.startsWith("Android")) c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
+        // po uvolnění místa pokračuje táž otevřená pokladna: prodej i mazání
+        c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
+        c.smazRok(y)
+        c.overIntegritu()
         c.zavri()
         val c2 = o.ok()
         c2.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
-        c2.smazRok(y)
         c2.overIntegritu()
     }
 
