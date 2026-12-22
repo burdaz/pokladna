@@ -400,8 +400,7 @@ class PripominkaExportuViewModelTest {
         opakovana8: Int = 0,
     ) = PruhProdeje.Fronta(blokace, odmitnute, po24h, po48h, opakovana8)
 
-    private fun certifikat(pasmo: PasmoCertifikatu) =
-        PruhProdeje.Certifikat(KonecCertifikatu(pasmo, 1_800_000_000))
+    private fun certifikat(pasmo: PasmoCertifikatu) = PruhProdeje.Certifikat(KonecCertifikatu(pasmo, 1_800_000_000))
 
     private fun upozorneni(u: UpozorneniPriOtevreni) = ui(PruhProdeje.Upozorneni(u))
 
