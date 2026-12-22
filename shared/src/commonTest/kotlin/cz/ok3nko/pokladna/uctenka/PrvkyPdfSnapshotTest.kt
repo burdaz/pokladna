@@ -13,6 +13,7 @@ import cz.ok3nko.pokladna.core.uctenka.SestaveniUctenky
 import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.TextyUctenky
 import cz.ok3nko.pokladna.core.uctenka.Vydani
+import cz.ok3nko.pokladna.printing.PrvekVystupu
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -110,8 +111,8 @@ class PrvkyPdfSnapshotTest {
             add("vyska ${s.vyska}")
             for (p in s.prvky) {
                 when (p) {
-                    is PrvekPdf.Text -> add("T ${setiny(p.x)} ${setiny(p.y)} ${p.styl.name} ${p.text}")
-                    is PrvekPdf.Cara -> add("C ${setiny(p.y)} ${p.dvojita}")
+                    is PrvekVystupu.Text -> add("T ${setiny(p.x)} ${setiny(p.y)} ${p.styl.name} ${p.text}")
+                    is PrvekVystupu.Cara -> add("C ${setiny(p.y)} ${p.dvojita}")
                 }
             }
         }.joinToString("\n")
