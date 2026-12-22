@@ -1,6 +1,6 @@
 # 13 – Základní rozhodnutí (ADR, 11. 12. 2026)
 
-Rozhodnuto autorem po konzultaci (body 1–25). Platí pro celý vývoj a mění se jen s doloženým důvodem. Implementace patří do fáze 2 plánu (`12-plan-vyvoje.md`). Body 3, 12, 23 a 24 upřesněny 12. 12. 2026 podle schváleného návrhu modulu `core` (`16`, R1, R11, R22–R25). Bod 3 změněn 19. 12. 2026 (`45`).
+Rozhodnuto autorem po konzultaci (body 1–25). Platí pro celý vývoj a mění se jen s doloženým důvodem. Implementace patří do fáze 2 plánu (`12-plan-vyvoje.md`). Body 3, 12, 23 a 24 upřesněny 12. 12. 2026 podle schváleného návrhu modulu `core` (`16`, R1, R11, R22–R25). Bod 3 změněn 19. 12. 2026 (`45`). Bod 26 přidán 22. 12. 2026 (`47`).
 
 | # | Oblast | Rozhodnutí | Poznámky k implementaci |
 |---|---|---|---|
@@ -29,3 +29,4 @@ Rozhodnuto autorem po konzultaci (body 1–25). Platí pro celý vývoj a mění
 | 23 | **Uchovávání tržeb** | **Bez omezení + roční export** | Po skončení roku připomenout export. Ruční smazání jen **potvrzených** tržeb z **let před aktuálním**, po potvrzeném exportu a výslovném potvrzení v UI; nepotvrzené tržby nikdy (hlídají i triggery DB, `16` kap. 4.2–4.3). |
 | 24 | **Záloha** | **Nešifrovaná**, verzovaný formát, bez klíče certifikátu | Aplikace při vytvoření zálohy **rozšířeně upozorní**, že soubor obsahuje EIČ (u FO obvykle s rodným číslem), IBAN, adresu a tržby. Uložení jen přes systémový výběr umístění nebo sdílení; heslo (AES-GCM) ve v1.x (R23). Formát s číslem verze – staré zálohy musí jít obnovit. **Obnova je nedůvěryhodný vstup:** kontrola zálohy, převzetí dat do nové DB, nahrazovaná DB zůstane jako snímek; produkční zálohu nelze obnovit do `debug` (R25, `16` kap. 6.6.2). |
 | 25 | **Název a ikona** | **Ověřit kolize a navrhnout** (pracovně „Stánková pokladna“) | Před fází 4: kolize v Google Play / App Store a ochranné známky, 3–5 návrhů názvu a vektorová ikona k výběru. |
+| 26 | **Tisk** | **Obecný ESC/POS rastr; Android BLE + SPP, iOS BLE; systémový tisk jako doplněk** (autor 22. 12. 2026, `47`) | Žádná logika pro konkrétní model; profil tiskárny (šířka, blok, prodleva, režim, příkaz rastru) s autodetekcí, zkušebním tiskem a měřením rychlosti, účtenka jen s ověřeným profilem; rychlý text bez diakritiky jen volbou obsluhy, nikdy kódové stránky. Android 12+: `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` s `neverForLocation`, bez polohy a bez služby v popředí; SPP jen se spárovanými zařízeními. iPhone: jen BLE (SPP vyžaduje MFi). Kable jediná BT závislost. Vydání `TISK` se zapisuje po připojení a prvním úspěšném zápisu, před daty účtenky. |
