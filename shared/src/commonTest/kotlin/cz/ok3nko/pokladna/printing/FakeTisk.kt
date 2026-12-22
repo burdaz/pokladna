@@ -58,21 +58,28 @@ class FakeTransport(
     }
 }
 
-/** Fake kreslič: výška [vyska], pruhy s opakovaným vzorem (nikdy bílé). */
+/** Fake kreslič: výška [vyska], pruhy ve výchozím stavu s opakovaným vzorem (nikdy bílé); [priPlanu] smí selhat. */
 class FakeKreslic(var vyska: Int = 60, override var podporovano: Boolean = true) : KreslicRastru {
     val plany = mutableListOf<Uctenka>()
+    var priPlanu: (Uctenka) -> Unit = {}
+    var pruh: (sirkaBodu: Int, odY: Int, vyska: Int) -> ByteArray = { w, _, h -> ByteArray(w / 8 * h) { 0x55 } }
 
     override fun plan(u: Uctenka, sirkaBodu: Int): PlanRastru {
         plany += u
-        return PlanRastru(vyska) { _, h -> ByteArray(sirkaBodu / 8 * h) { 0x55 } }
+        priPlanu(u)
+        return PlanRastru(vyska) { od, h -> pruh(sirkaBodu, od, h) }
     }
 }
 
 class FakeUloziste(var profil: ProfilTiskarny?) : UlozisteTiskarny {
     val ulozene = mutableListOf<ProfilTiskarny>()
-    var vyjimkaUloz: Exception? = null
+    var vyjimkaUloz: Throwable? = null
+    var vyjimkaNacti: Throwable? = null
 
-    override suspend fun nacti() = profil
+    override suspend fun nacti(): ProfilTiskarny? {
+        vyjimkaNacti?.let { throw it }
+        return profil
+    }
 
     override suspend fun uloz(p: ProfilTiskarny): Boolean {
         vyjimkaUloz?.let { throw it }
@@ -88,8 +95,10 @@ class FakeUloziste(var profil: ProfilTiskarny?) : UlozisteTiskarny {
 
 class FakeZamek(private val denik: DenikTisku = DenikTisku()) : ZamekTisku {
     var drziJiny = false
+    var vyjimka: Throwable? = null
 
     override suspend fun <T> pod(blok: suspend () -> T): T? {
+        vyjimka?.let { throw it }
         if (drziJiny) return null
         denik.pridej("zamek")
         return try {
@@ -115,8 +124,12 @@ class FakeVydavatel(private val denik: DenikTisku = DenikTisku()) : VydavatelTis
 
 class FakePodminky : PodminkyTisku {
     var chyba: ChybaTisku? = null
+    var vyjimka: Throwable? = null
 
-    override suspend fun over(druh: DruhPripojeni) = chyba
+    override suspend fun over(druh: DruhPripojeni): ChybaTisku? {
+        vyjimka?.let { throw it }
+        return chyba
+    }
 }
 
 fun testProfil(druh: DruhPripojeni = DruhPripojeni.SPP, overeno: Boolean = true) = ProfilTiskarny(
