@@ -215,7 +215,7 @@ class ProdejViewModel(
     /** Do logu jen typ výsledku (nikdy data); chyba programu a rollback jsou pro vývojáře. */
     private fun zalogujSelhani(s: StavProdeje.Selhal) {
         val c = s.vysledek.naChybu()
-        if (c == ChybaProdeje.CHYBA_PROGRAMU || c == ChybaProdeje.CHYBA || c == ChybaProdeje.NELZE_DOKONCIT) {
+        if (c in LOGOVANE_CHYBY) {
             logger?.w(tag = "Prodej") { "prodej selhal: ${s.vysledek::class.simpleName} ($c)" }
         }
     }
@@ -748,6 +748,12 @@ class ProdejViewModel(
     }
 
     private companion object {
+        val LOGOVANE_CHYBY = setOf(
+            ChybaProdeje.CHYBA_PROGRAMU,
+            ChybaProdeje.CHYBA,
+            ChybaProdeje.PLNE_ULOZISTE,
+            ChybaProdeje.NELZE_DOKONCIT,
+        )
         const val MAX_CISLIC = 7
         const val HALERU_NA_KC = 100L
         const val TISICIN = 1_000L

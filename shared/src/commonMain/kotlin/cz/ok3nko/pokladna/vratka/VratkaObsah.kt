@@ -68,6 +68,7 @@ import cz.ok3nko.pokladna.resources.vratka_err_keystore
 import cz.ok3nko.pokladna.resources.vratka_err_not_configured
 import cz.ok3nko.pokladna.resources.vratka_err_program
 import cz.ok3nko.pokladna.resources.vratka_err_restart
+import cz.ok3nko.pokladna.resources.vratka_err_storage_full
 import cz.ok3nko.pokladna.resources.vratka_err_time
 import cz.ok3nko.pokladna.resources.vratka_err_verify_only
 import cz.ok3nko.pokladna.resources.vratka_in_register_action
@@ -392,6 +393,7 @@ internal fun textChybyVratky(c: ChybaStorna) = when (c) {
     ChybaStorna.PROSTREDI_NEPOVOLENO -> Res.string.error_environment_closed
     ChybaStorna.DB_NEDOSTUPNA -> Res.string.vratka_err_db
     ChybaStorna.CHYBA -> Res.string.vratka_err_generic
+    ChybaStorna.PLNE_ULOZISTE -> Res.string.vratka_err_storage_full
     else -> Res.string.vratka_err_program
 }
 

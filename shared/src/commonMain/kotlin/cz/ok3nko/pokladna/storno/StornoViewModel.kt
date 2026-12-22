@@ -74,6 +74,9 @@ enum class ChybaStorna {
     DB_NEDOSTUPNA,
     CHYBA,
 
+    /** V telefonu došlo místo; nic se neuložilo. */
+    PLNE_ULOZISTE,
+
     /** Větve, které `storno` nevrací (chyba programu). */
     CHYBA_PROGRAMU,
 }
@@ -113,6 +116,7 @@ private fun ChybaProdeje.naChybuStorna() = when (this) {
     ChybaProdeje.NELZE_DOKONCIT -> ChybaStorna.NEPLATNA_DATA
     ChybaProdeje.DB_NEDOSTUPNA -> ChybaStorna.DB_NEDOSTUPNA
     ChybaProdeje.CHYBA -> ChybaStorna.CHYBA
+    ChybaProdeje.PLNE_ULOZISTE -> ChybaStorna.PLNE_ULOZISTE
     ChybaProdeje.PROSTREDI_NEPOVOLENO -> ChybaStorna.PROSTREDI_NEPOVOLENO
     ChybaProdeje.CHYBA_PROGRAMU, ChybaProdeje.ZAPLACENO_PRED_RESTARTEM -> ChybaStorna.CHYBA_PROGRAMU
 }

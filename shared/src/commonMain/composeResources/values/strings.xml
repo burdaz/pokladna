@@ -75,6 +75,7 @@
     <string name="error_cannot_complete">Prodej nelze dokončit. Nahlaste chybu (Nastavení › O aplikaci).</string>
     <string name="error_db">Databáze není dostupná.</string>
     <string name="error_generic">Něco se nepovedlo, tržba nevznikla. Zkuste to znovu.</string>
+    <string name="error_storage_full">V telefonu došlo místo, tržba nevznikla. Uvolněte místo a zkuste to znovu.</string>
     <string name="error_program">Tržba nevznikla, chyba programu. Nahlaste ji (Nastavení › O aplikaci).</string>
 
     <!-- Pruhy: fronta, čas, upozornění -->

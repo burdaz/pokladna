@@ -383,6 +383,7 @@ class StornoViewModelTest {
             ProdejVysledek.ProstrediNepovoleno to ChybaStorna.PROSTREDI_NEPOVOLENO,
             ProdejVysledek.DbNedostupna(ZdraviDb.POSKOZENA) to ChybaStorna.DB_NEDOSTUPNA,
             ProdejVysledek.Chyba("X") to ChybaStorna.CHYBA,
+            ProdejVysledek.Chyba("X", plneUloziste = true) to ChybaStorna.PLNE_ULOZISTE,
         )
         for ((v, chyba) in ocekavano) {
             val s = sestav(FakeJadro().prodejHotove())

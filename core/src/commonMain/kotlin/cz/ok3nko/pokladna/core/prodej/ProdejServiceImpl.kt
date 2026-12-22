@@ -11,6 +11,7 @@ import cz.ok3nko.pokladna.core.cas.PotvrzeniOdchylky
 import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.RezimDb
+import cz.ok3nko.pokladna.core.db.jePlneUloziste
 import cz.ok3nko.pokladna.core.model.Doplnek
 import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
@@ -552,7 +553,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             if (core.zdravi.value != ZdraviDb.OK) {
                 ProdejVysledek.DbNedostupna(core.zdravi.value)
             } else {
-                ProdejVysledek.Chyba(e::class.simpleName ?: "?")
+                ProdejVysledek.Chyba(e::class.simpleName ?: "?", jePlneUloziste(e))
             }
         }
     }

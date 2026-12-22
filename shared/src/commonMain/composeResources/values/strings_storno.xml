@@ -52,6 +52,7 @@
     <string name="storno_err_verify_only">Tato databáze slouží jen k ověření spojení, tržby se neevidují.</string>
     <string name="storno_err_db">Databáze není dostupná. Storno se neuložilo.</string>
     <string name="storno_err_generic">Něco se nepovedlo, storno nevzniklo. Zkuste to znovu.</string>
+    <string name="storno_err_storage_full">V telefonu došlo místo, storno se neuložilo. Uvolněte místo a zkuste to znovu.</string>
     <string name="storno_err_program">Storno nevzniklo, chyba programu. Nahlaste ji (Nastavení › O aplikaci).</string>
     <string name="storno_time_note">Storno nebylo provedeno. Po vyřešení času ho zadejte znovu.</string>
 

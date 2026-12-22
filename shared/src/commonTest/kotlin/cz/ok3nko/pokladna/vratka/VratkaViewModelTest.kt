@@ -25,6 +25,8 @@ import cz.ok3nko.pokladna.prodej.NastaveniProdeje
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.ZachytLogu
 import cz.ok3nko.pokladna.prostredi.overeneProTest
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.vratka_err_storage_full
 import cz.ok3nko.pokladna.storno.ChybaStorna
 import cz.ok3nko.pokladna.storno.StornoViewModel
 import kotlinx.coroutines.CompletableDeferred
@@ -513,7 +515,9 @@ class VratkaViewModelTest {
             ProdejVysledek.ProstrediNepovoleno to ChybaStorna.PROSTREDI_NEPOVOLENO,
             ProdejVysledek.DbNedostupna(ZdraviDb.POSKOZENA) to ChybaStorna.DB_NEDOSTUPNA,
             ProdejVysledek.Chyba("X") to ChybaStorna.CHYBA,
+            ProdejVysledek.Chyba("X", plneUloziste = true) to ChybaStorna.PLNE_ULOZISTE,
         )
+        assertEquals(Res.string.vratka_err_storage_full, textChybyVratky(ChybaStorna.PLNE_ULOZISTE)) // ne větev else
         for ((v, chyba) in ocekavano) {
             val s = sestav()
             s.jadro.prodej.vratkaVysledek = v

@@ -42,6 +42,7 @@ import cz.ok3nko.pokladna.resources.error_environment_closed
 import cz.ok3nko.pokladna.resources.error_generic
 import cz.ok3nko.pokladna.resources.error_not_configured
 import cz.ok3nko.pokladna.resources.error_paid_before_restart
+import cz.ok3nko.pokladna.resources.error_storage_full
 import cz.ok3nko.pokladna.resources.qr_back_to_sale
 import cz.ok3nko.pokladna.resources.qr_cancel
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm
@@ -285,6 +286,7 @@ private fun textHlasky(h: HlaskaZaplaceno, zkusebni: Boolean): StringResource = 
     HlaskaZaplaceno.NELZE_DOKONCIT -> Res.string.error_cannot_complete
     HlaskaZaplaceno.DB_NEDOSTUPNA -> Res.string.error_db
     HlaskaZaplaceno.CHYBA -> Res.string.error_generic
+    HlaskaZaplaceno.PLNE_ULOZISTE -> Res.string.error_storage_full
     HlaskaZaplaceno.OBSAZENO -> Res.string.qr_res_busy
     HlaskaZaplaceno.PROSTREDI_NEPOVOLENO -> Res.string.error_environment_closed
     HlaskaZaplaceno.ZAPLACENO_PRED_RESTARTEM -> Res.string.error_paid_before_restart

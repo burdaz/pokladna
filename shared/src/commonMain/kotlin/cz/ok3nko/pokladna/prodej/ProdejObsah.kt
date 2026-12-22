@@ -66,6 +66,7 @@ import cz.ok3nko.pokladna.resources.error_not_configured
 import cz.ok3nko.pokladna.resources.error_paid_before_restart
 import cz.ok3nko.pokladna.resources.error_program
 import cz.ok3nko.pokladna.resources.error_restart_series
+import cz.ok3nko.pokladna.resources.error_storage_full
 import cz.ok3nko.pokladna.resources.error_time
 import cz.ok3nko.pokladna.resources.history_open
 import cz.ok3nko.pokladna.resources.qr_unclear_text
@@ -735,6 +736,7 @@ internal fun textChybyRes(c: ChybaProdeje): StringResource = when (c) {
     ChybaProdeje.NELZE_DOKONCIT -> Res.string.error_cannot_complete
     ChybaProdeje.DB_NEDOSTUPNA -> Res.string.error_db
     ChybaProdeje.CHYBA -> Res.string.error_generic
+    ChybaProdeje.PLNE_ULOZISTE -> Res.string.error_storage_full
     ChybaProdeje.CHYBA_PROGRAMU -> Res.string.error_program
     ChybaProdeje.PROSTREDI_NEPOVOLENO -> Res.string.error_environment_closed
     ChybaProdeje.ZAPLACENO_PRED_RESTARTEM -> Res.string.error_paid_before_restart

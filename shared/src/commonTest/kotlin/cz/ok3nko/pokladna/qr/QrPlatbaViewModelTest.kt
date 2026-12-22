@@ -196,6 +196,21 @@ class QrPlatbaViewModelTest {
         assertNotNull(s.jadro.prodej.rezervace)
     }
 
+    /** Plné úložiště: hláška o místě, rezervace zůstane a „Zaplaceno“ jde zopakovat; ověření tržby běží dál. */
+    @Test
+    fun plneUlozistePriZaplacenoNechaRezervaciAJdeZopakovat() = testVm {
+        val s = sestav()
+        s.jadro.prodej.zaplaceno = ProdejVysledek.Chyba("x", plneUloziste = true)
+        s.vm.potvrdZaplaceno()
+        assertEquals(HlaskaZaplaceno.PLNE_ULOZISTE, s.vm.uiState.value.hlaska)
+        assertNotNull(s.jadro.prodej.rezervace)
+        assertTrue(s.vm.uiState.value.lzeJednat)
+        // tržba přesto vznikla → Potvrzení, ne hláška
+        s.jadro.prodej.posledniPoZaplaceno = ProdejVysledek.Ok(hotova(8, "2710000002"))
+        s.vm.potvrdZaplaceno()
+        assertEquals(listOf<UdalostQr>(UdalostQr.Potvrzeni(8)), s.udalosti)
+    }
+
     @Test
     fun chybaPoZaplacenoSNovouTrzbouOtevrePotvrzeni() = testVm {
         val s = sestav()

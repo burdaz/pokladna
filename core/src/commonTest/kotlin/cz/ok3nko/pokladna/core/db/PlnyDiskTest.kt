@@ -109,7 +109,7 @@ class PlnyDiskTest {
             DataTrzby.sestav(p, porad, t, celk)
         }
         repeat(5) {
-            assertIs<ProdejVysledek.Chyba>(c.prodej.prodejHotove(listOf(pol()), h(4_500)))
+            assertTrue(assertIs<ProdejVysledek.Chyba>(c.prodej.prodejHotove(listOf(pol()), h(4_500))).plneUloziste)
         }
         assertEquals(ZdraviDb.OK, c.zdravi.value)
         assertEquals(1L, c.driver.dotazLong("SELECT count(*) FROM trzba"))
@@ -132,7 +132,7 @@ class PlnyDiskTest {
             if (plny) c.driver.zaplnDisk()
             DataTrzby.sestav(p, porad, t, celk)
         }
-        assertIs<ProdejVysledek.Chyba>(c.prodej.zaplacenoQr(r.poradCis, h(4_500), h(0)))
+        assertTrue(assertIs<ProdejVysledek.Chyba>(c.prodej.zaplacenoQr(r.poradCis, h(4_500), h(0))).plneUloziste)
         assertEquals(r.poradCis, c.prodej.otevrenaRezervace().ok()?.poradCis)
         plny = false
         c.uvolniDisk()

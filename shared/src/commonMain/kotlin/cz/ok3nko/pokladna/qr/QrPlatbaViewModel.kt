@@ -56,6 +56,9 @@ enum class HlaskaZaplaceno {
     DB_NEDOSTUPNA,
     CHYBA,
 
+    /** V telefonu došlo místo; rezervace zůstává, po uvolnění místa jde „Zaplaceno“ zopakovat. */
+    PLNE_ULOZISTE,
+
     /** Jiná operace běží nebo čeká na ověření. */
     OBSAZENO,
 
@@ -370,6 +373,7 @@ class QrPlatbaViewModel(
     private fun skryjeZrusit(h: HlaskaZaplaceno) =
         h == HlaskaZaplaceno.RESTART_RADY || h == HlaskaZaplaceno.ZAPLACENO_PRED_RESTARTEM
 
+    @Suppress("CyclomaticComplexMethod") // mapování výsledků na hlášky
     internal fun naHlasku(v: ProdejVysledek<Any?>): HlaskaZaplaceno = when (v) {
         ProdejVysledek.ProstrediNepovoleno -> HlaskaZaplaceno.PROSTREDI_NEPOVOLENO
         ProdejVysledek.ZaplacenoPredRestartem -> HlaskaZaplaceno.ZAPLACENO_PRED_RESTARTEM
@@ -383,6 +387,7 @@ class QrPlatbaViewModel(
         ProdejVysledek.Nenakonfigurovano -> HlaskaZaplaceno.NENAKONFIGUROVANO
         ProdejVysledek.NeplatnaData, ProdejVysledek.RadaVycerpana -> HlaskaZaplaceno.NELZE_DOKONCIT
         is ProdejVysledek.DbNedostupna -> HlaskaZaplaceno.DB_NEDOSTUPNA
+        is ProdejVysledek.Chyba -> if (v.plneUloziste) HlaskaZaplaceno.PLNE_ULOZISTE else HlaskaZaplaceno.CHYBA
         else -> HlaskaZaplaceno.CHYBA
     }
 }
