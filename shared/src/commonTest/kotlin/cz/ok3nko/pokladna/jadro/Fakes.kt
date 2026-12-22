@@ -371,7 +371,7 @@ fun testQr(poradCis: String = "2710000002", kc: Long = 100): VysledekQrPlatby.Ok
 /** Fake `NastaveniPokladny` v paměti: `ulozProdejce` je úplná náhrada řádku jako v `core`. */
 class FakeNastaveni : NastaveniPokladny {
     var udaje: UdajeProdejce? =
-        UdajeProdejce("Jan Novák", null, "Stánková 1, Praha", null, null, null, "19-2000145399/0800", null)
+        UdajeProdejce("Jan Novák", "12345679", "Stánková 1, Praha", null, null, null, "19-2000145399/0800", null)
     var cteni: ProdejVysledek<UdajeProdejce?>? = null
     var okamzita = true
     var nastavOkamzitouVysledek: ProdejVysledek<Unit> = ProdejVysledek.Ok(Unit)
@@ -380,7 +380,13 @@ class FakeNastaveni : NastaveniPokladny {
     /** Je-li nastaveno, `ulozProdejce` vrátí tento výsledek a nic nezapíše. */
     var ulozVysledek: VysledekProdejce? = null
 
-    override suspend fun prodejce(): ProdejVysledek<UdajeProdejce?> = cteni ?: ProdejVysledek.Ok(udaje)
+    /** Čtení prodejce vyhodí výjimku (kontrakt core to nedělá; ověřuje obranu `shared`). */
+    var chybaCteniProdejce = false
+
+    override suspend fun prodejce(): ProdejVysledek<UdajeProdejce?> {
+        check(!chybaCteniProdejce) { "čtení selhalo" }
+        return cteni ?: ProdejVysledek.Ok(udaje)
+    }
 
     override suspend fun ulozProdejce(udaje: UdajeProdejce): VysledekProdejce {
         ulozene += udaje

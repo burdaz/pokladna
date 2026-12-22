@@ -27,6 +27,60 @@ class ProdejceViewModelTest {
     private fun ProdejceViewModel.vyplnPovinne() {
         zmen(PoleFormulare.JMENO, "Jan Novák")
         zmen(PoleFormulare.ADRESA, "Stánková 1, Praha")
+        zmen(PoleFormulare.ICO, "12345679")
+    }
+
+    @Test
+    fun prazdneIcoNeulozeAniPriZmeneJenUctu() = testVm {
+        val (vm, j) = sestav()
+        j.nastaveni.udaje = UdajeProdejce("Jan Novák", null, "Praha", null, null, null, null, null)
+        val bezIca = ProdejceViewModel(FakeZdroj(j))
+        bezIca.zmen(PoleFormulare.UCET, "19-2000145399/0800")
+        bezIca.nastavOkamzitou(false)
+        bezIca.uloz()
+        val s = bezIca.stav.value
+        assertTrue(j.nastaveni.ulozene.isEmpty())
+        assertTrue(j.nastaveni.okamzita, "neukládá se ani okamžitá platba")
+        assertEquals(mapOf<PoleProdejce, ChybaPoleProdejce>(PoleProdejce.ICO to ChybaPoleProdejce.Povinne), s.chyby)
+        assertEquals(VysledekUlozeni.CHYBI_ICO, s.vysledek)
+        assertFalse(s.hotovo)
+        assertTrue(s.lzeUlozit)
+        // úprava pole chybu i kartu smaže
+        bezIca.zmen(PoleFormulare.ICO, "1")
+        assertNull(bezIca.stav.value.chyby[PoleProdejce.ICO])
+        assertNull(bezIca.stav.value.vysledek)
+        vm.zmen(PoleFormulare.ICO, "")
+        vm.uloz()
+        assertTrue(j.nastaveni.ulozene.isEmpty(), "smazané IČO se také neuloží")
+    }
+
+    @Test
+    fun preskocitUcetBezIcaNeulozi() = testVm {
+        val (vm, j) = sestav(prazdny())
+        vm.zmen(PoleFormulare.JMENO, "Jan Novák")
+        vm.zmen(PoleFormulare.ADRESA, "Praha")
+        vm.preskocUcet()
+        assertTrue(j.nastaveni.ulozene.isEmpty())
+        assertEquals(VysledekUlozeni.CHYBI_ICO, vm.stav.value.vysledek)
+        assertFalse(vm.stav.value.hotovo)
+    }
+
+    @Test
+    fun prazdnaPovinnaPoleSeUkazouNaraz() = testVm {
+        val (vm, j) = sestav(prazdny())
+        vm.uloz()
+        assertTrue(j.nastaveni.ulozene.isEmpty())
+        val povinne = ChybaPoleProdejce.Povinne
+        assertEquals(
+            mapOf<PoleProdejce, ChybaPoleProdejce>(
+                PoleProdejce.JMENO to povinne,
+                PoleProdejce.ICO to povinne,
+                PoleProdejce.ADRESA to povinne,
+            ),
+            vm.stav.value.chyby,
+        )
+        vm.zmen(PoleFormulare.JMENO, "Jan")
+        assertEquals(setOf(PoleProdejce.ICO, PoleProdejce.ADRESA), vm.stav.value.chyby.keys)
     }
 
     @Test
@@ -82,6 +136,7 @@ class ProdejceViewModelTest {
                 PoleProdejce.IBAN to ChybaPoleProdejce.Ucet(ChybaUctu.CISLO_KONTROLNI_SOUCET),
             ),
         )
+        vm.zmen(PoleFormulare.ICO, "12345679")
         vm.uloz()
         val s = vm.stav.value
         assertEquals(ChybaPoleProdejce.Povinne, s.chyby[PoleProdejce.JMENO])

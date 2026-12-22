@@ -44,9 +44,11 @@ import cz.ok3nko.pokladna.resources.seller_err_account_iban_length
 import cz.ok3nko.pokladna.resources.seller_err_account_not_cz
 import cz.ok3nko.pokladna.resources.seller_err_chars
 import cz.ok3nko.pokladna.resources.seller_err_format_ico
+import cz.ok3nko.pokladna.resources.seller_err_ico_checksum
 import cz.ok3nko.pokladna.resources.seller_err_length
 import cz.ok3nko.pokladna.resources.seller_err_required
 import cz.ok3nko.pokladna.resources.seller_footer
+import cz.ok3nko.pokladna.resources.seller_footer_hint
 import cz.ok3nko.pokladna.resources.seller_ico
 import cz.ok3nko.pokladna.resources.seller_instant
 import cz.ok3nko.pokladna.resources.seller_instant_hint
@@ -54,10 +56,12 @@ import cz.ok3nko.pokladna.resources.seller_later
 import cz.ok3nko.pokladna.resources.seller_load_failed
 import cz.ok3nko.pokladna.resources.seller_loading
 import cz.ok3nko.pokladna.resources.seller_name
+import cz.ok3nko.pokladna.resources.seller_name_hint
 import cz.ok3nko.pokladna.resources.seller_onb_intro
 import cz.ok3nko.pokladna.resources.seller_onb_title
 import cz.ok3nko.pokladna.resources.seller_premises
 import cz.ok3nko.pokladna.resources.seller_qr_message
+import cz.ok3nko.pokladna.resources.seller_res_ico_missing
 import cz.ok3nko.pokladna.resources.seller_res_instant_failed
 import cz.ok3nko.pokladna.resources.seller_res_verify_only
 import cz.ok3nko.pokladna.resources.seller_save
@@ -152,14 +156,45 @@ fun ProdejceObsah(stav: ProdejceUiState, onboarding: Boolean, akce: ProdejceAkce
     }
 }
 
+/** Údaje o prodejci, které jdou na účtenku (docs/51 kap. 2). */
+@Composable
+private fun PoleUctenky(stav: ProdejceUiState, akce: ProdejceAkce) {
+    val f = stav.formular
+    Pole(
+        Res.string.seller_name,
+        f.jmeno,
+        PoleFormulare.JMENO,
+        stav,
+        akce,
+        povinne = true,
+        napoveda = Res.string.seller_name_hint,
+    )
+    Pole(Res.string.seller_address, f.adresa, PoleFormulare.ADRESA, stav, akce, povinne = true)
+    Pole(
+        Res.string.seller_ico,
+        f.ico,
+        PoleFormulare.ICO,
+        stav,
+        akce,
+        povinne = true,
+        klavesnice = KeyboardType.Number,
+    )
+    Pole(Res.string.seller_premises, f.provozovna, PoleFormulare.PROVOZOVNA, stav, akce)
+    Pole(
+        Res.string.seller_footer,
+        f.textPaticka,
+        PoleFormulare.PATICKA,
+        stav,
+        akce,
+        napoveda = Res.string.seller_footer_hint,
+    )
+}
+
 @Composable
 private fun Formular(stav: ProdejceUiState, akce: ProdejceAkce) {
     val f = stav.formular
-    Pole(Res.string.seller_name, f.jmeno, PoleFormulare.JMENO, stav, akce, povinne = true)
-    Pole(Res.string.seller_address, f.adresa, PoleFormulare.ADRESA, stav, akce, povinne = true)
-    Pole(Res.string.seller_ico, f.ico, PoleFormulare.ICO, stav, akce, klavesnice = KeyboardType.Number)
-    Pole(Res.string.seller_premises, f.provozovna, PoleFormulare.PROVOZOVNA, stav, akce)
-    Pole(Res.string.seller_footer, f.textPaticka, PoleFormulare.PATICKA, stav, akce)
+    // obě skupiny sdílejí sloupec rodiče (mezery beze změny)
+    PoleUctenky(stav, akce)
     Pole(
         Res.string.seller_default_description,
         f.vychoziPopis,
@@ -261,6 +296,7 @@ private fun textChyby(c: ChybaPoleProdejce): String = when (c) {
     is ChybaPoleProdejce.Delka -> stringResource(Res.string.seller_err_length, c.max)
     ChybaPoleProdejce.ZakazaneZnaky -> stringResource(Res.string.seller_err_chars)
     ChybaPoleProdejce.Format -> stringResource(Res.string.seller_err_format_ico)
+    ChybaPoleProdejce.KontrolniCislice -> stringResource(Res.string.seller_err_ico_checksum)
     is ChybaPoleProdejce.Ucet -> stringResource(textChybyUctu(c.chyba))
 }
 
@@ -282,6 +318,7 @@ private fun textChybyUctu(c: ChybaUctu): StringResource = when (c) {
 private fun textVysledku(v: VysledekUlozeni): StringResource = when (v) {
     VysledekUlozeni.JEN_OVERENI -> Res.string.seller_res_verify_only
     VysledekUlozeni.OKAMZITA_NEULOZENA -> Res.string.seller_res_instant_failed
+    VysledekUlozeni.CHYBI_ICO -> Res.string.seller_res_ico_missing
     VysledekUlozeni.DB_NEDOSTUPNA -> Res.string.error_db
     VysledekUlozeni.CHYBA, VysledekUlozeni.ZAVRENO -> Res.string.error_generic
 }

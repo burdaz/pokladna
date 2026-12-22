@@ -205,11 +205,7 @@ internal object ValidaceProdejce {
         val popis = text(PoleProdejce.VYCHOZI_POPIS, v.vychoziPopis, MAX_POPIS, false, delka = String::length)
 
         val ico = v.ico?.filter { !it.isWhitespace() }?.ifEmpty { null }
-        if (ico != null && (ico.length != ICO_DELKA || !ico.all { it in '0'..'9' })) {
-            chyby[PoleProdejce.ICO] = ChybaPoleProdejce.Format
-        } else if (ico != null && !ValidacePokladny.icoOk(ico)) {
-            chyby[PoleProdejce.ICO] = ChybaPoleProdejce.KontrolniCislice
-        }
+        ico?.let(::chybaIca)?.let { chyby[PoleProdejce.ICO] = it }
 
         var iban: String? = null
         var varovani = emptySet<VarovaniUctu>()
@@ -238,6 +234,12 @@ internal object ValidaceProdejce {
             zprava,
         )
         return Vysledek(udaje, varovani, chyby)
+    }
+
+    private fun chybaIca(ico: String): ChybaPoleProdejce? = when {
+        ico.length != ICO_DELKA || !ico.all { it in '0'..'9' } -> ChybaPoleProdejce.Format
+        !ValidacePokladny.icoOk(ico) -> ChybaPoleProdejce.KontrolniCislice
+        else -> null
     }
 
     /** Počet kódových bodů (jako SQLite `length()`); platný pár náhradních znaků = 1. */
