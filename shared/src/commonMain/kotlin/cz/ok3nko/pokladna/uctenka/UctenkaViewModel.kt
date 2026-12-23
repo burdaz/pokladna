@@ -15,6 +15,12 @@ import cz.ok3nko.pokladna.core.uctenka.VysledekUctenky
 import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import cz.ok3nko.pokladna.printing.ChybaTisku
+import cz.ok3nko.pokladna.printing.StavBluetoothUi
+import cz.ok3nko.pokladna.printing.StavTisku
+import cz.ok3nko.pokladna.printing.TiskPlatformy
+import cz.ok3nko.pokladna.printing.TiskovaSluzba
+import cz.ok3nko.pokladna.printing.ZadaniTisku
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,7 +70,7 @@ enum class ChybaVystupu {
 /**
  * Stav obrazovky. `toString` bez popisu, účtenky a částek (do logu nikdy nepatří).
  *
- * @property dalsiPdfJeKopie už někdy vzniklo PDF (nebo bylo vydání zapsáno), další bude označené „KOPIE“
+ * @property dalsiVydaniJeKopie už bylo zapsáno vydání (PDF nebo tisk), další bude označené „KOPIE“
  * @property nouzove vydání se nepodařilo zaznamenat (U17); účtenka nese „KOPIE“
  * @property chybiIco prodejce nemá vyplněné IČO (docs/51 kap. 8.3): jen upozornění, účtenku neblokuje
  */
@@ -75,10 +81,15 @@ data class UctenkaUiState(
     val neplatnyPopis: Boolean = false,
     val bezi: Boolean = false,
     val nouzove: Boolean = false,
-    val dalsiPdfJeKopie: Boolean = false,
+    val dalsiVydaniJeKopie: Boolean = false,
     val chybaVystupu: ChybaVystupu? = null,
+    val tisk: TiskUctenky = TiskUctenky(),
     val chybiIco: Boolean = false,
 ) {
+    /** „Bude označeno KOPIE“: ne během tisku (může vyjíždět originál) a ne podruhé vedle chyby, která to už říká. */
+    val upozornitNaKopii: Boolean
+        get() = dalsiVydaniJeKopie && !tisk.tiskne && (tisk.prubeh as? PrubehUctenky.Chyba)?.vydaniZapsano != true
+
     override fun toString() = "UctenkaUiState(faze=$faze, bezi=$bezi)"
 }
 
@@ -87,12 +98,17 @@ data class UctenkaUiState(
  * za život ViewModelu (rotace ani návrat ze sdílení ho nespustí znovu); „Poslat nebo uložit PDF“ vydá kanálem PDF
  * a PDF předá do sdílení. Dvojí ťuknutí = jedno vydání. Zápis vydání se po selhání PDF ani sdílení nevrací (U23).
  *
+ * „Vytisknout“ (docs/47 kap. 8) jen zadá úlohu `TiskovaSluzba`: vydání kanálem TISK zapisuje ona, ViewModel pro tisk
+ * `vydej` nevolá. Úloha běží v procesu i po opuštění obrazovky; ze stavu služby se bere jen stav této tržby (K1),
+ * takže nový ViewModel téže tržby převezme běžící i koncový stav.
+ *
  * Do logu nejde nic než `trzba.id` a typ chyby (popis, jméno ani částky ne), do uloženého stavu nic.
  *
  * @param texty popisky účtenky z Compose resources (v testu pevné)
  * @param sdilej předání PDF do systémového sdílení
+ * @param tisk `null` = platforma tisk neumí
  */
-@Suppress("TooManyFunctions") // načtení, popis a PDF jsou tři kroky jednoho toku, každý s vlastními pomocnými funkcemi
+@Suppress("TooManyFunctions", "LongParameterList") // kroky jednoho toku: načtení, popis, PDF a tisk
 class UctenkaViewModel(
     private val trzbaId: Long,
     private val zdroj: ZdrojJadra,
@@ -100,12 +116,19 @@ class UctenkaViewModel(
     private val texty: suspend () -> TextyUctenky,
     private val sdilej: suspend (String) -> Unit,
     private val logger: Logger? = null,
+    private val tisk: TiskPlatformy? = null,
 ) : ViewModel() {
     private val id = TrzbaId(trzbaId)
 
     private class Podklad(val poradCis: String, val prostredi: EetEnvironment)
 
-    private val stav = MutableStateFlow(UctenkaUiState())
+    private val stav = MutableStateFlow(
+        UctenkaUiState(
+            tisk = TiskUctenky(
+                if (tisk == null) DostupnostTisku.NEPODPOROVANO else DostupnostTisku.BEZ_OVERENE,
+            ),
+        ),
+    )
     val uiState: StateFlow<UctenkaUiState> = stav.asStateFlow()
 
     private var podklad: Podklad? = null
@@ -113,6 +136,7 @@ class UctenkaViewModel(
     /** Popis sortimentu zadaný při prvním vydání; předává se i dalším vydáním (core ho u nich ignoruje). */
     private var popisVydani: String? = null
     private var nacitani: Job? = null
+    private var cteniTiskarny: Job? = null
     private var cteniIca: Job? = null
 
     /** DISPLEJ už byl zapsán (nebo nouzově vydán): opakované načtení ho nezapisuje znovu. */
@@ -129,6 +153,10 @@ class UctenkaViewModel(
                 if (it is StavJadra.Otevreno && stav.value.faze == FazeUctenky.CEKA_NA_DB) nacti()
             }
         }
+        if (tisk != null) {
+            viewModelScope.launch { tisk.sluzba.stav.collect(::naStavTisku) }
+            nactiTiskarnu()
+        }
     }
 
     private fun jadro(): Jadro? = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
@@ -137,15 +165,20 @@ class UctenkaViewModel(
     fun nacti() {
         nacitani?.cancel()
         cteniIca?.cancel()
-        stav.update { UctenkaUiState(dalsiPdfJeKopie = it.dalsiPdfJeKopie) }
+        stav.update {
+            // varování patří i k výsledku tisku, který se zobrazuje dál
+            val nouzovyTisk = it.nouzove && it.tisk.prubeh != PrubehUctenky.Nic
+            UctenkaUiState(dalsiVydaniJeKopie = it.dalsiVydaniJeKopie, tisk = it.tisk, nouzove = nouzovyTisk)
+        }
         nacitani = viewModelScope.launch { zachyt { nactiPrubeh() } }
     }
 
     /**
      * Návrat z Nastavení › Údaje prodejce: chyběli-li údaje, účtenka se načte znovu; u vydané účtenky se jen znovu
-     * zjistí, zda chybí IČO (žádné další vydání).
+     * zjistí, zda chybí IČO (žádné další vydání). Tiskárna se čte vždy.
      */
     fun poNavratu() {
+        nactiTiskarnu()
         when (stav.value.faze) {
             FazeUctenky.PRODEJCE_CHYBI -> nacti()
             FazeUctenky.HOTOVO -> jadro()?.let(::zjistiChybiIco)
@@ -162,6 +195,104 @@ class UctenkaViewModel(
                 stav.update { it.copy(chybiIco = prodejce != null && prodejce.ico.isNullOrBlank()) }
             }
         }
+    }
+
+    /** „Vytisknout“. Dvojí ťuknutí = jedna úloha (průběh se nastaví hned). */
+    fun vytiskni() {
+        val sluzba = tisk?.sluzba ?: return
+        val s = stav.value
+        if (s.faze == FazeUctenky.HOTOVO && !s.bezi && !s.tisk.tiskne) {
+            s.uctenka?.let { zadejTisk(sluzba, ZadaniTisku.Uctenka(id, popisVydani, it)) }
+        }
+    }
+
+    private fun zadejTisk(sluzba: TiskovaSluzba, zadani: ZadaniTisku.Uctenka) {
+        stav.update { it.copy(chybaVystupu = null) }
+        nastavPrubeh(PrubehUctenky.Pripojovani)
+        // jiná úloha běží, nebo právě skončila (pak se průběh jen vrátí na začátek)
+        if (!sluzba.tiskni(zadani)) naStavTisku(sluzba.stav.value)
+    }
+
+    fun zrusTisk() {
+        if (stav.value.tisk.tiskne) tisk?.sluzba?.zrus()
+    }
+
+    public override fun onCleared() = potvrdVlastniTisk()
+
+    private fun nactiTiskarnu() {
+        val t = tisk ?: return
+        cteniTiskarny?.cancel()
+        cteniTiskarny = viewModelScope.launch {
+            if (!prectiTiskarnu(t)) {
+                // Nastavení › Tiskárna vrací nepotvrzené zrychlení až po svém zavření, tedy i po tomto čtení
+                delay(DRUHE_CTENI_TISKARNY_MS)
+                prectiTiskarnu(t)
+            }
+        }
+    }
+
+    /** `true` = tiskárna je ověřená. */
+    private suspend fun prectiTiskarnu(t: TiskPlatformy): Boolean {
+        var overena = false
+        zachyt({ }) { overena = t.uloziste.nacti()?.overeno == true }
+        stav.update { s ->
+            // po zkušebním tisku v Nastavení už hláška o chybějící nebo neověřené tiskárně neplatí
+            val zastarala = overena && (s.tisk.prubeh as? PrubehUctenky.Chyba)?.druh in CHYBY_NASTAVENI
+            val prubeh = if (zastarala) PrubehUctenky.Nic else s.tisk.prubeh
+            val dostupnost = if (overena) DostupnostTisku.OVERENA else DostupnostTisku.BEZ_OVERENE
+            s.copy(tisk = TiskUctenky(dostupnost, prubeh))
+        }
+        return overena
+    }
+
+    /** Obsluha povolila oprávnění nebo zapnula Bluetooth: hláška o nich už neplatí. Tisk se sám nespouští. */
+    internal fun poZmeneBluetooth(bluetooth: StavBluetoothUi) {
+        val chyba = stav.value.tisk.prubeh as? PrubehUctenky.Chyba ?: return
+        if (chyba.druh.pominula(bluetooth)) uzavriTisk()
+    }
+
+    private fun nastavPrubeh(p: PrubehUctenky) = stav.update { it.copy(tisk = it.tisk.copy(prubeh = p)) }
+
+    private fun naStavTisku(s: StavTisku) {
+        val p = s.prubehProTrzbu(id)
+        if (p == null) {
+            // cizí úloha skončila; vlastní zobrazený výsledek zůstává
+            val t = stav.value.tisk
+            val cizi = t.prubeh is PrubehUctenky.CiziUloha
+            if (t.tiskne || cizi) nastavPrubeh(PrubehUctenky.Nic)
+            // cizí úloha mohla ověření tiskárny změnit
+            if (cizi) nactiTiskarnu()
+            return
+        }
+        val vydana = when (s) {
+            is StavTisku.Hotovo -> s.vydana
+            is StavTisku.Chyba -> s.vydana
+            else -> null
+        }
+        nastavPrubeh(p)
+        if (vydana == null) return
+        // displej ukazuje přesně to, co šlo na papír (jako u PDF)
+        stav.update {
+            it.copy(
+                uctenka = vydana.uctenka,
+                nouzove = !vydana.zaznamenano,
+                dalsiVydaniJeKopie = it.dalsiVydaniJeKopie || vydana.zaznamenano,
+            )
+        }
+    }
+
+    /** Uzavře v službě jen koncový stav této tržby; běžící tisk neruší. */
+    private fun potvrdVlastniTisk() {
+        val sluzba = tisk?.sluzba ?: return
+        val zadani = sluzba.stav.value.zadani as? ZadaniTisku.Uctenka ?: return
+        if (zadani.trzbaId == id) sluzba.potvrd(zadani)
+    }
+
+    /** Nový výstup uzavírá výsledek předchozího tisku. */
+    private fun uzavriTisk() {
+        potvrdVlastniTisk()
+        val prubeh = stav.value.tisk.prubeh
+        if (prubeh is PrubehUctenky.Hotovo || prubeh is PrubehUctenky.Chyba) nastavPrubeh(PrubehUctenky.Nic)
     }
 
     fun zmenPopis(text: String) {
@@ -194,8 +325,9 @@ class UctenkaViewModel(
     /** „Poslat nebo uložit PDF“. Dvojí ťuknutí spustí jedno vydání (příznak `bezi` se nastaví hned). */
     fun poslatPdf() {
         val s = stav.value
-        if (s.faze != FazeUctenky.HOTOVO || s.bezi) return
+        if (s.faze != FazeUctenky.HOTOVO || s.bezi || s.tisk.tiskne) return
         stav.update { it.copy(bezi = true, chybaVystupu = null) }
+        uzavriTisk()
         viewModelScope.launch {
             try {
                 zachyt({ chyba(ChybaVystupu.PDF) }) { pdfPrubeh() }
@@ -234,7 +366,8 @@ class UctenkaViewModel(
         when (val n = j.uctenky.pripravit(id, texty())) {
             is VysledekUctenky.Ok -> {
                 val nahled = n.hodnota
-                stav.update { it.copy(dalsiPdfJeKopie = nahled.jeKopie) }
+                // jen zvyšovat: tisk mohl vydání zapsat až po tomto čtení
+                stav.update { it.copy(dalsiVydaniJeKopie = it.dalsiVydaniJeKopie || nahled.jeKopie) }
                 if (nahled.potrebaPopisu) {
                     stav.update { it.copy(faze = FazeUctenky.POPIS, popis = nahled.navrhPopisu.orEmpty()) }
                 } else {
@@ -256,7 +389,8 @@ class UctenkaViewModel(
                     it.copy(
                         faze = FazeUctenky.HOTOVO,
                         uctenka = v.hodnota.uctenka,
-                        nouzove = !v.hodnota.zaznamenano,
+                        // nouzový tisk mohl doběhnout dřív (nový ViewModel téže tržby)
+                        nouzove = !v.hodnota.zaznamenano || it.nouzove,
                         neplatnyPopis = false,
                     )
                 }
@@ -286,7 +420,7 @@ class UctenkaViewModel(
                 stav.update {
                     it.copy(
                         uctenka = vydana.uctenka,
-                        dalsiPdfJeKopie = it.dalsiPdfJeKopie || vydana.zaznamenano,
+                        dalsiVydaniJeKopie = it.dalsiVydaniJeKopie || vydana.zaznamenano,
                         nouzove = !vydana.zaznamenano,
                     )
                 }
@@ -357,6 +491,11 @@ class UctenkaViewModel(
     private companion object {
         /** Stejný limit jako název položky (`core`, docs/34 kap. 9.1); přesné pravidlo hlídá core. */
         const val MAX_POPIS = 100
+
+        const val DRUHE_CTENI_TISKARNY_MS = 500L
+
+        /** Chyby tisku, které řeší Nastavení › Tiskárna. */
+        val CHYBY_NASTAVENI = setOf(ChybaTisku.NEOVERENO, ChybaTisku.BEZ_TISKARNY)
 
         /** Po úspěšném sdílení zůstane „Poslat nebo uložit PDF“ vypnuté (náhodné ťuknutí těsně po návratu). */
         const val PRODLEVA_PO_SDILENI_MS = 1_500L
