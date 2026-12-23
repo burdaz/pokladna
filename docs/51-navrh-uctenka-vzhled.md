@@ -344,7 +344,7 @@ Karta: víceřádkové pole · [S|M|L] · [B] · [⇤|↔|⇥] · Smazat · poč
 - Pole patičky zmizí z Údajů prodejce. Formulář `text_paticka` předává beze změny.
 - Editor otevřený bez klíče konce předvyplní jeden odstavec z `text_paticka`.
 - **První `ulozTexty` v téže transakci zapíše klíč a přes `ulozitProdejce` nastaví `text_paticka = NULL`.** Bez nového dotazu, koder ověří proti `kontrola-sql`. Stará hodnota se tak nevrátí ani po poškození klíče, ani po obnově.
-- Do prvního uložení zůstávají účtenky beze změny.
+- Do prvního uložení zůstává obsah účtenek beze změny; patička je jen nově ohraničená pevnými oddělovači (kap. 5).
 
 ## 9. Zkouška, PLAYGROUND
 
@@ -461,3 +461,17 @@ Karta: víceřádkové pole · [S|M|L] · [B] · [⇤|↔|⇥] · Smazat · poč
   - (A) jen pevná struktura: oddělovače kolem textu, pevné pořadí, upozornění první a poslední (Recommended);
   - (B) navíc nezávazné varování v editoru u vyhrazených slov (POK, FIK, BKP, PKP, EET, KOPIE, NEPLATNÝ DOKLAD, TESTOVACÍ PROSTŘEDÍ, ZKUŠEBNÍ, VZOR, Doklad č., CELKEM, STORNO) a u řádků jen z `=`, `-`, `_`;
   - (C) tyto texty odmítnout.
+
+## 16. Upřesnění při realizaci UV1a (23. 12. 2026)
+
+Odchylky a upřesnění proti kap. 3–13, bez změny schématu DB a formátu zálohy:
+
+- **Rozsah modelu:** `VzhledUctenky` má zatím jen `konec` a `poskozeno`. Logo (`LogoUctenky`, `Radek.Obrazek`, `KLIC_LOGO`, `PrevodLoga`) přidá UV2. Text pod hlavičkou (`KLIC_HLAVICKA`, `MistoTextu.HLAVICKA`) se podle Q4 A nedělá. `MistoTextu` má jen `KONEC` a nese limity 8 odstavců, 500 znaků a 16 řádků.
+- **Umístění:** `VzhledUctenkyDb` je v `core.vydani` vedle `EvidenceUctenekDb`, služba je `PokladnaCore.vzhledUctenky`. Příznak `cistVzhled` prochází přes `OtevreniParametry.cistVzhled`, výchozí `true`. Graf zkoušky ho nastaví na `false` v UV1b (`ModulyProstredi.kt`).
+- **Znaky (6.3):** `·` se v ASCII mapuje na `-`, ne na `.` (zachované chování PT1, řádek „IČO … · Neplátce DPH“). `€` je povolené a mapuje se na `EUR`.
+- **Validace (6.2):** výstupní řádky se počítají stejným `Rozvrzeni` s měřidlem v kódových bodech (S 40, M 32, L 22). Je to odhad: široká písmena v proporcionálním písmu rastru a náhrady v ASCII (`€`→`EUR`) mohou dát víc řádků. Ověří S5. Chyby znaků se hlásí nejvýš u prvních 20 výskytů.
+- **Chyby DB při čtení vzhledu (4.3, oponent D1, tester):** „vzhled nikdy nezpůsobí chybu vydání“ platí pro **obsah** hodnoty. Chyby SQLite (poškození, I/O, zavřená DB) se při čtení klíče nepolykají a jdou do brány DB jako u ostatních dotazů, jinak by se poškození nenahlásilo a po automatickém rollbacku SQLite by se porušila atomicita vydání.
+- **Obnova (kap. 10, oponent D2):** neplatná hodnota klíče konce se při obnově **přepíše na `T1`** (výslovně prázdné), ne smaže. Smazáním by se vrátila stará `text_paticka` jako záložní hodnota (porušení 8.4). Počet jde do `VysledekObnovy.zahozenyVzhled`; hlášku ukáže výsledek obnovy (ne náhled, `NahledObnovy` ho nemá), UV1b.
+- **Záložní patička (4.3, bezpecak):** `text_paticka` se jako záložní odstavec použije, jen když všechny znaky splní `ZnakyUctenky.povolen`; jinak je konec prázdný.
+- **Zbytkové riziko (kap. 11):** vlastní text z řádku pomlček nebo `=` v rychlém režimu vypadá jako pevný oddělovač nebo rámeček upozornění. Upozornění jsou dál první a poslední a POK je na pevném místě; přijato podle Q11 A.
+- **Pro UV1b:** formulář prodejce nemá po odebrání pole `text_paticka` přepisovat hodnotou načtenou před `ulozTexty` (oponent D2); provizorní mapování nových `StylRadku` v `shared` (`// UV1b: vlastní velikost`) nahradit skutečnými velikostmi.
