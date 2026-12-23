@@ -178,6 +178,49 @@ Pravidla pro C (bezpečnostní nálezy; dodržet při zavedení):
 13. **Vydané schéma DB:** je-li verze schématu v tagu nová, PR s `OTISKY_VYDANE[v] := OTISKY[v]` z commitu tagu (`core/…/db/OtiskSchematuVydane.kt`, `32` kap. 5.6), review `bezpecak`. Sloučit **před pushem tagu** – jinak `tools/ci/kontrola-otisku.sh` shodí CI. **Výjimka – první tag `v*` v repu (`v0.1.0`):** nejdřív push tagu, hned potom tento PR; kontrola odmítá i neprázdné `OTISKY_VYDANE` bez jediného tagu. Mezi tím nic jiného neslučovat (CI je červené). Vydanou verzi schématu už neměnit, jen nová verze s migrací `.sqm`. **Schéma v2 (0.3.0):** poprvé migruje DB z vydané verze a zpět na starší aplikaci to nejde (`NovejsiSchemaException`). Vydat jen spolu s UI mazání (`48` kap. 14), předtím na zařízení vyzkoušet aktualizaci z v0.1.0 s daty a obnovu zálohy v1; migrace potřebuje volné místo zhruba 2× velikost DB.
 14. Po vydání: smazat případné dočasné soubory (`pepk*.zip`), ověřit `git status` (nic z `~/.pokladna-signing`).
 
+### 8.1 Kontrolní seznam vydání 0.3.0
+
+Odškrtává autor. Postup sestavení je v bodech 1–14 výše, tady je jen to, co je u 0.3.0 navíc.
+
+**Před sloučením release PR**
+
+- [ ] **Den vydání v `MIN_CAS_KODU_S`** (v PR je zástupné datum 27. 12. 2026 0:00). Build s datem v budoucnosti do toho dne **nic neprodá** a obsluha to nemůže potvrdit (bod 11). To platí i pro zkoušky kandidáta níže, proto nastavit nejpozději den, kdy kandidáta začnete zkoušet. Změnit na třech místech: konstanta v `KontrolaHodin.kt` (s komentářem), `KontrolaHodinTest.konstantyOdpovidajiDatum` a tento řádek.
+
+**Kandidát na Motorole (podepsaný release, přes stávající instalaci, nikdy neodinstalovat)**
+
+- [ ] Před aktualizací uložit zálohu a export mimo telefon. Schéma v2 migruje data z vydané verze poprvé a zpět na starší aplikaci to nejde (bod 13).
+- [ ] Aktualizace přes starší verzi s daty: obě testovací tržby jsou v Historii, pokladna prodává (`42` A1).
+- [ ] Obnova zálohy ze starší verze (schéma v1) na telefonu bez tržeb.
+- [ ] R-8: proxy s uživatelskou CA, spojení se musí odmítnout (`09` kap. 8a).
+- [ ] Restart telefonu s čekající tržbou: po startu se odešle.
+- [ ] Odolnost: pád aplikace, vybitá baterie, výpadek sítě uprostřed odeslání (`12` fáze 5).
+- [ ] Zkušební režim v release: vstup, prodej, tisk „ZKUŠEBNÍ VÝTISK“, souběh tisku s pokladnou, konec a návrat (S5 krok 9, `47` kap. 12.1).
+- [ ] Tisk: BLE (S5 krok 3), opakování SPP po #159, systémový tisk (S5 krok 10), vzhled účtenky s textem a logem (`09` kap. 11).
+- [ ] QR v dalších bankách (dosud ověřena jedna): účet, částka, VS, okamžitá platba.
+- [ ] Produkční první nastavení a volba čísla zařízení (klon, K1) na skutečném telefonu s produkčním certifikátem.
+- [ ] Certifikát, kterým FS podepisuje odpovědi: aplikace zná jeho vydávající CA (`42` B10, `37` kap. 6.6).
+- [ ] ALPN a `Alt-Svc` produkčního serveru znovu zkontrolovat (`09` S9, `26` D10).
+- [ ] Ochranné známky názvu a názvy v obchodech (`13` bod 25).
+
+**Google Play** (podrobně `42` kap. 6)
+
+- [ ] Play App Signing s vlastním klíčem (kap. 4).
+- [ ] Zjistit, zda pro účet platí povinný uzavřený test, a případně ho dokončit (14 dní).
+- [ ] Bezpečnost dat vyplnit podle `PRIVACY.md`.
+- [ ] Přístup do aplikace: návod pro recenzenta přes „Jen vyzkoušet“ (bez certifikátu).
+- [ ] Prohlášení o finančních funkcích.
+- [ ] Stránka v obchodě: texty, ikona, snímky, adresa zásad.
+
+**Web** (`web/README.md`)
+
+- [ ] Zbylé místo `K OVĚŘENÍ` v `web/navod.html` (tisk BLE a systémový) po S5 potvrdit nebo opravit.
+- [ ] Snímky ve `web/obrazky/` porovnat s 0.3.0 a případně pořídit nové.
+- [ ] Web nahrát nejpozději s vydáním: aplikace na něj odkazuje z Nastavení › Tiskárna a Google Play na zásady.
+
+**Po tagu**
+
+- [ ] `OTISKY_VYDANE` pro schéma v2 podle bodu 13.
+
 ### Ztráta nebo kompromitace klíče
 
 | Situace | Dopad / postup |

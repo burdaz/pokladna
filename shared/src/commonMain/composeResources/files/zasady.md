@@ -1,6 +1,6 @@
 # Zásady ochrany osobních údajů – Stánková pokladna
 
-*Platné od verze 0.2, poslední změna 23. 12. 2026.*
+*Platné od verze 0.3, poslední změna 24. 12. 2026.*
 
 Aplikace **neposílá žádná data autorovi ani třetím stranám** a nemá žádný server. S údaji, které do ní zadáte, pracuje jen ve vašem telefonu. Sama odesílá ven jen tržby, protože to ukládá zákon, a zprávy testu spojení, obojí Finanční správě, a účtenky, když o tisk požádáte, na tiskárnu, kterou si vyberete. Export, zálohu, záznam pro hledání chyb a PDF účtenky uložíte, pošlete z telefonu nebo předáte k tisku jiné aplikaci jen vy. Autorem aplikace je OK3NKO (ok3nko.cz).
 

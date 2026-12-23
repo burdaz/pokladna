@@ -36,7 +36,7 @@ class KontrolaHodinTest {
 
     @Test
     fun konstantyOdpovidajiDatum() {
-        assertEquals(EetFormat.parseDateTime("2026-12-19T00:00:00+01:00"), KontrolaHodin.MIN_CAS_KODU_S)
+        assertEquals(EetFormat.parseDateTime("2026-12-27T00:00:00+01:00"), KontrolaHodin.MIN_CAS_KODU_S)
         assertEquals(EetFormat.parseDateTime("2027-01-01T00:00:00+01:00"), KontrolaHodin.MIN_DATUM_PRODUKCE_S)
         assertEquals(EetFormat.parseDateTime("2026-07-01T00:00:00+02:00"), KontrolaHodin.MIN_DATUM_PLAYGROUND_S)
     }
