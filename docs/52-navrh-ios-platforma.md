@@ -1,6 +1,6 @@
 # 52 – Návrh: platforma iOS (fáze „iOS release“)
 
-Stav 23. 12. 2026: **v3 schválena autorem 23. 12. 2026**, rozhodnutí v kap. 0.0 (po 2 kolech review: oponent, bezpecak, kontrolor-eet; vypořádání v kap. 15). Rozsah: fáze „iOS release“ (`12` ř. 144–148) **bez oblasti iOS-B** (import `.p12`, export, PDF, tisk, záloha a obnova; `53`). Produkční kód se tímto dokumentem nemění.
+Stav 23. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A implementováno ve větvi `feat/ios-platforma` (23. 12. 2026), nesloučeno** (odchylky kap. 16); rozhodnutí v kap. 0.0 (po 2 kolech review: oponent, bezpecak, kontrolor-eet; vypořádání v kap. 15). Rozsah: fáze „iOS release“ (`12` ř. 144–148) **bez oblasti iOS-B** (import `.p12`, export, PDF, tisk, záloha a obnova; `53`). Produkční kód se tímto dokumentem nemění.
 
 **Vazby:** `16` kap. 3.5, 5.8, 5.12, O4, R15 · `24` kap. 2.2 (smlouva trezoru, K2, K5, K6) · `26` · `04` kap. 7.1 · `27` (P5) · `28` kap. 6.1 (invarianty fronty) · `29` · `31` kap. 4.3 (C2, C7) · `32` kap. 3.4, 3.7, 7, 8.2 · `42` B-D5 · `45` kap. 3.8 · `53` kap. 9 · `09` S8.
 
@@ -199,8 +199,8 @@ Všechny položky mají `zakladniAtributy` a žádné `kSecAttrAccessGroup` (vý
 |---|---|---|---|---|
 | aktualizace | zůstává | zůstává | zůstává | beze změny |
 | restart, před prvním odemčením | nedostupná | −25308 | −25308 | `NedostupnaDoOdemceni`, nic se nezapíše |
-| odinstalace a nová instalace | pryč | **zůstává** (nezaručeno [neověřeno]) | zůstává (i DER s DIČ a CN) | cizí značka → `NOVA_DB`; stav řady zabrání opakování Z |
-| obnova iPhonu ze zálohy na tentýž telefon | nepřenese se | `ThisDeviceOnly` se vrátí jen sem | totéž | jako přeinstalace |
+| odinstalace a nová instalace | pryč | **zůstává** (nezaručeno [neověřeno]) | zůstává (i DER s DIČ a CN) | cizí značka → `NOVA_DB`; stav řady zabrání opakování Z (jen bez návratu k záloze, viz kap. 2.5) |
+| obnova iPhonu ze zálohy na tentýž telefon (i po „Smazat obsah a nastavení“) | nepřenese se | `ThisDeviceOnly` se vrátí jen sem, **ve stavu ze zálohy** | totéž | jako přeinstalace, **ale stav řady je starý** (kap. 2.5) |
 | nový iPhone (záloha, Rychlý start) | nepřenese se [neověřeno pro Rychlý start] | ne | ne | DB bez značky → ř. 10, nové Z |
 | změna týmu (Personal → ADP) | závisí na přeinstalaci [neověřeno] | nedostupný (jiný prefix App ID) | nedostupný | jako ztráta Keychainu |
 
@@ -209,6 +209,7 @@ Ostrá data proto nezakládat na Personal Team (Q12 A).
 ### 2.5 Rizika
 
 - Q2 B mění Android. Podmínkou je test bajtové shody (vzorky z dnešní implementace se commitnou před přesunem) a `:core:connectedAndroidDeviceTest` na API 31 a 35 (`AndroidTrezorKontraktTest`).
+- **Zbytkové riziko: návrat ke stavu ze zálohy (kontrolor-eet K1, bezpecak D4).** Obnova šifrované zálohy na tentýž iPhone vrátí položky Keychainu `ThisDeviceOnly`, tedy trezor ve stavu ze zálohy, ale DB ne (je vyloučena ze zálohy). Cizí značka a prázdná evidence dají `NOVA_DB` a `nactiVolbuZ` může nabídnout Z, které po záloze už letos platilo. Řada pak začne od 1 a vznikne duplicitní `porad_cis`. Pro PR A neplatí (PRODUKCE na iOS zakázaná). **Před PR C rozhodne autor:** (a) povinná otázka onboardingu na dříve použitá Z (`24` ř. ~913), nebo (b) volba Z po iOS `NOVA_DB`/`CIZI_ZNACKA` jako neúplná s výslovným potvrzením (K3 A). Zapsáno do checklistu PR C.
 - Položky `stav.vadny-*` se mohou hromadit (teoreticky, jen při opakované vadě). Strop 1000 kolizí, mazání se nedělá.
 
 ### 2.6 Testy
@@ -633,16 +634,16 @@ Volá se z `inicializujLogovani` (`SI/log/Logovani.ios.kt:53-65`). Neodchytí Ob
 
 **Checklist PR A**
 
-- [ ] `KeychainTrezoru` (CI), `PolozkyKeychainu.ios.kt` (EI, zúžené), most; výjimka K2 a samotest (Q19)
-- [ ] `FormatTrezoru` v `core/commonMain`, Android jen I/O, zlaté vzorky, `FormatTrezoruTest` (Q2 B)
-- [ ] `IosZarizeniTrezor` podle 2.1–2.3, `TrezorProcesuIos`; log bez UUID a dat
-- [ ] `IosTrezorKontraktTest` + fake případy; testy adaptéru v `eet/iosTest`; `core/build.gradle.kts` + entitlements
-- [ ] `chranenaDataDostupnaIos()`, `PlatformaPozadi.chranenaDataDostupna`, předání do `OtevreniParametry`
-- [ ] `OchranaSouboruIos` (+ `nastavTridu`), volání v `ulozisteDb()` a po otevření driveru; testy včetně nového adresáře
-- [ ] `fullfsync`: měření na iPhonu, rozhodnutí do `16` O4, případně pragmy se zpětným čtením (Q21)
-- [ ] `platformaPozadi()` → `SI/di/PlatformaPozadi.ios.kt`, trezor `zarizeniTrezor()`; **test `produkcePovolena == false` a `NepovolenaDb`** (B3)
-- [ ] `tools/claude/gradle.sh :eet:iosSimulatorArm64Test :core:iosSimulatorArm64Test :shared:iosSimulatorArm64Test --rerun`, `:core:jvmTest`, `:eet:jvmTest`, `:shared:testAndroidHostTest`, `:core:connectedAndroidDeviceTest` (API 31 a 35, Q2 B), `:androidApp:assembleDebug`; Xcode build pro simulátor; `tools/ci/kontrola-klice.sh [--samotest]`, `kontrola-prostredi.sh`, `kontrola-site.sh`, `kontrola-sql.sh`
-- [ ] iPhone: kroky 1–4, 9 (PG)
+- [x] `KeychainTrezoru` (CI), `PolozkyKeychainu.ios.kt` (EI, zúžené), most; výjimka K2 a samotest (Q19)
+- [x] `FormatTrezoru` v `core/commonMain`, Android jen I/O, zlaté vzorky, `FormatTrezoruTest` (Q2 B)
+- [x] `IosZarizeniTrezor` podle 2.1–2.3, `TrezorProcesuIos`; log bez UUID a dat
+- [x] `IosTrezorKontraktTest` + fake případy; testy adaptéru v `eet/iosTest`; `core/build.gradle.kts` + entitlements
+- [x] `chranenaDataDostupnaIos()`, `PlatformaPozadi.chranenaDataDostupna`, předání do `OtevreniParametry`
+- [x] `OchranaSouboruIos` (+ `nastavTridu`), volání v `ulozisteDb()` a po otevření driveru; testy včetně nového adresáře
+- [ ] `fullfsync` (Q21) **odloženo**: měření na iPhonu autora po PR A (ruční postup, krok 7), rozhodnutí do `16` O4, případně pragmy se zpětným čtením
+- [x] `platformaPozadi()` → `SI/di/PlatformaPozadi.ios.kt`, trezor `zarizeniTrezor()`; **test `produkcePovolena == false` a `NepovolenaDb`** (B3)
+- [x] `tools/claude/gradle.sh :eet:iosSimulatorArm64Test :core:iosSimulatorArm64Test :shared:iosSimulatorArm64Test --rerun`, `:core:jvmTest`, `:eet:jvmTest`, `:shared:testAndroidHostTest`, `:core:connectedAndroidDeviceTest` (API 31 a 35, Q2 B), `:androidApp:assembleDebug`; Xcode build pro simulátor; `tools/ci/kontrola-klice.sh [--samotest]`, `kontrola-prostredi.sh`, `kontrola-site.sh`, `kontrola-sql.sh`
+- [ ] iPhone: kroky 1–4, 9 (PG) – čeká ruční test
 
 **Checklist PR B**
 
@@ -664,6 +665,7 @@ Volá se z `inicializujLogovani` (`SI/log/Logovani.ios.kt:53-65`). Neodchytí Ob
 
 - [ ] souhlas autora s Q22, zápis do `26` a `04` kap. 7.1; ADP, obě App ID, TestFlight
 - [ ] blokace PRODUKCE při `get-task-allow = true` (B4), `27` P5, `SECURITY.md`. Pravidla detekce [v3, N5]: `embedded.mobileprovision` chybí = v pořádku (App Store); existuje, ale nejde přečíst nebo v něm není plist = fail-closed (blokace P5); `get-task-allow = true` = blokace
+- [ ] **rozhodnutí o návratu ke stavu ze zálohy (kap. 2.5, K1/D4):** (a) povinná otázka onboardingu na dříve použitá Z (`24` ř. ~913), nebo (b) volba Z po iOS `NOVA_DB`/`CIZI_ZNACKA` jako neúplná s výslovným potvrzením (K3 A); rozhodne autor
 - [ ] **kontrakt stavu řady na iPhonu** (Q20 B, PRODUKCE/TestFlight) [MERGE]. Nejdřív navrhnout, jak ho spustit (např. balíček XCTest s testy z Kotlinu na Personal Team, testovací služba mimo produkční API) [v3, N4]
 - [ ] **S10 povinně** (TLS, proxy/user CA) [B9]; S9
 - [ ] **B-2 v PRODUKCI na iPhonu:** ověření podpisu odpovědi přes iOS `overRsa` (`EI/crypto/ZamekKlicu.ios.kt:42`), `PODPIS_NEOVEREN` vede na `CEKA` [E9]
@@ -738,6 +740,9 @@ Osobní iPhone 16 Pro autora, **jen nedestruktivně**: `cz.ok3nko.pokladna.debug
 | `PRIVACY.md` (cs, en, web) | DB vyloučená ze zálohy; trezor i klíč s DER (DIČ, CN) mohou přežít odinstalaci; místní oznámení | po merge A/B, C |
 | `SECURITY.md` | povolení PRODUKCE na iOS, `get-task-allow` | PR C |
 | `00` | řádek `52` | hotovo |
+| `16` ř. ~352, ~1778 | `KOD_TREZOR_NEPODPOROVAN` na iOS už nenastává; `prechodneKody` iOS = {−25308} | hotovo (PR A) |
+| `24` ř. ~917 | iOS trezor ve větvi `feat/ios-platforma` | hotovo (PR A) |
+| `32` ř. ~238 | poznámka o odchylce Q4 (Keychain v zápisové transakci) | hotovo (PR A) |
 
 ## 15. Vypořádání nálezů 1. kola
 
@@ -804,3 +809,26 @@ Osobní iPhone 16 Pro autora, **jen nedestruktivně**: `cz.ok3nko.pokladna.debug
 | O-5 kolize přípon | DROBNÉ | zapracováno: 2.1, 2.3 (řeší jen adaptér, jediný výsledek `Odlozeni`), test „1000 kolizí → `false`“ |
 | O-6 chyba `nastavTridu` u iOS-B | DROBNÉ | zapracováno: 10.1 ř. 2 |
 | — | — | **odmítnuto: nic** |
+
+## 16. Realizace PR A – odchylky (větev `feat/ios-platforma`, 23. 12. 2026)
+
+Nesloučeno; iPhone kroky 1–4, 9 a měření `fullfsync` čekají na ruční test.
+
+1. `IosZarizeniTrezor` dostává funkci `existujeKlic` místo `KlicoveUloziste` (konstruktor `internal`).
+2. `OchranaSouboruIos` nastavuje `CompleteUntilFirstUserAuthentication` na všechny regulární soubory v adresáři DB; podadresáře a odkazy přeskakuje, zmizelý soubor také.
+3. Chybějící `NSFileProtectionKey` se toleruje jen na simulátoru (`SIMULATOR_DEVICE_NAME`).
+4. `nastavTridu` odmítá chybějící soubor, adresář i odkaz.
+5. `PolozkyKeychainu.CHYBA_ATRIBUTU` = −1101; data jiného typu → −26275.
+6. Zmrazená reference formátu trezoru v1 v `core/jvmTest` (`ReferenceTrezoruV1`) slouží jako orákulum.
+7. Diagnostika: jeden řádek stavu ochrany souborů (jen iOS, jen debug).
+8. Zámek trezoru na úrovni procesu (`ZAMEK_PROCESU`).
+9. Výjimka Z12b v `kontrola-sql.pl` pro `writeToFile` v `SondaOchranyIos.kt` (autor, 23. 12. 2026).
+10. `iosApp` `OTHER_LDFLAGS` `-lsqlite3` (oprava sestavení `iosApp`; chyba byla už na `main`).
+
+**Zbytková rizika z review (bez změny kódu):**
+- `SIMULATOR_DEVICE_NAME` je proměnná prostředí za běhu (bezpecak D1).
+- K2 v CI hlídá jen tokeny; nepřímá konstanta ho obejde (D2). CI nezpřísňovat bez souhlasu autora.
+- `PolozkyKeychainu.systemove()` je veřejné, `shared` by mohl obejít `FormatTrezoru` (oponent O5); případné pravidlo v CI jen se souhlasem autora.
+- Vyklízení při plném trezoru a zápisu staršího roku zahodí i aktuální rok (tester); stejné jako Android (`25` kap. 2.2).
+- Keychain se volá v zápisové transakci DB (odchylka od požadavku Q4, `32`).
+- Návrat ke stavu ze zálohy: kap. 2.5, rozhodnutí před PR C.

@@ -235,7 +235,7 @@ sealed interface OpravaTrezoru { data object Ok; data object NeniCo; data class 
 - **Selže-li INSERT/COMMIT po přejmenování:** `log.e` „odloženo bez auditu“, best-effort audit samostatnou operací, stav načtení se zapomene (jako po `Ok`) a vrací se `Selhalo`. Zbytkové riziko: odložený soubor bez auditu jen při chybě DB; stopou je soubor `.vadny-*` a log.
 - `cteniSelhalo` (Q6 A) oprava nenuluje; vynuluje ho až úspěšné čtení.
 - **Přepočet kroku 7 po `Ok`** (`opakujKrok7`) běží asynchronně ve scope core uvnitř `brana.operace`, se snímkem kroku 7 z doby před opravou. Příznaky čtení zahodí jen u snímku s `KOD_TREZOR_VADNY` a ponechá `uplny` (K5 jiného původu, např. čtení značky z KeyStore, opravu přežije). `Ok` ≠ přepočet hotov. `brana.operace` obaluje každé `opakujKrok7`, i cestu přes registr. Známé omezení: přepočet čte trezor (KeyStore) na zápisovém dispečeru bez limitu, stejně jako přepočet při návratu instance z registru.
-- **KDoc `odlozVadnyStav`:** běží v zápisové transakci na jediném zápisovém vlákně, proto musí být rychlá, bez Keychain/KeyStore a bez čekání (požadavek i pro budoucí iOS).
+- **KDoc `odlozVadnyStav`:** běží v zápisové transakci na jediném zápisovém vlákně, proto musí být rychlá, bez Keychain/KeyStore a bez čekání (požadavek i pro iOS). **iOS (PR A `52`) ho porušuje:** Keychain se volá v zápisové transakci DB (odchylka Q4).
 
 Do opravy prodej běží, K5 ho zastaví po > 72 h, trvalé `TrezorNedostupny`.
 

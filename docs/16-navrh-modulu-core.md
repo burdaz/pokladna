@@ -349,7 +349,7 @@ interface ZarizeniTrezor {
 }
 data class StavRady(val rok: Int, val z: Int, val posledni: Long)   // rok 2026..2099, Z 1..9, posledni 1..9 999 999
 const val KOD_VYJIMKA_TREZORU: Int = Int.MIN_VALUE
-// Kódy platformy (PR 7a, `Platforma.kt`): KOD_TREZOR_IO −1001, KOD_TREZOR_VADNY −1002, KOD_KEYSTORE_PRECHODNY −1003 (isTransientFailure, API 33+), KOD_KEYSTORE −1004, KOD_TREZOR_NEPODPOROVAN −1005 (iOS do „iOS release“).
+// Kódy platformy (PR 7a, `Platforma.kt`): KOD_TREZOR_IO −1001, KOD_TREZOR_VADNY −1002, KOD_KEYSTORE_PRECHODNY −1003 (isTransientFailure, API 33+), KOD_KEYSTORE −1004, KOD_TREZOR_NEPODPOROVAN −1005 (na iOS po PR A `52` už nenastává; trezor ve větvi `feat/ios-platforma`).
 // Android trezor (PR 7a, `32` kap. 3): značka = alias v AndroidKeyStore (HMAC-SHA256 `PURPOSE_SIGN`, nepoužívá se); stav řady a čas FS = soubor `noBackupFilesDir/trezor/stav-{produkce|playground}.v1` se součtem SHA-256;
 // čas FS mimo 1 767 222 000 ≤ c < 4 102 441 200 s → false (čtení i zápis); oprava `PokladnaCore.opravTrezor()` (NonCancellable, po Ok krok 7 znovu, maxima přidělená v běhu se zapíší do nového souboru).
 // Smlouva doplněná v PR 2b/2c (22 kap. 2.2; skutečný trezor PR 7, v 2b/2c jen fake):
@@ -1775,7 +1775,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | K3r import certifikátu „vypere“ nevyřešený klon | A4 | [K2 A] `KLON_INSTALACE(zjisteno)`; zbytek (přechodná chyba přesně na 1. startu klonu) přijat |
 | K4r stejný `.p12` na více zařízeních, Android ř. 9 bez vazby na instalaci | A4 | ř. 9 jen bez nevyřešeného klonu; iOS vazba na `instalace` jen proti přeinstalaci; Android přijato |
 | K6r nečitelná odložená DB → neznámé Z | A4 | [K3 A] neúplná volba, výslovné potvrzení obsluhy (PR 5) |
-| K8r trvale nedostupný nebo vyhazující trezor, trvale nezapsaná značka | A4 | [K5 A] po > 72 h při tržbách v DB prodej stojí (fronta běží); neočekávaná chyba = každý kód mimo `prechodneKody` (Android od PR 7a `{KOD_KEYSTORE_PRECHODNY}`, iOS do „iOS release“ ∅) |
+| K8r trvale nedostupný nebo vyhazující trezor, trvale nezapsaná značka | A4 | [K5 A] po > 72 h při tržbách v DB prodej stojí (fronta běží); neočekávaná chyba = každý kód mimo `prechodneKody` (Android od PR 7a `{KOD_KEYSTORE_PRECHODNY}`, iOS po PR A `52` `{−25308}`) |
 | K10r podvržený soubor v adresáři DB (chyba parseru, nekonečné čtení) | A2, A4 | zpevněné čtení `24` 5.3: `lstat`/`NOFOLLOW`, limity, `DEFENSIVE`, `trusted_schema=OFF`, `cell_size_check`, `mmap_size=0`, allowlist DDL, jen literální `SELECT` s `LIMIT`, časový rozpočet 2 s/soubor a 5 s celkem; kontrola Z14a–d |
 | K11r iOS přímý přenos zařízení × `isExcludedFromBackup` | A4 | neověřeno, ověřit v PR 7 |
 | K14r `CIZI_ZNACKA` není plně vázaný na zařízení (root, zásah do Keychainu) | A4 | přijato, root/jailbreak mimo rozsah (U7) |
