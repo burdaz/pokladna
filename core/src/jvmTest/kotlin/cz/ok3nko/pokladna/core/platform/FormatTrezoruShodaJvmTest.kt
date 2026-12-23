@@ -5,6 +5,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Diferenciální test (docs/52 Q2 B): [FormatTrezoru] se chová přesně jako původní implementace Androidu
@@ -69,7 +70,7 @@ class FormatTrezoruShodaJvmTest {
                 }
             }
         }
-        assert(platnych > 0) { "žádná mutace neprošla – test by nic neověřil" }
+        assertTrue(platnych > 0, "žádná mutace neprošla – test by nic neověřil")
     }
 
     private fun zmen(b: ByteArray, rnd: Random): ByteArray {
