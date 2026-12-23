@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.nastaveni.tiskarna
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.ok3nko.pokladna.printing.BleTransport
 import cz.ok3nko.pokladna.printing.DruhPripojeni
 import cz.ok3nko.pokladna.printing.KandidatTiskarny
 import cz.ok3nko.pokladna.printing.PosunEscJ
@@ -16,6 +17,7 @@ import cz.ok3nko.pokladna.printing.ocistiNazev
 import cz.ok3nko.pokladna.printing.pominula
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +49,12 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     private var navrat: ProfilTiskarny? = null
     private var sber: Job? = null
 
+    /** Hledání v okolí (BLE); připojení ho vždy nejdřív ukončí. */
+    private var sken: Job? = null
+
+    /** Pořadí posledního hledání: konec zrušeného staršího se nepromítne. */
+    private var kolaHledani = 0
+
     init {
         viewModelScope.launch {
             nactiProfil()
@@ -59,11 +67,45 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
 
     // Výběr tiskárny
 
-    fun otevriVyber() = mStav.update { it.copy(vyber = it.vyber.copy(otevreny = true)) }
+    fun otevriVyber() = mStav.update {
+        val lzeHledat = tisk.transporty.any { t -> t.druh == DruhPripojeni.BLE }
+        it.copy(vyber = it.vyber.copy(otevreny = true, lzeHledat = lzeHledat))
+    }
 
     fun zavriVyber() {
         sber?.cancel()
+        kolaHledani++ // konec zrušeného hledání se neukáže ani v znovu otevřeném výběru
+        sken?.cancel()
         mStav.update { it.copy(vyber = VyberUi(), potvrditKandidata = null) }
+    }
+
+    /**
+     * Hledání v okolí (BLE, docs/47 kap. 5.3) po dobu [BleTransport.HLEDANI_MS]; volat jen s povoleným hledáním
+     * a zapnutým Bluetooth. Za běhu tisku se nehledá (ruší přenos).
+     */
+    fun hledej() {
+        if (mStav.value.tiskBezi || !mStav.value.vyber.otevreny) return
+        val transport = tisk.transporty.firstOrNull { it.druh == DruhPripojeni.BLE } ?: return
+        // nové kolo dřív, než zrušení doběhne (`finally` staršího hledání může proběhnout hned)
+        val kolo = ++kolaHledani
+        sken?.cancel()
+        mStav.update { it.copy(vyber = it.vyber.copy(hledani = true, chybaHledani = false, okoli = emptyList())) }
+        sken = viewModelScope.launch {
+            try {
+                transport.kandidati(BleTransport.HLEDANI_MS)
+                    .catch { mStav.update { s -> s.copy(vyber = s.vyber.copy(chybaHledani = true)) } }
+                    .collect { seznam -> mStav.update { it.copy(vyber = it.vyber.copy(okoli = seznam)) } }
+            } finally {
+                // zrušené starší hledání nepřepíše běžící; zavřený výběr (nový `VyberUi`) zůstane prázdný
+                mStav.update {
+                    if (kolo == kolaHledani && it.vyber.otevreny) {
+                        it.copy(vyber = it.vyber.copy(hledani = false, prohledano = true))
+                    } else {
+                        it
+                    }
+                }
+            }
+        }
     }
 
     /** Spárované tiskárny; volat jen s povoleným a zapnutým Bluetooth. */
@@ -110,6 +152,8 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         }
         if (!uloz(profil)) return@zmena
         sber?.cancel()
+        // hledání BLE ruší připojení (i SPP): skončit dřív, než tisk začne (služba to pojistí znovu)
+        sken?.cancelAndJoin()
         mStav.update { it.copy(vyber = VyberUi(), zprava = null, lzeZrychlit = false, pokrocile = null) }
         spustTisk(profil)
     }
@@ -151,11 +195,21 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         vytisteny.rezim == RezimTisku.RASTR && vytisteny.preskakovatPrazdne &&
         vytisteny.posunEscJ == PosunEscJ.NEOVERENO
 
-    /** Odpověď na „Jsou mezery stejně velké?“: Ano = jednotka sedí, Ne = přeskakování se vrací a nenabízí. */
-    fun odpovezZnacky(sedi: Boolean) = zmena {
+    /**
+     * Odpověď na „Jsou mezery stejně velké?“: stejné = jednotka sedí, různé = přeskakování se vrací a nenabízí,
+     * nečitelná stránka = vrátí se předchozí profil a jednotka zůstane neověřená (docs/47 kap. 13.6).
+     */
+    fun odpovezZnacky(odpoved: OdpovedZnacek) = zmena {
         val otazka = mStav.value.tisk as? TiskUi.OtazkaZnacek ?: return@zmena
         val vytisteny = tisteny ?: return@zmena
-        if (sedi) potvrdJednotku(vytisteny, otazka) else zamitniJednotku(vytisteny)
+        when (odpoved) {
+            OdpovedZnacek.STEJNE -> potvrdJednotku(vytisteny, otazka)
+
+            OdpovedZnacek.RUZNE -> zamitniJednotku(vytisteny)
+
+            // nepodařené vrácení nechá otázku, odpověď jde zopakovat (zkoušený profil nesmí zůstat bez povšimnutí)
+            OdpovedZnacek.NECITELNE -> if (vrat()) mStav.update { it.copy(tisk = TiskUi.Nic, lzeZrychlit = false) }
+        }
     }
 
     private suspend fun potvrdJednotku(vytisteny: ProfilTiskarny, otazka: TiskUi.OtazkaZnacek) {
@@ -193,16 +247,20 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         mStav.update {
             it.copy(
                 tisk = TiskUi.Nic,
-                lzeZrychlit = false,
+                // BLE: ověřenému profilu zbývá větší blok bez přeskakování; SPP už nemá co zrychlit
+                lzeZrychlit = it.profil?.let { p -> p.overeno && PruvodceTisku.zrychli(p) != null } == true,
                 zprava = if (it.chybaUlozeni) it.zprava else ZpravaTiskarny.JednotkaNesedi,
             )
         }
     }
 
     private suspend fun dalsiPokus(vytisteny: ProfilTiskarny, odpoved: OdpovedTisku) {
+        // zrychlení a textový režim se nezkoušejí dál, jen se vrátí; nepodařené vrácení nechá otázku
+        if (navrat != null) {
+            if (vrat()) mStav.update { it.copy(tisk = TiskUi.Nic) }
+            return
+        }
         mStav.update { it.copy(tisk = TiskUi.Nic) }
-        // zrychlení a textový režim se nezkoušejí dál, jen se vrátí
-        if (navrat != null) return vrat()
         val profil = tisk.uloziste.nacti() ?: return
         if (profil.stejnyTisk(vytisteny)) {
             proved(profil, odpoved)
@@ -280,12 +338,16 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         spustTisk(novy)
     }
 
-    private suspend fun vrat() {
-        val puvodni = navrat ?: return
+    /** `false` = zápis se nepodařil: zůstal zkoušený profil a „vráceno“ se neukáže (jen chyba uložení). */
+    private suspend fun vrat(): Boolean {
+        val puvodni = navrat ?: return true
         val ulozeno = vratUlozeny(puvodni, tisteny)
         if (ulozeno) navrat = null
         nactiProfil()
-        mStav.update { it.copy(zprava = ZpravaTiskarny.Vraceno, chybaUlozeni = !ulozeno) }
+        mStav.update {
+            it.copy(zprava = if (ulozeno) ZpravaTiskarny.Vraceno else it.zprava, chybaUlozeni = !ulozeno)
+        }
+        return ulozeno
     }
 
     /** Vrátí předchozí profil, jen když je uložený pořád ten zkoušený. */
@@ -428,6 +490,17 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     }
 
     fun nastavPreskakovani(zapnuto: Boolean) = uprav { it.copy(preskakovatPrazdne = zapnuto) }
+
+    /** BLE: typ zápisu ke zjištěnému cíli; nenabízí-li ho tiskárna, vybere se při tisku znovu (docs/47 kap. 5.1). */
+    fun nastavZapisSOdezvou(sOdezvou: Boolean) = uprav { p ->
+        val cil = p.ble
+        // stejná hodnota nic nemění (ani ověření)
+        if (p.druh == DruhPripojeni.BLE && cil != null && cil.sOdezvou != sOdezvou) {
+            p.sCilem(cil.copy(sOdezvou = sOdezvou))
+        } else {
+            p
+        }
+    }
 
     /** Ruční změna: `overeno=false` a průvodce začíná znovu. */
     private fun uprav(uprava: (ProfilTiskarny) -> ProfilTiskarny) = zmena { upravProfil(uprava) }

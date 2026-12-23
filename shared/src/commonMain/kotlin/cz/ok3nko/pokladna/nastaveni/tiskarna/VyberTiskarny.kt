@@ -7,8 +7,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import cz.ok3nko.pokladna.printing.BluetoothStav
+import cz.ok3nko.pokladna.printing.DruhPripojeni
 import cz.ok3nko.pokladna.printing.KandidatTiskarny
 import cz.ok3nko.pokladna.printing.StavBluetoothUi
 import cz.ok3nko.pokladna.resources.Res
@@ -22,6 +24,16 @@ import cz.ok3nko.pokladna.resources.printer_bt_settings
 import cz.ok3nko.pokladna.resources.printer_bt_settings_failed
 import cz.ok3nko.pokladna.resources.printer_bt_settings_hint
 import cz.ok3nko.pokladna.resources.printer_bt_unavailable
+import cz.ok3nko.pokladna.resources.printer_is_printer
+import cz.ok3nko.pokladna.resources.printer_nearby_again
+import cz.ok3nko.pokladna.resources.printer_nearby_allow
+import cz.ok3nko.pokladna.resources.printer_nearby_empty
+import cz.ok3nko.pokladna.resources.printer_nearby_error
+import cz.ok3nko.pokladna.resources.printer_nearby_hint
+import cz.ok3nko.pokladna.resources.printer_nearby_permission
+import cz.ok3nko.pokladna.resources.printer_nearby_search
+import cz.ok3nko.pokladna.resources.printer_nearby_searching
+import cz.ok3nko.pokladna.resources.printer_nearby_title
 import cz.ok3nko.pokladna.resources.printer_not_printer
 import cz.ok3nko.pokladna.resources.printer_paired_empty
 import cz.ok3nko.pokladna.resources.printer_paired_error
@@ -59,14 +71,50 @@ internal fun VyberTiskarny(vyber: VyberUi, bluetooth: BluetoothStav, akce: AkceT
             PlnaAkce(stringResource(Res.string.printer_bt_on), bluetooth::zapnout)
         }
 
-        StavBluetoothUi.ZAPNUTY -> Sparovane(vyber, bluetooth, akce)
+        StavBluetoothUi.ZAPNUTY -> {
+            Sparovane(vyber, bluetooth, akce)
+            if (vyber.lzeHledat) VOkoli(vyber, bluetooth, akce)
+        }
     }
     if (bluetooth.nastaveniSelhalo) {
         StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.printer_bt_settings_failed))
     }
 }
 
-/** Oddíl spárovaných tiskáren (SPP); oddíl BLE přibude pod ním (PT2b). */
+/**
+ * Oddíl „Hledat v okolí“ (BLE, docs/47 kap. 5.3): hledá se až na ťuknutí, oprávnění k hledání se žádá teprve tady
+ * (docs/47 kap. 13.2). Nalezené zůstávají vidět i po skončení hledání.
+ */
+@Composable
+private fun VOkoli(vyber: VyberUi, bluetooth: BluetoothStav, akce: AkceTiskarny) {
+    Text(stringResource(Res.string.printer_nearby_title), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(Res.string.printer_nearby_hint), style = MaterialTheme.typography.bodyMedium)
+    if (!bluetooth.hledaniPovoleno) {
+        Text(stringResource(Res.string.printer_nearby_permission), style = MaterialTheme.typography.bodyLarge)
+        SekundarniAkce(stringResource(Res.string.printer_nearby_allow), bluetooth::povolitHledani)
+        if (bluetooth.hledaniOdmitnuto) {
+            Text(stringResource(Res.string.printer_bt_denied), style = MaterialTheme.typography.bodyLarge)
+            SekundarniAkce(stringResource(Res.string.printer_bt_app_settings), bluetooth::otevriNastaveniAplikace)
+        }
+        return
+    }
+    if (vyber.chybaHledani) StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.printer_nearby_error))
+    vyber.okoli.forEach { k -> key(k.adresa) { Kandidat(k, akce.onVybrat) } }
+    when {
+        vyber.hledani -> StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.printer_nearby_searching))
+
+        vyber.prohledano && vyber.okoli.isEmpty() && !vyber.chybaHledani ->
+            Text(stringResource(Res.string.printer_nearby_empty), style = MaterialTheme.typography.bodyLarge)
+
+        else -> Unit
+    }
+    if (!vyber.hledani) {
+        val text = if (vyber.prohledano) Res.string.printer_nearby_again else Res.string.printer_nearby_search
+        SekundarniAkce(stringResource(text), akce.onHledat)
+    }
+}
+
+/** Oddíl spárovaných tiskáren (SPP). */
 @Composable
 private fun Sparovane(vyber: VyberUi, bluetooth: BluetoothStav, akce: AkceTiskarny) {
     Text(stringResource(Res.string.printer_paired_title), style = MaterialTheme.typography.titleMedium)
@@ -102,6 +150,8 @@ private fun Kandidat(k: KandidatTiskarny, onVybrat: (KandidatTiskarny) -> Unit) 
             Text(k.konecAdresy, style = MaterialTheme.typography.bodyMedium)
             if (k.jineZarizeni) {
                 Text(stringResource(Res.string.printer_not_printer), style = MaterialTheme.typography.bodyMedium)
+            } else if (k.druh == DruhPripojeni.BLE && k.pravdepodobneTiskarna) {
+                Text(stringResource(Res.string.printer_is_printer), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

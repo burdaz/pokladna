@@ -137,3 +137,23 @@ private fun TiskarnaPotvrzeniPreview() = Nahled(
         potvrditKandidata = KANDIDATI[1],
     ),
 )
+
+private val OKOLI = listOf(
+    KandidatTiskarny(DruhPripojeni.BLE, "D", "PTP-II", "…:0D:1E", -55, pravdepodobneTiskarna = true),
+    KandidatTiskarny(DruhPripojeni.BLE, "E", "Hodinky", "…:51:E0", -70, pravdepodobneTiskarna = false),
+)
+
+@Preview(widthDp = 360, heightDp = 900)
+@Composable
+private fun TiskarnaHledaniPreview() = Nahled(
+    TiskarnaUiState(
+        nacteno = true,
+        vyber = VyberUi(
+            otevreny = true,
+            sparovane = KANDIDATI.take(1),
+            lzeHledat = true,
+            okoli = OKOLI,
+            hledani = true,
+        ),
+    ),
+)

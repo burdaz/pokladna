@@ -33,13 +33,23 @@ data class TiskarnaUiState(
     val maOtazku: Boolean get() = tisk is TiskUi.Otazka || tisk is TiskUi.OtazkaZnacek
 }
 
-/** Výběr tiskárny; oddíl „Hledat v okolí (BLE)“ přibude vedle spárovaných (PT2b). */
+/** Výběr tiskárny: spárované (SPP) a „Hledat v okolí“ (BLE). */
 data class VyberUi(
     val otevreny: Boolean = false,
     val sparovane: List<KandidatTiskarny> = emptyList(),
     val zobrazitVse: Boolean = false,
     /** Seznam se nepodařilo přečíst. */
     val chyba: Boolean = false,
+    /** Platforma umí hledat v okolí (BLE transport). */
+    val lzeHledat: Boolean = false,
+    /** Nalezené v okolí (BLE); zůstávají i po skončení hledání. */
+    val okoli: List<KandidatTiskarny> = emptyList(),
+    /** Hledání v okolí právě běží. */
+    val hledani: Boolean = false,
+    /** Aspoň jedno hledání doběhlo (prázdný seznam = nic nenalezeno). */
+    val prohledano: Boolean = false,
+    /** Hledání selhalo (oprávnění, vypnutý Bluetooth). */
+    val chybaHledani: Boolean = false,
 )
 
 /** Průběh zkušebního tisku. */

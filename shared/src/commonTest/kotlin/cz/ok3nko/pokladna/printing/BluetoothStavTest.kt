@@ -21,6 +21,35 @@ class BluetoothStavTest {
         override fun otevriParovani() = jdeOtevrit
 
         override fun otevriNastaveniAplikace() = jdeOtevrit
+
+        var hledani = false
+        var zadostiHledani = 0
+
+        override fun smiHledat() = hledani
+
+        override fun zadejHledani() {
+            zadostiHledani++
+        }
+    }
+
+    /** `BLUETOOTH_SCAN` se žádá zvlášť, až s hledáním (docs/47 kap. 13.2); připojení (CONNECT) na něm nezávisí. */
+    @Test
+    fun opravneniKHledaniZvlastSeZamitnutimAPovolenimPoNavratu() {
+        val p = Platforma(StavBluetoothUi.ZAPNUTY)
+        val b = BluetoothStav(p)
+        assertFalse(b.hledaniPovoleno)
+        assertFalse(b.hledaniOdmitnuto)
+        b.povolitHledani()
+        assertEquals(1, p.zadostiHledani)
+        assertEquals(0, p.zadosti, "CONNECT se nežádá")
+        b.poZadostiHledani()
+        assertTrue(b.hledaniOdmitnuto)
+        assertEquals(StavBluetoothUi.ZAPNUTY, b.stav, "zamítnuté hledání nebrání tisku")
+
+        p.hledani = true
+        b.obnov()
+        assertTrue(b.hledaniPovoleno)
+        assertFalse(b.hledaniOdmitnuto)
     }
 
     @Test

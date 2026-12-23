@@ -9,6 +9,12 @@ import cz.ok3nko.pokladna.printing.RezimTisku
 /** Odpověď obsluhy na „Jak zkušební stránka vypadá?“ (docs/47 kap. 7.1). */
 enum class OdpovedTisku { V_PORADKU, NIC_NEVYJELO, NESMYSLY, USEKNUTE, ROZTAZENE }
 
+/**
+ * Odpověď na „Jsou mezery … stejně velké?“ (docs/47 kap. 13.4 O3, 13.6): [NECITELNE] = stránka je rozsypaná nebo
+ * nevyjela (např. kvůli většímu bloku u BLE), jednotka se z ní nedá posoudit.
+ */
+enum class OdpovedZnacek { STEJNE, RUZNE, NECITELNE }
+
 /** Jedna změna, kterou průvodce právě zkouší (pro text „Zkouším: …“). */
 enum class ZmenaPruvodce { TYP_ZAPISU, PRIKAZ_RASTRU, POMALEJSI_PRENOS, DELSI_DOTISK, MENSI_BLOK, SIRKA, PRESKAKOVANI }
 

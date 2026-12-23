@@ -34,6 +34,9 @@ interface TransportTisku {
      * výsledek zahozený zrušením si transport uklidí sám.
      */
     suspend fun pripoj(p: ProfilTiskarny): VysledekPripojeni
+
+    /** Ukončí běžící hledání v tomto procesu (před připojením jakýmkoli transportem); vrátí se až po ukončení. */
+    suspend fun zastavHledani() = Unit
 }
 
 sealed interface VysledekPripojeni {
@@ -61,7 +64,7 @@ sealed interface VysledekPripojeni {
  * nevykládají ani nelogují.
  */
 interface PripojeniTisku {
-    /** Příjem od tiskárny; `null` = transport nečte (BLE do PT2b) a dotaz na stav se neposílá. */
+    /** Příjem od tiskárny; `null` = transport nečte (BLE) a dotaz na stav se neposílá. */
     val prijem: PrijemTisku? get() = null
 
     /**

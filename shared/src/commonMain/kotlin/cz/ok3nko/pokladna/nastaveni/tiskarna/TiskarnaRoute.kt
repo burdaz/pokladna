@@ -38,6 +38,7 @@ fun TiskarnaRoute(onZpet: () -> Unit, viewModel: TiskarnaViewModel = koinViewMod
             onOtevritVyber = viewModel::otevriVyber,
             onZavritVyber = viewModel::zavriVyber,
             onZobrazitVse = viewModel::zobrazVse,
+            onHledat = viewModel::hledej,
             onVybrat = viewModel::vyber,
             onPotvrditKandidata = viewModel::potvrdKandidata,
             onZrusitKandidata = viewModel::zrusKandidata,
@@ -59,6 +60,7 @@ fun TiskarnaRoute(onZpet: () -> Unit, viewModel: TiskarnaViewModel = koinViewMod
                 onRezim = viewModel::nastavRezim,
                 onPrikaz = viewModel::nastavPrikaz,
                 onPreskakovat = viewModel::nastavPreskakovani,
+                onSOdezvou = viewModel::nastavZapisSOdezvou,
             ),
         )
     }
