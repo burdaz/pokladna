@@ -82,7 +82,9 @@ internal fun TiskarnaObsah(
             }
             when {
                 !uiState.nacteno -> Unit
+
                 vyber -> VyberTiskarny(uiState.vyber, bluetooth, akce)
+
                 else -> {
                     Tiskarna(uiState, bluetooth, akce)
                     OdkazNavoduTiskarny()

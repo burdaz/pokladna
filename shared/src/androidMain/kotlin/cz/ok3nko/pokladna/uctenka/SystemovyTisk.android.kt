@@ -28,8 +28,7 @@ internal actual fun rememberSystemovyTisk(): SystemovyTisk? {
  * nese číslo dokladu).
  */
 private fun predejSystemu(kontext: Context, pdf: PdfKTisku): Boolean {
-    val activity = kontext.najdiActivity() ?: return false
-    val spravce = activity.getSystemService(PrintManager::class.java) ?: return false
+    val spravce = kontext.najdiActivity()?.getSystemService(PrintManager::class.java) ?: return false
     return try {
         spravce.print(pdf.nazev, AdapterPdfUctenky(pdf.data, pdf.nazev + NazvyPdf.PRIPONA), null)
         true
