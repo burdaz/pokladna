@@ -72,9 +72,9 @@ internal class AndroidTrezorDoplnekTest {
 
     private fun sSouctem(b: ByteArray): ByteArray = b + "sha256=${sha(b)}\n".toByteArray(Charsets.US_ASCII)
 
-    private fun platne() = SouborTrezoru.serializuj(
+    private fun platne() = FormatTrezoru.serializuj(
         prod,
-        SouborTrezoru.Obsah(listOf(SouborTrezoru.Polozka(2027, 1, 5, 1)), 1_800_000_000L),
+        FormatTrezoru.Obsah(listOf(FormatTrezoru.Polozka(2027, 1, 5, 1)), 1_800_000_000L),
     )
 
     private fun radek(rok: Int, z: Int, poradi: Int) = "r=$rok;$z;1;$poradi\n"
@@ -96,10 +96,10 @@ internal class AndroidTrezorDoplnekTest {
             "28 položek" to sSouctem(hlavicka + dvacetOsm),
             "duplicita" to sSouctem(hlavicka + radek(2027, 1, 1) + radek(2027, 1, 2)),
             "rozsah" to sSouctem(hlavicka + "r=2027;10;1;1\n"),
-            "16 KiB" to ByteArray(SouborTrezoru.MAX_BAJTU + 1) { 'x'.code.toByte() },
+            "16 KiB" to ByteArray(FormatTrezoru.MAX_BAJTU + 1) { 'x'.code.toByte() },
             "prázdný" to ByteArray(0),
             // další tvary, které musí skončit -1002 (docs/32 kap. 3.3)
-            "16 KiB s platným začátkem" to (platne() + ByteArray(SouborTrezoru.MAX_BAJTU) { '\n'.code.toByte() }),
+            "16 KiB s platným začátkem" to (platne() + ByteArray(FormatTrezoru.MAX_BAJTU) { '\n'.code.toByte() }),
             "ne-ASCII" to sSouctem(hlavicka + "r=2027;1;1;1\nc=18000000é0\n"),
             "ne-ASCII v hlavičce" to sSouctem("POKLADNA-TREZOR 1\nprostredi=PRODUKCÉ\n"),
             "chybí sha256" to (hlavicka + radek(2027, 1, 1)).toByteArray(Charsets.US_ASCII),
