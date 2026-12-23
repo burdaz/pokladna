@@ -22,11 +22,25 @@ import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLIsExcludedFromBackupKey
 import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Druh problému ochrany souborů (log jen druh a počet, nikdy cesta ani název). */
 internal enum class Problem { ADRESAR_ZALOHA, ADRESAR_TRIDA, SOUBOR_TRIDA }
+
+/**
+ * Stav ochrany souborů DB pro ladicí obrazovku Diagnostika (docs/52 kap. 5.2): `null` = v tomto běhu ještě
+ * neověřeno; `""` = v pořádku; jinak druhy a počty z posledního ověření (`SOUBOR_TRIDA×2, ADRESAR_ZALOHA×1`),
+ * s trvalým příznakem sondy (B5, sonda do konce běhu `null`) navíc token `PRIZNAK_SONDY` i po pozdějším úspěšném
+ * ověření. Jen technické tokeny (text řádku je v Compose resources `shared`), nikdy cesta ani název.
+ */
+fun stavOchranySouboruIos(): String? {
+    val p = OchranaSouboruIos.posledniProblemy ?: return null
+    val druhy = p.groupingBy { it }.eachCount().entries.map { "${it.key}×${it.value}" }
+    val priznak = if (OchranaSouboruIos.tridaNeopravitelna) listOf("PRIZNAK_SONDY") else emptyList()
+    return (druhy + priznak).joinToString()
+}
 
 /**
  * Operace souborového systému pro [OchranaSouboruIos] (testy podvrhnou selhání nastavení nebo zpětného čtení).
@@ -55,10 +69,14 @@ internal interface OperaceOchrany {
  */
 internal object OchranaSouboruIos {
     private val neopravitelnaTrida = AtomicBoolean(false)
+    private val posledni = AtomicReference<List<Problem>?>(null)
     private val log = Logger.withTag(Tagy.DB)
 
     /** `true` = v tomto běhu se nepodařilo nastavit nebo ověřit třídu některého souboru DB. */
     val tridaNeopravitelna: Boolean get() = neopravitelnaTrida.load()
+
+    /** Problémy posledního [zajistiSoubory] v tomto běhu; `null` = ještě neproběhlo. */
+    val posledniProblemy: List<Problem>? get() = posledni.load()
 
     /** CUFUA + vyloučení ze zálohy, idempotentní; neexistující adresář = nic. */
     fun zajistiAdresar(adresar: String, op: OperaceOchrany = SystemoveOperace): List<Problem> {
@@ -79,6 +97,7 @@ internal object OchranaSouboruIos {
             if (!tridaOk(cesta, op) && op.existuje(cesta)) problemy += Problem.SOUBOR_TRIDA
         }
         if (Problem.SOUBOR_TRIDA in problemy) neopravitelnaTrida.store(true)
+        posledni.store(problemy.toList())
         if (problemy.isEmpty()) {
             log.i { "Ochrana souborů DB: v pořádku (${soubory.size} souborů), záloha=vyloučeno" }
         } else {
@@ -103,7 +122,10 @@ internal object OchranaSouboruIos {
     }
 
     /** Jen testy: nový běh procesu. */
-    internal fun resetProTest() = neopravitelnaTrida.store(false)
+    internal fun resetProTest() {
+        neopravitelnaTrida.store(false)
+        posledni.store(null)
+    }
 
     /** Nastaví CUFUA a ověří zpětným čtením; chybějící atribut tolerovaný jen na simulátoru. */
     private fun tridaOk(cesta: String, op: OperaceOchrany): Boolean {

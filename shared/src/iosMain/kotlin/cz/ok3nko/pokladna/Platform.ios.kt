@@ -1,6 +1,9 @@
 package cz.ok3nko.pokladna
 
+import cz.ok3nko.pokladna.core.db.stavOchranySouboruIos
 import platform.UIKit.UIDevice
 
 actual fun platformName(): String =
     "${UIDevice.currentDevice.systemName} ${UIDevice.currentDevice.systemVersion}, ${UIDevice.currentDevice.model}"
+
+internal actual fun stavOchranySouboru(): String? = stavOchranySouboruIos()

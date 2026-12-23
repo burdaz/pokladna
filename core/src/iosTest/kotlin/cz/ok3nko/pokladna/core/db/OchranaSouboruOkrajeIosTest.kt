@@ -152,6 +152,28 @@ class OchranaSouboruOkrajeIosTest {
         assertTrue(OchranaSouboruIos.tridaNeopravitelna)
     }
 
+    /** Stav pro Diagnostiku: neověřeno → `null`, v pořádku → `""`, problémy podle druhu a počtu, trvalý příznak sondy. */
+    @Test
+    fun stavProDiagnostiku() = sCore { a ->
+        listOf("x.db", "x.db-wal", "x.db-shm").forEach { platforma.zapis("$a/$it", byteArrayOf(1)) }
+        OchranaSouboruIos.resetProTest()
+        assertEquals(null, stavOchranySouboruIos(), "nový běh")
+        OchranaSouboruIos.zajistiAdresar(a, Selhani(vylouceno = false))
+        assertEquals(null, stavOchranySouboruIos(), "jen adresář (ulozisteDb) stav nemění")
+        OchranaSouboruIos.zajistiSoubory(a, Selhani())
+        assertEquals("", stavOchranySouboruIos())
+        OchranaSouboruIos.zajistiSoubory(a, Selhani(vylouceno = false))
+        assertEquals("ADRESAR_ZALOHA×1", stavOchranySouboruIos(), "bez příznaku sondy")
+        OchranaSouboruIos.zajistiSoubory(a, Selhani(selzeTrida = { !it.endsWith(".db") }, vylouceno = false))
+        assertEquals("ADRESAR_ZALOHA×1, ADRESAR_TRIDA×1, SOUBOR_TRIDA×2, PRIZNAK_SONDY", stavOchranySouboruIos())
+        OchranaSouboruIos.zajistiSoubory(a, Selhani())
+        assertEquals("PRIZNAK_SONDY", stavOchranySouboruIos(), "příznak trvá do konce běhu")
+        val text = checkNotNull(stavOchranySouboruIos())
+        assertFalse(a in text || "x.db" in text || "/" in text)
+        OchranaSouboruIos.resetProTest()
+        assertEquals(null, stavOchranySouboruIos())
+    }
+
     /** Vyloučení ze zálohy: nastavení selže, nebo zpětné čtení nevrátí `true` (`false`/`null`) → `ADRESAR_ZALOHA`. */
     @Test
     fun zalohaBezPotvrzeni() = sCore { a ->
