@@ -146,7 +146,12 @@ private fun ColumnScope.Hotovo(uiState: UctenkaUiState, akce: UctenkaAkce, bluet
         // zkouška má prodejce „UKÁZKA“ bez IČO záměrně (docs/51 kap. 8.3)
         if (uiState.chybiIco && !LocalZkusebni.current) {
             StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.receipt_screen_ico_missing))
-            SekundarniAkce(stringResource(Res.string.receipt_screen_seller_open), akce.onProdejce)
+            // během vydání ne: čekající systémový tisk by se otevřel až po návratu
+            SekundarniAkce(
+                stringResource(Res.string.receipt_screen_seller_open),
+                akce.onProdejce,
+                enabled = !uiState.bezi,
+            )
         }
         uiState.uctenka?.let { UctenkaNahled(it) }
     }

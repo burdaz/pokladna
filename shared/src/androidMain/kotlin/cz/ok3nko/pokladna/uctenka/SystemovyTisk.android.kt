@@ -1,9 +1,12 @@
 package cz.ok3nko.pokladna.uctenka
 
+import android.app.Activity
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
+import android.os.UserManager
 import android.print.PageRange
 import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
@@ -16,22 +19,33 @@ import cz.ok3nko.pokladna.cas.najdiActivity
 import java.io.FileOutputStream
 import java.io.IOException
 
+/**
+ * Volba se nenabízí, když tisk předem nejde: bez Activity, bez tiskového rámce v zařízení (`FEATURE_PRINTING`)
+ * nebo se zákazem tisku od správce zařízení. Jinak by „Vytisknout přes systém…“ zbytečně spotřebovalo originál.
+ */
 @Composable
 internal actual fun rememberSystemovyTisk(): SystemovyTisk? {
     val kontext = LocalContext.current
-    return remember(kontext) { SystemovyTisk { predejSystemu(kontext, it) } }
+    return remember(kontext) {
+        val activity = kontext.najdiActivity()
+        if (activity == null || !tiskJde(activity)) null else SystemovyTisk { predejSystemu(activity, it) }
+    }
 }
+
+private fun tiskJde(kontext: Context): Boolean =
+    kontext.packageManager.hasSystemFeature(PackageManager.FEATURE_PRINTING) &&
+        kontext.getSystemService(UserManager::class.java)?.hasUserRestriction(UserManager.DISALLOW_PRINTING) != true
 
 /**
  * `PrintManager.print` z Activity (z jiného kontextu systém tisk odmítne). Bez FileProvideru a bez oprávnění: systém
- * dostane jen bajty PDF přes deskriptor v [AdapterPdfUctenky]. Výjimka systému = `false` (do logu nic, název úlohy
- * nese číslo dokladu).
+ * dostane jen bajty PDF přes deskriptor v [AdapterPdfUctenky]. `false` = dialog se neotevřel: `print` vrátí `null`
+ * (tisk zakázaný, služba nedostupná, nešlo spustit dialog), nebo systém vyhodí výjimku. Do logu nic, název úlohy nese
+ * číslo dokladu.
  */
-private fun predejSystemu(kontext: Context, pdf: PdfKTisku): Boolean {
-    val spravce = kontext.najdiActivity()?.getSystemService(PrintManager::class.java) ?: return false
+private fun predejSystemu(activity: Activity, pdf: PdfKTisku): Boolean {
+    val spravce = activity.getSystemService(PrintManager::class.java) ?: return false
     return try {
-        spravce.print(pdf.nazev, AdapterPdfUctenky(pdf.data, pdf.nazev + NazvyPdf.PRIPONA), null)
-        true
+        spravce.print(pdf.nazev, AdapterPdfUctenky(pdf.data, pdf.nazev + NazvyPdf.PRIPONA), null) != null
     } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") _: RuntimeException) {
         // IllegalStateException (Activity končí), IllegalArgumentException a chyby služby tisku
         false
