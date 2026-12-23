@@ -37,7 +37,7 @@ internal class VysledekPripravy(
     val propadlychQr: Int,
     val zahozenychKlicu: Int,
     val zaplaceneQr: List<ZaplacenaQr> = emptyList(),
-    /** Známý klíč vzhledu účtenky s neplatnou hodnotou: smazán, počítá se zvlášť od [zahozenychKlicu] (docs/51). */
+    /** Známý klíč vzhledu s neplatnou hodnotou: přepsán na `T1`, počítá se zvlášť od [zahozenychKlicu] (docs/51). */
     val zahozenyVzhled: Int = 0,
 )
 
@@ -166,7 +166,8 @@ internal class PripravaObnovy(
 
     /**
      * Klíče `nastaveni`, které `core` nezná ([ZnameKliceNastaveni]), se zahodí; známý klíč vzhledu účtenky s neplatnou
-     * hodnotou se také smaže, ale počítá se zvlášť (docs/51 kap. 10). Vrací počty (neznámé, vzhled).
+     * hodnotou se přepíše na výslovně prázdnou `T1` (ne smaže), ale počítá se zvlášť (docs/51). Vrací počty
+     * (neznámé, vzhled).
      */
     private fun zahodNezname(d: SqlDriver): Pair<Int, Int> {
         val radky = d.executeQuery(
@@ -183,8 +184,10 @@ internal class PripravaObnovy(
         val neplatne = radky.filter {
             ZnameKliceNastaveni.znamyKlic(it.first) && !ZnameKliceNastaveni.platnaHodnota(it.first, it.second)
         }
-        for ((klic, _) in cizi + neplatne) {
-            d.execute(null, "DELETE FROM nastaveni WHERE klic = ?", 1) { bindString(0, klic) }
+        for ((klic, _) in cizi) d.execute(null, "DELETE FROM nastaveni WHERE klic = ?", 1) { bindString(0, klic) }
+        // neplatný vzhled se přepíše na výslovně prázdný (`T1`), ne smaže: chybějící klíč by vrátil starou patičku
+        for ((klic, _) in neplatne) {
+            d.execute(null, "UPDATE nastaveni SET hodnota = 'T1' WHERE klic = ?", 1) { bindString(0, klic) }
         }
         return cizi.size to neplatne.size
     }

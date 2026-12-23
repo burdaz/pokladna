@@ -8,8 +8,9 @@ import cz.ok3nko.pokladna.core.ZdraviDb
  */
 interface VzhledUctenkyService {
     /**
-     * Aktuální vzhled, přesně takový, jaký by dostala nově vydaná účtenka (včetně záložní hodnoty ze staré patičky
-     * prodejce, dokud se konec neuloží, a příznaku [VzhledUctenky.poskozeno]).
+     * Uložený vzhled pro editor: konec, záložní hodnota ze staré patičky prodejce (dokud se konec neuloží) a
+     * příznak [VzhledUctenky.poskozeno]. Neplatí pro zkoušku: účtenka se `cistVzhled = false` dostane vždy
+     * [VzhledUctenky.ZADNY].
      */
     suspend fun nacti(): VysledekVzhledu<VzhledUctenky>
 

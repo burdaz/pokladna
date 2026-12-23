@@ -118,14 +118,30 @@ class ObnovaVzhleduTest {
                 }) { v, c ->
                     assertEquals(1, v.zahozenyVzhled, nazev)
                     assertEquals(1, v.zahozenychKlicu, "$nazev: jen cizí klíč")
-                    assertEquals(emptyList(), c.hodnoty(), nazev)
-                    // po obnově je vzhled bez konce a nepoškozený (klíč chybí, patička ze zálohy platí dál)
+                    assertEquals(listOf("$konec|2"), c.hodnoty(), "$nazev: přepsáno na T1")
+                    // po obnově je vzhled bez konce a nepoškozený; stará patička se nevrací (klíč je `T1`)
                     val vz = assertIs<VysledekVzhledu.Ok<VzhledUctenky>>(c.vzhledUctenky.nacti()).hodnota
                     assertFalse(vz.poskozeno, nazev)
+                    assertEquals(emptyList(), vz.konec, nazev)
                 }
             } finally {
                 platforma.smaz(adresar)
             }
+        }
+    }
+
+    @Test
+    fun neplatnyKonecSVyplnenouPatickouPoObnoveNevratiStarouPatickuNaUctenku() = sCore { a ->
+        obnov(a, { t ->
+            val ulozProdejce = t.db.konfiguraceQueries::ulozitProdejce
+            ulozProdejce("Novák", "12345678", "Adresa 1", null, "Stará patička", null, null, null, 1)
+            t.vloz(konec, "T2;M0C1:x")
+        }) { v, c ->
+            assertEquals(1, v.zahozenyVzhled)
+            val vz = assertIs<VysledekVzhledu.Ok<VzhledUctenky>>(c.vzhledUctenky.nacti()).hodnota
+            assertEquals(emptyList(), vz.konec, "bez konce a bez záložní patičky")
+            val sql = "SELECT coalesce(text_paticka, '-') FROM prodejce"
+            assertEquals(listOf("Stará patička"), c.driver.radky(sql, 1), "prodejce obnova nemění")
         }
     }
 
@@ -185,7 +201,7 @@ class ObnovaVzhleduTest {
         }) { v, c ->
             assertEquals(3, v.zahozenychKlicu, "cizi.a, cizi.b, zrušená volba EIČ")
             assertEquals(1, v.zahozenyVzhled)
-            assertEquals(emptyList(), c.hodnoty())
+            assertEquals(listOf("$konec|2"), c.hodnoty())
             // jiný známý klíč s hodnotou, která by vzhledu neprošla, zůstane (hodnotu ověřují jen klíče vzhledu)
             assertEquals(
                 listOf("pripominka_exportu.2027|T2"),

@@ -47,6 +47,16 @@ class VzhledUctenkyServiceTest {
     }
 
     @Test
+    fun zaloznePateckaSNepovolenymiZnakyNeniNaUctence() = runTest {
+        val p = db()
+        val s = sluzba(p)
+        p.nastavPaticku("Smajlík 😀")
+        assertEquals(VzhledUctenky.ZADNY, s.nactiOk())
+        p.nastavPaticku("Děkujeme § °")
+        assertEquals(VzhledUctenky(listOf(OdstavecTextu("Děkujeme § °"))), s.nactiOk())
+    }
+
+    @Test
     fun ulozTextyZapisKlicANulujePatickuVJedneTransakci() = runTest {
         val p = db()
         val s = sluzba(p)

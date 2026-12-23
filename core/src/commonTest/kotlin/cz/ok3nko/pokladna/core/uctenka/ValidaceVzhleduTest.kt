@@ -107,6 +107,12 @@ class ValidaceVzhleduTest {
     }
 
     @Test
+    fun pocetChybZnakuJeOmezeny() {
+        val v = over(o("😀".repeat(100)), o("😀".repeat(50)))
+        assertEquals(ValidaceVzhledu.MAX_CHYB_ZNAKU, v.chyby.count { it is ChybaVzhledu.ZnakMimoSadu })
+    }
+
+    @Test
     fun kombinujiciZnakMaVlastniChybu() {
         val v = over(o("ab\u0301c"))
         assertEquals(listOf<ChybaVzhledu>(ChybaVzhledu.KombinujiciZnak(0, 2)), v.chyby)

@@ -46,6 +46,8 @@ class VysledekValidaceVzhledu(val odstavce: List<OdstavecTextu>?, val chyby: Lis
  * 58 mm (konzervativní odhad: S 40, M 32, L 22 znaků) stejným algoritmem jako [Rozvrzeni].
  */
 object ValidaceVzhledu {
+    /** Nejvýš tolik chyb znaků v jednom výsledku (další se nehledají). */
+    const val MAX_CHYB_ZNAKU = 20
     private const val SIRKA_S = 40f
     private const val SIRKA_M = 32f
     private const val SIRKA_L = 22f
@@ -100,7 +102,8 @@ object ValidaceVzhledu {
 
     private fun chybyZnaku(text: String, odstavec: Int, chyby: MutableList<ChybaVzhledu>) {
         var i = 0
-        while (i < text.length) {
+        // počet nahlášených chyb znaků je omezený (vstup je malý, ale výsledek se předává UI)
+        while (i < text.length && chyby.size < MAX_CHYB_ZNAKU) {
             val bod = ZnakyUctenky.kodovyBodNa(text, i)
             if (!ZnakyUctenky.povolen(bod)) {
                 chyby += if (ZnakyUctenky.jeKombinujici(bod)) {

@@ -88,6 +88,8 @@ class VzhledChybaCteniDbTest {
         }
         val w = ChybaNastaveni(d)
         val brana = BranaDb(Odkladani(platforma.uloziste(adresar).upravy, parametry(prostredi).soubor, { 0 }))
+        // jako po otevření core: v režimu otevírání by brána poškození jen poznamenala a zdraví zůstalo OK
+        brana.spust { }
         val db = pokladnaDb(w)
         val zapis = ZapisDb(w, db, { }, brana)
         // fixtury jdou přímo na skutečný driver (TestDb), služby přes obal

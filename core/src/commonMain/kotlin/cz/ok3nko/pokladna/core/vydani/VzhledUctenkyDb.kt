@@ -14,6 +14,7 @@ import cz.ok3nko.pokladna.core.uctenka.ValidaceVzhledu
 import cz.ok3nko.pokladna.core.uctenka.VysledekVzhledu
 import cz.ok3nko.pokladna.core.uctenka.VzhledUctenky
 import cz.ok3nko.pokladna.core.uctenka.VzhledUctenkyService
+import cz.ok3nko.pokladna.core.uctenka.ZnakyUctenky
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -80,28 +81,30 @@ internal class VzhledUctenkyDb(
 
 /**
  * Čtení vzhledu pro účtenku (docs/51 kap. 4.3), společné pro [EvidenceUctenekDb] a [VzhledUctenkyDb]:
- * - klíč konce chybí a `text_paticka` je vyplněná → jeden odstavec (M, netučně, střed), tedy dnešní vzhled;
+ * - klíč konce chybí a `text_paticka` je vyplněná a smí se tisknout ([ZnakyUctenky], bez LF) → jeden odstavec
+ *   (M, netučně, střed), tedy dnešní vzhled; jinak bez konce;
  * - klíč konce chybí a `text_paticka` je NULL → bez konce;
  * - hodnota je neplatná → prázdný konec, `poskozeno = true`, **bez záložní hodnoty**; do logu jen název klíče;
- * - vzhled nikdy nezpůsobí chybu (výjimka při čtení = poškozeno).
+ * - `poskozeno` znamená **jen** neplatnou hodnotu. Chyby databáze (SQLITE_CORRUPT, IOERR, zavřená DB) se
+ *   nechytají: musí dojít k bráně ([cz.ok3nko.pokladna.core.db.BranaDb.hlidej]) a k zápisové transakci vydání.
  *
  * Volající dodá `text_paticka` ze stejného čtení prodejce; ten se čte **před** klíčem, takže souběžné první
  * uložení konce (klíč i `text_paticka = NULL` v jedné transakci) nikdy neukáže „bez konce“ místo starého či nového.
  */
-internal fun PokladnaDb.nactiVzhled(log: Logger?, textPaticka: String? = textPaticka()): VzhledUctenky = try {
+internal fun PokladnaDb.nactiVzhled(log: Logger?, textPaticka: String? = textPaticka()): VzhledUctenky {
     val hodnota = konfiguraceQueries.nastaveni(VzhledUctenkyDb.KLIC_KONEC).executeAsOneOrNull()
-    when {
-        hodnota == null ->
-            if (textPaticka == null) VzhledUctenky.ZADNY else VzhledUctenky(listOf(OdstavecTextu(textPaticka)))
+    return when {
+        hodnota == null -> zalozniPaticka(textPaticka)
 
         else -> KodekVzhledu.dekodujText(hodnota, MistoTextu.KONEC)?.let { VzhledUctenky(it) }
             ?: poskozenyVzhled(log)
     }
-} catch (e: CancellationException) {
-    throw e
-} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-    log?.w { "Čtení vzhledu účtenky selhalo: ${e::class.simpleName}" }
-    VzhledUctenky(emptyList(), poskozeno = true)
+}
+
+private fun zalozniPaticka(text: String?): VzhledUctenky = when {
+    text == null -> VzhledUctenky.ZADNY
+    text.all { it != '\n' && ZnakyUctenky.povolen(it.code) } -> VzhledUctenky(listOf(OdstavecTextu(text)))
+    else -> VzhledUctenky.ZADNY
 }
 
 private fun PokladnaDb.textPaticka(): String? = konfiguraceQueries.prodejce().executeAsOneOrNull()?.text_paticka

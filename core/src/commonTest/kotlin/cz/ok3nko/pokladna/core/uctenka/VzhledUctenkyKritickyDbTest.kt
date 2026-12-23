@@ -211,18 +211,16 @@ class VzhledUctenkyKritickyDbTest {
     }
 
     @Test
-    fun vyjimkaPriCteniKliceJePoskozeniNeChybaVydani() = runTest {
+    fun chybaDbPriCteniKliceSeNeschovaJakoPoskozenyVzhled() = runTest {
         val p = db()
         val s = sluzba(p)
         p.nastavPaticku("Stará patička")
         val t = p.trzba()
-        // čtení `nastaveni` selže (tabulka chybí): vzhled = poškozeno, vydání proběhne
+        // čtení `nastaveni` selže (tabulka chybí): je to chyba DB, ne neplatná hodnota; vydání se nezapíše
         p.t.sql("ALTER TABLE nastaveni RENAME TO nastaveni_test")
-        val v = evidence(p).vydej(t)
-        assertEquals(VzhledUctenky(emptyList(), poskozeno = true), v.vzhled)
-        assertEquals(JMENO_PRODEJCE, v.prodejce.jmeno)
-        assertEquals(1L, p.t.pocet("vydana_uctenka"))
-        assertEquals(VzhledUctenky(emptyList(), poskozeno = true), s.nactiOk())
+        assertIs<VysledekUctenky.Chyba>(evidence(p).zaznamenejVydani(t, KanalUctenky.PDF, CAS, null))
+        assertEquals(0L, p.t.pocet("vydana_uctenka"))
+        assertIs<VysledekVzhledu.Chyba>(s.nacti())
     }
 
     // ---- zkouška (cistVzhled = false)
