@@ -18,9 +18,14 @@ Stav 24. 12. 2026: **v3 schválena autorem 24. 12. 2026**, rozhodnutí v kap. 0.
 - **Q12 B, odchylka od doporučené A:** PRODUKCE na iOS bude už s bezplatným podpisem z Xcode (Personal Team). Nečeká se na ADP ani na TestFlight, takže PR C na ADP nezávisí.
   - **Riziko 7denního profilu:** po vypršení profilu aplikace nejde spustit, takže se nedá prodávat ani dosílat (R7, § 20). Zapsat do `27`, do README a do návodu: podpis z Xcode obnovit do 7 dnů.
   - **Riziko změny týmu:** změna Personal Team nebo přechod na placený tým změní prefix App ID. Aplikace tím ztratí přístup ke Keychainu (klíč, trezor) a pomůže jen nový import certifikátu a onboarding (K6). Zapsat do návodu.
-  - **Q13 a Q20 zůstávají v PR C.** Bez ADP má `get-task-allow` každá instalace, takže blokace podle Q13 by PRODUKCI na iOS vyloučila. Jak Q13 sladit s Q12 B, rozhodne autor. Do té doby se kap. 6.3 ani checklist PR C nemění.
-  - **Pořadí PR:** zůstává A → B → D → C (Q18 A). D může běžet souběžně s B a dodá verzi a zápis pádu, které PRODUKCE potřebuje. Pořadí C a D upřesní řídicí session.
-- Text, který počítá s Q12 A (kap. 0 bod 6, kap. 2.5, kap. 6.3, PR C v kap. 11), platí s výhradou tohoto bodu. Upraví se při přípravě PR C.
+  - **Q13 a Q20 zůstávají v PR C.**
+- **Q13, upraveno autorem 24. 12. 2026 (varianta A k rozporu s Q12 B):** bez ADP má `get-task-allow` každá instalace, a proto se při něm PRODUKCE **neblokuje**.
+  - PR C místo blokace přidá trvalý pruh „vývojový podpis: platí do <konec profilu>“ a varování před koncem 7denního profilu.
+  - Riziko se zapíše do `27` P5, `SECURITY.md`, README a do návodu: podpis obnovit do 7 dnů a Personal Team neměnit.
+  - Blokace PRODUKCE při `get-task-allow` (kap. 6.3, B4, N5) se zapne až s ADP. Build z TestFlightu nebo App Storu tento entitlement nemá.
+  - Zbytkové riziko C7 a P5 (debugger ze spárovaného Macu u odemčeného telefonu) je přijaté.
+- **Pořadí PR (autor 24. 12. 2026):** A → B → D → C. D může běžet souběžně s B.
+- Text, který počítá s Q12 A nebo s blokací podle Q13 (kap. 0 bod 6, kap. 2.5, kap. 6.3, PR C v kap. 11), platí s výhradou kap. 0.0. Upraví se při přípravě PR C.
 
 ## 0. Shrnutí
 
