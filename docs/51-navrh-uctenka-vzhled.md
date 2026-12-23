@@ -1,6 +1,6 @@
 # 51 – Návrh: vzhled účtenky (údaje prodejce, logo, vlastní text)
 
-Verze v2, 22. 12. 2026, architekt. Zapracované posudky oponenta, bezpecaka a kontrolora-eet (kolo 2 ze 2). **Stav: schváleno autorem 22. 12. 2026, Q1–Q11 všude doporučená varianta (kap. 15).** Realizace: UV0 hned, UV1a → UV1b → UV2 po PT3 (`47`).
+Verze v2, 22. 12. 2026, architekt. Zapracované posudky oponenta, bezpecaka a kontrolora-eet (kolo 2 ze 2). **Stav: schváleno autorem 22. 12. 2026, Q1–Q11 všude doporučená varianta (kap. 15).** Realizace: UV0 hned, UV1a → UV1b → UV2 po PT3 (`47`). **Vše v `main`:** UV0 #151, UV1a #161, UV1b #162, UV2 #163; vzhled na tiskárně zatím neověřen (`09` kap. 11).
 
 **Zadání autora 22. 12. 2026:** „Chtěl bych na účtenku dát povinné údaje o prodejci, ale také chci umožnit dát na začátek lístku logo a na konec lístku mít možnost napsat třeba i odstavec vlastního textu (s možností nějak základně formátovat – velikost textu, tučné, zarovnání řádku apod.).“
 

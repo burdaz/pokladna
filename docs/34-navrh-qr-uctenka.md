@@ -1,6 +1,6 @@
 # 34 – Návrh: QR platba (SPAYD) a účtenka (fáze 4, `feat/qr-uctenka`)
 
-**Stav: v2.2, 15. 12. 2026 – implementováno ve větvích `feat/qr-uctenka` (#73) a `feat/qr-okamzita` (`PT:IP`, kap. 4.5).** Zapracovává review návrhu (kap. 15), připomínky [35] (kap. 9.2) a review kódu (kap. 16). Rozhodnutí U24 učinil autor. Rozhodnutí U1–U23 zvolila řídicí session podle doporučených variant a čekají na potvrzení autorem (kap. 12).
+**Stav: v2.2, 15. 12. 2026 – implementováno ve větvích `feat/qr-uctenka` (#73) a `feat/qr-okamzita` (#75, `PT:IP`, kap. 4.5).** Zapracovává review návrhu (kap. 15), připomínky [35] (kap. 9.2) a review kódu (kap. 16). Rozhodnutí U24 učinil autor. Rozhodnutí U1–U23 zvolila řídicí session podle doporučených variant a čekají na potvrzení autorem (kap. 12).
 
 **Zadání:** `12` fáze 4 (QR platba, Účtenka na žádost); `06` kap. 4.1 (F-03, F-07), 5.2, 5.3, 6, 7, 9, 12.1.
 

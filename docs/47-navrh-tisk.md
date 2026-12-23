@@ -1,6 +1,6 @@
 # 47 – Návrh tisku účtenky na Bluetooth tiskárnu (ESC/POS)
 
-Verze v2, 22. 12. 2026, architekt. Zapracované posudky oponenta a bezpecaka (kolo 2 ze 2) a self-test referenční tiskárny. **Stav: schváleno autorem 22. 12. 2026 (Q1–Q10 varianta A), realizace PT1–PT4.** Kód se zatím nepíše.
+Verze v2, 22. 12. 2026, architekt. Zapracované posudky oponenta a bezpecaka (kolo 2 ze 2) a self-test referenční tiskárny. **Stav: schváleno autorem 22. 12. 2026 (Q1–Q10 varianta A).** K 24. 12. 2026 jsou v `main` PT1 #146, PT2a #150, PT2b #160, PT3 #157, PT4 #158 a opravy SPP po S5 #159; S5 jen zčásti (`09` kap. 11). Kde se kód liší, platí kap. 13.1–13.6.
 
 ## Změny v2
 
