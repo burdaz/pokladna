@@ -4,11 +4,13 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import cz.ok3nko.pokladna.core.uctenka.MeridloTextu
 import cz.ok3nko.pokladna.core.uctenka.Rozvrzeni
 import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
+import kotlin.math.round
 
 /**
  * Účtenka do rastru tiskárny (docs/47 kap. 6.1): rozvržení je společné s PDF, kreslí se po pruzích do bitmapy jen
@@ -90,7 +92,7 @@ internal class KreslicRastruAndroid : KreslicRastru {
     private fun kresliLogo(platno: Canvas, p: PrvekVystupu.Obrazek) {
         val logo = p.logo
         // pruh, který logo nezasahuje, bitmapu nevytváří
-        if (platno.quickReject(p.x, p.y, p.x + logo.sirka, p.y + logo.vyska)) return
+        if (platno.quickReject(p.x, p.y, p.x + p.sirka, p.y + p.vyska)) return
         val bitmapa = Bitmap.createBitmap(LogoPixely.argb(logo), logo.sirka, logo.vyska, Bitmap.Config.ARGB_8888)
         try {
             val bezFiltrace = Paint().apply {
@@ -98,7 +100,9 @@ internal class KreslicRastruAndroid : KreslicRastru {
                 isFilterBitmap = false
                 isDither = false
             }
-            platno.drawBitmap(bitmapa, p.x, p.y, bezFiltrace)
+            // 1 : 1 (celé jednotky); jen u loga širšího než obsah se zmenší nejbližším sousedem
+            val cil = RectF(p.x, p.y, p.x + round(p.sirka), p.y + round(p.vyska))
+            platno.drawBitmap(bitmapa, null, cil, bezFiltrace)
         } finally {
             bitmapa.recycle()
         }

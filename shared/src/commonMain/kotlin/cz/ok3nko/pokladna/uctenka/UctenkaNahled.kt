@@ -156,22 +156,42 @@ private fun DvojiceRadek(vlevo: @Composable () -> Unit, vpravo: @Composable () -
 private val MEZERA_DVOJICE = 8.dp
 
 /**
- * Logo na střed, přesně uložené bity (bez filtrace) a ve stejném poměru k textu jako na PDF: 1 bod loga =
- * 72/203 b při písmu M 9 b, v náhledu písmo M je `bodyLarge`.
+ * Logo na střed, přesně uložené bity (bez filtrace). Poměr stran se vždy zachová. Ve vzoru na 58 mm
+ * ([naSirkuPapiru]) zabírá stejný díl šířky papíru jako na tisku (`sirka / 384`); jinde má stejný poměr k textu jako
+ * na PDF (1 bod loga = 72/203 b při písmu M 9 b, v náhledu písmo M je `bodyLarge`) a na úzkém kontejneru se zmenší.
  */
 @Composable
-internal fun LogoNahled(logo: LogoUctenky, modifier: Modifier = Modifier) {
+internal fun LogoNahled(logo: LogoUctenky, modifier: Modifier = Modifier, naSirkuPapiru: Boolean = false) {
     val bitmapa = remember(logo) { bitmapaLoga(logo) }
     val meritko = RozmeryPdf.MERITKO_LOGA * MaterialTheme.typography.bodyLarge.fontSize.value / RozmeryPdf.PISMO
-    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val (sirka, vyska) = rozmerLogaNahledu(logo, maxWidth.value, naSirkuPapiru, meritko)
         Image(
             bitmap = bitmapa,
             contentDescription = null,
-            modifier = Modifier.size((logo.sirka * meritko).dp, (logo.vyska * meritko).dp),
+            modifier = Modifier.size(sirka.dp, vyska.dp),
             contentScale = ContentScale.FillBounds,
             filterQuality = FilterQuality.None,
         )
     }
+}
+
+/**
+ * Rozměr loga v náhledu v dp (šířka, výška), vždy se zachovaným poměrem stran a nikdy širší než [dostupna]:
+ * na 58 mm papíře ([naSirkuPapiru]) díl šířky `sirka / 384` jako na tisku, jinak [meritko] dp na bod loga.
+ */
+internal fun rozmerLogaNahledu(
+    logo: LogoUctenky,
+    dostupna: Float,
+    naSirkuPapiru: Boolean,
+    meritko: Float,
+): Pair<Float, Float> {
+    val sirka = if (naSirkuPapiru) {
+        dostupna * logo.sirka / LogoUctenky.MAX_SIRKA
+    } else {
+        minOf(logo.sirka * meritko, dostupna)
+    }
+    return sirka to sirka * logo.vyska / logo.sirka
 }
 
 /** Bitmapa z bitů loga (černé body na bílé); kreslí se po vodorovných úsecích černých bodů. */
@@ -219,7 +239,7 @@ private fun RadekNahledu(r: RadekVystupu, velikost: ((StylRadku) -> TextUnit)? =
             },
         )
 
-        is RadekVystupu.Obrazek -> LogoNahled(r.logo)
+        is RadekVystupu.Obrazek -> LogoNahled(r.logo, naSirkuPapiru = velikost != null)
 
         is RadekVystupu.Cara -> Column(
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),

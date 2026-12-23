@@ -6,7 +6,7 @@ import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.Zarovnani
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.round
+import kotlin.math.min
 
 /** Prvek výstupu (stránka PDF nebo rastr tiskárny) v jednotkách rozměrů, počátek vlevo nahoře. */
 internal sealed interface PrvekVystupu {
@@ -100,12 +100,16 @@ internal class RozmeryVystupu(
                 }
 
                 is RadekVystupu.Obrazek -> {
-                    // na střed obsahu; celé jednotky (rastr: bod na bod, PDF: ostré okraje bez filtrace)
-                    val sirkaLoga = r.logo.sirka * meritkoObrazku
+                    // na střed obsahu; celé jednotky (rastr: bod na bod, PDF: ostré okraje bez filtrace).
+                    // Logo širší než papír (úzký profil) se zmenší na šířku papíru, nikdy se neořízne; logo 384 na
+                    // papíře 384 jde 1 : 1 přes okraje, jak určuje docs/51 kap. 6.1.
+                    val meritko = min(meritkoObrazku, sirka.toFloat() / r.logo.sirka)
+                    val sirkaLoga = min(r.logo.sirka * meritko, sirka.toFloat())
                     val x = floor(okraj + (sirkaObsahu - sirkaLoga) / 2)
-                    val yLoga = round(y)
-                    prvky += PrvekVystupu.Obrazek(x, yLoga, r.logo, meritkoObrazku)
-                    y = yLoga + r.logo.vyska * meritkoObrazku
+                    // nahoru: logo nepřekryje předchozí řádek
+                    val yLoga = ceil(y)
+                    prvky += PrvekVystupu.Obrazek(x, yLoga, r.logo, meritko)
+                    y = yLoga + r.logo.vyska * meritko
                 }
             }
         }

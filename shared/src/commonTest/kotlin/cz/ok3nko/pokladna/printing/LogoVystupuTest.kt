@@ -71,46 +71,50 @@ class LogoVystupuTest {
     }
 
     /**
-     * Profil užší než logo (`ProfilTiskarny.SIRKA_MIN` 256 až 383 bodů): **současné chování** – logo se nezmenší,
-     * dostane záporné `x` (střed zůstane) a kreslič ho na plátně šířky papíru symetricky ořízne; žádná výjimka.
-     * Náhled v editoru (PDF, obrazovka) ukazuje logo celé. Nahlášeno testerem (bezpecak: záporné x, ořez).
+     * Profil užší než logo (`ProfilTiskarny.SIRKA_MIN` 256 až 383 bodů): logo se zmenší na šířku papíru se zachováním
+     * poměru stran (kreslič ho pak kreslí bez filtrace) a zůstane celé na papíře; logo, které se vejde, se nemění.
      */
     @Test
-    fun rastrUzkyProfilLogoSZapornymXAOrezemNaObouStranach() {
+    fun rastrUzkyProfilLogoSeZmensiNaSirkuPapiru() {
         val pripady = listOf(
-            // sirkaBodu, šířka loga, očekávané x
-            Triple(ProfilTiskarny.SIRKA_MIN, 384, -64f),
-            Triple(320, 384, -32f),
-            Triple(376, 384, -4f),
-            Triple(ProfilTiskarny.SIRKA_MIN, 300, -22f),
-            Triple(ProfilTiskarny.SIRKA_MIN, 249, 3f),
-            Triple(ProfilTiskarny.SIRKA_MIN, 248, 4f),
+            // sirkaBodu, šířka loga, zmenšuje se?
+            Triple(ProfilTiskarny.SIRKA_MIN, 384, true),
+            Triple(320, 384, true),
+            Triple(376, 384, true),
+            Triple(ProfilTiskarny.SIRKA_MIN, 300, true),
+            Triple(ProfilTiskarny.SIRKA_MIN, 257, true),
+            Triple(ProfilTiskarny.SIRKA_MIN, 256, false),
+            Triple(ProfilTiskarny.SIRKA_MIN, 249, false),
+            Triple(ProfilTiskarny.SIRKA_MIN, 100, false),
         )
-        for ((papir, sirka, x) in pripady) {
+        for ((papir, sirka, zmensit) in pripady) {
             val r = RozmeryVystupu.rastr(papir)
             val o = strana(r, RadekVystupu.Obrazek(logo(sirka, 8))).obrazky().single()
-            assertEquals(x, o.x, "papír $papir, logo $sirka")
-            assertEquals(sirka.toFloat(), o.sirka, "logo se nezmenšuje")
-            val vlevo = -o.x
-            val vpravo = o.x + sirka - papir
-            if (sirka > papir) {
-                assertTrue(vlevo > 0 && vpravo > 0, "ořez na obou stranách ($papir/$sirka)")
-                assertTrue(vpravo - vlevo in 0f..1f, "ořez symetrický ($papir/$sirka): $vlevo / $vpravo")
+            val kde = "papír $papir, logo $sirka"
+            assertTrue(o.x >= 0f && o.x + o.sirka <= papir + 0.001f, "celé na papíře: $kde, x=${o.x}")
+            assertEquals(o.x.toInt().toFloat(), o.x, "x je celé číslo: $kde")
+            if (zmensit) {
+                assertEquals(papir.toFloat(), o.sirka, 0.01f, "na šířku papíru: $kde")
+                assertEquals(0f, o.x, kde)
+                assertEquals(papir.toFloat() / sirka, o.meritko, 0.0001f, kde)
+                assertEquals(8f * papir / sirka, o.vyska, 0.01f, "poměr stran: $kde")
+            } else {
+                assertEquals(1f, o.meritko, kde)
             }
         }
     }
 
     @Test
-    fun rastrYSeZaokrouhliAVyskaNavazuje() {
+    fun rastrYSeZaokrouhliNahoruAVyskaNavazuje() {
         val r = RozmeryVystupu.rastr(384)
         val text = RadekVystupu.Text("a", StylRadku.NORMAL, Zarovnani.VLEVO)
-        // text nad logem: 22 × 1,15 = 25,3, logo začne na 4 + 25,3 = 29,3 → 29
+        // text nad logem: 22 × 1,15 = 25,3, logo začne na 4 + 25,3 = 29,3 → nahoru na 30 (nepřekryje řádek nad sebou)
         val s = strana(r, text, RadekVystupu.Obrazek(logo(100, 50)), text)
         val o = s.obrazky().single()
-        assertEquals(29f, o.y)
+        assertEquals(30f, o.y)
         val texty = s.prvky.filterIsInstance<PrvekVystupu.Text>()
         assertEquals(4f, texty[0].y)
-        assertEquals(29f + 50f, texty[1].y, "další řádek těsně pod logem")
+        assertEquals(30f + 50f, texty[1].y, "další řádek těsně pod logem")
     }
 
     // ---- PDF: 72 / 203 b na bod

@@ -150,4 +150,33 @@ class UctenkaNahledTest {
         assertEquals(StylRadku.NADPIS, nadpis.styl)
         assertTrue(radky.any { it is RadekVystupu.Dvojice })
     }
+
+    private fun logoNahled(sirka: Int, vyska: Int): LogoUctenky =
+        LogoUctenky.z(sirka, vyska, ByteArray(LogoUctenky.bajtuNaRadek(sirka) * vyska))!!
+
+    @Test
+    fun logoVeVzoru58mmZabiraDilSirkyPapiruSPomeremStran() {
+        // celé logo (384) = celá šířka papíru, menší logo jeho podíl, poměr stran se nemění
+        val cele = rozmerLogaNahledu(logoNahled(384, 240), 300f, naSirkuPapiru = true, meritko = 0.5f)
+        assertEquals(300f, cele.first, 0.001f)
+        assertEquals(187.5f, cele.second, 0.001f)
+        val pulka = rozmerLogaNahledu(logoNahled(192, 100), 300f, naSirkuPapiru = true, meritko = 0.5f)
+        assertEquals(150f, pulka.first, 0.001f)
+        assertEquals(78.125f, pulka.second, 0.001f)
+        // úzký kontejner: logo se zmenší s papírem, ne ořízne ani nezdeformuje
+        val uzke = rozmerLogaNahledu(logoNahled(384, 240), 120f, naSirkuPapiru = true, meritko = 0.5f)
+        assertEquals(384f / 240f, uzke.first / uzke.second, 0.001f)
+        assertTrue(uzke.first <= 120f)
+    }
+
+    @Test
+    fun logoMimoVzorSeNaUzkemKontejneruZmensiSPomeremStran() {
+        val siroke = rozmerLogaNahledu(logoNahled(384, 240), 500f, naSirkuPapiru = false, meritko = 0.5f)
+        assertEquals(192f, siroke.first, 0.001f)
+        assertEquals(120f, siroke.second, 0.001f)
+        val uzke = rozmerLogaNahledu(logoNahled(384, 240), 100f, naSirkuPapiru = false, meritko = 0.5f)
+        assertEquals(100f, uzke.first, 0.001f)
+        assertEquals(62.5f, uzke.second, 0.001f)
+        assertEquals(384f / 240f, uzke.first / uzke.second, 0.001f)
+    }
 }

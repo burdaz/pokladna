@@ -71,6 +71,7 @@ enum class VysledekLoga {
  * Stav editoru loga. `toString` bez bitů loga.
  *
  * @property ulozene uložené logo (přesné bity z DB), `null` = žádné
+ * @property poskozeneLogo uložené logo se nedalo přečíst (jde odebrat, ne zobrazit)
  * @property nahled v úpravě logo přesně v podobě, v jaké se uloží (výsledek [PrevodLoga.preved])
  * @property tmavost posuvník −50..+50, 0 = automatický práh
  */
@@ -78,6 +79,7 @@ data class LogoUiState(
     val faze: FazeLogo = FazeLogo.NACITANI,
     val podporovano: Boolean = false,
     val ulozene: LogoUctenky? = null,
+    val poskozeneLogo: Boolean = false,
     val nahled: LogoUctenky? = null,
     val tmavost: Int = 0,
     val prazdne: Boolean = false,
@@ -92,6 +94,12 @@ data class LogoUiState(
 
     /** Logo, které se má ukázat ve vzoru účtenky: rozpracované, jinak uložené. */
     val logoProVzor: LogoUctenky? get() = nahled ?: ulozene
+
+    /** Sekce Logo se skryje, když nejde nic vybrat ani odebrat (iOS bez dekodéru a bez uloženého loga). */
+    val viditelna: Boolean get() = podporovano || ulozene != null || poskozeneLogo
+
+    /** Je co odebrat: uložené logo, nebo poškozená uložená hodnota. */
+    val lzeOdebrat: Boolean get() = ulozene != null || poskozeneLogo
 
     val zaneprazdneno: Boolean
         get() = faze == FazeLogo.CTENI || faze == FazeLogo.DEKODOVANI || faze == FazeLogo.UKLADANI
@@ -154,7 +162,7 @@ class LogoViewModel(
             }
             _stav.update {
                 if (v is VysledekVzhledu.Ok) {
-                    it.copy(faze = FazeLogo.NECINNY, ulozene = v.hodnota.logo)
+                    it.copy(faze = FazeLogo.NECINNY, ulozene = v.hodnota.logo, poskozeneLogo = v.hodnota.poskozeneLogo)
                 } else {
                     it.copy(faze = FazeLogo.NACTENI_SELHALO)
                 }
@@ -276,11 +284,16 @@ class LogoViewModel(
     fun uloz() {
         val s = _stav.value
         if (s.faze != FazeLogo.UPRAVA || s.nahled == null) return
+        val data = jas
+        val sirka = jasSirka
+        val vyska = jasVyska
+        val t = s.tmavost
         _stav.update { it.copy(faze = FazeLogo.UKLADANI, vysledek = null) }
         viewModelScope.launch {
-            // rozpracovaný přepočet nejdřív doběhne, ukládá se přesně to, co je vidět
-            prepocet?.join()
-            val logo = _stav.value.nahled ?: return@launch
+            // rozpracovaný přepočet se zahodí; ukládá se logo přepočtené z jasu podle poslední polohy posuvníku
+            prepocet?.cancel()
+            val logo = if (data != null) withContext(prevod) { PrevodLoga.preved(data, sirka, vyska, t) } else s.nahled
+            if (logo == null) return@launch
             val vysledek = zapis(logo)
             if (vysledek == VysledekLoga.ULOZENO) {
                 zahodJas()
@@ -288,7 +301,7 @@ class LogoViewModel(
                     LogoUiState(FazeLogo.NECINNY, it.podporovano, ulozene = logo, vysledek = VysledekLoga.ULOZENO)
                 }
             } else {
-                _stav.update { it.copy(faze = FazeLogo.UPRAVA, vysledek = vysledek) }
+                _stav.update { nahledStav(it.copy(faze = FazeLogo.UPRAVA, vysledek = vysledek), logo) }
             }
         }
     }
@@ -322,7 +335,9 @@ class LogoViewModel(
         if (_stav.value.faze != FazeLogo.UPRAVA) return
         prepocet?.cancel()
         zahodJas()
-        _stav.update { LogoUiState(FazeLogo.NECINNY, it.podporovano, ulozene = it.ulozene) }
+        _stav.update {
+            LogoUiState(FazeLogo.NECINNY, it.podporovano, ulozene = it.ulozene, poskozeneLogo = it.poskozeneLogo)
+        }
     }
 
     private fun zahodJas() {
@@ -340,7 +355,7 @@ class LogoViewModel(
 
     /** Ťuk na „Odebrat“: potvrzovací dialog. */
     fun odebrat() = _stav.update {
-        if (it.faze == FazeLogo.NECINNY && it.ulozene != null) it.copy(dialogOdebrat = true, vysledek = null) else it
+        if (it.faze == FazeLogo.NECINNY && it.lzeOdebrat) it.copy(dialogOdebrat = true, vysledek = null) else it
     }
 
     fun zrusOdebrani() = _stav.update { it.copy(dialogOdebrat = false) }
@@ -355,6 +370,7 @@ class LogoViewModel(
                 it.copy(
                     faze = FazeLogo.NECINNY,
                     ulozene = if (vysledek == VysledekLoga.ODEBRANO) null else it.ulozene,
+                    poskozeneLogo = it.poskozeneLogo && vysledek != VysledekLoga.ODEBRANO,
                     vysledek = vysledek,
                 )
             }

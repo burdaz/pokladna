@@ -122,13 +122,13 @@ internal fun PokladnaDb.nactiVzhled(log: Logger?, textPaticka: String? = textPat
 
 /**
  * Přidá k [konec] logo z klíče [VzhledUctenkyDb.KLIC_LOGO]: chybí → beze změny; neplatná hodnota → bez loga a
- * `poskozeno = true` (konec zůstane).
+ * `poskozeneLogo = true` (konec i jeho `poskozeno` zůstanou).
  */
 private fun PokladnaDb.sLogem(konec: VzhledUctenky, log: Logger?): VzhledUctenky {
     val hodnota = konfiguraceQueries.nastaveni(VzhledUctenkyDb.KLIC_LOGO).executeAsOneOrNull() ?: return konec
     val logo = KodekVzhledu.dekodujLogo(hodnota)
     if (logo == null) log?.w { "Vzhled účtenky: neplatná hodnota klíče ${VzhledUctenkyDb.KLIC_LOGO}" }
-    return VzhledUctenky(konec.konec, konec.poskozeno || logo == null, logo)
+    return VzhledUctenky(konec.konec, konec.poskozeno, logo, poskozeneLogo = logo == null)
 }
 
 private fun zalozniPaticka(text: String?): VzhledUctenky = when {

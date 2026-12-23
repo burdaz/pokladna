@@ -55,9 +55,13 @@ class LogoViewModelTest {
         val vzhled get() = jadro.vzhledUctenky
     }
 
-    private fun prostredi(logo: LogoUctenky? = null, podporovano: Boolean = true): Pair<LogoViewModel, Prostredi> {
+    private fun prostredi(
+        logo: LogoUctenky? = null,
+        podporovano: Boolean = true,
+        poskozeneLogo: Boolean = false,
+    ): Pair<LogoViewModel, Prostredi> {
         val j = FakeJadro()
-        j.vzhledUctenky.vzhled = VzhledUctenky(emptyList(), logo = logo)
+        j.vzhledUctenky.vzhled = VzhledUctenky(emptyList(), logo = logo, poskozeneLogo = poskozeneLogo)
         val d = FakeDekoder(podporovano)
         val s = FakeSouboryExportu()
         s.cteni = { CteniSouboru.Ok(ByteArray(PAR_BAJTU)) }
@@ -111,6 +115,31 @@ class LogoViewModelTest {
         assertEquals(FazeLogo.NACITANI, vm.stav.value.faze)
         zdroj.stavFlow.value = StavJadra.Otevreno(FakeJadro())
         assertEquals(FazeLogo.NECINNY, vm.stav.value.faze)
+    }
+
+    @Test
+    fun poskozeneLogoJdeOdebratAIBezPodporyVyberu() = testVm {
+        for (podporovano in listOf(true, false)) {
+            val (vm, p) = prostredi(podporovano = podporovano, poskozeneLogo = true)
+            val s = vm.stav.value
+            assertTrue(s.poskozeneLogo)
+            assertNull(s.ulozene)
+            assertTrue(s.lzeOdebrat)
+            assertTrue(s.viditelna, "sekce zůstane, aby šlo logo odebrat")
+            vm.odebrat()
+            assertTrue(vm.stav.value.dialogOdebrat)
+            vm.potvrdOdebrani()
+            assertEquals(listOf<LogoUctenky?>(null), p.vzhled.ulozenaLoga)
+            assertFalse(vm.stav.value.poskozeneLogo)
+            assertEquals(VysledekLoga.ODEBRANO, vm.stav.value.vysledek)
+        }
+    }
+
+    @Test
+    fun sekceLogaJeSkrytaJenBezPodporyBezLogaABezPoskozeni() = testVm {
+        assertFalse(prostredi(podporovano = false).first.stav.value.viditelna)
+        assertTrue(prostredi(podporovano = true).first.stav.value.viditelna)
+        assertTrue(prostredi(ulozene(), podporovano = false).first.stav.value.viditelna)
     }
 
     // ---------------------------------------------------------------- výběr a dekódování

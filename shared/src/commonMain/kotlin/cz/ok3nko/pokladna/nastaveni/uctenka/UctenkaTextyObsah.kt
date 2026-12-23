@@ -98,8 +98,10 @@ fun UctenkaTextyObsah(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
-            LogoSekce(logo, logoAkce)
-            HorizontalDivider(modifier = Modifier.padding(vertical = rozmery.mezera))
+            if (logo.viditelna) {
+                LogoSekce(logo, logoAkce)
+                HorizontalDivider(modifier = Modifier.padding(vertical = rozmery.mezera))
+            }
             when (stav.faze) {
                 FazeEditoru.NACITANI -> Text(
                     text = stringResource(Res.string.receipt_text_loading),

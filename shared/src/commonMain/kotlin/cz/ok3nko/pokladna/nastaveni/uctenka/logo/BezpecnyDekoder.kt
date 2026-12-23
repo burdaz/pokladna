@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration
@@ -73,7 +75,11 @@ class BezpecnyDekoder(
     private suspend fun spust(bajty: ByteArray, format: FormatObrazku): VysledekDekodovani = try {
         platforma.dekoduj(bajty, format)
     } catch (e: CancellationException) {
-        throw e
+        // skutečné zrušení (úloha už není aktivní) se propustí; `CancellationException` z platformy bez zrušení
+        // volajícího (nativní knihovna, Java `Future`) je jen selhání dekódování
+        currentCoroutineContext().ensureActive()
+        logger?.w { "Dekódování loga: zrušení z platformy (${e::class.simpleName})" }
+        VysledekDekodovani.Poskozeny
     } catch (e: PrilisVelkeRozmeryVyjimka) {
         logger?.w { "Dekódování loga: ${e::class.simpleName}" }
         VysledekDekodovani.PrilisVelkeRozmery

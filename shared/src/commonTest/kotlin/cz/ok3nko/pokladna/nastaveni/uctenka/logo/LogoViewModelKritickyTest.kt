@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -330,9 +329,7 @@ class LogoViewModelKritickyTest {
      * Uložení hned po posunu posuvníku, dřív než doběhl přepočet. `uloz` na přepočet čeká (`prepocet.join()`,
      * komentář „ukládá se přesně to, co je vidět“), ale přepočet výsledek zahodí, protože fáze už je `UKLADANI`
      * (podmínka `it.faze == FazeLogo.UPRAVA`). Uloží se tak logo pro **předchozí** tmavost, ne pro polohu posuvníku.
-     * Chyba nahlášena testerem; po opravě odstranit `@Ignore`.
      */
-    @Ignore
     @Test
     fun ulozeniBehemPrepoctuUloziLogoPodlePosledniTmavosti() = testVm {
         val s = sada(prevod = prevod())
@@ -346,23 +343,6 @@ class LogoViewModelKritickyTest {
         val ocekavane = PrevodLoga.preved(prechod(), SIRKA, VYSKA, 40)
         assertEquals(listOf<LogoUctenky?>(ocekavane), s.vzhled.ulozenaLoga)
         assertEquals(ocekavane, s.vm.stav.value.ulozene)
-    }
-
-    /** Současné chování k chybě výše: uloží se logo s tmavostí 0, i když posuvník ukazoval 40. */
-    @Test
-    fun ulozeniBehemPrepoctuSoucasneChovaniUloziPredchoziNahled() = testVm {
-        val s = sada(prevod = prevod())
-        s.vyber()
-        advanceUntilIdle()
-        val predchozi = s.vm.stav.value.nahled
-        s.vm.zmenTmavost(40)
-        s.vm.uloz()
-        assertTrue(s.vzhled.ulozenaLoga.isEmpty(), "zápis čeká na přepočet")
-        advanceUntilIdle()
-        assertEquals(listOf(predchozi), s.vzhled.ulozenaLoga)
-        assertNotEquals(PrevodLoga.preved(prechod(), SIRKA, VYSKA, 40), s.vzhled.ulozenaLoga.single())
-        assertEquals(predchozi, s.vm.stav.value.ulozene)
-        assertEquals(FazeLogo.NECINNY, s.vm.stav.value.faze)
     }
 
     // ---------------------------------------------------------------- odebrání

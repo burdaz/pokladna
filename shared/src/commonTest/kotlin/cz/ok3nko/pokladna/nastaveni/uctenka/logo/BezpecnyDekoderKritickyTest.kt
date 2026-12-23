@@ -206,15 +206,13 @@ class BezpecnyDekoderKritickyTest {
 
     /**
      * Platforma hodí `CancellationException`, ač volajícího nikdo nezrušil (např. nativní knihovna přes
-     * `java.util.concurrent.CancellationException`). **Současné chování:** obal ji propustí volajícímu jako zrušení
-     * (v editoru tichý návrat do Nečinný bez hlášky), ne `Poskozeny`; zámek se ale uvolní. Nahlášeno testerem.
+     * `java.util.concurrent.CancellationException`): je to selhání dekódování, ne zrušení; zámek se uvolní.
      */
     @Test
-    fun cancellationZPlatformyBezZruseniProjdeKVolajicimuAZamekSeUvolni() = runTest {
+    fun cancellationZPlatformyBezZruseniJePoskozenyAZamekSeUvolni() = runTest {
         val p = RizenaPlatforma { _, _ -> throw CancellationException("falešné zrušení") }
         val d = dekoder(p)
-        val vysledek = runCatching { d.dekoduj(MAGIE_PNG) }
-        assertIs<CancellationException>(vysledek.exceptionOrNull(), "současné chování: výjimka projde")
+        assertEquals(VysledekDekodovani.Poskozeny, d.dekoduj(MAGIE_PNG))
         p.chovani = { _, _ -> OK }
         assertIs<VysledekDekodovani.Ok>(d.dekoduj(MAGIE_PNG), "zámek se uvolnil")
     }

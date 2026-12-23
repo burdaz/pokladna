@@ -2,6 +2,7 @@
 <!-- Nastavení › Účtenka: logo na začátku účtenky a jeho úprava (docs/51 kap. 7, 8.2). -->
 <resources>
     <string name="receipt_logo_section">Logo</string>
+    <string name="receipt_logo_damaged">Uložené logo je poškozené. Odeberte ho a případně vyberte nové.</string>
     <string name="receipt_logo_none">Žádné logo.</string>
     <string name="receipt_logo_help_responsibility">Za obsah loga odpovídáte vy. Nesmí napodobovat údaje dokladu, například číslo účtenky, kód EET nebo označení KOPIE.</string>
     <string name="receipt_logo_pick">Vybrat obrázek</string>

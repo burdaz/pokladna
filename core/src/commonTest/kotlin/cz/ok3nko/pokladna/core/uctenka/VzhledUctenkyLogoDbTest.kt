@@ -119,8 +119,29 @@ class VzhledUctenkyLogoDbTest {
             ulozSurove(p, h)
             val v = s.nactiOk()
             assertNull(v.logo, h)
-            assertTrue(v.poskozeno, h)
+            assertTrue(v.poskozeneLogo, h)
+            assertFalse(v.poskozeno, "poškozené logo neoznačí text jako poškozený: $h")
             assertEquals(listOf(konec), v.konec, "platný konec zůstane: $h")
+        }
+    }
+
+    @Test
+    fun poskozenyTextNeoznaciLogoAOdebraniLogaPoskozeniOdstrani() = runTest {
+        val p = db()
+        val s = sluzba(p)
+        s.ulozLogo(logo)
+        p.t.db.konfiguraceQueries.ulozitNastaveni(VzhledUctenkyDb.KLIC_KONEC, "T9;x")
+        s.nactiOk().let {
+            assertTrue(it.poskozeno)
+            assertFalse(it.poskozeneLogo)
+            assertEquals(logo, it.logo)
+        }
+        ulozSurove(p, "nesmysl")
+        assertTrue(s.nactiOk().poskozeneLogo)
+        assertEquals(VysledekVzhledu.Ok(Unit), s.ulozLogo(null))
+        s.nactiOk().let {
+            assertFalse(it.poskozeneLogo)
+            assertNull(it.logo)
         }
     }
 
@@ -152,7 +173,8 @@ class VzhledUctenkyLogoDbTest {
         ulozSurove(p, "L1;8;8;Dw8PDw8PDw9=")
         val v = evidence(p).vydej(t).vzhled
         assertNull(v.logo)
-        assertTrue(v.poskozeno)
+        assertTrue(v.poskozeneLogo)
+        assertFalse(v.poskozeno)
     }
 
     private companion object {

@@ -187,3 +187,8 @@ private fun LogoUpravaUkladaniPreview() = Uprava(uprava(faze = FazeLogo.UKLADANI
 @Preview(widthDp = 360, heightDp = 1000)
 @Composable
 private fun LogoUpravaNejvetsiPismoPreview() = Uprava(uprava(tmavost = 10), pismo = 2f)
+
+/** Uložená hodnota loga se nedala přečíst: upozornění a Odebrat (i na iOS bez výběru). */
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun LogoSekcePoskozenePreview() = Nastaveni(klid(podporovano = false).copy(poskozeneLogo = true))

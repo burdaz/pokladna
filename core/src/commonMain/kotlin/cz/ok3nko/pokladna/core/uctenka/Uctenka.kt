@@ -143,20 +143,31 @@ data class OdstavecTextu(
 }
 
 /**
- * Vlastní vzhled účtenky: texty na konci ([konec]), [logo] na začátku a příznak [poskozeno] (uložená hodnota se
- * nedala přečíst, konec je prázdný a logo chybí, bez záložní hodnoty, docs/51 kap. 4.3). Běžná třída se strukturním
- * `equals`. `toString` bez textů a obsahu loga.
+ * Vlastní vzhled účtenky: texty na konci ([konec]), [logo] na začátku a příznaky poškození: [poskozeno] (uložený text
+ * se nedal přečíst, konec je prázdný, bez záložní hodnoty, docs/51 kap. 4.3) a [poskozeneLogo] (uložené logo se
+ * nedalo přečíst, [logo] je `null`). Obě poškození jsou nezávislá. Běžná třída se strukturním `equals`. `toString`
+ * bez textů a obsahu loga.
  */
-class VzhledUctenky(konec: List<OdstavecTextu>, val poskozeno: Boolean = false, val logo: LogoUctenky? = null) {
+class VzhledUctenky(
+    konec: List<OdstavecTextu>,
+    val poskozeno: Boolean = false,
+    val logo: LogoUctenky? = null,
+    val poskozeneLogo: Boolean = false,
+) {
     /** Obranná kopie: seznam se nedá změnit zvenčí. */
     val konec: List<OdstavecTextu> = konec.toList()
 
     override fun equals(other: Any?): Boolean = this === other ||
-        (other is VzhledUctenky && konec == other.konec && poskozeno == other.poskozeno && logo == other.logo)
+        (
+            other is VzhledUctenky && konec == other.konec && poskozeno == other.poskozeno && logo == other.logo &&
+                poskozeneLogo == other.poskozeneLogo
+            )
 
-    override fun hashCode(): Int = 31 * (31 * konec.hashCode() + poskozeno.hashCode()) + (logo?.hashCode() ?: 0)
+    override fun hashCode(): Int =
+        31 * (31 * (31 * konec.hashCode() + poskozeno.hashCode()) + (logo?.hashCode() ?: 0)) + poskozeneLogo.hashCode()
 
-    override fun toString() = "VzhledUctenky(odstavcu=${konec.size}, poskozeno=$poskozeno, logo=${logo != null})"
+    override fun toString() = "VzhledUctenky(odstavcu=${konec.size}, poskozeno=$poskozeno, logo=${logo != null}, " +
+        "poskozeneLogo=$poskozeneLogo)"
 
     companion object {
         /** Žádné vlastní texty, nic poškozeno. */

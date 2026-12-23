@@ -83,6 +83,21 @@ class PrevodLogaTest {
     }
 
     @Test
+    fun malyRozptylJasuSeBereJakoJednobarevny() {
+        for (t in listOf(-50, 0, 50)) {
+            // bílý šum 250–255: žádné tečky
+            val sum = jas(16, 16) { x, y -> 250 + (x + y) % 6 }
+            assertTrue(PrevodLoga.jePrazdne(PrevodLoga.preved(sum, 16, 16, t)), "bílý šum $t")
+            // tmavý šum 0–10: celé černé
+            val tmavy = jas(16, 16) { x, y -> (x + y) % 11 }
+            assertEquals(256, PrevodLoga.preved(tmavy, 16, 16, t).cerne(), "tmavý šum $t")
+        }
+        // rozpětí 32 už je obraz: Otsu ho rozdělí
+        val dvojice = jas(16, 16) { x, _ -> if (x < 8) 100 else 132 }
+        assertEquals(8 * 16, PrevodLoga.preved(dvojice, 16, 16, 0).cerne())
+    }
+
+    @Test
     fun podilCerneAVarovani() {
         val polovina = PrevodLoga.preved(jas(16, 8) { x, _ -> if (x < 8) 0 else 255 }, 16, 8, 0)
         assertEquals(0.5, PrevodLoga.podilCerne(polovina))

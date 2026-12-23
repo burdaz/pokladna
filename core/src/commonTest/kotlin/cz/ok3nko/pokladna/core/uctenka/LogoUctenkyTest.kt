@@ -110,7 +110,8 @@ class LogoUctenkyTest {
         assertNotEquals(a, VzhledUctenky.ZADNY)
         assertNotEquals(a, VzhledUctenky(emptyList(), logo = LogoUctenky.z(8, 8, data(8, 8, 2))))
         assertNull(VzhledUctenky.ZADNY.logo)
-        assertEquals("VzhledUctenky(odstavcu=0, poskozeno=false, logo=true)", a.toString())
+        assertEquals("VzhledUctenky(odstavcu=0, poskozeno=false, logo=true, poskozeneLogo=false)", a.toString())
+        assertNotEquals(VzhledUctenky.ZADNY, VzhledUctenky(emptyList(), poskozeneLogo = true))
         assertEquals("Radek.Obrazek", Radek.Obrazek(logo).toString())
         assertEquals("RadekVystupu.Obrazek", RadekVystupu.Obrazek(logo).toString())
     }

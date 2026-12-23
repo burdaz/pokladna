@@ -15,6 +15,9 @@ object PrevodLoga {
     private const val BAJT = 0xFF
     private const val UROVNI = 256
     private const val STRED_JASU = 128
+
+    /** Rozpětí jasu (max − min) pod ním se obrázek bere jako jednobarevný. */
+    private const val MIN_ROZPETI = 32
     private const val POLOVINA = 2
     private const val BITU = 8
 
@@ -84,11 +87,11 @@ object PrevodLoga {
     private fun prah(jas: ByteArray, tmavost: Int): Int {
         val histogram = LongArray(UROVNI)
         for (b in jas) histogram[b.toInt() and BAJT]++
-        val pouzite = histogram.count { it > 0 }
-        if (pouzite == 1) {
-            // jednobarevný: Otsu nemá z čeho rozhodnout, posun by z prázdného udělal černé
-            val g = histogram.indexOfFirst { it > 0 }
-            return if (g < STRED_JASU) UROVNI else -1
+        val nejtmavsi = histogram.indexOfFirst { it > 0 }
+        val nejsvetlejsi = histogram.indexOfLast { it > 0 }
+        if (nejsvetlejsi - nejtmavsi < MIN_ROZPETI) {
+            // jednobarevný nebo téměř (šum 250–255): Otsu by šum rozdělil na tečky, posun by z prázdného udělal černé
+            return if ((nejtmavsi + nejsvetlejsi) / POLOVINA < STRED_JASU) UROVNI else -1
         }
         return otsu(histogram, jas.size.toLong()) + tmavost
     }

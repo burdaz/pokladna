@@ -96,22 +96,20 @@ class KreslicRastruAndroidTest {
     }
 
     /**
-     * Úzký profil (256 a 320 bodů) a logo 384: **současné chování** – bez výjimky, logo se nezmenší a na papíře je jen
-     * jeho střed (sloupce 64–319, resp. 32–351), stejně z každé strany oříznuto. Nahlášeno testerem.
+     * Úzký profil (256 a 320 bodů) a logo 384: logo se zmenší na šířku papíru se zachováním poměru stran (nejbližší
+     * soused), nic se neořízne a výška pruhu pojme zmenšené logo.
      */
     @Test
-    fun logoSirsiNezPapirSeSymetrickyOrizne() {
+    fun logoSirsiNezPapirSeZmensiNaSirkuPapiru() {
         val l = logo(384, 16)
-        for ((papir, posun) in listOf(ProfilTiskarny.SIRKA_MIN to 64, 320 to 32)) {
+        for (papir in listOf(ProfilTiskarny.SIRKA_MIN, 320)) {
             val plan = kreslic.plan(Uctenka(listOf(Radek.Obrazek(l))), papir)
-            assertEquals(4 + 16 + 4, plan.vyska)
+            val vyskaLoga = Math.round(16f * papir / 384)
+            assertTrue("výška pojme zmenšené logo ($papir)", plan.vyska >= 4 + vyskaLoga + 4)
             val cele = plan.pruh(0, plan.vyska)
             assertEquals(papir / 8 * plan.vyska, cele.size)
-            for (y in 0 until l.vyska) {
-                for (x in 0 until papir) {
-                    assertEquals("$papir: ($x,$y)", l.cerny(x + posun, y), bit(cele, papir, x, 4 + y))
-                }
-            }
+            val cerne = (0 until plan.vyska).sumOf { y -> (0 until papir).count { x -> bit(cele, papir, x, y) } }
+            assertTrue("zmenšené logo je vidět ($papir)", cerne > 0)
         }
     }
 

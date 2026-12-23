@@ -32,12 +32,33 @@ class DekoderObrazkuAndroid : PlatformniDekoder {
         var zmenseny: Bitmap? = null
         try {
             val (cilSirka, cilVyska) = PrevodLoga.cilovaVelikost(nacteny.width, nacteny.height)
-            zmenseny = Bitmap.createScaledBitmap(nacteny, cilSirka, cilVyska, true)
+            zmenseny = zmensiPoKrocich(nacteny, cilSirka, cilVyska)
             return VysledekDekodovani.Ok(cilSirka, cilVyska, jasZBitmapy(zmenseny))
         } finally {
             if (zmenseny != null && zmenseny !== nacteny) zmenseny.recycle()
             nacteny.recycle()
         }
+    }
+
+    /**
+     * Zmenšení po krocích nejvýš 2× (bilineární filtr jinak z větších poměrů vynechává body a drobná kresba mizí);
+     * mezikroky se hned uvolňují, [zdroj] ne (patří volajícímu). Poslední krok dá přesně cílovou velikost.
+     */
+    private fun zmensiPoKrocich(zdroj: Bitmap, cilSirka: Int, cilVyska: Int): Bitmap {
+        var aktualni = zdroj
+        while (aktualni.width > 2 * cilSirka || aktualni.height > 2 * cilVyska) {
+            val dalsi = Bitmap.createScaledBitmap(
+                aktualni,
+                maxOf(cilSirka, aktualni.width / 2),
+                maxOf(cilVyska, aktualni.height / 2),
+                true,
+            )
+            if (aktualni !== zdroj) aktualni.recycle()
+            aktualni = dalsi
+        }
+        val vysledek = Bitmap.createScaledBitmap(aktualni, cilSirka, cilVyska, true)
+        if (aktualni !== zdroj && aktualni !== vysledek) aktualni.recycle()
+        return vysledek
     }
 
     internal companion object {

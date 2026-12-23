@@ -34,6 +34,7 @@ import cz.ok3nko.pokladna.core.uctenka.PrevodLoga
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_try_again
+import cz.ok3nko.pokladna.resources.receipt_logo_damaged
 import cz.ok3nko.pokladna.resources.receipt_logo_darkness
 import cz.ok3nko.pokladna.resources.receipt_logo_darkness_dark
 import cz.ok3nko.pokladna.resources.receipt_logo_darkness_desc
@@ -147,7 +148,11 @@ private fun Obsah(stav: LogoUiState, akce: LogoAkce) {
             onAkce = akce.onPotvrdChybu,
         )
     }
-    PapirLogo(stav.ulozene)
+    if (stav.poskozeneLogo) {
+        StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.receipt_logo_damaged))
+    } else {
+        PapirLogo(stav.ulozene)
+    }
     Text(
         text = stringResource(Res.string.receipt_logo_help_responsibility),
         style = MaterialTheme.typography.bodyMedium,
@@ -163,7 +168,7 @@ private fun Obsah(stav: LogoUiState, akce: LogoAkce) {
                 enabled = povolit,
             )
         }
-        if (stav.ulozene != null) {
+        if (stav.lzeOdebrat) {
             SekundarniAkce(
                 text = stringResource(Res.string.receipt_logo_remove),
                 onClick = akce.onOdebrat,
