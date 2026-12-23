@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.nastaveni.tiskarna
 import cz.ok3nko.pokladna.printing.BleCil
 import cz.ok3nko.pokladna.printing.DruhPripojeni
 import cz.ok3nko.pokladna.printing.FormatProfilu
+import cz.ok3nko.pokladna.printing.PosunEscJ
 import cz.ok3nko.pokladna.printing.PrikazRastru
 import cz.ok3nko.pokladna.printing.ProfilTiskarny
 import cz.ok3nko.pokladna.printing.RezimTisku
@@ -13,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -239,6 +241,20 @@ class PruvodceTiskuTest {
         assertNull(PruvodceTisku.zrychli(rychly))
         assertNull(PruvodceTisku.zrychli(spp.copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY)))
         assertEquals(180, PruvodceTisku.zrychli(ble)!!.paketB)
+    }
+
+    @Test
+    fun zrychleniUTiskarnyKdeJednotkaNesediNezapneVynechavani() {
+        val nesedi = spp.copy(posunEscJ = PosunEscJ.NESEDI)
+        assertNull(PruvodceTisku.zrychli(nesedi), "u SPP není jiné zrychlení")
+        val bleNesedi = ble.copy(posunEscJ = PosunEscJ.NESEDI, paketB = 20)
+        val rychly = assertNotNull(PruvodceTisku.zrychli(bleNesedi))
+        assertFalse(rychly.preskakovatPrazdne)
+        assertEquals(180, rychly.paketB, "u BLE jen větší blok")
+        // ověřená jednotka přeskakování povolí jako dřív
+        assertTrue(PruvodceTisku.zrychli(spp.copy(posunEscJ = PosunEscJ.SEDI))!!.preskakovatPrazdne)
+        // už zapnuté ruční přeskakování zrychlení nevypíná
+        assertTrue(PruvodceTisku.zrychli(bleNesedi.copy(preskakovatPrazdne = true))!!.preskakovatPrazdne)
     }
 
     @Test

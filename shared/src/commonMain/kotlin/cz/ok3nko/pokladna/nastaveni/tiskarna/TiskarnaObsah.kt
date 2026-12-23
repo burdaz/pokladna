@@ -113,7 +113,7 @@ private fun Tiskarna(uiState: TiskarnaUiState, bluetooth: BluetoothStav, akce: A
     uiState.zprava?.let { Zprava(it, profil) }
     StavTiskarny(profil)
     if (profil == null) return
-    val volno = !uiState.tiskBezi && uiState.tisk !is TiskUi.Otazka
+    val volno = !uiState.tiskBezi && !uiState.maOtazku
     if (volno) {
         Nabidky(uiState, profil, akce)
         SekundarniAkce(stringResource(Res.string.printer_choose_other), akce.onOtevritVyber)

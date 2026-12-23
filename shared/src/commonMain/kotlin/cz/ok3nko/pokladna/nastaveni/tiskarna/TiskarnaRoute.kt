@@ -44,6 +44,7 @@ fun TiskarnaRoute(onZpet: () -> Unit, viewModel: TiskarnaViewModel = koinViewMod
             onZkusebniTisk = viewModel::zkusebniTisk,
             onZrusitTisk = viewModel::zrusTisk,
             onOdpoved = viewModel::odpovez,
+            onOdpovedZnacky = viewModel::odpovezZnacky,
             onZrychlit = viewModel::zrychlit,
             onRychlyText = viewModel::rychlyTisk,
             onSDiakritikou = viewModel::sDiakritikou,

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.ok3nko.pokladna.printing.DruhPripojeni
 import cz.ok3nko.pokladna.printing.KandidatTiskarny
+import cz.ok3nko.pokladna.printing.PosunEscJ
 import cz.ok3nko.pokladna.printing.PrikazRastru
 import cz.ok3nko.pokladna.printing.ProfilTiskarny
 import cz.ok3nko.pokladna.printing.RezimTisku
@@ -139,6 +140,61 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
             mStav.value.tisk !is TiskUi.Otazka || vytisteny == null -> Unit
             odpoved == OdpovedTisku.V_PORADKU -> potvrdVPoradku(vytisteny)
             else -> dalsiPokus(vytisteny, odpoved)
+        }
+    }
+
+    /**
+     * Po zkušební stránce „Zrychlit tisk“ se nejdřív ověří jednotka `ESC J` (docs/47 kap. 13.4, O3): jen když se
+     * skutečně zkouší přeskakování (návrat na předchozí profil existuje) a jednotka ještě není ověřená.
+     */
+    private fun ptatSeNaZnacky(vytisteny: ProfilTiskarny): Boolean = navrat != null &&
+        vytisteny.rezim == RezimTisku.RASTR && vytisteny.preskakovatPrazdne &&
+        vytisteny.posunEscJ == PosunEscJ.NEOVERENO
+
+    /** Odpověď na „Jsou mezery stejně velké?“: Ano = jednotka sedí, Ne = přeskakování se vrací a nenabízí. */
+    fun odpovezZnacky(sedi: Boolean) = zmena {
+        val otazka = mStav.value.tisk as? TiskUi.OtazkaZnacek ?: return@zmena
+        val vytisteny = tisteny ?: return@zmena
+        if (sedi) potvrdJednotku(vytisteny, otazka) else zamitniJednotku(vytisteny)
+    }
+
+    private suspend fun potvrdJednotku(vytisteny: ProfilTiskarny, otazka: TiskUi.OtazkaZnacek) {
+        val ulozeno = tisk.uloziste.uprav { aktualni ->
+            if (aktualni.stejnyTisk(vytisteny)) aktualni.copy(posunEscJ = PosunEscJ.SEDI) else null
+        }
+        if (!ulozeno) {
+            // otázka zůstane, odpověď jde zopakovat
+            mStav.update { it.copy(chybaUlozeni = true) }
+            return
+        }
+        // další kroky (odpověď „V pořádku“, návrat) srovnávají s tím, co je teď uložené
+        tisteny = vytisteny.copy(posunEscJ = PosunEscJ.SEDI)
+        navrat = navrat?.copy(posunEscJ = PosunEscJ.SEDI)
+        nactiProfil()
+        mStav.update { it.copy(tisk = TiskUi.Otazka(otazka.dobaMs, otazka.nepotvrzenyKonec), chybaUlozeni = false) }
+    }
+
+    private suspend fun zamitniJednotku(vytisteny: ProfilTiskarny) {
+        val puvodni = navrat
+        if (puvodni != null) {
+            navrat = puvodni.copy(posunEscJ = PosunEscJ.NESEDI)
+            vrat()
+        } else {
+            tisk.uloziste.uprav { aktualni ->
+                if (aktualni.stejnyTisk(vytisteny)) {
+                    aktualni.copy(preskakovatPrazdne = false, posunEscJ = PosunEscJ.NESEDI, overeno = false)
+                } else {
+                    null
+                }
+            }
+            nactiProfil()
+        }
+        mStav.update {
+            it.copy(
+                tisk = TiskUi.Nic,
+                lzeZrychlit = false,
+                zprava = if (it.chybaUlozeni) it.zprava else ZpravaTiskarny.JednotkaNesedi,
+            )
         }
     }
 
@@ -289,7 +345,11 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         val vytisteny = tisteny?.let { po(it, ulozeny) }
         tisteny = vytisteny
         tisk.sluzba.potvrd(ZadaniTisku.ZkusebniStranka)
-        val dalsi = if (vytisteny == null) TiskUi.Nic else TiskUi.Otazka(s.dobaMs, s.nepotvrzenyKonec)
+        val dalsi = when {
+            vytisteny == null -> TiskUi.Nic
+            ptatSeNaZnacky(vytisteny) -> TiskUi.OtazkaZnacek(s.dobaMs, s.nepotvrzenyKonec)
+            else -> TiskUi.Otazka(s.dobaMs, s.nepotvrzenyKonec)
+        }
         mStav.update { it.sProfilem(ulozeny).copy(tisk = dalsi).bezZkousim() }
     }
 

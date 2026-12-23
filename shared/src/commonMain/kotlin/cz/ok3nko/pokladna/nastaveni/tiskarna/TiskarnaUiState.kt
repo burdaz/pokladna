@@ -27,7 +27,10 @@ data class TiskarnaUiState(
             tisk == TiskUi.CiziUloha
 
     /** Otázka nebo chyba s vlastními tlačítky: spodní hlavní akce by je zdvojovala. Bez tiskárny zbývá jen výběr. */
-    val cekaNaObsluhu: Boolean get() = profil != null && (tisk is TiskUi.Otazka || tisk is TiskUi.Chyba)
+    val cekaNaObsluhu: Boolean get() = profil != null && (maOtazku || tisk is TiskUi.Chyba)
+
+    /** Stránka odešla a obsluha má odpovědět (na značky, nebo „Jak vypadá?“). */
+    val maOtazku: Boolean get() = tisk is TiskUi.Otazka || tisk is TiskUi.OtazkaZnacek
 }
 
 /** Výběr tiskárny; oddíl „Hledat v okolí (BLE)“ přibude vedle spárovaných (PT2b). */
@@ -56,6 +59,12 @@ sealed interface TiskUi {
     /** Stránka odešla: „Jak zkušební stránka vypadá?“ [nepotvrzenyKonec] = tiskárna nepotvrdila konec úlohy. */
     data class Otazka(val dobaMs: Long, val nepotvrzenyKonec: Boolean = false) : TiskUi
 
+    /**
+     * Po zkušební stránce „Zrychlit tisk“ nejdřív: „Jsou mezery mezi horním a dolním párem čar stejně velké?“
+     * (jednotka `ESC J` odpovídá bodu?). Po odpovědi „Ano“ následuje [Otazka] se stejnými hodnotami.
+     */
+    data class OtazkaZnacek(val dobaMs: Long, val nepotvrzenyKonec: Boolean = false) : TiskUi
+
     data class Chyba(val druh: ChybaTisku) : TiskUi
 }
 
@@ -74,6 +83,9 @@ sealed interface ZpravaTiskarny {
 
     /** Uložený profil už není ten, který se tiskl. */
     data object ProfilZmenen : ZpravaTiskarny
+
+    /** Mezery značek nesedí: jednotka `ESC J` neodpovídá bodu, přeskakování prázdných řádků se vypnulo. */
+    data object JednotkaNesedi : ZpravaTiskarny
 }
 
 /** Ručně zadávané hodnoty v Pokročilých. */

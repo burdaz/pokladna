@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import cz.ok3nko.pokladna.printing.PosunEscJ
 import cz.ok3nko.pokladna.printing.PrikazRastru
 import cz.ok3nko.pokladna.printing.ProfilTiskarny
 import cz.ok3nko.pokladna.printing.RezimTisku
@@ -43,6 +44,7 @@ import cz.ok3nko.pokladna.resources.printer_raster_gs
 import cz.ok3nko.pokladna.resources.printer_raster_label
 import cz.ok3nko.pokladna.resources.printer_raster_slow_transfer
 import cz.ok3nko.pokladna.resources.printer_skip_blank
+import cz.ok3nko.pokladna.resources.printer_unit_mismatch_advanced
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
@@ -95,6 +97,9 @@ internal fun Pokrocile(stav: PokrocileUi?, profil: ProfilTiskarny, povoleno: Boo
             modifier = Modifier.weight(1f),
         )
         Switch(checked = profil.preskakovatPrazdne, onCheckedChange = null, enabled = povoleno)
+    }
+    if (profil.posunEscJ == PosunEscJ.NESEDI) {
+        Text(stringResource(Res.string.printer_unit_mismatch_advanced), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
