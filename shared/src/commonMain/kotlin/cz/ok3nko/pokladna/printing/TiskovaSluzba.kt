@@ -406,7 +406,7 @@ class TiskovaSluzba(
         log?.i { "Tisk: odesláno (radku=${obsah.radku}, bajtu=${vysledek.bajtu}, doba=${vysledek.dobaMs} ms)" }
         val konec = cekejNaKonec(u, p, spojeni, prijem, vysledek, dotiskMs(p.rezim, obsah.radku))
             ?: return chyba(u, ChybaTisku.PRERUSENO)
-        if (konec != KonecUlohy.UKONCENO_OBSLUHOU) delay(p.dotiskNavicMs.toLong())
+        if (konec != KonecUlohy.UKONCENO_OBSLUHOU && !u.zrusit.value) delay(p.dotiskNavicMs.toLong())
         // až po dotisku: do té doby mohou být data v bufferu a konec procesu by je utrhl
         if (p.druh == DruhPripojeni.BLE) uprav(p) { it.copy(mozneRozpracovano = false) }
         when (konec) {

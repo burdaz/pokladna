@@ -46,6 +46,20 @@ class CekaniNaKonecTest {
     }
 
     @Test
+    fun zruseniPoPotvrzeniVratiPotvrzenoAZkratiCekani() = runTest {
+        val s = S(this)
+        var konec: KonecUlohy? = null
+        val uloha = launch { konec = s.over(minimumMs = 3_000) }
+        testScheduler.advanceTimeBy(1_000)
+        s.zrusit = true
+        testScheduler.advanceUntilIdle()
+        assertTrue(uloha.isCompleted)
+        // tiskárna už konec potvrdila: Zrušit nesmí vyvolat varování o nepotvrzeném konci
+        assertEquals(KonecUlohy.POTVRZENO, konec)
+        assertTrue(currentTime < 3_000, "$currentTime")
+    }
+
+    @Test
     fun odpovedBezMinimaPotvrdiHnedAPrijemSeNikdyNeblokuje() = runTest {
         val s = S(this)
         assertEquals(KonecUlohy.POTVRZENO, over(s))

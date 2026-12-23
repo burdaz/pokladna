@@ -117,7 +117,8 @@ internal class CekaniNaKonec(private val cas: TimeSource) {
     ): KonecUlohy {
         var potvrzeno = false
         while (true) {
-            if (ukoncit()) return KonecUlohy.UKONCENO_OBSLUHOU
+            // po potvrzení už Zrušit jen zkrátí čekání na dobu tisku, konec zůstává potvrzený
+            if (ukoncit()) return if (potvrzeno) KonecUlohy.POTVRZENO else KonecUlohy.UKONCENO_OBSLUHOU
             val uplynulo = zacatek.elapsedNow().inWholeMilliseconds
             if (potvrzeno && uplynulo >= minimumMs) return KonecUlohy.POTVRZENO
             if (!potvrzeno && uplynulo >= limitMs) return KonecUlohy.NEPOTVRZENO
