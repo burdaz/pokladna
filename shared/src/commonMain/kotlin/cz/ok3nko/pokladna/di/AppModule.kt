@@ -86,7 +86,8 @@ internal val appModule = module {
     // PdfUctenky dodává platformní modul (Android PdfDocument, iOS UIGraphicsPDFRenderer)
     viewModel { params ->
         val texty = get<ZdrojTextuUctenky>()
-        UctenkaViewModel(params.get(), get(), get(), { texty.nacti() }, { sdilejUctenku(it) }, getOrNull())
+        val sdilej: suspend (String) -> Unit = { sdilejUctenku(it) }
+        UctenkaViewModel(params.get(), get(), get(), { texty.nacti() }, sdilej, getOrNull(), getOrNull())
     }
     viewModel { VstupZkouskyViewModel(get(), get(), get()) }
     viewModel { VratkaViewModel(get(), get(), get(), get(), getOrNull(), getOrNull()) }

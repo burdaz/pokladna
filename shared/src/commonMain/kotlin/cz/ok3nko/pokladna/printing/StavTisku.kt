@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.printing
 
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.uctenka.VydanaUctenka
 import cz.ok3nko.pokladna.core.uctenka.Uctenka as ObsahUctenky
 
 /** Co se tiskne. `toString` bez popisu a obsahu účtenky. */
@@ -34,12 +35,25 @@ sealed interface StavTisku {
 
     data class Dotisk(override val zadani: ZadaniTisku) : StavTisku
 
-    /** [dobaMs] = doba přenosu dat. */
-    data class Hotovo(override val zadani: ZadaniTisku, val kopie: Boolean, val nouzove: Boolean, val dobaMs: Long) :
-        StavTisku
+    /** [dobaMs] = doba přenosu dat; [vydana] = co se vytisklo (jen u účtenky). */
+    data class Hotovo(
+        override val zadani: ZadaniTisku,
+        val kopie: Boolean,
+        val nouzove: Boolean,
+        val dobaMs: Long,
+        val vydana: VydanaUctenka? = null,
+    ) : StavTisku
 
-    /** [vydaniZapsano] = vydání je v evidenci, další výtisk bude KOPIE. */
-    data class Chyba(override val zadani: ZadaniTisku, val druh: ChybaTisku, val vydaniZapsano: Boolean) : StavTisku
+    /**
+     * [vydaniZapsano] = vydání je v evidenci, další výtisk bude KOPIE. [vydana] = účtenka vydaná před chybou
+     * (i nouzově), část mohla vyjet.
+     */
+    data class Chyba(
+        override val zadani: ZadaniTisku,
+        val druh: ChybaTisku,
+        val vydaniZapsano: Boolean,
+        val vydana: VydanaUctenka? = null,
+    ) : StavTisku
 }
 
 enum class ChybaTisku {

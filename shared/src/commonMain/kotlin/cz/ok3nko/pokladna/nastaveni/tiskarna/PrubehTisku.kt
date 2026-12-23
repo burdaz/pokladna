@@ -17,7 +17,6 @@ import cz.ok3nko.pokladna.resources.printer_answer_ok
 import cz.ok3nko.pokladna.resources.printer_answer_stretched
 import cz.ok3nko.pokladna.resources.printer_bt_on
 import cz.ok3nko.pokladna.resources.printer_bt_settings_failed
-import cz.ok3nko.pokladna.resources.printer_busy_other
 import cz.ok3nko.pokladna.resources.printer_connecting
 import cz.ok3nko.pokladna.resources.printer_duration
 import cz.ok3nko.pokladna.resources.printer_err_bt_off
@@ -25,18 +24,14 @@ import cz.ok3nko.pokladna.resources.printer_err_bt_unsupported
 import cz.ok3nko.pokladna.resources.printer_err_busy_register
 import cz.ok3nko.pokladna.resources.printer_err_busy_trial
 import cz.ok3nko.pokladna.resources.printer_err_cancelled
-import cz.ok3nko.pokladna.resources.printer_err_conflict
 import cz.ok3nko.pokladna.resources.printer_err_incompatible
 import cz.ok3nko.pokladna.resources.printer_err_interrupted
-import cz.ok3nko.pokladna.resources.printer_err_limit
 import cz.ok3nko.pokladna.resources.printer_err_none
 import cz.ok3nko.pokladna.resources.printer_err_other
 import cz.ok3nko.pokladna.resources.printer_err_permission
 import cz.ok3nko.pokladna.resources.printer_err_platform
-import cz.ok3nko.pokladna.resources.printer_err_too_long
 import cz.ok3nko.pokladna.resources.printer_err_unreachable
 import cz.ok3nko.pokladna.resources.printer_err_unverified
-import cz.ok3nko.pokladna.resources.printer_err_write_issue
 import cz.ok3nko.pokladna.resources.printer_finishing
 import cz.ok3nko.pokladna.resources.printer_keep_open
 import cz.ok3nko.pokladna.resources.printer_question
@@ -48,6 +43,7 @@ import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -56,18 +52,18 @@ internal fun PrubehTisku(tisk: TiskUi, bluetooth: BluetoothStav, akce: AkceTiska
     when (tisk) {
         TiskUi.Nic -> Unit
 
-        TiskUi.Pripojovani -> Prubeh(stringResource(Res.string.printer_connecting), null, akce.onZrusitTisk)
+        TiskUi.Pripojovani -> PrubehUkazatel(stringResource(Res.string.printer_connecting), null, akce.onZrusitTisk)
 
-        is TiskUi.Odesilani -> Prubeh(
+        is TiskUi.Odesilani -> PrubehUkazatel(
             stringResource(Res.string.printer_sending),
             tisk.radek.toFloat() / tisk.radku.coerceAtLeast(1),
             akce.onZrusitTisk,
         )
 
         // data už odešla, zrušit nejde
-        TiskUi.Dotisk -> Prubeh(stringResource(Res.string.printer_finishing), null, null)
+        TiskUi.Dotisk -> PrubehUkazatel(stringResource(Res.string.printer_finishing), null, null)
 
-        TiskUi.CiziUloha -> StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.printer_busy_other))
+        TiskUi.CiziUloha -> StavovyPruh(UrovenStavu.INFO, MistoZkousky.TISKARNA_TISK_JINY.text())
 
         is TiskUi.Otazka -> Otazka(tisk.dobaMs, akce.onOdpoved)
 
@@ -75,8 +71,9 @@ internal fun PrubehTisku(tisk: TiskUi, bluetooth: BluetoothStav, akce: AkceTiska
     }
 }
 
+/** Ukazatel běžícího tisku; [podil] `null` = neurčitý, [onZrusit] `null` = zrušit už nejde. */
 @Composable
-private fun Prubeh(text: String, podil: Float?, onZrusit: (() -> Unit)?) {
+internal fun PrubehUkazatel(text: String, podil: Float?, onZrusit: (() -> Unit)?) {
     Text(text, style = MaterialTheme.typography.titleMedium)
     if (podil == null) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -117,9 +114,10 @@ private fun ChybaZkousky(druh: ChybaTisku, bluetooth: BluetoothStav, akce: AkceT
     SekundarniAkce(stringResource(Res.string.printer_retry), akce.onZkusebniTisk)
 }
 
+/** Text chyby tisku; sdílí ho obrazovka Účtenka. Věty o vydání mají ve zkoušce vlastní znění. */
 @Composable
 @Suppress("CyclomaticComplexMethod") // úplný výčet ChybaTisku
-private fun textChyby(druh: ChybaTisku): String = stringResource(
+internal fun textChyby(druh: ChybaTisku): String = stringResource(
     when (druh) {
         ChybaTisku.BEZ_TISKARNY -> Res.string.printer_err_none
 
@@ -140,13 +138,13 @@ private fun textChyby(druh: ChybaTisku): String = stringResource(
 
         ChybaTisku.NEKOMPATIBILNI -> Res.string.printer_err_incompatible
 
-        ChybaTisku.ZAPIS_VYDANI -> Res.string.printer_err_write_issue
+        ChybaTisku.ZAPIS_VYDANI -> MistoZkousky.TISK_CHYBA_VYDANI.klic(LocalZkusebni.current)
 
-        ChybaTisku.SOUBEH -> Res.string.printer_err_conflict
+        ChybaTisku.SOUBEH -> MistoZkousky.TISK_CHYBA_SOUBEH.klic(LocalZkusebni.current)
 
-        ChybaTisku.LIMIT -> Res.string.printer_err_limit
+        ChybaTisku.LIMIT -> MistoZkousky.TISK_CHYBA_LIMIT.klic(LocalZkusebni.current)
 
-        ChybaTisku.PRILIS_DLOUHA -> Res.string.printer_err_too_long
+        ChybaTisku.PRILIS_DLOUHA -> MistoZkousky.TISK_CHYBA_DLOUHA.klic(LocalZkusebni.current)
 
         ChybaTisku.PRERUSENO -> Res.string.printer_err_interrupted
 
