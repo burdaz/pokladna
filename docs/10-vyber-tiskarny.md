@@ -55,7 +55,7 @@ Zdroj: self-test tiskárny (autor), bez MAC adresy a sériového čísla kusu. N
 - **S5 přes SPP (23. 12. 2026, `09` kap. 11; build před #159):**
   - GATT: služba `E7810A71-73AE-499D-8C15-FAA9AEF0C3F2`, v ní jediná charakteristika `BEF8D6C9-9C21-4C9E-B632-BD58C1009F9F` (read, write, write without response, notify, indicate); inzeruje ji, BLE adresa je shodná s klasickou;
   - rychlost SPP asi 7–10 kB/s (aplikace hlásí nejvýš 10 258 B/s, horní odhad), rastrová účtenka asi 4–6 s (odhad);
-  - `GS v 0` s výchozím přenosem v pořádku = výchozí profil;
+  - `GS v 0` s výchozím přenosem: rastr v pořádku = výchozí profil; jednou useknutý konec stránky, oprava #159 na tiskárně neověřena;
   - `ESC *` (8 i 24) jen s pomalým přenosem (20 B / 25 ms), jinak rozsypaný;
   - jednotka `ESC J` je asi 1/360″, ne 1 bod (odhad z fotek výtisku), proto „Zrychlit tisk“ zužoval mezery;
   - `DLE EOT 1` přes SPP (#159, `47` kap. 13.4) na tiskárně ještě neověřeno.
@@ -65,4 +65,4 @@ Zdroj: self-test tiskárny (autor), bez MAC adresy a sériového čísla kusu. N
 
 | Tiskárna | FW / název BLE | Služba / charakteristika | Paket | B/s | Android | iOS | CP852 | Rastr | Pozn. |
 |---|---|---|---|---|---|---|---|---|---|
-| Cashino PTP-II (BT24, V5.15) | `PTP-II` | `E7810A71…` / `BEF8D6C9…` | SPP blok 256 B; BLE neověřeno | SPP asi 7–10 kB/s | SPP ✅, BLE ☐ | ☐ | netestováno (rastr) | `GS v 0` ✅; `ESC *` jen pomalu | `ESC J` asi 1/360″ |
+| Cashino PTP-II (BT24, V5.15) | `PTP-II` | `E7810A71…` / `BEF8D6C9…` | SPP blok 256 B; BLE neověřeno | SPP asi 7–10 kB/s | SPP ✅ (jednou useknutý konec, #159 neověřeno), BLE ☐ | ☐ | netestováno (rastr) | `GS v 0` rastr ✅; `ESC *` jen pomalu | `ESC J` asi 1/360″ |

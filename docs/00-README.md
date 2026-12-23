@@ -2,7 +2,7 @@
 
 Pracovní složka projektu: open-source Android aplikace pro prodejce ve stánku (hotovost + okamžitá QR platba), s evidencí tržeb v EET 2.0 a s offline frontou, která se dosynchronizuje po obnovení připojení.
 
-Stav podkladů: **24. 12. 2026** (MVP pro Android v `main` včetně ostrého provozu s ověřením podpisu, zálohy a obnovy, ročního mazání a tisku přes Bluetooth, #145–#164; čeká ruční ověření S5 a brány releasu; plán a stav v `12`). Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
+Stav podkladů: **24. 12. 2026** (MVP pro Android v `main` včetně ostrého provozu s ověřením podpisu, zálohy a obnovy; pro 0.3.0 přibyly mimo jiné roční mazání, kombinovaná platba a tisk účtenky, #145–#164; čeká ruční ověření S5 a brány releasu; plán a stav v `12`). Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
 
 ## Obsah složky
 
@@ -53,7 +53,7 @@ Stav podkladů: **24. 12. 2026** (MVP pro Android v `main` včetně ostrého pro
 | `43-navrh-obnova.md` | **návrh obnovy ze zálohy a doslání neodeslaných tržeb** (Z3 → Z2, schváleno 19. 12. 2026) |
 | `42-audit-pred-zverejnenim.md` | **audit před zveřejněním** (19. 12. 2026): co je nutné a dobré pro vlastní ostrý provoz a pro zveřejnění cizím stánkařům, průvodce Google Play, rozhodnutí autora (kap. 1a), otevřené otázky |
 | `44-navrh-vymena-certifikatu.md` | **výměna certifikátu, údaje pokladny a oznámení v Nastavení** (schváleno 19. 12. 2026): tři samostatná PR |
-| `45-navrh-testovaci-rezim.md` | **zkušební režim ve vydané aplikaci** (v3, schváleno 19. 12. 2026): prodej bez certifikátu v odděleném procesu, vlastní DB, nic neodesílá; mění R22 a M2; T1 #132, T2 #141, T3 (vstup, konec, návrat) #142 včetně průchodu na emulátoru; zkouška tisku v release čeká (S5 krok 9) |
+| `45-navrh-testovaci-rezim.md` | **zkušební režim ve vydané aplikaci** (v3, schváleno 19. 12. 2026): prodej bez certifikátu v odděleném procesu, vlastní DB, nic neodesílá; mění R22 a M2; T1 #132, T2 #141, T3 (vstup, konec, návrat) #142 včetně průchodu na emulátoru; v release čeká vstup a návrat nad založenou ostrou pokladnou a zkouška tisku (S5 krok 9) |
 | `46-navrh-naprava-odmitnute.md` | **návrh opravy a odeslání odmítnuté tržby** (v1, 20. 12. 2026; **odloženo (autor 20. 12. 2026), kap. 0 = co FS skutečně odmítá**): stejné číslo, opravená Data v neměnném auditu, bez změny schématu; tři PR |
 | `47-navrh-tisk.md` | **návrh tisku účtenky na Bluetooth tiskárnu** (v2, 22. 12. 2026, po posudku oponenta a bezpecaka, **schváleno autorem 22. 12. 2026 (Q1–Q10 varianta A), PT1–PT4 v `main`: #146, #150, #157, #158, #160, opravy SPP po S5 #159; S5 jen zčásti, `09` kap. 11**): obecný ESC/POS rastr, Android BLE + SPP, iOS BLE, systémový tisk jako doplněk, profil, zkušební tisk a průvodce v Nastavení, zápis vydání po připojení, oprávnění a M8/M8b/M8c, znění `PRIVACY.md`, PR PT1–PT4, otázky Q1–Q10 |
 | `48-navrh-rocni-mazani.md` | **návrh ročního mazání tržeb a připomenutí exportu** (v2.1, **schváleno autorem 22. 12. 2026**, Q1 B, Q2–Q4 A, vše do 0.3.0): celý nejstarší rok po ověřeném exportu, schéma v2 (první migrace vydané DB), stráže v DB, audit `ROCNI_MAZANI` jako oprávnění, služba `RocniMazani`, pravidlo validátoru zálohy, obnova záloh se starším schématem, naměřené časy (kap. 12); čtyři PR v `main`: #144, #147, #153 (`core`), #155 (UI) |
