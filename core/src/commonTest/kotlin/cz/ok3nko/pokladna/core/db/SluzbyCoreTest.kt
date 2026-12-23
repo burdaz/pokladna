@@ -7,9 +7,14 @@ import cz.ok3nko.pokladna.core.predvolby.NovaPredvolba
 import cz.ok3nko.pokladna.core.predvolby.PredvolbyVysledek
 import cz.ok3nko.pokladna.core.uctenka.KanalUctenky
 import cz.ok3nko.pokladna.core.uctenka.NahledVydani
+import cz.ok3nko.pokladna.core.uctenka.OdstavecTextu
 import cz.ok3nko.pokladna.core.uctenka.TEXTY
+import cz.ok3nko.pokladna.core.uctenka.VelikostTextu
 import cz.ok3nko.pokladna.core.uctenka.VydanaUctenka
+import cz.ok3nko.pokladna.core.uctenka.Vydani
 import cz.ok3nko.pokladna.core.uctenka.VysledekUctenky
+import cz.ok3nko.pokladna.core.uctenka.VysledekVzhledu
+import cz.ok3nko.pokladna.core.uctenka.VzhledUctenky
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -17,6 +22,32 @@ import kotlin.test.assertTrue
 
 /** `PokladnaCore` vystaví předvolby a účtenky a po zavření vrací `DbNedostupna` (docs/35 kap. 4, 5). */
 class SluzbyCoreTest {
+    /** Vzhled, který dostane účtenka po uložení textu na konci; [cistVzhled] `false` = zkouška. */
+    private suspend fun vzhledNaUctence(adresar: String, cistVzhled: Boolean): VzhledUctenky {
+        val c = Otevirac(adresar, cistVzhled = cistVzhled).prodejni()
+        try {
+            val trzba = c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok().id
+            val ulozProdejce = c.db.konfiguraceQueries::ulozitProdejce
+            ulozProdejce("Včelařství Novák", "12345678", "Medová 1", null, null, null, null, null, 1)
+            val ulozeno = c.vzhledUctenky.ulozTexty(listOf(OdstavecTextu("Dobrou chuť", VelikostTextu.L)))
+            assertEquals(VysledekVzhledu.Ok(Unit), ulozeno)
+            return assertIs<VysledekUctenky.Ok<Vydani>>(c.evidenceUctenek.nacti(trzba)).hodnota.vzhled
+        } finally {
+            c.zavri()
+        }
+    }
+
+    @Test
+    fun vlastniTextSeObjeviNaUctence() = sCore { adresar ->
+        val v = vzhledNaUctence(adresar, cistVzhled = true)
+        assertEquals(listOf(OdstavecTextu("Dobrou chuť", VelikostTextu.L)), v.konec)
+    }
+
+    @Test
+    fun zkouskaCistVzhledFalseMaUctenkuBezVlastnihoTextu() = sCore { adresar ->
+        assertEquals(VzhledUctenky.ZADNY, vzhledNaUctence(adresar, cistVzhled = false))
+    }
+
     @Test
     fun sluzbyPoOtevreniFungujiAPoZavreniVraciDbNedostupna() = sCore { adresar ->
         val o = Otevirac(adresar)

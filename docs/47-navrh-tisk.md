@@ -133,7 +133,7 @@ Návrh na těchto údajích nestaví. Do repa se nezapisuje MAC adresa ani séri
 Tisk patří do `shared` (`docs/13` bod 6). Modul `eet` se nemění. Schéma DB se nemění. **Malé změny `core`:**
 - `VydanaUctenka.jeKopie: Boolean` (D3). Nastavuje se v `UctenkyServiceImpl` z `Vydani.jeKopie`, u nouzového vydání `true`. VM PDF ho pak přestane počítat sám.
 - `core/.../log/Redakce.kt`: vzor MAC adresy → `<mac>`.
-- Jen při Q10 A: `TextovaUctenka` dostane variantu bez diakritiky (mapování českých a slovenských znaků a `×`, `–`, `·` na ASCII; ostatní znaky mimo 0x20–0x7E → `?`).
+- Jen při Q10 A: `TextovaUctenka` dostane variantu bez diakritiky (mapování českých a slovenských znaků a `×`, `–`, `·` na ASCII, rozšířené přes `ZnakyUctenky.ascii` podle allowlistu `51` kap. 6.3: `·`→`-`, `€`→`EUR`; ostatní znaky mimo 0x20–0x7E → `?`).
 
 ```
 shared/commonMain/printing/
@@ -438,7 +438,7 @@ enum class ChybaTisku {
   Když nic nepomůže: „Tiskárna asi nepodporuje ESC/POS rastr“, nabídka rychlého textového režimu, odkaz na návod (kap. 12.2) a na systémový tisk.
 
 - **Zrychlit tisk** (po „V pořádku“): zkušební tisk se zapnutým přeskakováním prázdných řádků, u BLE navíc s blokem `min(maxZapisB, 180)`. Uloží se jen po „V pořádku“, jinak se vrátí předchozí hodnoty. Nejdřív přijde otázka na značky: „Jsou mezery mezi horním a dolním párem čar stejně velké?“ Ne → přeskakování vypnout, `posunEscJ = NESEDI`, u SPP se „Zrychlit tisk“ už nenabízí (kap. 13.4, O3, Q13 A); Ano → `SEDI` a běžné „Jak vypadá?“.
-- **Rychlý tisk bez diakritiky** (Q10): přepne `rezim` na `TEXT_BEZ_DIAKRITIKY` po zkušební stránce v tomto režimu. Ukázka je „Prilis zlutoucky kun“. Kdykoli jde vrátit.
+- **Rychlý tisk bez diakritiky** (Q10): přepne `rezim` na `TEXT_BEZ_DIAKRITIKY` po zkušební stránce v tomto režimu. Ukázka je „Prilis zlutoucky kun“. Kdykoli jde vrátit. Vlastní text účtenky (`51`) se v něm tiskne bez velikosti a tučného, zarovnání řeší mezery, logo se netiskne.
 - **Pokročilé (sbalené):**
   - šířka: předvolby 58/80 mm nebo ruční zadání, násobek 8 v rozsahu 256–832 (D7);
   - znaků na řádek (textový režim);

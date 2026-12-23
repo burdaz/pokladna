@@ -37,7 +37,7 @@ class BezDiakritikyTest {
         // NFD: c + háček
         assertEquals("c", BezDiakritiky.preved("č"))
         // náhradní pár = jeden otazník, stejně jako jeden neznámý znak
-        assertEquals("? ? ?", BezDiakritiky.preved("😀 € \u0001"))
+        assertEquals("? EUR ?", BezDiakritiky.preved("😀 € \u0001"))
         assertEquals("a\nb\nc d", BezDiakritiky.preved("a\r\nb\rc\td"))
     }
 

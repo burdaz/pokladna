@@ -3,6 +3,9 @@ package cz.ok3nko.pokladna.core.db
 import cz.ok3nko.pokladna.core.export.ExportDb
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniVratky
 import cz.ok3nko.pokladna.core.qr.NastaveniQr
+import cz.ok3nko.pokladna.core.uctenka.KodekVzhledu
+import cz.ok3nko.pokladna.core.uctenka.MistoTextu
+import cz.ok3nko.pokladna.core.vydani.VzhledUctenkyDb
 
 /**
  * Klíče tabulky `nastaveni`, které `core` zná (docs/43 kap. 2.4, řádek 1): **jediné místo**. Při obnově ze zálohy se
@@ -20,10 +23,21 @@ internal object ZnameKliceNastaveni {
     /** Klíče s příponou (rok exportu). */
     val PREDPONY: List<String> = listOf(ExportDb.KLIC_PRIPOMINKY)
 
+    /** Klíče vzhledu účtenky (docs/51): jejich hodnota se při obnově ověřuje ([platnaHodnota]). */
+    val VZHLED: Set<String> = setOf(VzhledUctenkyDb.KLIC_KONEC)
+
     /**
      * Klíč z cizí zálohy projde, jen když je znám. `doslani.*` se ze zálohy zahodí **úplně**, dokud ho Z2 neumí
-     * ověřit (hodnota se nedá bezpečně ověřit proti ničemu v cizí DB); [hodnota] je zatím nevyužitá.
+     * ověřit (hodnota se nedá bezpečně ověřit proti ničemu v cizí DB). Hodnotu ověřuje zvlášť [platnaHodnota].
      */
-    @Suppress("UNUSED_PARAMETER")
-    fun znamy(klic: String, hodnota: String): Boolean = klic in PRESNE || PREDPONY.any { klic.startsWith(it) }
+    fun znamyKlic(klic: String): Boolean = klic in PRESNE || klic in VZHLED || PREDPONY.any { klic.startsWith(it) }
+
+    /**
+     * Je [hodnota] známého klíče [klic] použitelná? Jen klíče vzhledu se ověřují (totální kodek, docs/51 kap. 4.2),
+     * ostatní známé klíče se čtou tolerantně už v `core`, takže jejich hodnota obnovu nezastaví.
+     */
+    fun platnaHodnota(klic: String, hodnota: String): Boolean = when (klic) {
+        VzhledUctenkyDb.KLIC_KONEC -> KodekVzhledu.dekodujText(hodnota, MistoTextu.KONEC) != null
+        else -> true
+    }
 }

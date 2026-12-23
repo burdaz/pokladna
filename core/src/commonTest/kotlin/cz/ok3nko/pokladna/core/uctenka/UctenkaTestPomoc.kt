@@ -87,7 +87,8 @@ internal fun vydani(
     jeKopie: Boolean = false,
     popis: String? = null,
     poradi: Int = 1,
-) = Vydani(poradi, jeKopie, doklad, polozky, prodejce, popis)
+    vzhled: VzhledUctenky = VzhledUctenky.ZADNY,
+) = Vydani(poradi, jeKopie, doklad, polozky, prodejce, popis, vzhled)
 
 internal fun doplnek(nazev: String, castka: Long) = polozka(nazev, 1000, castka, castka)
 

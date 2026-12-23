@@ -146,6 +146,44 @@ class RozvrzeniTest {
         assertEquals("1. 1. 10000 01:00", FormatUctenky.datum(253_402_300_800))
     }
 
+    private fun styly(velikost: VelikostTextu, tucne: Boolean) = Rozvrzeni
+        .rozvrhni(uc(Radek.Text("a", velikost = velikost, tucne = tucne)), 40f, znaky)
+        .map { (it as RadekVystupu.Text).styl }
+
+    @Test
+    fun velikostATucneDavajiSestStylu() {
+        assertEquals(listOf(StylRadku.MALY), styly(VelikostTextu.S, false))
+        assertEquals(listOf(StylRadku.MALY_TUCNY), styly(VelikostTextu.S, true))
+        assertEquals(listOf(StylRadku.NORMAL), styly(VelikostTextu.M, false))
+        assertEquals(listOf(StylRadku.TUCNY), styly(VelikostTextu.M, true))
+        assertEquals(listOf(StylRadku.VELKY), styly(VelikostTextu.L, false))
+        assertEquals(listOf(StylRadku.NADPIS), styly(VelikostTextu.L, true))
+    }
+
+    @Test
+    fun meridloDostaneStylPodleVelikostiProZalomeni() {
+        // velké písmo je dvakrát širší: 5 znaků na řádku místo 10
+        val m = MeridloTextu { t, s -> kodoveBody(t).size * if (s == StylRadku.VELKY) 2f else 1f }
+        val u = uc(Radek.Text("aaa bbb", velikost = VelikostTextu.L))
+        assertEquals(listOf("aaa", "bbb"), texty(u, 6f, m))
+        assertEquals(listOf("aaa bbb"), texty(uc(Radek.Text("aaa bbb")), 7f, m))
+    }
+
+    @Test
+    fun prazdnyRadekVTextuJeJedenPrazdnyVystupniRadekAVicSeSlouci() {
+        assertEquals(listOf("a", "", "b"), texty(uc(Radek.Text("a\n\nb")), 40f))
+        assertEquals(listOf("a", "", "b"), texty(uc(Radek.Text("a\n\n\n\n\nb")), 40f))
+        assertEquals(listOf("a", "", "b"), texty(uc(Radek.Text("a\r\n \r\n\t\r\nb")), 40f))
+        // na začátku a na konci se prázdné řádky zahodí
+        assertEquals(listOf("a"), texty(uc(Radek.Text("\n\na\n\n")), 40f))
+        assertEquals(emptyList(), texty(uc(Radek.Text(" \n ")), 40f))
+    }
+
+    @Test
+    fun zalomeniPoSlovechVKazdemRadkuOdstavceZvlast() {
+        assertEquals(listOf("aaa bbb", "ccc ddd", "", "eee"), texty(uc(Radek.Text("aaa bbb ccc ddd\n\neee")), 7f))
+    }
+
     @Test
     fun novyRadekVTextuJeKonecOdstavce() {
         assertEquals(listOf("Děkujeme", "za nákup"), texty(uc(Radek.Text("Děkujeme\nza nákup")), 40f))

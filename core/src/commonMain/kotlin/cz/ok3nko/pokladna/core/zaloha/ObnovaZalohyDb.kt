@@ -192,6 +192,7 @@ internal class ObnovaZalohyDb(
                 priprava.propadlychQr,
                 priprava.zahozenychKlicu,
                 priprava.zaplaceneQr,
+                priprava.zahozenyVzhled,
             ),
         )
     }

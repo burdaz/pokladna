@@ -288,7 +288,7 @@ object SestaveniUctenky { fun sestav(v: Vydani, t: TextyUctenky): Uctenka }   //
 | 8′ | „Platba QR, VS P“ | jen když `vsPlatby ≠ null` (QR po restartu řady, `QR_PO_RESTARTU`) |
 | 9 | EET | `POTVRZENA` → `Kod("EET POK", pok)`; `CEKA` a `ODMITNUTA` → „EET: čeká na potvrzení“. Text „evidováno“ se nepoužije [U7] |
 | 10 | „EJ … · pokladna …“ | z tržby; EIČ se netiskne nikdy (kap. 9.3) |
-| 11 | patička | aktuální prodejce |
+| 11 | `Oddelovac` + vlastní text na konci + `Oddelovac` | aktuální vzhled z Nastavení › Účtenka (`51` kap. 5); do prvního uložení záložně `text_paticka` aktuálního prodejce jako jeden odstavec. Upozornění PLAYGROUND / ZKUŠEBNÍ VÝTISK jsou vždy první a poslední řádek |
 
 **Formáty:**
 - částka `1 234,50` (hodnotu renderer nezalomí);

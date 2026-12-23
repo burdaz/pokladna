@@ -31,12 +31,20 @@ object SestaveniUctenky {
         platba(v, t, r)
         r += Radek.Oddelovac
         eet(v, t, r)
-        v.prodejce.paticka?.let {
-            r += Radek.Oddelovac
-            r += Radek.Text(it, Zarovnani.STRED)
-        }
+        konec(v.vzhled, r)
         if (test) r += Radek.Upozorneni(t.testovaciProstredi)
         return Uctenka(r)
+    }
+
+    /**
+     * Vlastní text na konci (docs/51 kap. 5): vždy mezi dvěma pevnými oddělovači, aby nešel splést s povinnými údaji;
+     * čte se jen z [Vydani.vzhled], patička prodejce se na účtenku přímo netiskne (záložní hodnotu dosadí evidence).
+     */
+    private fun konec(vzhled: VzhledUctenky, r: MutableList<Radek>) {
+        if (vzhled.konec.isEmpty()) return
+        r += Radek.Oddelovac
+        for (o in vzhled.konec) r += Radek.Text(o.text, o.zarovnani, o.tucne, o.velikost)
+        r += Radek.Oddelovac
     }
 
     private fun hlavicka(v: Vydani, t: TextyUctenky, r: MutableList<Radek>) {

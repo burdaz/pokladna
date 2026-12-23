@@ -15,6 +15,7 @@ import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.core.vydani.EvidenceUctenekDb
+import cz.ok3nko.pokladna.core.vydani.VzhledUctenkyDb
 
 /**
  * Příprava kontraktu [EvidenceUctenekKontrakt] nad skutečnou DB (docs/35 kap. 10, P10): tržby, položky, prodejce
@@ -42,8 +43,24 @@ internal class DbPripravaUctenek(
         ulozProdejce(JMENO_PRODEJCE)
     }
 
-    private fun ulozProdejce(jmeno: String) =
-        t.db.konfiguraceQueries.ulozitProdejce(jmeno, "12345678", "Medová 1", null, null, null, null, null, t.cas)
+    private fun ulozProdejce(jmeno: String, paticka: String? = null) =
+        t.db.konfiguraceQueries.ulozitProdejce(jmeno, "12345678", "Medová 1", null, paticka, null, null, null, t.cas)
+
+    override suspend fun nastavKonec(odstavce: List<OdstavecTextu>?) {
+        if (odstavce == null) {
+            t.db.konfiguraceQueries.smazatNastaveni(VzhledUctenkyDb.KLIC_KONEC)
+        } else {
+            t.db.konfiguraceQueries.ulozitNastaveni(VzhledUctenkyDb.KLIC_KONEC, KodekVzhledu.zakodujText(odstavce))
+        }
+    }
+
+    override suspend fun nastavPaticku(text: String?) {
+        ulozProdejce(JMENO_PRODEJCE, text)
+    }
+
+    override suspend fun poskodKonec() {
+        t.db.konfiguraceQueries.ulozitNastaveni(VzhledUctenkyDb.KLIC_KONEC, "T2;S0C1:x")
+    }
 
     private fun vlozPolozky(trzba: Long, polozky: List<PolozkaUctenky>) = polozky.forEachIndexed { i, p ->
         t.db.polozkaQueries.vlozit(
