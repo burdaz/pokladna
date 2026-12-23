@@ -2,8 +2,8 @@ package cz.ok3nko.pokladna.qr
 
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.LifecycleStartEffect
+import cz.ok3nko.pokladna.pozadi.IdleTimerIos
 import kotlinx.cinterop.ExperimentalForeignApi
-import platform.UIKit.UIApplication
 import platform.UIKit.UIScreen
 
 // TODO(iOS release, docs/36 U8; autor 16. 12. 2026 varianta A): gesto zpět od okraje obejde dialog QR obrazovky
@@ -20,14 +20,13 @@ internal actual fun ZachytitZpet(onZpet: () -> Unit) = Unit
 @Composable
 internal actual fun QrObrazovkaRezim() {
     LifecycleStartEffect(Unit) {
-        val aplikace = UIApplication.sharedApplication
         val obrazovka = UIScreen.mainScreen
-        val puvodniUsporaDispleje = aplikace.idleTimerDisabled
         val puvodniJas = obrazovka.brightness
-        aplikace.idleTimerDisabled = true
+        // `idleTimerDisabled` mění jen `IdleTimerIos` (docs/52 kap. 4.6a), QR obrazovka se k němu jen přihlásí
+        IdleTimerIos.qrObrazovka(true)
         obrazovka.brightness = MAX_JAS
         onStopOrDispose {
-            aplikace.idleTimerDisabled = puvodniUsporaDispleje
+            IdleTimerIos.qrObrazovka(false)
             if (obrazovka.brightness == MAX_JAS) obrazovka.brightness = puvodniJas
         }
     }

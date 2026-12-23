@@ -31,10 +31,29 @@ internal fun interface ZapisDispleje {
     fun nezhasinat(ano: Boolean)
 }
 
-/** `UIApplication.idleTimerDisabled` na hlavním vlákně; **jediné místo v aplikaci**, které ho mění. */
+/**
+ * `UIApplication.idleTimerDisabled` na hlavním vlákně; **jediné místo v aplikaci**, které ho mění. Displej se
+ * nezhasíná, když ho chce [DrzakDispleje] ([nezhasinat]) **nebo** QR obrazovka ([qrObrazovka], docs/36 U8), takže si
+ * oba zdroje nepřepisují hodnotu.
+ */
 internal object IdleTimerIos : ZapisDispleje {
-    override fun nezhasinat(ano: Boolean) {
-        NSOperationQueue.mainQueue.addOperationWithBlock { UIApplication.sharedApplication.idleTimerDisabled = ano }
+    private val zamek = ZamekIos()
+    private var drzak = false
+    private var qr = false
+
+    override fun nezhasinat(ano: Boolean) = pouzij { drzak = ano }
+
+    /** QR obrazovka je zobrazená (`true`) / opuštěná (`false`). */
+    fun qrObrazovka(ano: Boolean) = pouzij { qr = ano }
+
+    private fun pouzij(zmena: () -> Unit) {
+        val hodnota = zamek.pod {
+            zmena()
+            drzak || qr
+        }
+        NSOperationQueue.mainQueue.addOperationWithBlock {
+            UIApplication.sharedApplication.idleTimerDisabled = hodnota
+        }
     }
 }
 

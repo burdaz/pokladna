@@ -100,5 +100,11 @@ fi
 cd "$top" || exit 2
 rc=0
 kontroluj "$KOD_VYCHOZI" "$PLIST_VYCHOZI" || rc=$?
+# `idleTimerDisabled` (displej) smí měnit jediný soubor (docs/52 kap. 4.6a, N1)
+cizi=$(git grep -l 'idleTimerDisabled' -- 'shared/src/*Main' 'iosApp' ':(exclude)shared/src/iosMain/kotlin/cz/ok3nko/pokladna/pozadi/DrzakDispleje.kt' || true)
+if [ -n "$cizi" ]; then
+  echo "✖ idleTimerDisabled se smí měnit jen v pozadi/DrzakDispleje.kt, nalezeno v: $cizi" >&2
+  rc=1
+fi
 if [ "$rc" = 0 ]; then echo "kontrola-bgtask: v pořádku"; fi
 exit "$rc"
