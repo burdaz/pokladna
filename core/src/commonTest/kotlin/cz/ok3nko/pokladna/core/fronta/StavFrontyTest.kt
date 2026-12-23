@@ -142,6 +142,12 @@ class StavFrontyTest {
         assertEquals(1_800_000_000L, s.nejstarsiCeka)
     }
 
+    /** Rezerva dávky se opisuje do `shared/iosMain` (`DruhUlohy`, docs/52 kap. 4.2, D2): změna musí rozbít test. */
+    @Test
+    fun rezervaDavkyPlatiProIosRozpocetUlohy() {
+        assertEquals(2_000L, FrontaEet.REZERVA_MS)
+    }
+
     @Test
     fun nejstarsiCekaPrazdnaFronta() = sCore { a ->
         val c = FrontaTest(a).otevri(trzeb = 0)
