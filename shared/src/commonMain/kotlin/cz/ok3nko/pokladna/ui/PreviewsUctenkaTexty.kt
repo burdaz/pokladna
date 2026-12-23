@@ -20,11 +20,14 @@ import cz.ok3nko.pokladna.nastaveni.uctenka.UctenkaTextyObsah
 import cz.ok3nko.pokladna.nastaveni.uctenka.UctenkaTextyUiState
 import cz.ok3nko.pokladna.nastaveni.uctenka.VysledekUlozeniTextu
 import cz.ok3nko.pokladna.nastaveni.uctenka.VzorUctenky
+import cz.ok3nko.pokladna.nastaveni.uctenka.logo.FazeLogo
+import cz.ok3nko.pokladna.nastaveni.uctenka.logo.LogoAkce
+import cz.ok3nko.pokladna.nastaveni.uctenka.logo.LogoUiState
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 
-private const val CAS_VZORU = 1_800_000_000L
+internal const val CAS_VZORU = 1_800_000_000L
 
-private val TEXTY_VZORU = TextyVzoru(
+internal val TEXTY_VZORU = TextyVzoru(
     texty = TextyUctenky(
         testovaciProstredi = "VZOR – NENÍ DOKLAD",
         kopie = "KOPIE",
@@ -91,11 +94,16 @@ private fun stav(
 }
 
 @Composable
-private fun Obal(stav: UctenkaTextyUiState, tmave: Boolean = false, pismo: Float = 1f) {
+private fun Obal(
+    stav: UctenkaTextyUiState,
+    tmave: Boolean = false,
+    pismo: Float = 1f,
+    logo: LogoUiState = LogoUiState(faze = FazeLogo.NECINNY, podporovano = true),
+) {
     PokladnaTheme(darkTheme = tmave) {
         val hustota = Density(LocalDensity.current.density, pismo)
         CompositionLocalProvider(LocalDensity provides hustota) {
-            UctenkaTextyObsah(stav, UctenkaTextyAkce.Zadne)
+            UctenkaTextyObsah(stav, UctenkaTextyAkce.Zadne, logo, LogoAkce.Zadne)
         }
     }
 }

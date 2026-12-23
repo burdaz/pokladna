@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nastavení › Účtenka: logo na začátku účtenky a jeho úprava (docs/51 kap. 7, 8.2). -->
+<resources>
+    <string name="receipt_logo_section">Logo</string>
+    <string name="receipt_logo_none">Žádné logo.</string>
+    <string name="receipt_logo_help_responsibility">Za obsah loga odpovídáte vy. Nesmí napodobovat údaje dokladu, například číslo účtenky, kód EET nebo označení KOPIE.</string>
+    <string name="receipt_logo_pick">Vybrat obrázek</string>
+    <string name="receipt_logo_remove">Odebrat</string>
+    <string name="receipt_logo_loading">Načítám logo…</string>
+    <string name="receipt_logo_load_failed">Logo se nepodařilo načíst. Nic se nezměnilo.</string>
+    <string name="receipt_logo_reading">Čtu obrázek…</string>
+    <string name="receipt_logo_decoding">Zpracovávám obrázek…</string>
+    <string name="receipt_logo_saving">Ukládám logo…</string>
+    <string name="receipt_logo_ok">OK</string>
+
+    <string name="receipt_logo_err_too_big">Obrázek je větší než 10 MB.</string>
+    <string name="receipt_logo_err_format">Podporované jsou jen obrázky PNG a JPEG.</string>
+    <string name="receipt_logo_err_dimensions">Obrázek má příliš velké rozměry. Zmenšete ho a zkuste to znovu.</string>
+    <string name="receipt_logo_err_damaged">Obrázek se nepodařilo přečíst, nebo je poškozený.</string>
+    <string name="receipt_logo_err_timeout">Zpracování obrázku trvalo příliš dlouho. Zkuste menší obrázek.</string>
+    <string name="receipt_logo_err_busy">Předchozí obrázek se ještě zpracovává. Zkuste to za chvíli, případně aplikaci zavřete a otevřete znovu.</string>
+
+    <string name="receipt_logo_res_saved">Logo je uložené.</string>
+    <string name="receipt_logo_res_removed">Logo je odebrané.</string>
+    <string name="receipt_logo_res_verify_only">Pokladna je v režimu jen pro ověření. Nic se neuložilo.</string>
+    <string name="receipt_logo_res_db">Databáze teď není dostupná. Logo se nezměnilo, zkuste to za chvíli znovu.</string>
+    <string name="receipt_logo_res_error">Logo se nepodařilo uložit. Zkuste to znovu.</string>
+
+    <string name="receipt_logo_edit_title">Úprava loga</string>
+    <string name="receipt_logo_edit_preview">Takto se logo vytiskne</string>
+    <string name="receipt_logo_darkness">Tmavost</string>
+    <string name="receipt_logo_darkness_value">%1$s</string>
+    <string name="receipt_logo_darkness_light">Světleji</string>
+    <string name="receipt_logo_darkness_dark">Tmavěji</string>
+    <string name="receipt_logo_darkness_desc">Tmavost loga</string>
+    <string name="receipt_logo_warn_empty">Logo je prázdné, nevytiskne se žádný bod. Zvyšte tmavost, nebo vyberte jiný obrázek. Uložit ho můžete i tak.</string>
+    <string name="receipt_logo_warn_black">Logo je téměř celé černé. Snižte tmavost, nebo vyberte jiný obrázek. Uložit ho můžete i tak.</string>
+    <string name="receipt_logo_save">Uložit logo</string>
+
+    <string name="receipt_logo_discard_title">Zahodit úpravy?</string>
+    <string name="receipt_logo_discard_text">Logo se neuloží a vybraný obrázek se zahodí.</string>
+    <string name="receipt_logo_discard_yes">Zahodit</string>
+    <string name="receipt_logo_discard_stay">Pokračovat v úpravách</string>
+
+    <string name="receipt_logo_remove_title">Odebrat logo?</string>
+    <string name="receipt_logo_remove_text">Logo zmizí ze všech účtenek, i z kopií dřívějších.</string>
+    <string name="receipt_logo_remove_yes">Odebrat</string>
+    <string name="receipt_logo_remove_keep">Ponechat</string>
+</resources>

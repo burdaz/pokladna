@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.core.nastaveni.UdajeProdejce
 import cz.ok3nko.pokladna.core.uctenka.DokladUctenky
+import cz.ok3nko.pokladna.core.uctenka.LogoUctenky
 import cz.ok3nko.pokladna.core.uctenka.OdstavecTextu
 import cz.ok3nko.pokladna.core.uctenka.PolozkaUctenky
 import cz.ok3nko.pokladna.core.uctenka.ProdejceUctenky
@@ -69,7 +70,13 @@ internal object VzorUctenky {
     private const val KUSY_B = 1_000L
     private const val ID_JEDNOTKY = 1
 
-    fun sestav(prodejce: UdajeProdejce?, konec: List<OdstavecTextu>, t: TextyVzoru, cas: Long): Uctenka {
+    fun sestav(
+        prodejce: UdajeProdejce?,
+        konec: List<OdstavecTextu>,
+        t: TextyVzoru,
+        cas: Long,
+        logo: LogoUctenky? = null,
+    ): Uctenka {
         val celkem = Halere(CENA_A * KUSY_A / KUSY_B + CENA_B)
         val doklad = DokladUctenky(
             trzbaId = TrzbaId(0),
@@ -106,7 +113,7 @@ internal object VzorUctenky {
                 paticka = null,
             ),
             popisSortimentu = null,
-            vzhled = VzhledUctenky(konec),
+            vzhled = VzhledUctenky(konec, logo = logo),
         )
         return SestaveniUctenky.sestav(vydani, t.texty)
     }
