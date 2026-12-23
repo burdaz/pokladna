@@ -184,23 +184,31 @@ Odškrtává autor. Postup sestavení je v bodech 1–14 výše, tady je jen to,
 
 **Před sloučením release PR**
 
-- [ ] **Den vydání v `MIN_CAS_KODU_S`** (v PR je zástupné datum 27. 12. 2026 0:00). Build s datem v budoucnosti do toho dne **nic neprodá** a obsluha to nemůže potvrdit (bod 11). To platí i pro zkoušky kandidáta níže, proto nastavit nejpozději den, kdy kandidáta začnete zkoušet. Změnit na třech místech: konstanta v `KontrolaHodin.kt` (s komentářem), `KontrolaHodinTest.konstantyOdpovidajiDatum` a tento řádek.
+- [ ] **Den vydání v `MIN_CAS_KODU_S`** (v PR je zástupné datum 27. 12. 2026 0:00). Build s datem v budoucnosti do toho dne **nic neprodá** a obsluha to nemůže potvrdit (bod 11). To platí i pro zkoušky kandidáta níže, pro každý debug build z `main` a pro testy na zařízení se skutečnými hodinami (`ZaokrouhleniHotoveAndroidTest`). Proto nastavit nejpozději den sloučení a **s datem v budoucnosti neslučovat**. Posunout hodiny telefonu dopředu není řešení, tržby by nesly nepravdivý čas. Změnit na třech místech: konstanta v `KontrolaHodin.kt` (s komentářem), `KontrolaHodinTest.konstantyOdpovidajiDatum` a tento řádek.
 
 **Kandidát na Motorole (podepsaný release, přes stávající instalaci, nikdy neodinstalovat)**
 
+Každý prodej na kandidátovi je skutečná tržba v PRODUKCI: zadávat 1 Kč a hned stornovat.
+
 - [ ] Před aktualizací uložit zálohu a export mimo telefon. Schéma v2 migruje data z vydané verze poprvé a zpět na starší aplikaci to nejde (bod 13).
 - [ ] Aktualizace přes starší verzi s daty: obě testovací tržby jsou v Historii, pokladna prodává (`42` A1).
-- [ ] Obnova zálohy ze starší verze (schéma v1) na telefonu bez tržeb.
 - [ ] R-8: proxy s uživatelskou CA, spojení se musí odmítnout (`09` kap. 8a).
-- [ ] Restart telefonu s čekající tržbou: po startu se odešle.
-- [ ] Odolnost: pád aplikace, vybitá baterie, výpadek sítě uprostřed odeslání (`12` fáze 5).
-- [ ] Zkušební režim v release: vstup, prodej, tisk „ZKUŠEBNÍ VÝTISK“, souběh tisku s pokladnou, konec a návrat (S5 krok 9, `47` kap. 12.1).
+- [ ] Zkušební režim v release: vstup nad založenou pokladnou i s čekající ostrou tržbou (`45` kap. 5), prodej, tisk „ZKUŠEBNÍ VÝTISK“, souběh tisku s pokladnou, konec a návrat (S5 krok 9, `47` kap. 12.1).
 - [ ] Tisk: BLE (S5 krok 3), opakování SPP po #159, systémový tisk (S5 krok 10), vzhled účtenky s textem a logem (`09` kap. 11).
 - [ ] QR v dalších bankách (dosud ověřena jedna): účet, částka, VS, okamžitá platba.
-- [ ] Produkční první nastavení a volba čísla zařízení (klon, K1) na skutečném telefonu s produkčním certifikátem.
 - [ ] Certifikát, kterým FS podepisuje odpovědi: aplikace zná jeho vydávající CA (`42` B10, `37` kap. 6.6).
 - [ ] ALPN a `Alt-Svc` produkčního serveru znovu zkontrolovat (`09` S9, `26` D10).
 - [ ] Ochranné známky názvu a názvy v obchodech (`13` bod 25).
+
+**Testovací aplikace (debug, PLAYGROUND)**
+
+- [ ] Restart telefonu s čekající tržbou: po startu se odešle.
+- [ ] Odolnost: pád aplikace, vybitá baterie, výpadek sítě uprostřed odeslání (`12` fáze 5).
+- [ ] Obnova zálohy ze starší verze (schéma v1) na telefonu nebo emulátoru bez tržeb.
+
+**Jiný telefon s prázdnou evidencí (na Motorole ne, má produkční tržby)**
+
+- [ ] Produkční první nastavení a volba čísla zařízení (klon, K1). `12` to vede jako bránu, `42` kap. 8 klon v produkci schválně vyvolávat nedoporučuje: rozhodne autor. Na obnovené kopii neprodávat.
 
 **Google Play** (podrobně `42` kap. 6)
 
@@ -209,6 +217,8 @@ Odškrtává autor. Postup sestavení je v bodech 1–14 výše, tady je jen to,
 - [ ] Bezpečnost dat vyplnit podle `PRIVACY.md`.
 - [ ] Přístup do aplikace: návod pro recenzenta přes „Jen vyzkoušet“ (bez certifikátu).
 - [ ] Prohlášení o finančních funkcích.
+- [ ] Prohlášení o obchodníkovi (DSA; u obchodníka Google zveřejní adresu a telefon, `42` kap. 6).
+- [ ] Před veřejným vydáním vlastní provoz a zkušební den s kontrolou proti DIS+ (po 1. 1. 2027, `42` B7, `12` fáze 6).
 - [ ] Stránka v obchodě: texty, ikona, snímky, adresa zásad.
 
 **Web** (`web/README.md`)
@@ -217,9 +227,9 @@ Odškrtává autor. Postup sestavení je v bodech 1–14 výše, tady je jen to,
 - [ ] Snímky ve `web/obrazky/` porovnat s 0.3.0 a případně pořídit nové.
 - [ ] Web nahrát nejpozději s vydáním: aplikace na něj odkazuje z Nastavení › Tiskárna a Google Play na zásady.
 
-**Po tagu**
+**Po lokálním tagu, před jeho pushem**
 
-- [ ] `OTISKY_VYDANE` pro schéma v2 podle bodu 13.
+- [ ] Sloučit PR s `OTISKY_VYDANE` pro schéma v2 (bod 13), jinak CI po pushi tagu zčervená.
 
 ### Ztráta nebo kompromitace klíče
 
