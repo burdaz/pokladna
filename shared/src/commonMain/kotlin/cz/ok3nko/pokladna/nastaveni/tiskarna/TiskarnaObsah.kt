@@ -39,6 +39,7 @@ import cz.ok3nko.pokladna.resources.printer_speed
 import cz.ok3nko.pokladna.resources.printer_speed_max
 import cz.ok3nko.pokladna.resources.printer_speed_up
 import cz.ok3nko.pokladna.resources.printer_speed_up_hint
+import cz.ok3nko.pokladna.resources.printer_speed_up_hint_ble
 import cz.ok3nko.pokladna.resources.printer_test
 import cz.ok3nko.pokladna.resources.printer_title
 import cz.ok3nko.pokladna.resources.printer_unnamed
@@ -135,7 +136,14 @@ private fun Tiskarna(uiState: TiskarnaUiState, bluetooth: BluetoothStav, akce: A
 @Composable
 private fun Nabidky(uiState: TiskarnaUiState, profil: ProfilTiskarny, akce: AkceTiskarny) {
     if (uiState.lzeZrychlit) {
-        Text(stringResource(Res.string.printer_speed_up_hint), style = MaterialTheme.typography.bodyMedium)
+        val napoveda = if (profil.druh ==
+            DruhPripojeni.BLE
+        ) {
+            Res.string.printer_speed_up_hint_ble
+        } else {
+            Res.string.printer_speed_up_hint
+        }
+        Text(stringResource(napoveda), style = MaterialTheme.typography.bodyMedium)
         PlnaAkce(stringResource(Res.string.printer_speed_up), akce.onZrychlit)
     }
     val pomaly = profil.overeno && PruvodceTisku.jePomaly(profil)
