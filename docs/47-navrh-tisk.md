@@ -844,7 +844,7 @@ Kde se kód liší od kap. 4–8, platí toto:
 - **Návod „Půjde vaše tiskárna?“** (kap. 12.2; autor 23. 12. 2026) je v `web/navod.html#tiskarna` a vede na něj odkaz dole v Nastavení › Tiskárna (`URL_NAVODU_TISKARNY`). Do nahrání webu s 0.3.0 otevře jen začátek návodu. Po „nic nepomůže“ ukáže obrazovka větu o „Vytisknout přes systém…“.
 - **Zkušební režim:** volba je i ve zkoušce, PDF nese zkušební označení jako při sdílení. Tisková služba ho může poslat po síti. Stejně jako sdílení PDF je to akce obsluhy, ne odesílání aplikací (R22).
 - **Vědomě ponecháno:**
-  - Když se Activity znovu vytvoří při otevřeném dialogu (tmavý režim, jazyk, velikost písma, rozdělená obrazovka), systém dialog zavře. Vydání zůstane zapsané bez výtisku a další výstup bude KOPIE (U23). Řešit to přes `configChanges` se nebude, ověří se na zařízení.
+  - Když se Activity znovu vytvoří při otevřeném dialogu (tmavý režim, jazyk, velikost písma, rozdělená obrazovka), systém může dialog zavřít. Vydání by pak zůstalo zapsané bez výtisku a další výstup by byl KOPIE (U23). Řešit to přes `configChanges` se nebude. Na emulátoru API 37 dialog přepnutí tmavého režimu přežil (23. 12. 2026).
   - `AdapterPdfUctenky` nemá automatický test. Konstruktory `LayoutResultCallback` a `WriteResultCallback` nejsou v SDK veřejné. Adaptér ověřuje průchod na emulátoru („Uložit jako PDF“) a S5 krok 10.
   - Zápis do deskriptoru běží na hlavním vlákně. PDF účtenky má desítky kB, při pádu spooleru přijde `IOException` → `onWriteFailed`.
 
