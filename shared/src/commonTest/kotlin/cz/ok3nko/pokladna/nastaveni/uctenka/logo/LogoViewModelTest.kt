@@ -216,6 +216,15 @@ class LogoViewModelTest {
     }
 
     @Test
+    fun zruseniBehemDekodovaniNenechaStavViset() = testVm {
+        val (vm, p) = prostredi()
+        p.dekoder.vyjimka = kotlin.coroutines.cancellation.CancellationException("odchod")
+        vm.vyberSoubor()
+        assertEquals(FazeLogo.NECINNY, vm.stav.value.faze)
+        assertNull(vm.stav.value.nahled)
+    }
+
+    @Test
     fun dekoderMimoSmlouvuJePoskozeny() = testVm {
         val (vm, p) = prostredi()
         p.dekoder.vysledek = VysledekDekodovani.Ok(SIRKA, VYSKA, ByteArray(10))

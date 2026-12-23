@@ -18,7 +18,7 @@
     <string name="receipt_logo_err_dimensions">Obrázek má příliš velké rozměry. Zmenšete ho a zkuste to znovu.</string>
     <string name="receipt_logo_err_damaged">Obrázek se nepodařilo přečíst, nebo je poškozený.</string>
     <string name="receipt_logo_err_timeout">Zpracování obrázku trvalo příliš dlouho. Zkuste menší obrázek.</string>
-    <string name="receipt_logo_err_busy">Předchozí obrázek se ještě zpracovává. Chvíli počkejte a zkuste to znovu.</string>
+    <string name="receipt_logo_err_busy">Předchozí obrázek se ještě zpracovává. Zkuste to za chvíli, případně aplikaci zavřete a otevřete znovu.</string>
 
     <string name="receipt_logo_res_saved">Logo je uložené.</string>
     <string name="receipt_logo_res_removed">Logo je odebrané.</string>

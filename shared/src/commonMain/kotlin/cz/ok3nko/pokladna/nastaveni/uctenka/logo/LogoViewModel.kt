@@ -181,7 +181,22 @@ class LogoViewModel(
             return
         }
         _stav.update { it.copy(faze = FazeLogo.CTENI, vysledek = null) }
-        viewModelScope.launch { zpracuj(umisteni) }
+        viewModelScope.launch {
+            try {
+                zpracuj(umisteni)
+            } finally {
+                // zrušené čekání (odchod z obrazovky) nesmí nechat stav viset ve čtení nebo dekódování
+                _stav.update {
+                    if (it.faze == FazeLogo.CTENI ||
+                        it.faze == FazeLogo.DEKODOVANI
+                    ) {
+                        it.copy(faze = FazeLogo.NECINNY)
+                    } else {
+                        it
+                    }
+                }
+            }
+        }
     }
 
     private suspend fun zpracuj(umisteni: VybraneUmisteni) {
