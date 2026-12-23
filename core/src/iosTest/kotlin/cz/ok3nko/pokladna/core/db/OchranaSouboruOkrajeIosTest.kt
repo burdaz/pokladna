@@ -152,7 +152,7 @@ class OchranaSouboruOkrajeIosTest {
         assertTrue(OchranaSouboruIos.tridaNeopravitelna)
     }
 
-    /** Stav pro Diagnostiku: neověřeno → `null`, v pořádku → `""`, problémy podle druhu a počtu, trvalý příznak sondy. */
+    /** Stav pro Diagnostiku: neověřeno → `null`, v pořádku → `""`, druhy a počty problémů, trvalý příznak sondy. */
     @Test
     fun stavProDiagnostiku() = sCore { a ->
         listOf("x.db", "x.db-wal", "x.db-shm").forEach { platforma.zapis("$a/$it", byteArrayOf(1)) }
