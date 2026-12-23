@@ -33,6 +33,11 @@ kotlin {
         optIn.add("kotlin.uuid.ExperimentalUuidApi")
     }
 
+    // Testy zachytávají log přes Kermit TestLogWriter (experimentální API); jen testovací sady, ne aplikace
+    sourceSets.matching { it.name.endsWith("Test") }.configureEach {
+        languageSettings.optIn("co.touchlab.kermit.ExperimentalKermitApi")
+    }
+
     sourceSets {
         commonMain.dependencies {
             api(projects.eet)
