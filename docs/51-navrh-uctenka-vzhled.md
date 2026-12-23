@@ -475,3 +475,14 @@ Odchylky a upřesnění proti kap. 3–13, bez změny schématu DB a formátu z�
 - **Záložní patička (4.3, bezpecak):** `text_paticka` se jako záložní odstavec použije, jen když všechny znaky splní `ZnakyUctenky.povolen`; jinak je konec prázdný.
 - **Zbytkové riziko (kap. 11):** vlastní text z řádku pomlček nebo `=` v rychlém režimu vypadá jako pevný oddělovač nebo rámeček upozornění. Upozornění jsou dál první a poslední a POK je na pevném místě; přijato podle Q11 A.
 - **Pro UV1b:** formulář prodejce nemá po odebrání pole `text_paticka` přepisovat hodnotou načtenou před `ulozTexty` (oponent D2); provizorní mapování nových `StylRadku` v `shared` (`// UV1b: vlastní velikost`) nahradit skutečnými velikostmi.
+
+## 17. Upřesnění při realizaci UV1b (23. 12. 2026)
+
+- **Velikosti (6.1):** S = 7,5 b PDF / 18 px rastr, M = 9 / 22, L = 12 / 30; `VELKY` = L netučně, `NADPIS` = L tučně. Dnešní NORMAL/NADPIS se nemění. Náhled v Compose má jen přibližné velikosti (14 / 16 / 22 sp).
+- **Náhled VZOR (8.2):** řádky se rozvrhují přes `Rozvrzeni` na 58 mm stejnou kapacitou jako `ValidaceVzhledu` (S 40, M 32, L 22 znaků) a vykreslují se bez zalamování Compose, písmo se odvodí z šířky „papíru“. Počet řádků vlastního textu ve vzoru se tak rovná počítadlu „řádků X / 16“ (test). Ostatní náhledy (obrazovka Účtenka) zalamují dál podle displeje. Vzor je jen na obrazovce, nejde tisknout ani sdílet.
+- **Editor:** zarovnání se volí textem „Vlevo | Střed | Vpravo“ místo symbolů ⇤ ↔ ⇥ (písmo na obou platformách, čitelnost venku). Po uložení editor zůstává otevřený s pruhem „Text na konci účtenky je uložený“. Poškozený text jde uložit i prázdný. Vstup pole je kvůli obraně ořezán na 2 000 znaků; nad limit 200 editor hlásí chybu, nic tiše nezkracuje. Neviditelné, řídicí a bidi znaky se v chybě ukazují jako `U+XXXX`.
+- **iOS:** gesto zpět od okraje neuložené změny nehlídá (stejně jako obrazovka QR; společný back handler by potřeboval novou závislost `ui-backhandler`). Hlídá se tlačítko ← v hlavičce. Řeší fáze „iOS release“.
+- **Patička (8.4):** pole zmizelo z Údajů prodejce i z prvního nastavení. Formulář ukládá přes `ulozProdejce(udaje, ponechatPaticku = true)`: `text_paticka` se přečte a zapíše v téže transakci, takže formulář otevřený před uložením textu starou patičku nevrátí. Ukázková data zkoušky ukládají dál bez příznaku (`null`).
+- **Zkouška (9):** `ModulyProstredi` předává `cistVzhled = cistVzhledUctenky(overene)` (vypnuto jen pro `Provoz.ZKUSEBNI`); napojení hlídá zdrojový test `ZapojeniVzhleduZkouskyTest`. Řádek „Účtenka“ v Nastavení se ve zkoušce nezobrazuje a trasa je v `TRASY_BEZ_ZKOUSKY`.
+- **Obnova (10):** hláška „Text na konci účtenky ze zálohy nešel použít…“ je ve výsledku obnovy (`ObnovaObsah`), ne v náhledu.
+- **Služba ve zkoušce (bezpecak, drobné):** `Jadro.vzhledUctenky` nemá obal pro zkušební proces jako `zalohaProUi`; ve zkoušce ho nic nevolá (trasa uzavřená, výtisk `cistVzhled = false`). Ponecháno.
