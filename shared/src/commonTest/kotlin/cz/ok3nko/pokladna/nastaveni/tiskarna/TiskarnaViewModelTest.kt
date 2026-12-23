@@ -18,6 +18,7 @@ import cz.ok3nko.pokladna.printing.TransportTisku
 import cz.ok3nko.pokladna.printing.UlozisteTiskarny
 import cz.ok3nko.pokladna.printing.VysledekPripojeni
 import cz.ok3nko.pokladna.printing.ZadaniTisku
+import cz.ok3nko.pokladna.printing.sPrijmem
 import cz.ok3nko.pokladna.printing.testProfil
 import cz.ok3nko.pokladna.printing.testTextyStranky
 import cz.ok3nko.pokladna.printing.testZadani
@@ -27,6 +28,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.test.Test
@@ -69,9 +71,14 @@ class TiskarnaViewModelTest {
         val stav get() = vm.uiState.value
     }
 
-    private fun TestScope.sestav(profil: ProfilTiskarny? = null): Sestava {
+    /** [odpovida] = tiskárna přes SPP odpovídá na stavový dotaz (`null` = transport nečte, ne/ano = čte). */
+    private fun TestScope.sestav(profil: ProfilTiskarny? = null, odpovida: Boolean? = null): Sestava {
         val scope = CoroutineScope(coroutineContext[ContinuationInterceptor]!! + SupervisorJob())
         val transport = FakeTransport()
+        if (odpovida != null) {
+            val prijem = transport.spojeni.sPrijmem(testScheduler.timeSource)
+            if (!odpovida) prijem.odpoved = null
+        }
         val kandidati = Transport(transport, listOf(TISKARNA, NEZNAME))
         val uloziste = Uloziste(FakeUloziste(profil))
         val sluzba = TiskovaSluzba(
@@ -140,6 +147,42 @@ class TiskarnaViewModelTest {
         assertEquals(ZpravaTiskarny.Overeno, s.stav.zprava)
         assertEquals(TiskUi.Nic, s.stav.tisk)
         assertTrue(s.stav.lzeZrychlit)
+    }
+
+    @Test
+    fun nepotvrzenyKonecZkusebniStrankyUkazeVarovaniUOtazky() = testVm {
+        val s = sestav(testProfil(overeno = false).copy(potvrzujeKonec = true), odpovida = false)
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        assertEquals(true, assertIs<TiskUi.Otazka>(s.stav.tisk).nepotvrzenyKonec)
+        // nic se nezměnilo na profilu ani nespustilo samo
+        assertFalse(s.uloziste.profil!!.overeno)
+        assertEquals(1, s.transport.spojeni.pocetDotazu)
+    }
+
+    @Test
+    fun potvrzenyKonecNemaVarovani() = testVm {
+        val s = sestav(testProfil(overeno = false), odpovida = true)
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        assertEquals(false, assertIs<TiskUi.Otazka>(s.stav.tisk).nepotvrzenyKonec)
+        // služba se mezitím naučila potvrzovat konec: „V pořádku“ to nepovažuje za změnu profilu
+        assertTrue(s.uloziste.profil!!.potvrzujeKonec)
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        assertTrue(s.uloziste.profil!!.overeno)
+        assertEquals(ZpravaTiskarny.Overeno, s.stav.zprava)
+    }
+
+    @Test
+    fun zrusitVDotiskuUkonciCekaniNaTiskarnuAUkazeOtazkuSVarovanim() = testVm {
+        val s = sestav(testProfil(overeno = false).copy(potvrzujeKonec = true), odpovida = false)
+        s.vm.zkusebniTisk()
+        advanceTimeBy(500)
+        assertEquals(TiskUi.Dotisk(cekaNaPotvrzeni = true), s.stav.tisk)
+        assertTrue(s.stav.tiskBezi)
+        s.vm.zrusTisk()
+        advanceTimeBy(200)
+        assertEquals(true, assertIs<TiskUi.Otazka>(s.stav.tisk).nepotvrzenyKonec)
     }
 
     @Test

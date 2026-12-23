@@ -48,6 +48,8 @@
     <string name="printer_connecting">Připojuji se k tiskárně…</string>
     <string name="printer_sending">Tisknu zkušební stránku…</string>
     <string name="printer_finishing">Tiskárna dotiskuje…</string>
+    <string name="printer_waiting_confirm">Čekám na potvrzení tiskárny…</string>
+    <string name="printer_unconfirmed_end">Tiskárna nepotvrdila konec tisku. Pokud výtisk nedojel celý nebo tiskárna nereaguje, vypněte ji a zapněte. Chybí-li konec opakovaně, použijte v Nastavení › Tiskárna „Useknuté, chybí konec“.</string>
     <string name="printer_keep_open">Nechte aplikaci otevřenou, dokud se tiskne.</string>
     <string name="printer_busy_other">Tiskne se účtenka. Zkušební tisk a změny půjdou po dokončení.</string>
 

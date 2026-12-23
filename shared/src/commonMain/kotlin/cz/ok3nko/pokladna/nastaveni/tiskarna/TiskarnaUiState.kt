@@ -23,7 +23,7 @@ data class TiskarnaUiState(
 ) {
     /** Běží úloha (naše i cizí): profil se nesmí měnit a další tisk nejde spustit. */
     val tiskBezi: Boolean
-        get() = tisk == TiskUi.Pripojovani || tisk is TiskUi.Odesilani || tisk == TiskUi.Dotisk ||
+        get() = tisk == TiskUi.Pripojovani || tisk is TiskUi.Odesilani || tisk is TiskUi.Dotisk ||
             tisk == TiskUi.CiziUloha
 
     /** Otázka nebo chyba s vlastními tlačítky: spodní hlavní akce by je zdvojovala. Bez tiskárny zbývá jen výběr. */
@@ -47,13 +47,14 @@ sealed interface TiskUi {
 
     data class Odesilani(val radek: Int, val radku: Int) : TiskUi
 
-    data object Dotisk : TiskUi
+    /** [cekaNaPotvrzeni] = čeká se na odpověď tiskárny (SPP): nabízí se „Zrušit“. */
+    data class Dotisk(val cekaNaPotvrzeni: Boolean = false) : TiskUi
 
     /** Tiskne se něco jiného (účtenka). */
     data object CiziUloha : TiskUi
 
-    /** Stránka odešla: „Jak zkušební stránka vypadá?“ */
-    data class Otazka(val dobaMs: Long) : TiskUi
+    /** Stránka odešla: „Jak zkušební stránka vypadá?“ [nepotvrzenyKonec] = tiskárna nepotvrdila konec úlohy. */
+    data class Otazka(val dobaMs: Long, val nepotvrzenyKonec: Boolean = false) : TiskUi
 
     data class Chyba(val druh: ChybaTisku) : TiskUi
 }

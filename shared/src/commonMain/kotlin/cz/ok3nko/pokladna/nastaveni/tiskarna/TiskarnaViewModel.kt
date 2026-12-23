@@ -224,7 +224,11 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     private suspend fun vratUlozeny(puvodni: ProfilTiskarny, zkouseny: ProfilTiskarny?): Boolean =
         tisk.uloziste.uprav { aktualni ->
             if (zkouseny != null && aktualni.stejnyTisk(zkouseny)) {
-                puvodni.copy(mozneRozpracovano = aktualni.mozneRozpracovano)
+                // příznaky, které mění služba při tisku, se nevracejí
+                puvodni.copy(
+                    mozneRozpracovano = aktualni.mozneRozpracovano,
+                    potvrzujeKonec = aktualni.potvrzujeKonec,
+                )
             } else {
                 null
             }
@@ -248,7 +252,7 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
             StavTisku.Necinny -> cizi(bezi = false)
             is StavTisku.Pripojovani -> prubeh(TiskUi.Pripojovani)
             is StavTisku.Odesilani -> prubeh(TiskUi.Odesilani(s.radek, s.radku))
-            is StavTisku.Dotisk -> prubeh(TiskUi.Dotisk)
+            is StavTisku.Dotisk -> prubeh(TiskUi.Dotisk(s.cekaNaPotvrzeni))
             is StavTisku.Hotovo -> hotovo(s)
             is StavTisku.Chyba -> chyba(s)
         }
@@ -274,7 +278,7 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         val vytisteny = tisteny?.let { po(it, ulozeny) }
         tisteny = vytisteny
         tisk.sluzba.potvrd(ZadaniTisku.ZkusebniStranka)
-        val dalsi = if (vytisteny == null) TiskUi.Nic else TiskUi.Otazka(s.dobaMs)
+        val dalsi = if (vytisteny == null) TiskUi.Nic else TiskUi.Otazka(s.dobaMs, s.nepotvrzenyKonec)
         mStav.update { it.sProfilem(ulozeny).copy(tisk = dalsi).bezZkousim() }
     }
 
@@ -442,4 +446,5 @@ private fun texty(p: ProfilTiskarny) = mapOf(
     PoleProfilu.PRODLEVA to p.prodlevaMs.toString(),
 )
 
-private fun ProfilTiskarny.bezStavu() = copy(overeno = false, mozneRozpracovano = false, zmerenoBps = null)
+private fun ProfilTiskarny.bezStavu() =
+    copy(overeno = false, mozneRozpracovano = false, zmerenoBps = null, potvrzujeKonec = false)

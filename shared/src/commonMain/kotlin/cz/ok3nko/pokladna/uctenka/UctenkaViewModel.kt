@@ -86,9 +86,14 @@ data class UctenkaUiState(
     val tisk: TiskUctenky = TiskUctenky(),
     val chybiIco: Boolean = false,
 ) {
-    /** „Bude označeno KOPIE“: ne během tisku (může vyjíždět originál) a ne podruhé vedle chyby, která to už říká. */
+    /**
+     * „Bude označeno KOPIE“: ne během tisku (může vyjíždět originál) a ne podruhé vedle chyby nebo varování, které to
+     * už říká.
+     */
     val upozornitNaKopii: Boolean
-        get() = dalsiVydaniJeKopie && !tisk.tiskne && (tisk.prubeh as? PrubehUctenky.Chyba)?.vydaniZapsano != true
+        get() = dalsiVydaniJeKopie && !tisk.tiskne &&
+            (tisk.prubeh as? PrubehUctenky.Chyba)?.vydaniZapsano != true &&
+            (tisk.prubeh as? PrubehUctenky.Hotovo)?.nepotvrzenyKonec != true
 
     override fun toString() = "UctenkaUiState(faze=$faze, bezi=$bezi)"
 }

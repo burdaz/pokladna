@@ -83,6 +83,7 @@ import cz.ok3nko.pokladna.resources.receipt_screen_error_load
 import cz.ok3nko.pokladna.resources.receipt_screen_error_too_long
 import cz.ok3nko.pokladna.resources.receipt_screen_loading
 import cz.ok3nko.pokladna.resources.receipt_screen_print_busy
+import cz.ok3nko.pokladna.resources.receipt_screen_print_unconfirmed
 import cz.ok3nko.pokladna.resources.receipt_screen_title
 import cz.ok3nko.pokladna.resources.receipt_storno_of
 import cz.ok3nko.pokladna.resources.receipt_test_environment
@@ -164,6 +165,7 @@ import cz.ok3nko.pokladna.resources.zk_receipt_screen_error_load
 import cz.ok3nko.pokladna.resources.zk_receipt_screen_error_too_long
 import cz.ok3nko.pokladna.resources.zk_receipt_screen_loading
 import cz.ok3nko.pokladna.resources.zk_receipt_screen_print_busy
+import cz.ok3nko.pokladna.resources.zk_receipt_screen_print_unconfirmed
 import cz.ok3nko.pokladna.resources.zk_receipt_storno_of
 import cz.ok3nko.pokladna.resources.zk_receipt_title
 import cz.ok3nko.pokladna.resources.zk_sale_cash
@@ -290,6 +292,10 @@ internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: Stri
     /** Tisk (docs/47 kap. 9): věty, které jmenují účtenku nebo její vydání. */
     UCTENKA_TISK_JINY(Res.string.receipt_screen_print_busy, Res.string.zk_receipt_screen_print_busy),
     TISKARNA_TISK_JINY(Res.string.printer_busy_other, Res.string.zk_printer_busy_other),
+    TISK_NEPOTVRZENY_KONEC(
+        Res.string.receipt_screen_print_unconfirmed,
+        Res.string.zk_receipt_screen_print_unconfirmed,
+    ),
     TISK_CHYBA_VYDANI(Res.string.printer_err_write_issue, Res.string.zk_printer_err_write_issue),
     TISK_CHYBA_SOUBEH(Res.string.printer_err_conflict, Res.string.zk_printer_err_conflict),
     TISK_CHYBA_LIMIT(Res.string.printer_err_limit, Res.string.zk_printer_err_limit),

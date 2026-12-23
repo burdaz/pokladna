@@ -22,6 +22,7 @@ import cz.ok3nko.pokladna.resources.printer_bt_settings_failed
 import cz.ok3nko.pokladna.resources.printer_connecting
 import cz.ok3nko.pokladna.resources.printer_finishing
 import cz.ok3nko.pokladna.resources.printer_retry
+import cz.ok3nko.pokladna.resources.printer_waiting_confirm
 import cz.ok3nko.pokladna.resources.receipt_screen_print
 import cz.ok3nko.pokladna.resources.receipt_screen_print_busy_test_page
 import cz.ok3nko.pokladna.resources.receipt_screen_print_next_copy
@@ -66,8 +67,12 @@ internal fun StavTiskuUctenky(tisk: TiskUctenky, bluetooth: BluetoothStav?, akce
                 akce.onZrusitTisk,
             )
 
-            // data už odešla, zrušit nejde
-            PrubehUctenky.Dotisk -> PrubehUkazatel(stringResource(Res.string.printer_finishing), null, null)
+            // data už odešla: zrušit jde jen čekání na potvrzení tiskárny, výtisk ne
+            is PrubehUctenky.Dotisk -> if (prubeh.cekaNaPotvrzeni) {
+                PrubehUkazatel(stringResource(Res.string.printer_waiting_confirm), null, akce.onZrusitTisk)
+            } else {
+                PrubehUkazatel(stringResource(Res.string.printer_finishing), null, null)
+            }
 
             is PrubehUctenky.CiziUloha -> StavovyPruh(
                 UrovenStavu.INFO,
@@ -78,16 +83,22 @@ internal fun StavTiskuUctenky(tisk: TiskUctenky, bluetooth: BluetoothStav?, akce
                 },
             )
 
-            is PrubehUctenky.Hotovo -> StavovyPruh(
-                UrovenStavu.OK,
-                stringResource(
-                    if (prubeh.kopie) {
-                        Res.string.receipt_screen_printed_copy
-                    } else {
-                        Res.string.receipt_screen_printed
-                    },
-                ),
-            )
+            is PrubehUctenky.Hotovo -> {
+                StavovyPruh(
+                    UrovenStavu.OK,
+                    stringResource(
+                        if (prubeh.kopie) {
+                            Res.string.receipt_screen_printed_copy
+                        } else {
+                            Res.string.receipt_screen_printed
+                        },
+                    ),
+                )
+                // vydání je zapsané, takže věta o KOPII je součástí varování
+                if (prubeh.nepotvrzenyKonec) {
+                    StavovyPruh(UrovenStavu.VAROVANI, MistoZkousky.TISK_NEPOTVRZENY_KONEC.text())
+                }
+            }
 
             is PrubehUctenky.Chyba -> ChybaUctenky(prubeh, tisk.dostupnost, bluetooth, akce)
         }
