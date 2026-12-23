@@ -25,6 +25,7 @@ import cz.ok3nko.pokladna.core.uctenka.Rozvrzeni
 import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
 import cz.ok3nko.pokladna.core.uctenka.Zarovnani
+import cz.ok3nko.pokladna.printing.tucny
 
 /**
  * Řádky náhledu: stejné pořadí a obsah jako PDF (docs/34 kap. 8). Řádky `Uctenka.radky` projdou stejným
@@ -59,13 +60,14 @@ private val PAPIR = Color.White
 private val INKOUST = Color.Black
 
 @Composable
-private fun styl(s: StylRadku): TextStyle = when (s) {
-    // UV1b: vlastní velikost (provizorně MALY* jako NORMAL/TUCNY, VELKY jako NADPIS)
-    StylRadku.NADPIS, StylRadku.VELKY -> MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-
-    StylRadku.TUCNY, StylRadku.MALY_TUCNY -> MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
-
-    StylRadku.NORMAL, StylRadku.MALY -> MaterialTheme.typography.bodyLarge
+private fun styl(s: StylRadku): TextStyle {
+    // poměr S : M : L jako na výtisku (7,5 : 9 : 12 b)
+    val zaklad = when (s) {
+        StylRadku.MALY, StylRadku.MALY_TUCNY -> MaterialTheme.typography.bodyMedium
+        StylRadku.NORMAL, StylRadku.TUCNY -> MaterialTheme.typography.bodyLarge
+        StylRadku.VELKY, StylRadku.NADPIS -> MaterialTheme.typography.titleLarge
+    }
+    return if (s.tucny) zaklad.copy(fontWeight = FontWeight.Bold) else zaklad
 }
 
 /**

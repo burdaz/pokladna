@@ -10,6 +10,7 @@ import cz.ok3nko.pokladna.core.uctenka.TextyUctenky
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
 import cz.ok3nko.pokladna.printing.PrvekVystupu
 import cz.ok3nko.pokladna.printing.StranaVystupu
+import cz.ok3nko.pokladna.printing.tucny
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
@@ -61,12 +62,7 @@ class PdfUctenkyIos(
 ) : PdfUctenky {
     private fun font(styl: StylRadku): UIFont {
         val velikost = RozmeryPdf.pismo(styl).toDouble()
-        // UV1b: vlastní velikost (provizorně MALY* jako NORMAL/TUCNY, VELKY jako NADPIS)
-        return if (styl == StylRadku.NORMAL || styl == StylRadku.MALY) {
-            UIFont.systemFontOfSize(velikost)
-        } else {
-            UIFont.boldSystemFontOfSize(velikost)
-        }
+        return if (styl.tucny) UIFont.boldSystemFontOfSize(velikost) else UIFont.systemFontOfSize(velikost)
     }
 
     private fun atributy(styl: StylRadku): Map<Any?, Any?> =

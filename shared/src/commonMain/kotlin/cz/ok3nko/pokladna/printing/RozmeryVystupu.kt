@@ -18,6 +18,10 @@ internal sealed interface PrvekVystupu {
     }
 }
 
+/** Tučné styly (`MALY_TUCNY`, `TUCNY`, `NADPIS`); `VELKY` je velikost L bez tučného. */
+internal val StylRadku.tucny: Boolean
+    get() = this == StylRadku.MALY_TUCNY || this == StylRadku.TUCNY || this == StylRadku.NADPIS
+
 /** Jeden výstup: [vyska] celé jednotky (zaokrouhleno nahoru) a prvky k vykreslení. */
 internal class StranaVystupu(val vyska: Int, val prvky: List<PrvekVystupu>)
 
@@ -34,6 +38,7 @@ internal class RozmeryVystupu(
     val okraj: Int,
     val pismo: Float,
     val pismoNadpis: Float,
+    val pismoMaly: Float,
     val radkovani: Float,
     val vyskaCary: Float,
     val tloustkaCary: Float,
@@ -42,8 +47,12 @@ internal class RozmeryVystupu(
 ) {
     val sirkaObsahu: Int = sirka - 2 * okraj
 
-    // UV1b: vlastní velikost (provizorně MALY* jako NORMAL/TUCNY, VELKY jako NADPIS)
-    fun pismo(styl: StylRadku): Float = if (styl == StylRadku.NADPIS || styl == StylRadku.VELKY) pismoNadpis else pismo
+    /** Velikost písma stylu: S = [pismoMaly], M = [pismo], L a nadpis = [pismoNadpis] (docs/51 kap. 6.1). */
+    fun pismo(styl: StylRadku): Float = when (styl) {
+        StylRadku.MALY, StylRadku.MALY_TUCNY -> pismoMaly
+        StylRadku.NORMAL, StylRadku.TUCNY -> pismo
+        StylRadku.VELKY, StylRadku.NADPIS -> pismoNadpis
+    }
 
     /** Přepočet rozvržení na prvky; [meridlo] měří text písmem platformy. */
     fun sestav(radky: List<RadekVystupu>, meridlo: (String, StylRadku) -> Float): StranaVystupu {
@@ -85,6 +94,7 @@ internal class RozmeryVystupu(
             okraj = 4,
             pismo = 22f,
             pismoNadpis = 30f,
+            pismoMaly = 18f,
             radkovani = 1.15f,
             vyskaCary = 16f,
             tloustkaCary = 2f,
