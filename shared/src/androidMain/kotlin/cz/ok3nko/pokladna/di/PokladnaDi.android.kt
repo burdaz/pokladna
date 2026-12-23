@@ -25,7 +25,9 @@ import cz.ok3nko.pokladna.pozadi.PlanovacPozadiLog
 import cz.ok3nko.pokladna.pozadi.PlanovacWorkManager
 import cz.ok3nko.pokladna.pozadi.StavPoprediAndroid
 import cz.ok3nko.pokladna.pozadi.StavPoprediZkousky
+import cz.ok3nko.pokladna.printing.BleTransport
 import cz.ok3nko.pokladna.printing.KreslicRastruAndroid
+import cz.ok3nko.pokladna.printing.PlatformaBleAndroid
 import cz.ok3nko.pokladna.printing.SppTransport
 import cz.ok3nko.pokladna.printing.StavBluetoothAndroid
 import cz.ok3nko.pokladna.printing.TiskPlatformy
@@ -120,7 +122,10 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
 private fun modulTisku(app: Application, proces: String): Module = module {
     single {
         val logger = getOrNull<Logger>()
-        val transporty = listOf<TransportTisku>(SppTransport(app, logger))
+        val transporty = listOf<TransportTisku>(
+            SppTransport(app, logger),
+            BleTransport(PlatformaBleAndroid(app, logger), logger),
+        )
         val uloziste = UlozisteTiskarnySoubor(app.noBackupFilesDir, proces, logger = logger)
         val jadro = get<ZdrojJadra>()
         val texty = get<ZdrojTextuUctenky>()

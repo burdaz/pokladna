@@ -372,7 +372,7 @@ class TiskarnaViewModelTest {
         assertTrue(s.uloziste.profil!!.preskakovatPrazdne)
         assertFalse(s.uloziste.profil!!.overeno)
         assertIs<TiskUi.OtazkaZnacek>(s.stav.tisk)
-        s.vm.odpovezZnacky(true)
+        s.vm.odpovezZnacky(OdpovedZnacek.STEJNE)
         advanceUntilIdle()
         assertIs<TiskUi.Otazka>(s.stav.tisk)
 
@@ -398,7 +398,7 @@ class TiskarnaViewModelTest {
         s.vm.odpovez(OdpovedTisku.V_PORADKU)
         assertEquals(znacky, s.stav.tisk)
 
-        s.vm.odpovezZnacky(true)
+        s.vm.odpovezZnacky(OdpovedZnacek.STEJNE)
         advanceUntilIdle()
         assertEquals(TiskUi.Otazka(znacky.dobaMs, znacky.nepotvrzenyKonec), s.stav.tisk)
         assertEquals(PosunEscJ.SEDI, s.uloziste.profil!!.posunEscJ)
@@ -412,6 +412,51 @@ class TiskarnaViewModelTest {
     }
 
     @Test
+    fun necitelnaStrankaUSppVratiProfilAJednotkuNemeni() = testVm {
+        val s = sOtazkou(testProfil(overeno = false))
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        val overeny = s.uloziste.profil!!
+        s.vm.zrychlit()
+        advanceUntilIdle()
+        assertIs<TiskUi.OtazkaZnacek>(s.stav.tisk)
+
+        s.vm.odpovezZnacky(OdpovedZnacek.NECITELNE)
+        advanceUntilIdle()
+        assertEquals(overeny, s.uloziste.profil, "vrátil se ověřený profil, jednotka zůstává neověřená")
+        assertEquals(PosunEscJ.NEOVERENO, s.uloziste.profil!!.posunEscJ)
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+        assertEquals(ZpravaTiskarny.Vraceno, s.stav.zprava)
+        assertFalse(s.stav.chybaUlozeni)
+    }
+
+    /** Nepodařené vrácení nechá otázku (odpověď jde zopakovat) a neukáže „vráceno“. */
+    @Test
+    fun necitelnaStrankaSChybouUlozeniNechaOtazku() = testVm {
+        val s = sOtazkou(testProfil(overeno = false))
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        val overeny = s.uloziste.profil!!
+        s.vm.zrychlit()
+        advanceUntilIdle()
+        val zkouseny = s.uloziste.profil!!
+        assertTrue(zkouseny.preskakovatPrazdne)
+
+        s.uloziste.selhava = true
+        s.vm.odpovezZnacky(OdpovedZnacek.NECITELNE)
+        advanceUntilIdle()
+        assertIs<TiskUi.OtazkaZnacek>(s.stav.tisk)
+        assertTrue(s.stav.chybaUlozeni)
+        assertTrue(s.stav.zprava != ZpravaTiskarny.Vraceno)
+        assertEquals(zkouseny, s.uloziste.profil)
+
+        s.uloziste.selhava = false
+        s.vm.odpovezZnacky(OdpovedZnacek.NECITELNE)
+        advanceUntilIdle()
+        assertEquals(overeny, s.uloziste.profil)
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+        assertFalse(s.stav.chybaUlozeni)
+    }
+
+    @Test
     fun jednotkaNesediVratiProfilAUSppSeZrychleniUzNenabizi() = testVm {
         val s = sOtazkou(testProfil(overeno = false))
         s.vm.odpovez(OdpovedTisku.V_PORADKU)
@@ -420,7 +465,7 @@ class TiskarnaViewModelTest {
         assertIs<TiskUi.OtazkaZnacek>(s.stav.tisk)
         assertTrue(s.uloziste.profil!!.preskakovatPrazdne)
 
-        s.vm.odpovezZnacky(false)
+        s.vm.odpovezZnacky(OdpovedZnacek.RUZNE)
         advanceUntilIdle()
         val p = s.uloziste.profil!!
         assertFalse(p.preskakovatPrazdne)

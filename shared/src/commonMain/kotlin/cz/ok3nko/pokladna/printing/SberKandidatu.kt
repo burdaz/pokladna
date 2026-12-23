@@ -2,7 +2,8 @@ package cz.ok3nko.pokladna.printing
 
 /**
  * Sbírá kandidáty skenu: nejvýš [MAX] zařízení (záplava inzerátů paměť nezahltí), bez duplicit podle adresy,
- * s očištěným názvem. Řazení: pravděpodobné tiskárny, pak silnější signál, pak název.
+ * s očištěným názvem. Seznam: pravděpodobné tiskárny nahoře, jinak v pořadí nalezení, aby se položky pod prstem
+ * nepřeskupovaly se signálem. Při plném seznamu vypadne nejslabší zařízení, které asi není tiskárna.
  */
 class SberKandidatu {
     private val podleAdresy = mutableMapOf<String, KandidatTiskarny>()
@@ -34,12 +35,17 @@ class SberKandidatu {
         return seznam()
     }
 
-    fun seznam(): List<KandidatTiskarny> = podleAdresy.values.sortedWith(RAZENI)
+    /** Zařízení už je v seznamu: další inzerát bez názvu ho neskryje. */
+    fun zna(adresa: String): Boolean = adresa in podleAdresy
+
+    /** Stabilní řazení drží pořadí nalezení. */
+    fun seznam(): List<KandidatTiskarny> = podleAdresy.values.sortedByDescending { it.pravdepodobneTiskarna }
 
     companion object {
         const val MAX = 100
         private const val ZNAKU_KONCE = 4
 
+        /** Pro vyřazení při plném seznamu: nejhorší je poslední. */
         private val RAZENI: Comparator<KandidatTiskarny> =
             compareByDescending<KandidatTiskarny> { it.pravdepodobneTiskarna }
                 .thenByDescending { it.rssi ?: Int.MIN_VALUE }

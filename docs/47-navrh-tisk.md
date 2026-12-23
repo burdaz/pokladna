@@ -1167,6 +1167,34 @@ odesli (po datech):
   - `AdapterPdfUctenky` nemá automatický test. Konstruktory `LayoutResultCallback` a `WriteResultCallback` nejsou v SDK veřejné. Adaptér ověřuje průchod na emulátoru („Uložit jako PDF“) a S5 krok 10.
   - Zápis do deskriptoru běží na hlavním vlákně. PDF účtenky má desítky kB, při pádu spooleru přijde `IOException` → `onWriteFailed`.
 
+### 13.6 Upřesnění při realizaci PT2b
+
+Kde se kód liší od kap. 5.1, 5.3, 7.1 a 13.4, platí toto:
+
+- **Rozdělení:** logika BLE (`BleTransport`: výběr cíle, MTU, priorita, převod chyb, hledání) je v commonMain nad portem `PlatformaBle` / `PeriferieBle` a testuje se bez Bluetooth. Kable je jen v adaptéru `PlatformaBleAndroid` (androidMain); iOS adaptér přijde s „iOS release“. Závislost Kable se nemění. Starý `BlePrinter` a `awaitBluetooth` (všechny platformy) jsou odstraněné.
+- **`getRemoteLeDevice` se nepoužívá:** typ adresy (veřejná/náhodná) by šel zjistit jen z `BluetoothDevice` inzerátu, který Kable 0.46 nevydává veřejně (`PlatformAdvertisement.bluetoothDevice` je interní API), a `BluetoothDevice.getAddressType()` je až od API 35. Připojení k uložené tiskárně proto na všech verzích Androidu:
+  1. s `BLUETOOTH_SCAN`: krátké hledání podle adresy (nejvýš 5 s, končí prvním inzerátem) a Kable `Peripheral(inzerát)`, který typ adresy nese;
+  2. bez oprávnění nebo bez inzerátu: `getRemoteDevice` (veřejná adresa; u PTP-II je BLE adresa stejná jako klasická).
+  - Hledání se vejde do limitu připojení služby (12 s). `typAdresyLe` v profilu zůstává nevyužitý, formát profilu se nemění.
+  - Hledání při tisku má filtr adresy v systému (Kable `filters { match { address } }`), takže cizí inzeráty se do aplikace nedostanou (bezpecak).
+  - Android spustí nejvýš 5 hledání za 30 s na aplikaci, další tiše nespustí. Při rychle opakovaných zkušebních tiscích proto připojení může po 5 s spadnout na `getRemoteDevice`. U veřejné adresy (PTP-II) to nevadí, tiskárna s náhodnou adresou by se nepřipojila. Ověří S5 krok 3.
+- **MTU:** bez žádosti zůstává MTU 23, tedy zápis nejvýš 20 B (`maximumWriteValueLengthForType`). Větší MTU (`paketB + 3`, nejvýš 517) se proto žádá **jen u profilu s blokem > 20 B**, tedy po „Zrychlit tisk“ nebo ručním zadání. Výchozí 20 B MTU nevyjednává vůbec. Když tiskárna výměnu MTU odmítne, selže připojení, zkušební tisk skončí chybou a nepotvrzené zrychlení se vrátí. Do logu jde `mtu`, `vyzadano`, `maxZapisB`, typ zápisu a priorita (S5 krok 3).
+- **Logování Kable:** `level = Warnings`, pevný identifikátor `tiskarna` místo adresy, vlastní engine do Kermitu (s redakcí): jen text zprávy (nejvýš 200 znaků) a typ výjimky.
+- **Převod chyb:** `RuntimeException` z Kable (např. `GattRequestRejectedException`) se v transportu převede: při připojení na `Nedostupna`, při zápisu na `ChybaSpojeniBle` (obyčejná výjimka → `PRERUSENO`). Zápis bez dokončení do 5 s = `ChybaSpojeniBle`. Neplatná adresa = `Nekompatibilni`, chyba platformy (např. odebrané oprávnění) = `Chyba(typ)`.
+- **Hledání (kap. 5.3):**
+  - spouští ho až ťuknutí na „Hledat v okolí“, 8 s; `BLUETOOTH_SCAN` se žádá teprve v tomto oddílu, s větou proč (13.2). Zamítnutí nebrání tisku přes SPP ani BLE;
+  - zařízení bez názvu jsou skrytá, **kromě těch se známou tiskovou službou** (označí se „tiskárna“ a jdou nahoru);
+  - **pořadí je stabilní:** tiskárny nahoře, jinak v pořadí nalezení (ne podle signálu), aby se položka pod prstem nepřesunula. Při 100 položkách vypadne nejslabší, které asi není tiskárna;
+  - před každým připojením (BLE i SPP) služba hledání v procesu ukončí (`TransportTisku.zastavHledani`), výběr tiskárny navíc počká na konec hledání (`cancelAndJoin`). Tím je hotové i zastavení skenu před SPP z 13.2.
+- **Potvrzení B1** platí i pro BLE: bez známé služby se před prvním zkušebním tiskem zeptá.
+- **Zápis s odezvou v Pokročilých:** přepínač je jen u BLE se zjištěným cílem (po prvním zkušebním tisku). Mění cíl přes `sCilem` (zruší ověření, srovná výchozí prodlevu). Nenabízí-li tiskárna zvolený typ, vybere se při dalším tisku znovu (13.1).
+- **Zrychlit tisk u BLE:** `paketB = max(paketB, 180)`, blok spojení = `min(paketB, maxZapisB)`. Otázka na značky (O3) platí i pro BLE. Po „Ne“ se vrátí ověřený profil a „Zrychlit tisk“ se nabídne znovu, už jen s větším blokem (u SPP se nenabízí).
+  - **Třetí odpověď „Stránka je nečitelná“ (autor 23. 12. 2026, varianta A, pro SPP i BLE):** stránka se zrychlením se rozsypala nebo nevyjela, typicky kvůli většímu bloku u BLE, a jednotku z ní nejde posoudit. Vrátí se předchozí (ověřený) profil se zprávou „vráceno“ a `posunEscJ` se nemění. Bez téhle odpovědi by „Ne“ trvale uložilo `NESEDI` a „Ano“ `SEDI` z nečitelné stránky. „Zrychlit tisk“ se hned znovu nenabízí, protože stejné zrychlení by se nejspíš rozsypalo znovu. Nabídne se po dalším zkušebním tisku s odpovědí „V pořádku“ a pak se znovu zeptá na značky. Když se vrácení nepodaří uložit, otázka zůstane (jde odpovědět znovu) a „vráceno“ se neukáže. Totéž nově platí pro vrácení po jiné odpovědi než „V pořádku“. Hlavní zrychlení BLE je větší blok (kap. 6.4: 20 B ≈ 45–60 s, 180 B ≈ 5–7 s).
+- **Mazání `mozneRozpracovano` po zrušení u BLE (13.4 O2):** jen u zápisu s odezvou. Bez odezvy nic nepotvrzuje, že dopsaný pruh a `ESC @` opustily frontu telefonu, takže příznak zůstane a další úloha začne výplní (≈ 2,5 kB). Po normálním konci se maže jako dosud.
+- **Kalibrace jednotky `ESC J` (Z-B, Q13) je odložená:** potřebuje novou stránku se třemi kandidáty, UI výběru, přepočet a testy, tedy ne jednoduchou změnu. U BLE stačí na zrychlení větší blok. Rozhodne se podle S5 krok 3: pokud je BLE s větším blokem a bez přeskakování pořád pomalé.
+- **Zkušební režim:** Kable se ve zkušebním procesu inicializuje ručně už od PT2a (`ZkusebniProces.inicializujKnihovny`). Hledání ani připojení BLE tam proto nespadne. Chyby hledání (oprávnění, vypnutý Bluetooth) jdou do UI jako „Hledání se nepodařilo“, ne jako pád.
+- **Soukromí:** `PRIVACY.md`, `zasady.md` a `web/soukromi.html` už okolní zařízení i „nikdy k určení polohy“ pokrývají (PT2a). Krátké hledání podle adresy při tisku je „nalezení tiskárny“, proto beze změny.
+
 ## 14. Rozhodnutí (TI) – shrnutí
 
 | # | Rozhodnutí | Stav |

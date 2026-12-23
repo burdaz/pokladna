@@ -37,6 +37,7 @@ import cz.ok3nko.pokladna.resources.printer_keep_open
 import cz.ok3nko.pokladna.resources.printer_marks_hint
 import cz.ok3nko.pokladna.resources.printer_marks_no
 import cz.ok3nko.pokladna.resources.printer_marks_question
+import cz.ok3nko.pokladna.resources.printer_marks_unreadable
 import cz.ok3nko.pokladna.resources.printer_marks_yes
 import cz.ok3nko.pokladna.resources.printer_question
 import cz.ok3nko.pokladna.resources.printer_retry
@@ -98,12 +99,13 @@ internal fun PrubehUkazatel(text: String, podil: Float?, onZrusit: (() -> Unit)?
 
 /** Ověření jednotky `ESC J` před zrychlením (docs/47 kap. 13.4, O3). */
 @Composable
-private fun OtazkaZnacek(nepotvrzenyKonec: Boolean, onOdpoved: (sedi: Boolean) -> Unit) {
+private fun OtazkaZnacek(nepotvrzenyKonec: Boolean, onOdpoved: (OdpovedZnacek) -> Unit) {
     if (nepotvrzenyKonec) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.printer_unconfirmed_end))
     Text(stringResource(Res.string.printer_marks_question), style = MaterialTheme.typography.titleLarge)
     Text(stringResource(Res.string.printer_marks_hint), style = MaterialTheme.typography.bodyMedium)
-    PrimaryActionButton(stringResource(Res.string.printer_marks_yes), { onOdpoved(true) })
-    SekundarniAkce(stringResource(Res.string.printer_marks_no), { onOdpoved(false) })
+    PrimaryActionButton(stringResource(Res.string.printer_marks_yes), { onOdpoved(OdpovedZnacek.STEJNE) })
+    SekundarniAkce(stringResource(Res.string.printer_marks_no), { onOdpoved(OdpovedZnacek.RUZNE) })
+    SekundarniAkce(stringResource(Res.string.printer_marks_unreadable), { onOdpoved(OdpovedZnacek.NECITELNE) })
 }
 
 @Composable
