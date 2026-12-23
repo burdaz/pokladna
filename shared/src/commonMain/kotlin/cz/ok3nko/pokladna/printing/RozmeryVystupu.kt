@@ -1,9 +1,12 @@
 package cz.ok3nko.pokladna.printing
 
+import cz.ok3nko.pokladna.core.uctenka.LogoUctenky
 import cz.ok3nko.pokladna.core.uctenka.RadekVystupu
 import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.Zarovnani
 import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.round
 
 /** Prvek výstupu (stránka PDF nebo rastr tiskárny) v jednotkách rozměrů, počátek vlevo nahoře. */
 internal sealed interface PrvekVystupu {
@@ -15,6 +18,17 @@ internal sealed interface PrvekVystupu {
     /** Vodorovná čára přes celou šířku obsahu ([dvojita] = dvě čáry). */
     class Cara(val y: Float, val dvojita: Boolean) : PrvekVystupu {
         override fun toString() = "PrvekVystupu.Cara"
+    }
+
+    /**
+     * Logo: levý horní roh ([x], [y]) a [meritko] jednotek na bod loga (rastr 1, PDF 72/203); výška a šířka v
+     * jednotkách jsou [vyska] a [sirka]. [x] a [y] jsou celé jednotky (docs/51 kap. 6.1).
+     */
+    class Obrazek(val x: Float, val y: Float, val logo: LogoUctenky, val meritko: Float) : PrvekVystupu {
+        val sirka: Float get() = logo.sirka * meritko
+        val vyska: Float get() = logo.vyska * meritko
+
+        override fun toString() = "PrvekVystupu.Obrazek"
     }
 }
 
@@ -32,6 +46,7 @@ internal class StranaVystupu(val vyska: Int, val prvky: List<PrvekVystupu>)
  * @property vyskaCary výška místa pro čáru, čára je uprostřed
  * @property mezeraDvojite místo navíc pro dvojitou čáru
  * @property posunDvojite posun obou čar dvojité čáry od středu (nahoru a dolů)
+ * @property meritkoObrazku jednotek výstupu na jeden bod loga: rastr 1 (bod na bod), PDF 72/203 (203 dpi tiskárny)
  */
 internal class RozmeryVystupu(
     val sirka: Int,
@@ -44,6 +59,7 @@ internal class RozmeryVystupu(
     val tloustkaCary: Float,
     val mezeraDvojite: Float,
     val posunDvojite: Float,
+    val meritkoObrazku: Float,
 ) {
     val sirkaObsahu: Int = sirka - 2 * okraj
 
@@ -82,6 +98,15 @@ internal class RozmeryVystupu(
                     prvky += PrvekVystupu.Cara(y + vyskaCary / 2, r.dvojita)
                     y += vyskaCary + if (r.dvojita) mezeraDvojite else 0f
                 }
+
+                is RadekVystupu.Obrazek -> {
+                    // na střed obsahu; celé jednotky (rastr: bod na bod, PDF: ostré okraje bez filtrace)
+                    val sirkaLoga = r.logo.sirka * meritkoObrazku
+                    val x = floor(okraj + (sirkaObsahu - sirkaLoga) / 2)
+                    val yLoga = round(y)
+                    prvky += PrvekVystupu.Obrazek(x, yLoga, r.logo, meritkoObrazku)
+                    y = yLoga + r.logo.vyska * meritkoObrazku
+                }
             }
         }
         return StranaVystupu(ceil(y + okraj).toInt(), prvky)
@@ -100,6 +125,7 @@ internal class RozmeryVystupu(
             tloustkaCary = 2f,
             mezeraDvojite = 4f,
             posunDvojite = 3f,
+            meritkoObrazku = 1f,
         )
     }
 }

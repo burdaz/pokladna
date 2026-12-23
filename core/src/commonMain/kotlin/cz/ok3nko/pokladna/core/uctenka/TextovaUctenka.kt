@@ -7,7 +7,7 @@ object TextovaUctenka {
 
     fun vykresli(u: Uctenka, znaku: Int): String {
         require(znaku > 0) { "Šířka musí být kladná" }
-        return Rozvrzeni.rozvrhni(u, znaku.toFloat(), meridlo).joinToString("\n") { radek(it, znaku) }
+        return Rozvrzeni.rozvrhni(u, znaku.toFloat(), meridlo).mapNotNull { radek(it, znaku) }.joinToString("\n")
     }
 
     /**
@@ -17,7 +17,10 @@ object TextovaUctenka {
     fun vykresliAscii(u: Uctenka, znaku: Int): String =
         BezDiakritiky.pevneMezery(vykresli(BezDiakritiky.preved(u), znaku))
 
-    private fun radek(r: RadekVystupu, znaku: Int): String = when (r) {
+    /** Logo se v textu nevypisuje (docs/51 Q5 A: rychlý tisk je bez loga); řádek `null` se vynechá. */
+    private fun radek(r: RadekVystupu, znaku: Int): String? = when (r) {
+        is RadekVystupu.Obrazek -> null
+
         is RadekVystupu.Cara -> (if (r.dvojita) "=" else "-").repeat(znaku)
 
         is RadekVystupu.Dvojice -> {

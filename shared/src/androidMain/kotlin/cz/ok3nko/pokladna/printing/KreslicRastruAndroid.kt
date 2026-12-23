@@ -77,7 +77,30 @@ internal class KreslicRastruAndroid : KreslicRastru {
                     platno.drawLine(od, p.y - posun, kam, p.y - posun, cara)
                     if (p.dvojita) platno.drawLine(od, p.y + posun, kam, p.y + posun, cara)
                 }
+
+                is PrvekVystupu.Obrazek -> kresliLogo(platno, p)
             }
+        }
+    }
+
+    /**
+     * Logo bod na bod (docs/51 kap. 6.1): bitmapa bez filtrace a bez změny měřítka na celočíselné pozici, takže bity
+     * v pruhu přesně odpovídají `logo.data()`. Bitmapa žije jen po dobu kreslení jednoho pruhu.
+     */
+    private fun kresliLogo(platno: Canvas, p: PrvekVystupu.Obrazek) {
+        val logo = p.logo
+        // pruh, který logo nezasahuje, bitmapu nevytváří
+        if (platno.quickReject(p.x, p.y, p.x + logo.sirka, p.y + logo.vyska)) return
+        val bitmapa = Bitmap.createBitmap(LogoPixely.argb(logo), logo.sirka, logo.vyska, Bitmap.Config.ARGB_8888)
+        try {
+            val bezFiltrace = Paint().apply {
+                isAntiAlias = false
+                isFilterBitmap = false
+                isDither = false
+            }
+            platno.drawBitmap(bitmapa, p.x, p.y, bezFiltrace)
+        } finally {
+            bitmapa.recycle()
         }
     }
 }

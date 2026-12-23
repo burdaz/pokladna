@@ -8,6 +8,7 @@ import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.ZapisDb
 import cz.ok3nko.pokladna.core.uctenka.KodekVzhledu
+import cz.ok3nko.pokladna.core.uctenka.LogoUctenky
 import cz.ok3nko.pokladna.core.uctenka.MistoTextu
 import cz.ok3nko.pokladna.core.uctenka.OdstavecTextu
 import cz.ok3nko.pokladna.core.uctenka.ValidaceVzhledu
@@ -58,6 +59,20 @@ internal class VzhledUctenkyDb(
         }
     }
 
+    override suspend fun ulozLogo(logo: LogoUctenky?): VysledekVzhledu<Unit> {
+        if (rezim == RezimDb.JEN_OVERENI) return VysledekVzhledu.JenOvereni
+        return osetri("Uložení loga účtenky selhalo") {
+            zapis.zapis {
+                if (logo == null) {
+                    konfiguraceQueries.smazatNastaveni(KLIC_LOGO)
+                } else {
+                    konfiguraceQueries.ulozitNastaveni(KLIC_LOGO, KodekVzhledu.zakodujLogo(logo))
+                }
+            }
+            VysledekVzhledu.Ok(Unit)
+        }
+    }
+
     private suspend fun <T> osetri(zprava: String, blok: suspend () -> VysledekVzhledu<T>): VysledekVzhledu<T> = try {
         blok()
     } catch (e: CancellationException) {
@@ -76,6 +91,9 @@ internal class VzhledUctenkyDb(
     internal companion object {
         /** `nastaveni.klic`: text na konci účtenky, formát [KodekVzhledu] (docs/51 kap. 4.2). */
         const val KLIC_KONEC = "uctenka.text.konec"
+
+        /** `nastaveni.klic`: logo na začátku účtenky, formát [KodekVzhledu.zakodujLogo] (docs/51 kap. 4.2). */
+        const val KLIC_LOGO = "uctenka.logo"
     }
 }
 
@@ -93,12 +111,24 @@ internal class VzhledUctenkyDb(
  */
 internal fun PokladnaDb.nactiVzhled(log: Logger?, textPaticka: String? = textPaticka()): VzhledUctenky {
     val hodnota = konfiguraceQueries.nastaveni(VzhledUctenkyDb.KLIC_KONEC).executeAsOneOrNull()
-    return when {
+    val konec = when {
         hodnota == null -> zalozniPaticka(textPaticka)
 
         else -> KodekVzhledu.dekodujText(hodnota, MistoTextu.KONEC)?.let { VzhledUctenky(it) }
-            ?: poskozenyVzhled(log)
+            ?: poskozenyVzhled(log, VzhledUctenkyDb.KLIC_KONEC)
     }
+    return sLogem(konec, log)
+}
+
+/**
+ * Přidá k [konec] logo z klíče [VzhledUctenkyDb.KLIC_LOGO]: chybí → beze změny; neplatná hodnota → bez loga a
+ * `poskozeno = true` (konec zůstane).
+ */
+private fun PokladnaDb.sLogem(konec: VzhledUctenky, log: Logger?): VzhledUctenky {
+    val hodnota = konfiguraceQueries.nastaveni(VzhledUctenkyDb.KLIC_LOGO).executeAsOneOrNull() ?: return konec
+    val logo = KodekVzhledu.dekodujLogo(hodnota)
+    if (logo == null) log?.w { "Vzhled účtenky: neplatná hodnota klíče ${VzhledUctenkyDb.KLIC_LOGO}" }
+    return VzhledUctenky(konec.konec, konec.poskozeno || logo == null, logo)
 }
 
 private fun zalozniPaticka(text: String?): VzhledUctenky = when {
@@ -109,7 +139,7 @@ private fun zalozniPaticka(text: String?): VzhledUctenky = when {
 
 private fun PokladnaDb.textPaticka(): String? = konfiguraceQueries.prodejce().executeAsOneOrNull()?.text_paticka
 
-private fun poskozenyVzhled(log: Logger?): VzhledUctenky {
-    log?.w { "Vzhled účtenky: neplatná hodnota klíče ${VzhledUctenkyDb.KLIC_KONEC}" }
+private fun poskozenyVzhled(log: Logger?, klic: String): VzhledUctenky {
+    log?.w { "Vzhled účtenky: neplatná hodnota klíče $klic" }
     return VzhledUctenky(emptyList(), poskozeno = true)
 }

@@ -119,6 +119,11 @@ sealed interface Radek {
     }
 
     data object Oddelovac : Radek
+
+    /** Logo prodejce, vždy na střed (docs/51 kap. 5). */
+    class Obrazek(val logo: LogoUctenky) : Radek {
+        override fun toString() = "Radek.Obrazek"
+    }
 }
 
 /** Velikost vlastního textu účtenky (docs/51 kap. 3); `M` je dnešní běžné písmo. */
@@ -138,20 +143,20 @@ data class OdstavecTextu(
 }
 
 /**
- * Vlastní vzhled účtenky: texty na konci ([konec]) a příznak [poskozeno] (uložená hodnota se nedala přečíst, konec je
- * prázdný, bez záložní hodnoty, docs/51 kap. 4.3). Běžná třída se strukturním `equals`; rozšiřitelná o další
- * pole (logo v UV2). `toString` bez textů.
+ * Vlastní vzhled účtenky: texty na konci ([konec]), [logo] na začátku a příznak [poskozeno] (uložená hodnota se
+ * nedala přečíst, konec je prázdný a logo chybí, bez záložní hodnoty, docs/51 kap. 4.3). Běžná třída se strukturním
+ * `equals`. `toString` bez textů a obsahu loga.
  */
-class VzhledUctenky(konec: List<OdstavecTextu>, val poskozeno: Boolean = false) {
+class VzhledUctenky(konec: List<OdstavecTextu>, val poskozeno: Boolean = false, val logo: LogoUctenky? = null) {
     /** Obranná kopie: seznam se nedá změnit zvenčí. */
     val konec: List<OdstavecTextu> = konec.toList()
 
-    override fun equals(other: Any?): Boolean =
-        this === other || (other is VzhledUctenky && konec == other.konec && poskozeno == other.poskozeno)
+    override fun equals(other: Any?): Boolean = this === other ||
+        (other is VzhledUctenky && konec == other.konec && poskozeno == other.poskozeno && logo == other.logo)
 
-    override fun hashCode(): Int = 31 * konec.hashCode() + poskozeno.hashCode()
+    override fun hashCode(): Int = 31 * (31 * konec.hashCode() + poskozeno.hashCode()) + (logo?.hashCode() ?: 0)
 
-    override fun toString() = "VzhledUctenky(odstavcu=${konec.size}, poskozeno=$poskozeno)"
+    override fun toString() = "VzhledUctenky(odstavcu=${konec.size}, poskozeno=$poskozeno, logo=${logo != null})"
 
     companion object {
         /** Žádné vlastní texty, nic poškozeno. */

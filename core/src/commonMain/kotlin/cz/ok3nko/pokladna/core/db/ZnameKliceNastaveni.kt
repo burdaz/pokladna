@@ -24,7 +24,7 @@ internal object ZnameKliceNastaveni {
     val PREDPONY: List<String> = listOf(ExportDb.KLIC_PRIPOMINKY)
 
     /** Klíče vzhledu účtenky (docs/51): jejich hodnota se při obnově ověřuje ([platnaHodnota]). */
-    val VZHLED: Set<String> = setOf(VzhledUctenkyDb.KLIC_KONEC)
+    val VZHLED: Set<String> = setOf(VzhledUctenkyDb.KLIC_KONEC, VzhledUctenkyDb.KLIC_LOGO)
 
     /**
      * Klíč z cizí zálohy projde, jen když je znám. `doslani.*` se ze zálohy zahodí **úplně**, dokud ho Z2 neumí
@@ -38,6 +38,7 @@ internal object ZnameKliceNastaveni {
      */
     fun platnaHodnota(klic: String, hodnota: String): Boolean = when (klic) {
         VzhledUctenkyDb.KLIC_KONEC -> KodekVzhledu.dekodujText(hodnota, MistoTextu.KONEC) != null
+        VzhledUctenkyDb.KLIC_LOGO -> KodekVzhledu.dekodujLogo(hodnota) != null
         else -> true
     }
 }
