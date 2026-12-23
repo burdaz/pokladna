@@ -29,7 +29,11 @@ class DekoderObrazkuAndroidTest {
     private fun zakoduj(b: Bitmap, format: Bitmap.CompressFormat): ByteArray =
         ByteArrayOutputStream().also { b.compress(format, 95, it) }.toByteArray()
 
-    /** PNG s platným podpisem, IHDR (včetně CRC) a IEND; bez dat obrázku – dekodér má selhat už na hlavičce. */
+    /**
+     * PNG s platným podpisem, IHDR (včetně CRC), krátkým IDAT a IEND – dekodér má selhat už na hlavičce. Krátký
+     * IDAT je pojistka: Skia čte hlavičku PNG po první IDAT; bez něj může libpng skončit („Missing IDAT“) dřív, než
+     * se zavolá `OnHeaderDecodedListener`, a test by místo `PrilisVelkeRozmery` dostal `Poskozeny`.
+     */
     private fun pngJenHlavicka(sirka: Int, vyska: Int): ByteArray {
         val ihdr = ByteArrayOutputStream().apply {
             writeInt(sirka)
@@ -39,6 +43,11 @@ class DekoderObrazkuAndroidTest {
         return ByteArrayOutputStream().apply {
             write(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
             chunk("IHDR", ihdr)
+            // zlib s jedním nulovým řádkem 16 B: data obrázku zbytek chybí
+            val idat = ByteArrayOutputStream().also { z ->
+                java.util.zip.DeflaterOutputStream(z).use { it.write(ByteArray(17)) }
+            }.toByteArray()
+            chunk("IDAT", idat)
             chunk("IEND", ByteArray(0))
         }.toByteArray()
     }

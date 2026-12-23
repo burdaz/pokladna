@@ -43,9 +43,13 @@ class FakeVzhledUctenky : VzhledUctenkyService {
     /** Uložená loga (`null` = odebráno). */
     val ulozenaLoga = mutableListOf<LogoUctenky?>()
 
+    /** Je-li nastaveno, `ulozLogo` po zaznamenání volání čeká na dokončení (běží „Ukládání“). */
+    var branaLoga: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
     override suspend fun ulozLogo(logo: LogoUctenky?): VysledekVzhledu<Unit> {
         vyjimka?.let { throw it }
         ulozenaLoga += logo
+        branaLoga?.await()
         ulozVysledek?.let { return it }
         vzhled = VzhledUctenky(vzhled.konec, vzhled.poskozeno, logo)
         return VysledekVzhledu.Ok(Unit)

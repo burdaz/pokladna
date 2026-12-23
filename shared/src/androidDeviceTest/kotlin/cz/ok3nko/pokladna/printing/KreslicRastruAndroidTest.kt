@@ -95,6 +95,26 @@ class KreslicRastruAndroidTest {
         assertArrayEquals(cele, casti)
     }
 
+    /**
+     * Úzký profil (256 a 320 bodů) a logo 384: **současné chování** – bez výjimky, logo se nezmenší a na papíře je jen
+     * jeho střed (sloupce 64–319, resp. 32–351), stejně z každé strany oříznuto. Nahlášeno testerem.
+     */
+    @Test
+    fun logoSirsiNezPapirSeSymetrickyOrizne() {
+        val l = logo(384, 16)
+        for ((papir, posun) in listOf(ProfilTiskarny.SIRKA_MIN to 64, 320 to 32)) {
+            val plan = kreslic.plan(Uctenka(listOf(Radek.Obrazek(l))), papir)
+            assertEquals(4 + 16 + 4, plan.vyska)
+            val cele = plan.pruh(0, plan.vyska)
+            assertEquals(papir / 8 * plan.vyska, cele.size)
+            for (y in 0 until l.vyska) {
+                for (x in 0 until papir) {
+                    assertEquals("$papir: ($x,$y)", l.cerny(x + posun, y), bit(cele, papir, x, 4 + y))
+                }
+            }
+        }
+    }
+
     private companion object {
         const val PRUH = 24
     }

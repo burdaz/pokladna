@@ -70,6 +70,36 @@ class LogoVystupuTest {
         }
     }
 
+    /**
+     * Profil užší než logo (`ProfilTiskarny.SIRKA_MIN` 256 až 383 bodů): **současné chování** – logo se nezmenší,
+     * dostane záporné `x` (střed zůstane) a kreslič ho na plátně šířky papíru symetricky ořízne; žádná výjimka.
+     * Náhled v editoru (PDF, obrazovka) ukazuje logo celé. Nahlášeno testerem (bezpecak: záporné x, ořez).
+     */
+    @Test
+    fun rastrUzkyProfilLogoSZapornymXAOrezemNaObouStranach() {
+        val pripady = listOf(
+            // sirkaBodu, šířka loga, očekávané x
+            Triple(ProfilTiskarny.SIRKA_MIN, 384, -64f),
+            Triple(320, 384, -32f),
+            Triple(376, 384, -4f),
+            Triple(ProfilTiskarny.SIRKA_MIN, 300, -22f),
+            Triple(ProfilTiskarny.SIRKA_MIN, 249, 3f),
+            Triple(ProfilTiskarny.SIRKA_MIN, 248, 4f),
+        )
+        for ((papir, sirka, x) in pripady) {
+            val r = RozmeryVystupu.rastr(papir)
+            val o = strana(r, RadekVystupu.Obrazek(logo(sirka, 8))).obrazky().single()
+            assertEquals(x, o.x, "papír $papir, logo $sirka")
+            assertEquals(sirka.toFloat(), o.sirka, "logo se nezmenšuje")
+            val vlevo = -o.x
+            val vpravo = o.x + sirka - papir
+            if (sirka > papir) {
+                assertTrue(vlevo > 0 && vpravo > 0, "ořez na obou stranách ($papir/$sirka)")
+                assertTrue(vpravo - vlevo in 0f..1f, "ořez symetrický ($papir/$sirka): $vlevo / $vpravo")
+            }
+        }
+    }
+
     @Test
     fun rastrYSeZaokrouhliAVyskaNavazuje() {
         val r = RozmeryVystupu.rastr(384)
