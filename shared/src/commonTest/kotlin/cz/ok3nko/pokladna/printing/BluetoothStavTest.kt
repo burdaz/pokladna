@@ -41,6 +41,39 @@ class BluetoothStavTest {
         assertEquals(StavBluetoothUi.VYPNUTY, b.stav)
     }
 
+    /** Přijímač `ACTION_STATE_CHANGED` jen volá `obnov`: adaptér po dotazu chvíli hlásí „zapíná se“ (O5). */
+    @Test
+    fun obnovZPrijimaceSledujeZmenyPoSobeIBezNavratuNaObrazovku() {
+        val p = Platforma(StavBluetoothUi.VYPNUTY)
+        val b = BluetoothStav(p)
+        b.zapnout()
+        assertEquals(StavBluetoothUi.VYPNUTY, b.stav, "dotaz se vyřídil, ale adaptér se ještě zapíná")
+        // STATE_TURNING_ON: isEnabled je pořád false
+        b.obnov()
+        assertEquals(StavBluetoothUi.VYPNUTY, b.stav)
+        // STATE_ON
+        p.nyni = StavBluetoothUi.ZAPNUTY
+        b.obnov()
+        assertEquals(StavBluetoothUi.ZAPNUTY, b.stav)
+        // vypnutí ze stahovací lišty
+        p.nyni = StavBluetoothUi.VYPNUTY
+        b.obnov()
+        assertEquals(StavBluetoothUi.VYPNUTY, b.stav)
+    }
+
+    @Test
+    fun chybaPominePoZmeneBluetoothAJenTa() {
+        assertTrue(ChybaTisku.BT_VYPNUTY.pominula(StavBluetoothUi.ZAPNUTY))
+        assertFalse(ChybaTisku.BT_VYPNUTY.pominula(StavBluetoothUi.VYPNUTY))
+        assertFalse(ChybaTisku.BT_VYPNUTY.pominula(StavBluetoothUi.CHYBI_OPRAVNENI))
+        assertTrue(ChybaTisku.CHYBI_OPRAVNENI.pominula(StavBluetoothUi.VYPNUTY))
+        assertTrue(ChybaTisku.CHYBI_OPRAVNENI.pominula(StavBluetoothUi.ZAPNUTY))
+        assertFalse(ChybaTisku.CHYBI_OPRAVNENI.pominula(StavBluetoothUi.CHYBI_OPRAVNENI))
+        for (druh in ChybaTisku.entries - setOf(ChybaTisku.BT_VYPNUTY, ChybaTisku.CHYBI_OPRAVNENI)) {
+            for (stav in StavBluetoothUi.entries) assertFalse(druh.pominula(stav), "$druh $stav")
+        }
+    }
+
     @Test
     fun povolenaZadostNeniZamitnuti() {
         val p = Platforma(StavBluetoothUi.CHYBI_OPRAVNENI)

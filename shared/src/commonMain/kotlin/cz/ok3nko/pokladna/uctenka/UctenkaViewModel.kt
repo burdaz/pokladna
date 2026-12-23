@@ -21,6 +21,7 @@ import cz.ok3nko.pokladna.printing.StavTisku
 import cz.ok3nko.pokladna.printing.TiskPlatformy
 import cz.ok3nko.pokladna.printing.TiskovaSluzba
 import cz.ok3nko.pokladna.printing.ZadaniTisku
+import cz.ok3nko.pokladna.printing.pominula
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow

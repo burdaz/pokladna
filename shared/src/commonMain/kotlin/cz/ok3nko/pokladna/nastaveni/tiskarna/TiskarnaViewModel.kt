@@ -7,10 +7,12 @@ import cz.ok3nko.pokladna.printing.KandidatTiskarny
 import cz.ok3nko.pokladna.printing.PrikazRastru
 import cz.ok3nko.pokladna.printing.ProfilTiskarny
 import cz.ok3nko.pokladna.printing.RezimTisku
+import cz.ok3nko.pokladna.printing.StavBluetoothUi
 import cz.ok3nko.pokladna.printing.StavTisku
 import cz.ok3nko.pokladna.printing.TiskPlatformy
 import cz.ok3nko.pokladna.printing.ZadaniTisku
 import cz.ok3nko.pokladna.printing.ocistiNazev
+import cz.ok3nko.pokladna.printing.pominula
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -121,6 +123,15 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     }
 
     fun zrusTisk() = tisk.sluzba.zrus()
+
+    /**
+     * Obsluha povolila oprávnění nebo zapnula Bluetooth: chyba o nich už neplatí (služba ji už potvrdila). Zkušební
+     * tisk se sám nespouští, stejně jako tisk účtenky.
+     */
+    internal fun poZmeneBluetooth(bluetooth: StavBluetoothUi) {
+        val chyba = mStav.value.tisk as? TiskUi.Chyba ?: return
+        if (chyba.druh.pominula(bluetooth)) mStav.update { if (it.tisk == chyba) it.copy(tisk = TiskUi.Nic) else it }
+    }
 
     fun odpovez(odpoved: OdpovedTisku) = zmena {
         val vytisteny = tisteny

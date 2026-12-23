@@ -21,6 +21,8 @@ fun TiskarnaRoute(onZpet: () -> Unit, viewModel: TiskarnaViewModel = koinViewMod
     val zapnuty = bluetooth.stav == StavBluetoothUi.ZAPNUTY
     // zapnutí ze stahovací lišty návrat na obrazovku nevyvolá
     LaunchedEffect(otevreny) { if (otevreny) bluetooth.obnov() }
+    // chyba o vypnutém Bluetooth nebo chybějícím oprávnění se zavře, jakmile pomine; tisk se sám nespustí
+    LaunchedEffect(bluetooth.stav) { viewModel.poZmeneBluetooth(bluetooth.stav) }
     LaunchedEffect(otevreny, zapnuty) {
         if (otevreny && zapnuty) viewModel.nactiSparovane()
     }

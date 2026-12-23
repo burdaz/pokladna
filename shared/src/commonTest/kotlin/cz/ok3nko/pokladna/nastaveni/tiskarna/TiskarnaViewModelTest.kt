@@ -12,6 +12,7 @@ import cz.ok3nko.pokladna.printing.FakeZamek
 import cz.ok3nko.pokladna.printing.KandidatTiskarny
 import cz.ok3nko.pokladna.printing.PrikazRastru
 import cz.ok3nko.pokladna.printing.ProfilTiskarny
+import cz.ok3nko.pokladna.printing.StavBluetoothUi
 import cz.ok3nko.pokladna.printing.StavTisku
 import cz.ok3nko.pokladna.printing.TiskPlatformy
 import cz.ok3nko.pokladna.printing.TiskovaSluzba
@@ -68,6 +69,7 @@ class TiskarnaViewModelTest {
         val sluzba: TiskovaSluzba,
         val uloziste: Uloziste,
         val transport: FakeTransport,
+        val podminky: FakePodminky,
     ) {
         val stav get() = vm.uiState.value
     }
@@ -82,19 +84,20 @@ class TiskarnaViewModelTest {
         }
         val kandidati = Transport(transport, listOf(TISKARNA, NEZNAME))
         val uloziste = Uloziste(FakeUloziste(profil))
+        val podminky = FakePodminky()
         val sluzba = TiskovaSluzba(
             listOf(kandidati),
             uloziste,
             FakeZamek(),
             FakeKreslic(),
             FakeVydavatel(),
-            FakePodminky(),
+            podminky,
             { testTextyStranky() },
             scope,
             testScheduler.timeSource,
         )
         val vm = TiskarnaViewModel(TiskPlatformy(sluzba, uloziste, listOf(kandidati)), scope)
-        return Sestava(vm, sluzba, uloziste, transport)
+        return Sestava(vm, sluzba, uloziste, transport, podminky)
     }
 
     private fun TestScope.sOtazkou(profil: ProfilTiskarny = testProfil()): Sestava {
@@ -184,6 +187,48 @@ class TiskarnaViewModelTest {
         s.vm.zrusTisk()
         advanceTimeBy(200)
         assertEquals(true, assertIs<TiskUi.Otazka>(s.stav.tisk).nepotvrzenyKonec)
+    }
+
+    @Test
+    fun pominulaChybaBluetoothSeZavreAZkusebniTiskSeSamNespusti() = testVm {
+        val s = sestav(testProfil(overeno = false))
+        s.podminky.chyba = ChybaTisku.BT_VYPNUTY
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        assertEquals(TiskUi.Chyba(ChybaTisku.BT_VYPNUTY), s.stav.tisk)
+        s.vm.poZmeneBluetooth(StavBluetoothUi.VYPNUTY)
+        assertEquals(TiskUi.Chyba(ChybaTisku.BT_VYPNUTY), s.stav.tisk, "pořád vypnuté")
+        s.podminky.chyba = null
+        s.vm.poZmeneBluetooth(StavBluetoothUi.ZAPNUTY)
+        advanceUntilIdle()
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+        assertEquals(StavTisku.Necinny, s.sluzba.stav.value)
+        assertTrue(s.transport.spojeni.bloky.isEmpty(), "nic se nevytisklo")
+    }
+
+    @Test
+    fun chybejiciOpravneniSeZavrePoPovoleniAleJinaChybaZustane() = testVm {
+        val s = sestav(testProfil(overeno = false))
+        s.podminky.chyba = ChybaTisku.CHYBI_OPRAVNENI
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        s.vm.poZmeneBluetooth(StavBluetoothUi.CHYBI_OPRAVNENI)
+        assertEquals(TiskUi.Chyba(ChybaTisku.CHYBI_OPRAVNENI), s.stav.tisk)
+        s.vm.poZmeneBluetooth(StavBluetoothUi.VYPNUTY)
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+
+        s.podminky.chyba = ChybaTisku.BT_NEPODPOROVAN
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        s.vm.poZmeneBluetooth(StavBluetoothUi.ZAPNUTY)
+        assertEquals(TiskUi.Chyba(ChybaTisku.BT_NEPODPOROVAN), s.stav.tisk)
+
+        s.podminky.chyba = null
+        s.transport.priPripojeni = { VysledekPripojeni.Nedostupna }
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        s.vm.poZmeneBluetooth(StavBluetoothUi.ZAPNUTY)
+        assertEquals(TiskUi.Chyba(ChybaTisku.NEDOSTUPNA), s.stav.tisk)
     }
 
     @Test
