@@ -59,7 +59,7 @@ const val KOD_KEYSTORE_PRECHODNY: Int = -1003
 /** Ostatní chyby KeyStore (API 31–32 vždy, fail-closed). */
 const val KOD_KEYSTORE: Int = -1004
 
-/** iOS náhrada trezoru do fáze „iOS release“. */
+/** Náhrada trezoru bez trvalého úložiště ([NepodporovanyTrezor]: zkušební proces Androidu). */
 const val KOD_TREZOR_NEPODPOROVAN: Int = -1005
 
 /**
@@ -101,13 +101,15 @@ data class StavRady(val rok: Int, val z: Int, val posledni: Long) {
  *   (K2 A, chrání jen před přeinstalací), Android [instalace] nepoužije;
  * - [prechodneKody] = známé přechodné kódy [Trezor.Nedostupny] (K5 A): trvalá nedostupnost s takovým kódem jen
  *   varuje, jinak po > 72 h zastaví prodej. Android `{KOD_KEYSTORE_PRECHODNY}` (podle
- *   `KeyStoreException.isTransientFailure`), iOS až ve fázi „iOS release“ (≥ `ERR_SEC_INTERACTION_NOT_ALLOWED`);
+ *   `KeyStoreException.isTransientFailure`), iOS `{ERR_SEC_INTERACTION_NOT_ALLOWED}` (docs/52 kap. 2.1);
  * - [odlozVadnyStav] = cesta opravy vadného souboru stavu (`KOD_TREZOR_VADNY`), viz metoda;
  * - [produkcni] = jen trvalý trezor zařízení; `core` jiný pro PRODUKCI neotevře.
  *
- * Úložiště: iOS `AfterFirstUnlockThisDeviceOnly`, `Synchronizable = false`, bez sdílené access
- * group, `kSecAttrService` podle prostředí (fáze „iOS release“). Android (implementuje `core`, `shared` předá
- * instanci): značka instalace = alias v AndroidKeyStore (`eet-instalace-{prostredi}-{uuid}`, HMAC, bez
+ * Úložiště: iOS (docs/52 kap. 2) položky Keychainu `kSecClassGenericPassword` se službou
+ * `cz.ok3nko.pokladna.trezor.<prostředí>` – účet `znacka` (UUID) a `stav` (stav řady a čas FS ve formátu
+ * `FormatTrezoru`, stejném jako soubor Androidu), `AfterFirstUnlockThisDeviceOnly`, `Synchronizable = false`, bez
+ * sdílené access group (atributy nastavuje jen adaptér `PolozkyKeychainu` v `eet`). Android (implementuje `core`,
+ * `shared` předá instanci): značka instalace = alias v AndroidKeyStore (`eet-instalace-{prostredi}-{uuid}`, HMAC, bez
  * autentizace uživatele a bez StrongBox), stav řady a čas FS v souboru `noBackupFilesDir/trezor` (K6 A) se
  * součtem SHA-256; zápis jednoho souboru serializuje zámek na kanonickou cestu.
  *
@@ -136,19 +138,21 @@ interface ZarizeniTrezor {
     val prechodneKody: Set<Int> get() = emptySet()
 
     /**
-     * Cesta opravy [P7-6]: pod zámkem souboru znovu přečte stav a **jen je-li stále vadný**
-     * ([KOD_TREZOR_VADNY]) ho přejmenuje stranou (`…vadny-<epoch s>`, při kolizi s příponou `-1`, `-2`…);
-     * **nikdy nemaže**. Jinak (platný, chybějící, nečitelný, bez podpory) `false`.
+     * Cesta opravy [P7-6]: pod zámkem úložiště znovu přečte stav a **jen je-li stále vadný**
+     * ([KOD_TREZOR_VADNY]) ho přejmenuje stranou (`…vadny-<epoch s>`, při kolizi s příponou `-1` … `-1000`);
+     * **nikdy nemaže**. Jinak (platný, chybějící, nečitelný, bez podpory, všechna jména obsazena) `false`.
      *
      * Volá se uvnitř zápisové DB transakce na jediném zápisovém vlákně (přejmenování a audit s výsledkem jsou jedna
-     * operace): implementace musí být **rychlá, bez volání Keychain/KeyStore a bez čekání** (jen lokální přejmenování
-     * souboru; to platí i pro budoucí iOS implementaci).
+     * operace): implementace musí být **rychlá a bez čekání** (bez sítě, UI a autentizace). Android: jen lokální
+     * přejmenování souboru, bez KeyStore. iOS [ODCHYLKA docs/32 kap. 3.4, docs/52 Q4 A]: stav je položka Keychainu,
+     * takže se přejmenuje účet `stav` → `stav.vadny-<s>[-n]` (čtení, dotazy na volné jméno a jedno `SecItemUpdate`
+     * – lokální volání bez interakce; před prvním odemčením selže s −25308 a vrátí `false`).
      */
     fun odlozVadnyStav(prostredi: EetEnvironment): Boolean = false
 
     /**
      * Jistič proti náhradě trezoru v PRODUKCI [O-8a-2]: `true` mají jen skutečné trvalé trezory zařízení
-     * (Android, budoucí iOS). `core` při otevření PRODUKCE trezor s `false` odmítne bez I/O.
+     * (Android, iOS). `core` při otevření PRODUKCE trezor s `false` odmítne bez I/O.
      */
     val produkcni: Boolean get() = false
 

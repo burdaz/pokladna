@@ -3,7 +3,7 @@ package cz.ok3nko.pokladna.core.platform
 import cz.ok3nko.eet.api.EetEnvironment
 
 /**
- * Náhrada trezoru na iOS do fáze „iOS release“ (docs/32 kap. 3.7) a ve zkušebním procesu Androidu (docs/45 kap. 3.2):
+ * Náhrada trezoru ve zkušebním procesu Androidu (docs/45 kap. 3.2; na iOS do PR A fáze „iOS release“, docs/52):
  * PRODUKCE prodej `TREZOR_BEZ_PODPORY` ([podporujeStavRady] = `false`), PRODUKCE se neotevře ([produkcni] = `false`).
  * Paměťový trezor se nepoužije – umožnil by produkci bez perzistence.
  */
