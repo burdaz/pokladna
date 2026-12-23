@@ -19,6 +19,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.nastaveni.uctenka.logo.LogoAkce
+import cz.ok3nko.pokladna.nastaveni.uctenka.logo.LogoSekce
+import cz.ok3nko.pokladna.nastaveni.uctenka.logo.LogoUiState
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_try_again
 import cz.ok3nko.pokladna.resources.receipt_sample_help
@@ -74,10 +77,17 @@ class UctenkaTextyAkce(
 
 /**
  * Bezstavový obsah Nastavení › Účtenka (preview, testy; docs/51 kap. 8.2): nápověda, karty odstavců, náhled VZOR
- * a dole počítadlo s tlačítkem Uložit. Místo pro logo (UV2) je nad textem na konci; zatím se nic nevykresluje.
+ * a dole počítadlo s tlačítkem Uložit. Nad textem na konci je sekce Logo ([LogoSekce]); jeho úprava je vlastní
+ * obrazovka ([LogoUpravaObsah]).
  */
 @Composable
-fun UctenkaTextyObsah(stav: UctenkaTextyUiState, akce: UctenkaTextyAkce, modifier: Modifier = Modifier) {
+fun UctenkaTextyObsah(
+    stav: UctenkaTextyUiState,
+    akce: UctenkaTextyAkce,
+    logo: LogoUiState,
+    logoAkce: LogoAkce,
+    modifier: Modifier = Modifier,
+) {
     val rozmery = PokladnaTheme.rozmery
     Column(
         modifier = modifier.fillMaxSize().safeDrawingPadding().padding(rozmery.okraj),
@@ -88,6 +98,10 @@ fun UctenkaTextyObsah(stav: UctenkaTextyUiState, akce: UctenkaTextyAkce, modifie
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
+            if (logo.viditelna) {
+                LogoSekce(logo, logoAkce)
+                HorizontalDivider(modifier = Modifier.padding(vertical = rozmery.mezera))
+            }
             when (stav.faze) {
                 FazeEditoru.NACITANI -> Text(
                     text = stringResource(Res.string.receipt_text_loading),
@@ -111,7 +125,6 @@ fun UctenkaTextyObsah(stav: UctenkaTextyUiState, akce: UctenkaTextyAkce, modifie
 private fun Editor(stav: UctenkaTextyUiState, akce: UctenkaTextyAkce) {
     val rozmery = PokladnaTheme.rozmery
     if (stav.poskozeno) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.receipt_text_damaged))
-    // UV2: tady bude výběr loga (nad textem na konci), zatím jen text
     Text(
         text = stringResource(Res.string.receipt_text_section),
         style = MaterialTheme.typography.titleLarge,

@@ -26,6 +26,11 @@ sealed interface RadekVystupu {
     class Cara(val dvojita: Boolean) : RadekVystupu {
         override fun toString() = "RadekVystupu.Cara"
     }
+
+    /** Logo na střed; výšku v jednotkách výstupu určí kreslič (`meritkoObrazku`), rozvržení ji nezná. */
+    class Obrazek(val logo: LogoUctenky) : RadekVystupu {
+        override fun toString() = "RadekVystupu.Obrazek"
+    }
 }
 
 /**
@@ -70,6 +75,8 @@ object Rozvrzeni {
                 }
 
                 Radek.Oddelovac -> radky += RadekVystupu.Cara(dvojita = false)
+
+                is Radek.Obrazek -> radky += RadekVystupu.Obrazek(r.logo)
             }
         }
 

@@ -1,9 +1,11 @@
 package cz.ok3nko.pokladna.uctenka
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import cz.ok3nko.eet.api.EetEnvironment
@@ -12,6 +14,7 @@ import cz.ok3nko.pokladna.core.uctenka.Rozvrzeni
 import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.TextyUctenky
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
+import cz.ok3nko.pokladna.printing.LogoPixely
 import cz.ok3nko.pokladna.printing.PrvekVystupu
 import cz.ok3nko.pokladna.printing.StranaVystupu
 import cz.ok3nko.pokladna.printing.tucny
@@ -133,7 +136,25 @@ class PdfUctenkyAndroid(private val adresar: File, private val ted: () -> Long =
                     canvas.drawLine(od, p.y - posun, do1, p.y - posun, cara)
                     if (p.dvojita) canvas.drawLine(od, p.y + posun, do1, p.y + posun, cara)
                 }
+
+                is PrvekVystupu.Obrazek -> kresliLogo(canvas, p)
             }
+        }
+    }
+
+    /** Logo jako bitmapa bez filtrace (ostré okraje bodů), na střed; velikost = body loga × 72/203 b. */
+    private fun kresliLogo(canvas: Canvas, p: PrvekVystupu.Obrazek) {
+        val logo = p.logo
+        val bitmapa = Bitmap.createBitmap(LogoPixely.argb(logo), logo.sirka, logo.vyska, Bitmap.Config.ARGB_8888)
+        try {
+            val bezFiltrace = Paint().apply {
+                isAntiAlias = false
+                isFilterBitmap = false
+                isDither = false
+            }
+            canvas.drawBitmap(bitmapa, null, RectF(p.x, p.y, p.x + p.sirka, p.y + p.vyska), bezFiltrace)
+        } finally {
+            bitmapa.recycle()
         }
     }
 

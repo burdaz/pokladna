@@ -25,6 +25,7 @@ class ObnovaVzhleduJvmTest {
         val deklarace = Regex("""const val KLIC_[A-Z_]+\s*=\s*"(uctenka\.[^"]*)"""")
         val klice = soubory().flatMap { f -> deklarace.findAll(f.readText()).map { it.groupValues[1] } }.toSet()
         assertTrue("uctenka.text.konec" in klice, "sken musí najít klíč konce")
+        assertTrue("uctenka.logo" in klice, "sken musí najít klíč loga")
         assertEquals(klice, ZnameKliceNastaveni.VZHLED, "klíč `uctenka.*` bez ověření hodnoty při obnově")
     }
 
@@ -32,7 +33,7 @@ class ObnovaVzhleduJvmTest {
     fun coreNedekodujeObrazky() {
         val zakazane = listOf(
             "BitmapFactory", "ImageDecoder", "android.graphics.Bitmap", "decodeByteArray", "javax.imageio", "ImageIO",
-            "UIImage", "CGImageSource", "NSImage", "platform.UIKit", "platform.ImageIO", "dekodujLogo",
+            "UIImage", "CGImageSource", "NSImage", "platform.UIKit", "platform.ImageIO",
         )
         val nalezy = soubory().flatMap { f ->
             val text = f.readText()

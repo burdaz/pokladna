@@ -18,6 +18,8 @@ object SestaveniUctenky {
         val r = mutableListOf<Radek>()
         if (test) r += Radek.Upozorneni(t.testovaciProstredi)
         if (v.jeKopie) r += Radek.Upozorneni(t.kopie)
+        // logo hned pod upozorněními a nad hlavičkou prodejce (docs/51 kap. 5, řádek 2a)
+        v.vzhled.logo?.let { r += Radek.Obrazek(it) }
         hlavicka(v, t, r)
         r += Radek.Oddelovac
         if (d.typ == TypTrzby.STORNO) {

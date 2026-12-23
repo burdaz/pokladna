@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.nastaveni.uctenka
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.uctenka.ChybaVzhledu
 import cz.ok3nko.pokladna.core.uctenka.OdstavecTextu
+import cz.ok3nko.pokladna.core.uctenka.PrevodLoga
 import cz.ok3nko.pokladna.core.uctenka.Radek
 import cz.ok3nko.pokladna.core.uctenka.RadekVystupu
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
@@ -426,6 +427,33 @@ class UctenkaTextyViewModelTest {
         assertTrue("Neuložená věta" in vm.stav.value.nahled!!.texty())
         val i = radky.indexOfFirst { it is Radek.Text && it.text == "Neuložená věta" }
         assertTrue(radky[i - 1] === Radek.Oddelovac && radky[i + 1] === Radek.Oddelovac, "text je mezi oddělovači")
+    }
+
+    @Test
+    fun nahledUkazujeLogoUlozeneIRozpracovaneBezZapisuANeniZmenou() = testVm {
+        val j = FakeJadro()
+        val (vm, _) = sestav(j)
+        assertTrue(vm.stav.value.nahled!!.radky.none { it is Radek.Obrazek })
+        val logo = PrevodLoga.preved(ByteArray(64 * 32) { ((it % 64) * 4).toByte() }, 64, 32, 0)
+        vm.nastavLogo(logo)
+        val radky = vm.stav.value.nahled!!.radky
+        assertEquals(logo, radky.filterIsInstance<Radek.Obrazek>().single().logo)
+        assertTrue(radky.first() is Radek.Upozorneni, "upozornění zůstává první, logo až pod ním")
+        assertTrue(radky.last() is Radek.Upozorneni)
+        assertFalse(vm.stav.value.zmeneno, "logo nejsou neuložené změny textu")
+        assertTrue(j.vzhledUctenky.ulozene.isEmpty() && j.vzhledUctenky.ulozenaLoga.isEmpty(), "náhled nic nezapisuje")
+        vm.nastavLogo(null)
+        assertTrue(vm.stav.value.nahled!!.radky.none { it is Radek.Obrazek })
+    }
+
+    @Test
+    fun logoNastaveneDrivNezSeNactelTextSeUkazeVPrvnimNahledu() = testVm {
+        val zdroj = FakeZdroj()
+        val vm = UctenkaTextyViewModel(zdroj, { vzor }, hodiny = { CAS })
+        val logo = PrevodLoga.preved(ByteArray(64 * 32) { ((it % 64) * 4).toByte() }, 64, 32, 0)
+        vm.nastavLogo(logo)
+        zdroj.stavFlow.value = StavJadra.Otevreno(FakeJadro())
+        assertEquals(logo, vm.stav.value.nahled!!.radky.filterIsInstance<Radek.Obrazek>().single().logo)
     }
 
     @Test

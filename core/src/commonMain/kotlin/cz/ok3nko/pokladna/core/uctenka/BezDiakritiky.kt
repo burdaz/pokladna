@@ -57,5 +57,6 @@ object BezDiakritiky {
         is Radek.Kod -> Radek.Kod(preved(r.popis), preved(r.kod))
         is Radek.Upozorneni -> Radek.Upozorneni(preved(r.text))
         Radek.Oddelovac -> r
+        is Radek.Obrazek -> r
     }
 }

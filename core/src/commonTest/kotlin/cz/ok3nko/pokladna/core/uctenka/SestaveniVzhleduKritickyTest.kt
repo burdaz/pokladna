@@ -44,6 +44,7 @@ class SestaveniVzhleduKritickyTest {
         is Radek.Hodnota -> "H:${r.popis}|${r.hodnota}"
         is Radek.Polozka -> "P:${r.nazev}|${r.detail}|${r.castka}"
         is Radek.Kod -> "K:${r.popis}|${r.kod}"
+        is Radek.Obrazek -> "O"
     }
 
     private fun blok(o: OdstavecTextu) = "T:${o.text}|${o.velikost}|${o.tucne}|${o.zarovnani}"
