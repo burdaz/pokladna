@@ -2,8 +2,10 @@
 
 package cz.ok3nko.pokladna.core.db
 
+import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.UlozisteDbImpl
+import cz.ok3nko.pokladna.core.log.Tagy
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toKString
 import platform.Foundation.NSApplicationSupportDirectory
@@ -14,13 +16,20 @@ import platform.posix.errno
 import platform.posix.free
 import platform.posix.realpath
 
-/** Úložiště DB aplikace: `Application Support/pokladna` (ochrana a vyloučení ze zálohy: PR 7). */
+/**
+ * Úložiště DB aplikace: `Application Support/pokladna`. Existující adresář dostane hned třídu ochrany CUFUA
+ * a vyloučení ze zálohy ([OchranaSouboruIos], docs/52 kap. 5.2); nový adresář po prvním otevření driveru.
+ */
 fun ulozisteDb(): UlozisteDb {
     val podpora = NSFileManager.defaultManager.URLsForDirectory(
         NSApplicationSupportDirectory,
         NSUserDomainMask,
     ).first() as NSURL
-    return ulozisteDbVAdresari(checkNotNull(podpora.path) + "/pokladna")
+    val adresar = checkNotNull(podpora.path) + "/pokladna"
+    OchranaSouboruIos.zajistiAdresar(adresar).let { p ->
+        if (p.isNotEmpty()) Logger.withTag(Tagy.DB).w { "Ochrana adresáře DB: ${p.joinToString()}" }
+    }
+    return ulozisteDbVAdresari(adresar)
 }
 
 /** Testy: libovolný adresář. */
