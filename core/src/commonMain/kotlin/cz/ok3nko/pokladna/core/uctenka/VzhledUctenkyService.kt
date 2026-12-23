@@ -20,6 +20,13 @@ interface VzhledUctenkyService {
      * prázdný konec (nevrací se záložní patička). V režimu jen pro ověření [VysledekVzhledu.JenOvereni].
      */
     suspend fun ulozTexty(konec: List<OdstavecTextu>): VysledekVzhledu<Unit>
+
+    /**
+     * Uloží logo v jedné transakci; `null` logo odebere (smaže klíč). Logo vzniklo z hotových bitů
+     * ([LogoUctenky.z], [PrevodLoga]), takže je platné už ze své konstrukce. V režimu jen pro ověření
+     * [VysledekVzhledu.JenOvereni].
+     */
+    suspend fun ulozLogo(logo: LogoUctenky?): VysledekVzhledu<Unit>
 }
 
 /** Výsledek operací nad vzhledem účtenky. Bez textů a citlivých údajů. */

@@ -104,6 +104,9 @@ internal object RozmeryPdf {
     private const val MEZERA_DVOJITE = 2f
     private const val POSUN_DVOJITE = 1f
 
+    /** 1 bod loga = 1 bod tiskárny 203 dpi = 72/203 b: logo 384 bodů je 48 mm (docs/51 kap. 6.1). */
+    const val MERITKO_LOGA = 72f / 203f
+
     private val rozmery = RozmeryVystupu(
         sirka = SIRKA,
         okraj = OKRAJ,
@@ -115,6 +118,7 @@ internal object RozmeryPdf {
         tloustkaCary = SIRKA_CARY,
         mezeraDvojite = MEZERA_DVOJITE,
         posunDvojite = POSUN_DVOJITE,
+        meritkoObrazku = MERITKO_LOGA,
     )
 
     fun pismo(styl: StylRadku): Float = rozmery.pismo(styl)

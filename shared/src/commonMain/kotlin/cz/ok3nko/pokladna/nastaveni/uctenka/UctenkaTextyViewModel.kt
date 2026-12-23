@@ -8,6 +8,7 @@ import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.core.nastaveni.UdajeProdejce
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.uctenka.ChybaVzhledu
+import cz.ok3nko.pokladna.core.uctenka.LogoUctenky
 import cz.ok3nko.pokladna.core.uctenka.MistoTextu
 import cz.ok3nko.pokladna.core.uctenka.OdstavecTextu
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
@@ -141,6 +142,7 @@ class UctenkaTextyViewModel(
     private var zaklad: List<OdstavecTextu> = emptyList()
     private var prodejce: UdajeProdejce? = null
     private var textyVzoru: TextyVzoru? = null
+    private var logo: LogoUctenky? = null
     private var dalsiId = 0
     private var nacitaSe = false
 
@@ -227,6 +229,16 @@ class UctenkaTextyViewModel(
 
     fun zmenZarovnani(id: Int, zarovnani: Zarovnani) = zmenOdstavec(id) { it.copy(zarovnani = zarovnani) }
 
+    /**
+     * Logo do náhledu VZOR: uložené, nebo rozpracované v úpravě (řídí ho `LogoViewModel`, spojuje je obrazovka).
+     * Mění jen náhled, ne neuložené změny textu.
+     */
+    fun nastavLogo(nove: LogoUctenky?) {
+        if (nove == logo) return
+        logo = nove
+        _stav.update { if (it.faze == FazeEditoru.EDITACE) prepocti(it) else it }
+    }
+
     /** UI převzalo fokus na nový odstavec. */
     fun fokusPrevzat() = _stav.update { it.copy(fokusId = null) }
 
@@ -267,7 +279,7 @@ class UctenkaTextyViewModel(
     }
 
     private fun nahled(konec: List<OdstavecTextu>): Uctenka? =
-        textyVzoru?.let { VzorUctenky.sestav(prodejce, konec, it, hodiny()) }
+        textyVzoru?.let { VzorUctenky.sestav(prodejce, konec, it, hodiny(), logo) }
 
     /** Uloží text (jedna transakce v `core`); jen když není chyba a je co ukládat. */
     fun uloz() {

@@ -8,7 +8,7 @@
     <string name="receipt_text_section">Text na konci účtenky</string>
     <string name="receipt_text_help_register">Sem patří zápis v rejstříku nebo evidenci, např. Zapsán v živnostenském rejstříku · Zapsán v evidenci zemědělského podnikatele · u s. r. o. spisová značka.</string>
     <string name="receipt_text_help_copies">Změna se projeví i na kopiích dřívějších účtenek.</string>
-    <string name="receipt_text_help_time">Každý řádek textu prodlužuje tisk na pomalé tiskárně o 1–2 s. Rychlý tisk bez diakritiky ho tiskne bez diakritiky a bez formátu (velikost, tučné).</string>
+    <string name="receipt_text_help_time">Logo prodlouží tisk na pomalé tiskárně až o 12 s, každý řádek textu o 1–2 s. Rychlý tisk bez diakritiky logo netiskne a text tiskne bez diakritiky a bez formátu (velikost, tučné).</string>
     <string name="receipt_text_damaged">Uložený text na konci účtenky je poškozený, nastavte ho znovu.</string>
     <string name="receipt_text_loading">Načítám text účtenky…</string>
     <string name="receipt_text_load_failed">Text účtenky se nepodařilo načíst. Nic se nezměnilo.</string>

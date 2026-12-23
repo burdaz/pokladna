@@ -27,6 +27,7 @@ class SestaveniUctenkyTest {
         is Radek.Hodnota -> "H:${r.popis}"
         is Radek.Polozka -> "P:${r.nazev}"
         is Radek.Kod -> "K:${r.popis}"
+        is Radek.Obrazek -> "O"
     }
 
     @Test

@@ -9,6 +9,7 @@ import cz.ok3nko.pokladna.core.platform.UlozisteKlicu
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
 import cz.ok3nko.pokladna.export.SouboryExportu
 import cz.ok3nko.pokladna.historie.ChipHistorie
+import cz.ok3nko.pokladna.nastaveni.uctenka.logo.DekoderObrazku
 import cz.ok3nko.pokladna.pozadi.PlanovacPozadi
 import cz.ok3nko.pokladna.pozadi.StavPopredi
 import cz.ok3nko.pokladna.printing.TiskPlatformy
@@ -58,6 +59,8 @@ class KoinVerifyTest {
         SouboryExportu::class,
         PdfUctenky::class,
         TiskPlatformy::class,
+        // dekodér loga účtenky dodává platformní modul (PokladnaDi.android/ios, docs/51 kap. 7.2)
+        DekoderObrazku::class,
         // dodá Koin z CreationExtras při `koinViewModel` (ExportViewModel)
         SavedStateHandle::class,
     )

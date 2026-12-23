@@ -4,11 +4,13 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import cz.ok3nko.pokladna.core.uctenka.MeridloTextu
 import cz.ok3nko.pokladna.core.uctenka.Rozvrzeni
 import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
+import kotlin.math.round
 
 /**
  * Účtenka do rastru tiskárny (docs/47 kap. 6.1): rozvržení je společné s PDF, kreslí se po pruzích do bitmapy jen
@@ -77,7 +79,32 @@ internal class KreslicRastruAndroid : KreslicRastru {
                     platno.drawLine(od, p.y - posun, kam, p.y - posun, cara)
                     if (p.dvojita) platno.drawLine(od, p.y + posun, kam, p.y + posun, cara)
                 }
+
+                is PrvekVystupu.Obrazek -> kresliLogo(platno, p)
             }
+        }
+    }
+
+    /**
+     * Logo bod na bod (docs/51 kap. 6.1): bitmapa bez filtrace a bez změny měřítka na celočíselné pozici, takže bity
+     * v pruhu přesně odpovídají `logo.data()`. Bitmapa žije jen po dobu kreslení jednoho pruhu.
+     */
+    private fun kresliLogo(platno: Canvas, p: PrvekVystupu.Obrazek) {
+        val logo = p.logo
+        // pruh, který logo nezasahuje, bitmapu nevytváří
+        if (platno.quickReject(p.x, p.y, p.x + p.sirka, p.y + p.vyska)) return
+        val bitmapa = Bitmap.createBitmap(LogoPixely.argb(logo), logo.sirka, logo.vyska, Bitmap.Config.ARGB_8888)
+        try {
+            val bezFiltrace = Paint().apply {
+                isAntiAlias = false
+                isFilterBitmap = false
+                isDither = false
+            }
+            // 1 : 1 (celé jednotky); jen u loga širšího než obsah se zmenší nejbližším sousedem
+            val cil = RectF(p.x, p.y, p.x + round(p.sirka), p.y + round(p.vyska))
+            platno.drawBitmap(bitmapa, null, cil, bezFiltrace)
+        } finally {
+            bitmapa.recycle()
         }
     }
 }

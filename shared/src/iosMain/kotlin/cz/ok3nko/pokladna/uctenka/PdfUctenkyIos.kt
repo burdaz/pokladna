@@ -3,6 +3,7 @@
 package cz.ok3nko.pokladna.uctenka
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.uctenka.LogoUctenky
 import cz.ok3nko.pokladna.core.uctenka.MeridloTextu
 import cz.ok3nko.pokladna.core.uctenka.Rozvrzeni
 import cz.ok3nko.pokladna.core.uctenka.StylRadku
@@ -13,16 +14,28 @@ import cz.ok3nko.pokladna.printing.StranaVystupu
 import cz.ok3nko.pokladna.printing.tucny
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.useContents
+import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import platform.CoreFoundation.CFRetain
+import platform.CoreGraphics.CGBitmapContextCreate
+import platform.CoreGraphics.CGBitmapContextCreateImage
+import platform.CoreGraphics.CGColorSpaceCreateDeviceGray
+import platform.CoreGraphics.CGColorSpaceRelease
 import platform.CoreGraphics.CGContextAddLineToPoint
 import platform.CoreGraphics.CGContextMoveToPoint
+import platform.CoreGraphics.CGContextRelease
+import platform.CoreGraphics.CGContextSetInterpolationQuality
 import platform.CoreGraphics.CGContextSetLineWidth
 import platform.CoreGraphics.CGContextStrokePath
+import platform.CoreGraphics.CGImageAlphaInfo
+import platform.CoreGraphics.CGImageRef
+import platform.CoreGraphics.CGImageRelease
 import platform.CoreGraphics.CGPointMake
 import platform.CoreGraphics.CGRectMake
+import platform.CoreGraphics.kCGInterpolationNone
 import platform.CoreGraphics.kCGPDFContextTitle
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.NSData
@@ -47,7 +60,9 @@ import platform.UIKit.UIFont
 import platform.UIKit.UIGraphicsPDFRenderer
 import platform.UIKit.UIGraphicsPDFRendererContext
 import platform.UIKit.UIGraphicsPDFRendererFormat
+import platform.UIKit.UIImage
 import platform.UIKit.drawAtPoint
+import platform.UIKit.drawInRect
 import platform.UIKit.sizeWithAttributes
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -60,6 +75,11 @@ class PdfUctenkyIos(
     private val adresar: String = NSTemporaryDirectory().trimEnd('/') + "/" + NazvyPdf.ADRESAR,
     private val ted: () -> Long = { NSDate().timeIntervalSince1970.toLong() },
 ) : PdfUctenky {
+    private companion object {
+        const val BILA: Byte = -1 // 0xFF
+        const val BITU_NA_SLOZKU: ULong = 8u
+    }
+
     private fun font(styl: StylRadku): UIFont {
         val velikost = RozmeryPdf.pismo(styl).toDouble()
         return if (styl.tucny) UIFont.boldSystemFontOfSize(velikost) else UIFont.systemFontOfSize(velikost)
@@ -155,6 +175,54 @@ class PdfUctenkyIos(
                     CGContextStrokePath(cg)
                 }
             }
+
+            is PrvekVystupu.Obrazek -> kresliLogo(kontext, p)
+        }
+    }
+
+    /**
+     * Logo jako 8bitový šedotónový obrázek bez interpolace (ostré okraje bodů), velikost = body loga × 72/203 b. Při
+     * chybě (nelze vytvořit kontext) se logo vynechá; Kotlin výjimka se v bloku vykreslení vyhodit nesmí.
+     */
+    private fun kresliLogo(kontext: UIGraphicsPDFRendererContext, p: PrvekVystupu.Obrazek) {
+        val obrazek = cgObrazek(p.logo) ?: return
+        try {
+            val cg = kontext.CGContext
+            CGContextSetInterpolationQuality(cg, kCGInterpolationNone)
+            UIImage.imageWithCGImage(obrazek).drawInRect(
+                CGRectMake(p.x.toDouble(), p.y.toDouble(), p.sirka.toDouble(), p.vyska.toDouble()),
+            )
+        } finally {
+            CGImageRelease(obrazek)
+        }
+    }
+
+    /** 1 bit loga na 8bitový šedý `CGImage` (černá 0, bílá 255); volající ho uvolní `CGImageRelease`. */
+    private fun cgObrazek(logo: LogoUctenky): CGImageRef? {
+        val sedoton = ByteArray(logo.sirka * logo.vyska)
+        for (y in 0 until logo.vyska) {
+            for (x in 0 until logo.sirka) sedoton[y * logo.sirka + x] = if (logo.cerny(x, y)) 0 else BILA
+        }
+        val prostor = CGColorSpaceCreateDeviceGray()
+        return try {
+            sedoton.usePinned { pin ->
+                val kontext = CGBitmapContextCreate(
+                    pin.addressOf(0),
+                    logo.sirka.toULong(),
+                    logo.vyska.toULong(),
+                    BITU_NA_SLOZKU,
+                    logo.sirka.toULong(),
+                    prostor,
+                    CGImageAlphaInfo.kCGImageAlphaNone.value,
+                )
+                try {
+                    CGBitmapContextCreateImage(kontext)
+                } finally {
+                    CGContextRelease(kontext)
+                }
+            }
+        } finally {
+            CGColorSpaceRelease(prostor)
         }
     }
 
