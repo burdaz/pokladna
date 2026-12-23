@@ -82,8 +82,13 @@ internal fun TiskarnaObsah(
             }
             when {
                 !uiState.nacteno -> Unit
+
                 vyber -> VyberTiskarny(uiState.vyber, bluetooth, akce)
-                else -> Tiskarna(uiState, bluetooth, akce)
+
+                else -> {
+                    Tiskarna(uiState, bluetooth, akce)
+                    OdkazNavoduTiskarny()
+                }
             }
         }
         // hlavní akce dole v zóně palce
@@ -111,6 +116,7 @@ private fun Tiskarna(uiState: TiskarnaUiState, bluetooth: BluetoothStav, akce: A
     // tisk a otázka nahoře: na malém displeji musí být vidět bez posouvání
     PrubehTisku(uiState.tisk, bluetooth, akce)
     uiState.zprava?.let { Zprava(it, profil) }
+    if (uiState.zprava == ZpravaTiskarny.NicNepomuze) NapovedaSystemovehoTisku()
     StavTiskarny(profil)
     if (profil == null) return
     val volno = !uiState.tiskBezi && uiState.tisk !is TiskUi.Otazka

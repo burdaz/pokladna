@@ -80,6 +80,7 @@ PD=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/ParametryDb.kt
 ST=core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/platform/SouborTrezoru.android.kt
 UT=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnySoubor.kt
 AZ=core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/platform/AndroidZarizeniTrezor.kt
+STI=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/SystemovyTisk.android.kt
 
 : > "$tmp/povoleno.txt"
 
@@ -244,6 +245,15 @@ ocekavej 1 "Z12 FileOutputStream(tmp).use { } v jiném souboru printing" "$(vzor
 ocekavej 1 "Z12 tmp.renameTo(soubor) pod jiným kořenem" "$(vzorekCesta "x/$UT" 'tmp.renameTo(soubor)')"
 ocekavej 1 "Z12 soubor.delete() pod jiným kořenem" "$(vzorekCesta "x/$UT" 'soubor.delete()')"
 ocekavej 1 "Z12 FileOutputStream(tmp).use { } pod jiným kořenem" "$(vzorekCesta "x/$UT" 'FileOutputStream(tmp).use { }')"
+# PT4: systémový tisk – jen FileOutputStream(fd) na přesné cestě
+ocekavej 0 "Z12b FileOutputStream(fd) v systémovém tisku" "$(vzorekCesta "$STI" 'val vystup = java.io.FileOutputStream(fd)')"
+ocekavej 1 "Z12b FileOutputStream(soubor) v systémovém tisku" "$(vzorekCesta "$STI" 'FileOutputStream(soubor)')"
+ocekavej 1 "Z12b import FileOutputStream v systémovém tisku" "$(vzorekCesta "$STI" 'import java.io.FileOutputStream')"
+ocekavej 1 "Z12b FileOutputStream(x.fd) v systémovém tisku" "$(vzorekCesta "$STI" 'FileOutputStream(x.fileDescriptor)')"
+ocekavej 1 "Z12b writeBytes v systémovém tisku" "$(vzorekCesta "$STI" 'soubor.writeBytes(b)')"
+ocekavej 1 "Z12 delete v systémovém tisku" "$(vzorekCesta "$STI" 'soubor.delete()')"
+ocekavej 1 "Z12b FileOutputStream(fd) v jiném souboru uctenka" "$(vzorekCesta "shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/Jiny.kt" 'FileOutputStream(fd)')"
+ocekavej 1 "Z12b FileOutputStream(fd) pod jiným kořenem" "$(vzorekCesta "x/$STI" 'FileOutputStream(fd)')"
 ocekavej 1 "Z12 REPLACE_EXISTING"        "$(vzorek A.kt 'Files.move(a, b, StandardCopyOption.REPLACE_EXISTING)')"
 ocekavej 1 "Z12 ATOMIC_MOVE"             "$(vzorek A.kt 'Files.move(a, b, ATOMIC_MOVE)')"
 ocekavej 1 "Z12 removeItemAtPath"        "$(vzorek A.kt 'fm.removeItemAtPath(c, null)')"

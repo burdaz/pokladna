@@ -65,6 +65,9 @@ enum class ChybaVystupu {
 
     /** PDF je vytvořené, sdílení nešlo spustit. */
     SDILENI,
+
+    /** PDF je vytvořené, systémový tisk nešel spustit. */
+    SYSTEMOVY_TISK,
 }
 
 /**
@@ -73,6 +76,7 @@ enum class ChybaVystupu {
  * @property dalsiVydaniJeKopie už bylo zapsáno vydání (PDF nebo tisk), další bude označené „KOPIE“
  * @property nouzove vydání se nepodařilo zaznamenat (U17); účtenka nese „KOPIE“
  * @property chybiIco prodejce nemá vyplněné IČO (docs/51 kap. 8.3): jen upozornění, účtenku neblokuje
+ * @property systemovyTisk PDF čeká na předání systémovému tisku (obrazovka ho předá a ohlásí `predano`)
  */
 data class UctenkaUiState(
     val faze: FazeUctenky = FazeUctenky.NACITANI,
@@ -85,6 +89,7 @@ data class UctenkaUiState(
     val chybaVystupu: ChybaVystupu? = null,
     val tisk: TiskUctenky = TiskUctenky(),
     val chybiIco: Boolean = false,
+    val systemovyTisk: PdfKTisku? = null,
 ) {
     /** „Bude označeno KOPIE“: ne během tisku (může vyjíždět originál) a ne podruhé vedle chyby, která to už říká. */
     val upozornitNaKopii: Boolean
@@ -98,6 +103,9 @@ data class UctenkaUiState(
  * za život ViewModelu (rotace ani návrat ze sdílení ho nespustí znovu); „Poslat nebo uložit PDF“ vydá kanálem PDF
  * a PDF předá do sdílení. Dvojí ťuknutí = jedno vydání. Zápis vydání se po selhání PDF ani sdílení nevrací (U23).
  *
+ * „Vytisknout přes systém…“ (docs/47 kap. 5.4) vydá kanálem TISK stejně jako PDF (zápis před předáním, U23), z výsledku
+ * vytvoří nové PDF a nabídne ho obrazovce k předání systému ([UctenkaUiState.systemovyTisk]).
+ *
  * „Vytisknout“ (docs/47 kap. 8) jen zadá úlohu `TiskovaSluzba`: vydání kanálem TISK zapisuje ona, ViewModel pro tisk
  * `vydej` nevolá. Úloha běží v procesu i po opuštění obrazovky; ze stavu služby se bere jen stav této tržby (K1),
  * takže nový ViewModel téže tržby převezme běžící i koncový stav.
@@ -107,6 +115,7 @@ data class UctenkaUiState(
  * @param texty popisky účtenky z Compose resources (v testu pevné)
  * @param sdilej předání PDF do systémového sdílení
  * @param tisk `null` = platforma tisk neumí
+ * @param nactiPdf přečte hotové PDF pro systémový tisk (`null` = systémový tisk se nenabízí)
  */
 @Suppress("TooManyFunctions", "LongParameterList") // kroky jednoho toku: načtení, popis, PDF a tisk
 class UctenkaViewModel(
@@ -117,6 +126,7 @@ class UctenkaViewModel(
     private val sdilej: suspend (String) -> Unit,
     private val logger: Logger? = null,
     private val tisk: TiskPlatformy? = null,
+    private val nactiPdf: (suspend (String) -> ByteArray)? = null,
 ) : ViewModel() {
     private val id = TrzbaId(trzbaId)
 
@@ -324,13 +334,17 @@ class UctenkaViewModel(
 
     /** „Poslat nebo uložit PDF“. Dvojí ťuknutí spustí jedno vydání (příznak `bezi` se nastaví hned). */
     fun poslatPdf() {
-        val s = stav.value
-        if (s.faze != FazeUctenky.HOTOVO || s.bezi || s.tisk.tiskne) return
-        stav.update { it.copy(bezi = true, chybaVystupu = null) }
-        uzavriTisk()
+        if (!zacniVystup()) return
         viewModelScope.launch {
             try {
-                zachyt({ chyba(ChybaVystupu.PDF) }) { pdfPrubeh() }
+                zachyt({ chyba(ChybaVystupu.PDF) }) {
+                    vydejVystup(KanalUctenky.PDF) { cesta ->
+                        zachyt({ chyba(ChybaVystupu.SDILENI) }) {
+                            sdilej(cesta)
+                            sdileno = true
+                        }
+                    }
+                }
                 if (sdileno) {
                     sdileno = false
                     // systémová nabídka se po návratu `sdilej` ještě nevykreslila: další ťuknutí by zapsalo KOPII
@@ -340,6 +354,54 @@ class UctenkaViewModel(
                 stav.update { it.copy(bezi = false) }
             }
         }
+    }
+
+    /**
+     * „Vytisknout přes systém…“ (docs/47 kap. 5.4): vydání TISK se zapíše před předáním, protože systém výsledek
+     * spolehlivě nehlásí (U23). PDF vznikne z výsledku tohoto vydání, takže KOPII určí ono. `bezi` drží až do [predano].
+     */
+    fun vytiskniPresSystem() {
+        val nacti = nactiPdf ?: return
+        if (!zacniVystup()) return
+        viewModelScope.launch {
+            var cekaNaPredani = false
+            try {
+                zachyt({ chyba(ChybaVystupu.PDF) }) {
+                    vydejVystup(KanalUctenky.TISK) { cesta ->
+                        val pdf = PdfKTisku(nacti(cesta), nazevUlohy(cesta))
+                        stav.update { it.copy(systemovyTisk = pdf) }
+                        cekaNaPredani = true
+                    }
+                }
+            } finally {
+                if (!cekaNaPredani) stav.update { it.copy(bezi = false) }
+            }
+        }
+    }
+
+    /** Obrazovka předala PDF systému ([uspech]), nebo to nešlo. Tlačítka se po předání uvolní až po krátké prodlevě. */
+    fun predano(uspech: Boolean) {
+        if (stav.value.systemovyTisk == null) return
+        stav.update {
+            it.copy(systemovyTisk = null, chybaVystupu = if (uspech) null else ChybaVystupu.SYSTEMOVY_TISK)
+        }
+        viewModelScope.launch {
+            try {
+                // tiskový dialog se ještě nevykreslil: další ťuknutí by zapsalo KOPII
+                if (uspech) delay(PRODLEVA_PO_SDILENI_MS)
+            } finally {
+                stav.update { it.copy(bezi = false) }
+            }
+        }
+    }
+
+    /** Společný začátek PDF a systémového tisku; `false` = teď nejde (dvojí ťuknutí, běží tisk). */
+    private fun zacniVystup(): Boolean {
+        val s = stav.value
+        if (s.faze != FazeUctenky.HOTOVO || s.bezi || s.tisk.tiskne) return false
+        stav.update { it.copy(bezi = true, chybaVystupu = null) }
+        uzavriTisk()
+        return true
     }
 
     private suspend fun nactiPrubeh() {
@@ -403,7 +465,8 @@ class UctenkaViewModel(
         }
     }
 
-    private suspend fun pdfPrubeh() {
+    /** Vydá kanálem [kanal], z výsledku vytvoří PDF a jeho cestu předá do [predej]. */
+    private suspend fun vydejVystup(kanal: KanalUctenky, predej: suspend (String) -> Unit) {
         val j = jadro()
         val p = podklad
         if (j == null || p == null) {
@@ -411,7 +474,7 @@ class UctenkaViewModel(
             return
         }
         val t = texty()
-        when (val v = j.uctenky.vydej(id, KanalUctenky.PDF, popisVydani, t)) {
+        when (val v = j.uctenky.vydej(id, kanal, popisVydani, t)) {
             is VysledekUctenky.Ok -> {
                 val vydana = v.hodnota
                 val jeKopie = vydana.jeKopie
@@ -424,24 +487,27 @@ class UctenkaViewModel(
                         nouzove = !vydana.zaznamenano,
                     )
                 }
-                predejPdf(vydana, p, jeKopie, t)
+                vytvorPdf(vydana, p, jeKopie, t, predej)
             }
 
             VysledekUctenky.LimitVydani -> chyba(ChybaVystupu.LIMIT)
 
             else -> {
-                logger?.w { "Účtenka: vydání PDF selhalo (trzba=$trzbaId, ${v::class.simpleName})" }
+                logger?.w { "Účtenka: vydání $kanal selhalo (trzba=$trzbaId, ${v::class.simpleName})" }
                 chyba(ChybaVystupu.ZAPIS)
             }
         }
     }
 
-    private suspend fun predejPdf(vydana: VydanaUctenka, p: Podklad, jeKopie: Boolean, t: TextyUctenky) {
+    private suspend fun vytvorPdf(
+        vydana: VydanaUctenka,
+        p: Podklad,
+        jeKopie: Boolean,
+        t: TextyUctenky,
+        predej: suspend (String) -> Unit,
+    ) {
         when (val r = pdf.vytvor(vydana.uctenka, p.poradCis, p.prostredi, jeKopie, vydana.poradi, t)) {
-            is VysledekPdf.Ok -> zachyt({ chyba(ChybaVystupu.SDILENI) }) {
-                sdilej(r.cesta)
-                sdileno = true
-            }
+            is VysledekPdf.Ok -> predej(r.cesta)
 
             VysledekPdf.PrilisDlouha -> chyba(ChybaVystupu.PRILIS_DLOUHA)
 
@@ -489,6 +555,9 @@ class UctenkaViewModel(
     }
 
     private companion object {
+        /** Název úlohy tisku = název souboru bez přípony (tvar z [NazvyPdf]: číslo dokladu, test, kopie). */
+        fun nazevUlohy(cesta: String) = cesta.substringAfterLast('/').removeSuffix(NazvyPdf.PRIPONA)
+
         /** Stejný limit jako název položky (`core`, docs/34 kap. 9.1); přesné pravidlo hlídá core. */
         const val MAX_POPIS = 100
 
