@@ -5,7 +5,7 @@ package cz.ok3nko.pokladna.core.uctenka
  * ho editor, [ValidaceVzhledu], [KodekVzhledu] i rychlý režim tisku ([BezDiakritiky]). Povolené jsou jen znaky, které
  * umí vykreslit písmo rastru a které nemohou do tiskárny poslat řídicí bajty.
  *
- * Povoleno: LF, ASCII 0x20–0x7E, U+00C0–U+00FF kromě `×` a `÷`, U+0100–U+017F a vyjmenované `° § · – — ‘ ’ ‚ “ ” „ • … €`.
+ * Povoleno: LF, ASCII 0x20–0x7E, U+00C0–U+00FF kromě `×` a `÷`, U+0100–U+017F a `° § · – — ‘ ’ ‚ “ ” „ • … €`.
  * Vše ostatní (C0 kromě LF, C1, U+00A0, U+00AD, U+2028/2029, kombinující znaky, bidi a neviditelné znaky, emoji,
  * jiná písma) se odmítne.
  */
@@ -19,6 +19,15 @@ object ZnakyUctenky {
     private const val DELENI = 0xF7
     private const val PRVNI_LATIN_A = 0x100
     private const val POSLEDNI_LATIN_A = 0x17F
+
+    /** Bloky kombinujících znaků (základní, rozšířené, doplněk, pro symboly, půlené značky). */
+    private val KOMBINUJICI: List<IntRange> = listOf(
+        0x300..0x36F,
+        0x1AB0..0x1AFF,
+        0x1DC0..0x1DFF,
+        0x20D0..0x20FF,
+        0xFE20..0xFE2F,
+    )
 
     /** Vyjmenované znaky mimo bloky výše a jejich náhrada v ASCII. */
     private val VYJMENOVANE: Map<Int, String> = mapOf(
@@ -93,12 +102,7 @@ object ZnakyUctenky {
      * Kombinující znak (rozložená diakritika, NFD): odmítá se jako ostatní, ale UI k němu ukáže vlastní nápovědu
      * „napište písmeno s diakritikou přímo“.
      */
-    fun jeKombinujici(kodovyBod: Int): Boolean =
-        kodovyBod in 0x300..0x36F ||
-            kodovyBod in 0x1AB0..0x1AFF ||
-            kodovyBod in 0x1DC0..0x1DFF ||
-            kodovyBod in 0x20D0..0x20FF ||
-            kodovyBod in 0xFE20..0xFE2F
+    fun jeKombinujici(kodovyBod: Int): Boolean = KOMBINUJICI.any { kodovyBod in it }
 
     /** Kódový bod na pozici [i] v [text] (osamocený surogát = hodnota samotné jednotky, tedy nepovolená). */
     internal fun kodovyBodNa(text: String, i: Int): Int {

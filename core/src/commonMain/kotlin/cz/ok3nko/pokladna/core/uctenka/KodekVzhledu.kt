@@ -73,7 +73,8 @@ object KodekVzhledu {
             }
             val zacatek = i
             while (i < s.length && s[i] in '0'..'9' && i - zacatek < DELKA_CISLA) i++
-            if (i == zacatek || s[zacatek] == '0' || i >= s.length || s[i] != ':') return null
+            if (i == zacatek || s[zacatek] == '0') return null
+            if (i >= s.length || s[i] != ':') return null
             val n = s.substring(zacatek, i).toInt()
             i++ // ':'
             if (n > ChybaVzhledu.MAX_ODSTAVEC || i + n > s.length) return null

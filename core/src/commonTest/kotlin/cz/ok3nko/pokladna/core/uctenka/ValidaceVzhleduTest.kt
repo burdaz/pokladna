@@ -59,7 +59,7 @@ class ValidaceVzhleduTest {
 
     @Test
     fun hraniceZnakuCelkem() {
-        val z500 = listOf(o(slova(166), VelikostTextu.S), o(slova(167), VelikostTextu.S), o(slova(167), VelikostTextu.S))
+        val z500 = listOf(166, 167, 167).map { o(slova(it), VelikostTextu.S) }
         val ok = ValidaceVzhledu.odstavce(z500)
         assertEquals(emptyList(), ok.chyby)
         val z501 = z500.dropLast(1) + o(slova(168), VelikostTextu.S)

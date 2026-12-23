@@ -352,7 +352,7 @@ abstract class EvidenceUctenekKontrakt {
         val p = priprava()
         p.nastavPaticku("Děkujeme za nákup")
         val t = p.trzba()
-        val ocekavano = VzhledUctenky(listOf(OdstavecTextu("Děkujeme za nákup", VelikostTextu.M, false, Zarovnani.STRED)))
+        val ocekavano = VzhledUctenky(listOf(OdstavecTextu("Děkujeme za nákup")))
         assertEquals(ocekavano, p.vydani(t).vzhled)
         assertEquals(ocekavano, assertIs<VysledekUctenky.Ok<Vydani>>(p.evidence.nacti(t)).hodnota.vzhled)
     }

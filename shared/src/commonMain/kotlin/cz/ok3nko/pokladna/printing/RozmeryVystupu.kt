@@ -43,8 +43,7 @@ internal class RozmeryVystupu(
     val sirkaObsahu: Int = sirka - 2 * okraj
 
     // UV1b: vlastní velikost (provizorně MALY* jako NORMAL/TUCNY, VELKY jako NADPIS)
-    fun pismo(styl: StylRadku): Float =
-        if (styl == StylRadku.NADPIS || styl == StylRadku.VELKY) pismoNadpis else pismo
+    fun pismo(styl: StylRadku): Float = if (styl == StylRadku.NADPIS || styl == StylRadku.VELKY) pismoNadpis else pismo
 
     /** Přepočet rozvržení na prvky; [meridlo] měří text písmem platformy. */
     fun sestav(radky: List<RadekVystupu>, meridlo: (String, StylRadku) -> Float): StranaVystupu {

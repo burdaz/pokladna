@@ -36,6 +36,7 @@ internal class VzhledUctenkyDb(
         VysledekVzhledu.Ok(v)
     }
 
+    @Suppress("ReturnCount") // JEN_OVERENI a neplatné údaje před zápisem
     override suspend fun ulozTexty(konec: List<OdstavecTextu>): VysledekVzhledu<Unit> {
         if (rezim == RezimDb.JEN_OVERENI) return VysledekVzhledu.JenOvereni
         val v = ValidaceVzhledu.odstavce(konec, MistoTextu.KONEC)

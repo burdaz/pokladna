@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Textový výstup a rychlý režim s vlastním textem: velikost a tučné se ignorují, zarovnání mezerami (docs/51 kap. 6). */
+/** Textový výstup a rychlý režim s vlastním textem: velikost a tučné se ignorují, zarovnání mezerami (docs/51). */
 class TextovaUctenkaVzhledTest {
     private fun uc(vararg r: Radek) = Uctenka(r.toList())
 

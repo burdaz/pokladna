@@ -4,17 +4,13 @@ package cz.ok3nko.pokladna.core.uctenka
  * Kde na účtence je vlastní text a jeho limity (docs/51 kap. 8.1). Zatím jen konec účtenky (Q4 A: bez textu pod
  * hlavičkou); další místo se přidá jako další hodnota s vlastními limity.
  */
-enum class MistoTextu(
-    val maxOdstavcu: Int,
-    val maxZnaku: Int,
-    val maxRadku: Int,
-) {
+enum class MistoTextu(val maxOdstavcu: Int, val maxZnaku: Int, val maxRadku: Int) {
     KONEC(maxOdstavcu = 8, maxZnaku = 500, maxRadku = 16),
 }
 
 /** Chyba vlastního textu účtenky. Pozice a čísla odstavců jsou od 0; text se v chybě nikdy nenese. */
 sealed interface ChybaVzhledu {
-    /** Znak mimo [ZnakyUctenky] na UTF-16 pozici [pozice] v textu odstavce [odstavec] (po převodu konců řádků na LF). */
+    /** Znak mimo [ZnakyUctenky] na UTF-16 pozici [pozice] v odstavci [odstavec] (po převodu konců řádků na LF). */
     data class ZnakMimoSadu(val odstavec: Int, val pozice: Int) : ChybaVzhledu
 
     /** Kombinující znak (rozložená diakritika): UI napíše „napište písmeno s diakritikou přímo“. */
@@ -79,7 +75,7 @@ object ValidaceVzhledu {
     internal fun limityOk(odstavce: List<OdstavecTextu>, misto: MistoTextu): Boolean =
         odstavce.all { it.text.length in 1..ChybaVzhledu.MAX_ODSTAVEC } && chybyLimitu(odstavce, misto).isEmpty()
 
-    /** Počet výstupních řádků po zalomení na 58 mm (pro „řádků X / 16“ v editoru); text se normalizuje jako při uložení. */
+    /** Počet výstupních řádků po zalomení na 58 mm („řádků X / 16“ v editoru); text se normalizuje jako při uložení. */
     fun radku(odstavce: List<OdstavecTextu>): Int =
         odstavce.sumOf { radkuOdstavce(it.copy(text = normalizujText(it.text))) }
 

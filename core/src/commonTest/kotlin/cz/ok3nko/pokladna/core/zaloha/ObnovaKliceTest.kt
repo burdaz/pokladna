@@ -61,10 +61,8 @@ class ObnovaKliceTest {
             assertEquals(1, v.zahozenyVzhled, "neplatný vzhled se počítá zvlášť")
             val c = assertIs<OtevreniVysledek.Ok>(Otevirac(novy, hodiny).otevri()).core
             try {
-                assertEquals(
-                    0L,
-                    c.driver.dotazLong("SELECT count(*) FROM nastaveni WHERE klic IN ('uctenka.text.konec', 'cizi.klic')"),
-                )
+                val sql = "SELECT count(*) FROM nastaveni WHERE klic IN ('uctenka.text.konec', 'cizi.klic')"
+                assertEquals(0L, c.driver.dotazLong(sql))
             } finally {
                 c.zavri()
             }

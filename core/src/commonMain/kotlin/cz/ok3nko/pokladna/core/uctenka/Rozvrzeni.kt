@@ -41,6 +41,7 @@ object Rozvrzeni {
         return v.radky
     }
 
+    @Suppress("TooManyFunctions") // jedno místo zalamování a skládání řádků; dělení by rozhodilo sdílený stav
     private class Vystup(val sirka: Float, val m: MeridloTextu) {
         val radky = mutableListOf<RadekVystupu>()
 

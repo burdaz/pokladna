@@ -9,8 +9,12 @@ import kotlin.test.assertTrue
 
 /** Sestavení účtenky s vlastním textem na konci (docs/51 kap. 5, 12). */
 class SestaveniUctenkyTest {
-    private fun o(text: String, v: VelikostTextu = VelikostTextu.M, t: Boolean = false, z: Zarovnani = Zarovnani.STRED) =
-        OdstavecTextu(text, v, t, z)
+    private fun o(
+        text: String,
+        v: VelikostTextu = VelikostTextu.M,
+        t: Boolean = false,
+        z: Zarovnani = Zarovnani.STRED,
+    ) = OdstavecTextu(text, v, t, z)
 
     private fun radky(v: Vydani) = SestaveniUctenky.sestav(v, TEXTY).radky
 

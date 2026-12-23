@@ -35,8 +35,7 @@ class VzhledUctenkyServiceTest {
 
     private val ahoj = OdstavecTextu("Dobrou chut", VelikostTextu.L, tucne = true, zarovnani = Zarovnani.STRED)
 
-    private suspend fun VzhledUctenkyService.nactiOk() =
-        assertIs<VysledekVzhledu.Ok<VzhledUctenky>>(nacti()).hodnota
+    private suspend fun VzhledUctenkyService.nactiOk() = assertIs<VysledekVzhledu.Ok<VzhledUctenky>>(nacti()).hodnota
 
     @Test
     fun nactiBezUlozeniNicNeniAleStaraPateckaJeZaloznimOdstavcem() = runTest {

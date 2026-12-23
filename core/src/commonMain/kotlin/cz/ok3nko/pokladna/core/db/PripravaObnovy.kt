@@ -37,7 +37,7 @@ internal class VysledekPripravy(
     val propadlychQr: Int,
     val zahozenychKlicu: Int,
     val zaplaceneQr: List<ZaplacenaQr> = emptyList(),
-    /** Známý klíč vzhledu účtenky s neplatnou hodnotou: smazán, počítá se zvlášť od [zahozenychKlicu] (docs/51 kap. 10). */
+    /** Známý klíč vzhledu účtenky s neplatnou hodnotou: smazán, počítá se zvlášť od [zahozenychKlicu] (docs/51). */
     val zahozenyVzhled: Int = 0,
 )
 

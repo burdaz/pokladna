@@ -6,6 +6,7 @@ import cz.ok3nko.pokladna.core.model.StavEet
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.core.uctenka.DokladUctenky
+import cz.ok3nko.pokladna.core.uctenka.OdstavecTextu
 import cz.ok3nko.pokladna.core.uctenka.PolozkaUctenky
 import cz.ok3nko.pokladna.core.uctenka.ProdejceUctenky
 import cz.ok3nko.pokladna.core.uctenka.Rozvrzeni
@@ -13,6 +14,7 @@ import cz.ok3nko.pokladna.core.uctenka.SestaveniUctenky
 import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.TextyUctenky
 import cz.ok3nko.pokladna.core.uctenka.Vydani
+import cz.ok3nko.pokladna.core.uctenka.VzhledUctenky
 import cz.ok3nko.pokladna.printing.PrvekVystupu
 import kotlin.math.roundToInt
 import kotlin.test.Test
@@ -28,7 +30,9 @@ class PrvkyPdfSnapshotTest {
         t.length * when (s) {
             // UV1b: vlastní velikost (provizorně MALY* jako NORMAL/TUCNY, VELKY jako NADPIS)
             StylRadku.NORMAL, StylRadku.MALY -> 4.5f
+
             StylRadku.TUCNY, StylRadku.MALY_TUCNY -> 5.0f
+
             StylRadku.NADPIS, StylRadku.VELKY -> 6.0f
         }
     }
@@ -97,8 +101,10 @@ class PrvkyPdfSnapshotTest {
             vsPlatby = null,
         ),
         polozky = polozky,
-        prodejce = ProdejceUctenky("Stánek Novák", "12345678", "Hlavní 1, Praha", "Stánek u nádraží", "Děkujeme"),
+        prodejce = ProdejceUctenky("Stánek Novák", "12345678", "Hlavní 1, Praha", "Stánek u nádraží", null),
         popisSortimentu = popis,
+        // dosavadní patička se na účtenku dostává jako text na konci (oddělovač před i za ním)
+        vzhled = VzhledUctenky(listOf(OdstavecTextu("Děkujeme"))),
     )
 
     private fun snapshot(v: Vydani, t: TextyUctenky = texty): String {
@@ -122,7 +128,7 @@ class PrvkyPdfSnapshotTest {
     @Test
     fun original() = over(
         """
-        vyska 212
+        vyska 220
         T 7750 800 NADPIS Stánek Novák
         T 5275 2360 NORMAL IČO 12345678 · Neplátce DPH
         T 7975 3530 NORMAL Hlavní 1, Praha
@@ -145,6 +151,7 @@ class PrvkyPdfSnapshotTest {
         T 5500 17260 NORMAL EJ 1 · pokladna MOBIL-ABCD
         C 18830 false
         T 9550 19230 NORMAL Děkujeme
+        C 20800 false
         """,
         snapshot(vydani()),
     )
@@ -152,7 +159,7 @@ class PrvkyPdfSnapshotTest {
     @Test
     fun kopie() = over(
         """
-        vyska 244
+        vyska 252
         C 1200 true
         T 10100 1800 TUCNY KOPIE
         C 3370 true
@@ -178,6 +185,7 @@ class PrvkyPdfSnapshotTest {
         T 5500 20430 NORMAL EJ 1 · pokladna MOBIL-ABCD
         C 22000 false
         T 9550 22400 NORMAL Děkujeme
+        C 23970 false
         """,
         snapshot(vydani(jeKopie = true)),
     )
@@ -185,7 +193,7 @@ class PrvkyPdfSnapshotTest {
     @Test
     fun storno() = over(
         """
-        vyska 224
+        vyska 232
         T 7750 800 NADPIS Stánek Novák
         T 5275 2360 NORMAL IČO 12345678 · Neplátce DPH
         T 7975 3530 NORMAL Hlavní 1, Praha
@@ -209,6 +217,7 @@ class PrvkyPdfSnapshotTest {
         T 5500 18430 NORMAL EJ 1 · pokladna MOBIL-ABCD
         C 20000 false
         T 9550 20400 NORMAL Děkujeme
+        C 21970 false
         """,
         snapshot(vydani(typ = TypTrzby.STORNO)),
     )
@@ -216,7 +225,7 @@ class PrvkyPdfSnapshotTest {
     @Test
     fun bezPolozek() = over(
         """
-        vyska 201
+        vyska 209
         T 7750 800 NADPIS Stánek Novák
         T 5275 2360 NORMAL IČO 12345678 · Neplátce DPH
         T 7975 3530 NORMAL Hlavní 1, Praha
@@ -237,6 +246,7 @@ class PrvkyPdfSnapshotTest {
         T 5500 16090 NORMAL EJ 1 · pokladna MOBIL-ABCD
         C 17660 false
         T 9550 18060 NORMAL Děkujeme
+        C 19630 false
         """,
         snapshot(vydani(polozky = emptyList(), popis = "Občerstvení")),
     )
@@ -244,7 +254,7 @@ class PrvkyPdfSnapshotTest {
     @Test
     fun playground() = over(
         """
-        vyska 276
+        vyska 284
         C 1200 true
         T 2100 1800 TUCNY NEPLATNÝ DOKLAD – TESTOVACÍ PROSTŘEDÍ
         C 3370 true
@@ -270,9 +280,10 @@ class PrvkyPdfSnapshotTest {
         T 5500 20430 NORMAL EJ 1 · pokladna MOBIL-ABCD
         C 22000 false
         T 9550 22400 NORMAL Děkujeme
-        C 23970 true
-        T 2100 24570 TUCNY NEPLATNÝ DOKLAD – TESTOVACÍ PROSTŘEDÍ
-        C 26140 true
+        C 23970 false
+        C 24770 true
+        T 2100 25370 TUCNY NEPLATNÝ DOKLAD – TESTOVACÍ PROSTŘEDÍ
+        C 26940 true
         """,
         snapshot(vydani(prostredi = EetEnvironment.PLAYGROUND)),
     )
@@ -280,7 +291,7 @@ class PrvkyPdfSnapshotTest {
     @Test
     fun zkouska() = over(
         """
-        vyska 299
+        vyska 307
         C 1200 true
         T 1100 1800 TUCNY ZKUŠEBNÍ VÝTISK – NENÍ ÚČTENKA ANI DOKLAD
         T 9350 2970 TUCNY O PLATBĚ
@@ -307,10 +318,11 @@ class PrvkyPdfSnapshotTest {
         T 5500 21600 NORMAL EJ 1 · pokladna MOBIL-ABCD
         C 23170 false
         T 9550 23570 NORMAL Děkujeme
-        C 25140 true
-        T 1100 25740 TUCNY ZKUŠEBNÍ VÝTISK – NENÍ ÚČTENKA ANI DOKLAD
-        T 9350 26910 TUCNY O PLATBĚ
-        C 28480 true
+        C 25140 false
+        C 25940 true
+        T 1100 26540 TUCNY ZKUŠEBNÍ VÝTISK – NENÍ ÚČTENKA ANI DOKLAD
+        T 9350 27710 TUCNY O PLATBĚ
+        C 29280 true
         """,
         snapshot(vydani(prostredi = EetEnvironment.PLAYGROUND), zkusebniTexty),
     )
@@ -318,7 +330,7 @@ class PrvkyPdfSnapshotTest {
     @Test
     fun dlouhyNazev() = over(
         """
-        vyska 248
+        vyska 256
         T 7750 800 NADPIS Stánek Novák
         T 5275 2360 NORMAL IČO 12345678 · Neplátce DPH
         T 7975 3530 NORMAL Hlavní 1, Praha
@@ -342,6 +354,7 @@ class PrvkyPdfSnapshotTest {
         T 5500 20770 NORMAL EJ 1 · pokladna MOBIL-ABCD
         C 22340 false
         T 9550 22740 NORMAL Děkujeme
+        C 24310 false
         """,
         snapshot(
             vydani(
