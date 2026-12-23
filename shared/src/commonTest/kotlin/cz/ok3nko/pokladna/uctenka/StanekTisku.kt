@@ -246,7 +246,7 @@ class StanekTisku(
         for (id in 1L..3L) fakeJadro.historie.detaily[id] = detail(radek(id))
     }
 
-    fun vm(trzba: Long = 1) = UctenkaViewModel(
+    fun vm(trzba: Long = 1, nactiPdf: (suspend (String) -> ByteArray)? = null) = UctenkaViewModel(
         trzbaId = trzba,
         zdroj = zdroj,
         pdf = pdf,
@@ -254,6 +254,7 @@ class StanekTisku(
         sdilej = { sdilej(it) },
         logger = logger,
         tisk = tisk,
+        nactiPdf = nactiPdf,
     )
 
     /** Výtisky, u kterých po `ESC @` odešla aspoň část účtenky. */

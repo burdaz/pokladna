@@ -466,7 +466,7 @@ Kaskáda při mazání tržby se testuje jen u fake; nad DB ji nelze vyvolat př
 - **CSV:** počet vydání se neexportuje ([35] P8).
 - **Pořadí PR ([35] P11):** PR A [35] schéma (DDL, CHECKy prodejce) → tento PR (port, fake, kontrakt; **bez DDL**) → PR B [35] implementace portu.
 
-**Okamžik zápisu ([35] P4) [U23]:** záznam vzniká **před** výstupem a zůstává tak. Pád mezi výstupem a zápisem by jinak vydal dva originály a u sdílení PDF systém zrušení nehlásí. Cena: nepovedený výstup spotřebuje originál a další vydání nese „KOPIE“, což je pro zákazníka neškodné. UI před PDF a tiskem ukáže „Další vydání bude označeno KOPIE“ jen u kopie. Pro tisk (`47`, TI4, rozhodnuto 22. 12. 2026): zápis vydání `TISK` po připojení a prvním úspěšném zápisu `ESC @`, před daty účtenky (varianta Z-B′).
+**Okamžik zápisu ([35] P4) [U23]:** záznam vzniká **před** výstupem a zůstává tak. Pád mezi výstupem a zápisem by jinak vydal dva originály a u sdílení PDF systém zrušení nehlásí. Cena: nepovedený výstup spotřebuje originál a další vydání nese „KOPIE“, což je pro zákazníka neškodné. UI před PDF a tiskem ukáže „Další vydání bude označeno KOPIE“ jen u kopie. Pro tisk (`47`, TI4, rozhodnuto 22. 12. 2026): zápis vydání `TISK` po připojení a prvním úspěšném zápisu `ESC @`, před daty účtenky (varianta Z-B′). Systémový tisk Androidu („Vytisknout přes systém…“, `47` kap. 5.4, PT4) zapisuje `TISK` před předáním `PrintManager`, stejně jako PDF.
 
 ### 9.3 Obrazovka (U5), 20. 12. 2026
 
@@ -544,7 +544,7 @@ Trasa `Uctenka(trzbaId)`, `UctenkaViewModel`, `UctenkaRoute`, `UctenkaObsah`, `U
 | U20 | Vydání nejde přes `predProdejem`, blokace ani hlídání času |
 | U21 | U řetězce nápravy: EET údaje z posledního článku, pořadí vydání u kořene |
 | U22 | `vsPlatby` + řádek „Platba QR, VS P“ |
-| U23 | Vydání se zapisuje před výstupem i po připomínce [35] P4 (kap. 9.2); u tisku po připojení a prvním úspěšném zápisu `ESC @`, před daty (`47`, Z-B′) |
+| U23 | Vydání se zapisuje před výstupem i po připomínce [35] P4 (kap. 9.2); u tisku po připojení a prvním úspěšném zápisu `ESC @`, před daty (`47`, Z-B′); u systémového tisku před předáním jako PDF (`47` kap. 5.4) |
 | U24 | **Rozhodl autor 15. 12. 2026:** `PT:IP` (okamžitá platba) přepínačem, **výchozí zapnuto**; klíč `nastaveni` `qr.okamzita`, zápis `"1"`/`"0"`, při čtení vypíná jen `"0"` (kap. 4.5) |
 
 ---
