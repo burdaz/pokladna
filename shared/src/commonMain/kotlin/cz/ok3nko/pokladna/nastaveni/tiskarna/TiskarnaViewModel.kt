@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.nastaveni.tiskarna
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.ok3nko.pokladna.printing.BleTransport
 import cz.ok3nko.pokladna.printing.DruhPripojeni
 import cz.ok3nko.pokladna.printing.KandidatTiskarny
 import cz.ok3nko.pokladna.printing.PosunEscJ
@@ -16,6 +17,7 @@ import cz.ok3nko.pokladna.printing.ocistiNazev
 import cz.ok3nko.pokladna.printing.pominula
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +49,9 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     private var navrat: ProfilTiskarny? = null
     private var sber: Job? = null
 
+    /** Hledání v okolí (BLE); připojení ho vždy nejdřív ukončí. */
+    private var sken: Job? = null
+
     init {
         viewModelScope.launch {
             nactiProfil()
@@ -59,11 +64,38 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
 
     // Výběr tiskárny
 
-    fun otevriVyber() = mStav.update { it.copy(vyber = it.vyber.copy(otevreny = true)) }
+    fun otevriVyber() = mStav.update {
+        val lzeHledat = tisk.transporty.any { t -> t.druh == DruhPripojeni.BLE }
+        it.copy(vyber = it.vyber.copy(otevreny = true, lzeHledat = lzeHledat))
+    }
 
     fun zavriVyber() {
         sber?.cancel()
+        sken?.cancel()
         mStav.update { it.copy(vyber = VyberUi(), potvrditKandidata = null) }
+    }
+
+    /**
+     * Hledání v okolí (BLE, docs/47 kap. 5.3) po dobu [BleTransport.HLEDANI_MS]; volat jen s povoleným hledáním
+     * a zapnutým Bluetooth. Za běhu tisku se nehledá (ruší přenos).
+     */
+    fun hledej() {
+        if (mStav.value.tiskBezi || !mStav.value.vyber.otevreny) return
+        val transport = tisk.transporty.firstOrNull { it.druh == DruhPripojeni.BLE } ?: return
+        sken?.cancel()
+        mStav.update { it.copy(vyber = it.vyber.copy(hledani = true, chybaHledani = false, okoli = emptyList())) }
+        sken = viewModelScope.launch {
+            try {
+                transport.kandidati(BleTransport.HLEDANI_MS)
+                    .catch { mStav.update { s -> s.copy(vyber = s.vyber.copy(chybaHledani = true)) } }
+                    .collect { seznam -> mStav.update { it.copy(vyber = it.vyber.copy(okoli = seznam)) } }
+            } finally {
+                // zavřený výběr (nový `VyberUi`) zůstane prázdný
+                mStav.update {
+                    if (it.vyber.otevreny) it.copy(vyber = it.vyber.copy(hledani = false, prohledano = true)) else it
+                }
+            }
+        }
     }
 
     /** Spárované tiskárny; volat jen s povoleným a zapnutým Bluetooth. */
@@ -110,6 +142,8 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         }
         if (!uloz(profil)) return@zmena
         sber?.cancel()
+        // hledání BLE ruší připojení (i SPP): skončit dřív, než tisk začne (služba to pojistí znovu)
+        sken?.cancelAndJoin()
         mStav.update { it.copy(vyber = VyberUi(), zprava = null, lzeZrychlit = false, pokrocile = null) }
         spustTisk(profil)
     }
@@ -193,7 +227,8 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         mStav.update {
             it.copy(
                 tisk = TiskUi.Nic,
-                lzeZrychlit = false,
+                // BLE: ověřenému profilu zbývá větší blok bez přeskakování; SPP už nemá co zrychlit
+                lzeZrychlit = it.profil?.let { p -> p.overeno && PruvodceTisku.zrychli(p) != null } == true,
                 zprava = if (it.chybaUlozeni) it.zprava else ZpravaTiskarny.JednotkaNesedi,
             )
         }
@@ -428,6 +463,12 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     }
 
     fun nastavPreskakovani(zapnuto: Boolean) = uprav { it.copy(preskakovatPrazdne = zapnuto) }
+
+    /** BLE: typ zápisu ke zjištěnému cíli; nenabízí-li ho tiskárna, vybere se při tisku znovu (docs/47 kap. 5.1). */
+    fun nastavZapisSOdezvou(sOdezvou: Boolean) = uprav { p ->
+        val cil = p.ble
+        if (p.druh == DruhPripojeni.BLE && cil != null) p.sCilem(cil.copy(sOdezvou = sOdezvou)) else p
+    }
 
     /** Ruční změna: `overeno=false` a průvodce začíná znovu. */
     private fun uprav(uprava: (ProfilTiskarny) -> ProfilTiskarny) = zmena { upravProfil(uprava) }

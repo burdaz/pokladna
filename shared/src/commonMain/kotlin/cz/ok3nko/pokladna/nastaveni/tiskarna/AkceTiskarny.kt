@@ -9,6 +9,7 @@ internal class AkceTiskarny(
     val onOtevritVyber: () -> Unit = {},
     val onZavritVyber: () -> Unit = {},
     val onZobrazitVse: () -> Unit = {},
+    val onHledat: () -> Unit = {},
     val onVybrat: (KandidatTiskarny) -> Unit = {},
     val onPotvrditKandidata: () -> Unit = {},
     val onZrusitKandidata: () -> Unit = {},
@@ -33,4 +34,5 @@ internal class AkcePokrocile(
     val onRezim: (RezimTisku) -> Unit = {},
     val onPrikaz: (PrikazRastru) -> Unit = {},
     val onPreskakovat: (Boolean) -> Unit = {},
+    val onSOdezvou: (Boolean) -> Unit = {},
 )

@@ -191,7 +191,11 @@ class TiskovaSluzba(
     ) {
         withTimeoutOrNull(PRIPOJENI_MS) {
             coroutineScope {
-                val pripojovani = launch { nastav(transport.pripoj(p)) }
+                val pripojovani = launch {
+                    // běžící hledání BLE ruší připojení (BLE i SPP) a zpomaluje přenos
+                    transporty.forEach { it.zastavHledani() }
+                    nastav(transport.pripoj(p))
+                }
                 val hlidac = launch {
                     u.zrusit.first { it }
                     pripojovani.cancel()

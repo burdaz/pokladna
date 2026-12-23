@@ -1,0 +1,224 @@
+package cz.ok3nko.pokladna.nastaveni.tiskarna
+
+import cz.ok3nko.pokladna.jadro.testVm
+import cz.ok3nko.pokladna.printing.DenikTisku
+import cz.ok3nko.pokladna.printing.DruhPripojeni
+import cz.ok3nko.pokladna.printing.FakeKreslic
+import cz.ok3nko.pokladna.printing.FakePodminky
+import cz.ok3nko.pokladna.printing.FakeTransport
+import cz.ok3nko.pokladna.printing.FakeUloziste
+import cz.ok3nko.pokladna.printing.FakeVydavatel
+import cz.ok3nko.pokladna.printing.FakeZamek
+import cz.ok3nko.pokladna.printing.KandidatTiskarny
+import cz.ok3nko.pokladna.printing.PosunEscJ
+import cz.ok3nko.pokladna.printing.ProfilTiskarny
+import cz.ok3nko.pokladna.printing.TEST_BLE_CIL
+import cz.ok3nko.pokladna.printing.TiskPlatformy
+import cz.ok3nko.pokladna.printing.TiskovaSluzba
+import cz.ok3nko.pokladna.printing.TransportTisku
+import cz.ok3nko.pokladna.printing.jakoBle
+import cz.ok3nko.pokladna.printing.testProfilBle
+import cz.ok3nko.pokladna.printing.testTextyStranky
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlin.coroutines.ContinuationInterceptor
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Nastavení › Tiskárna s Bluetooth LE (docs/47 kap. 5.3, 7.1, 13.4 O3, 13.6). */
+@OptIn(ExperimentalCoroutinesApi::class)
+class TiskarnaBleViewModelTest {
+    /** BLE transport s řízeným hledáním; deník zaznamená konec hledání a připojení. */
+    private class Ble(private val zaklad: FakeTransport, private val denik: DenikTisku) : TransportTisku by zaklad {
+        var hledani: Flow<List<KandidatTiskarny>> = flowOf(listOf(BLE_TISKARNA, BLE_JINE))
+
+        override fun kandidati(trvaniMs: Long): Flow<List<KandidatTiskarny>> = flow {
+            try {
+                hledani.collect { emit(it) }
+            } finally {
+                denik.pridej("konec hledani")
+            }
+        }
+    }
+
+    private class Spp(private val zaklad: FakeTransport) : TransportTisku by zaklad {
+        override fun kandidati(trvaniMs: Long) = flowOf(emptyList<KandidatTiskarny>())
+    }
+
+    private class Sestava(val vm: TiskarnaViewModel, val uloziste: FakeUloziste, val ble: Ble, val denik: DenikTisku) {
+        val stav get() = vm.uiState.value
+    }
+
+    private fun TestScope.sestav(profil: ProfilTiskarny? = null): Sestava {
+        val scope = CoroutineScope(coroutineContext[ContinuationInterceptor]!! + SupervisorJob())
+        val denik = DenikTisku()
+        val ble = Ble(FakeTransport(DruhPripojeni.BLE, denik).jakoBle(), denik)
+        val transporty = listOf(Spp(FakeTransport()), ble)
+        val uloziste = FakeUloziste(profil)
+        val sluzba = TiskovaSluzba(
+            transporty,
+            uloziste,
+            FakeZamek(),
+            FakeKreslic(),
+            FakeVydavatel(),
+            FakePodminky(),
+            { testTextyStranky() },
+            scope,
+            testScheduler.timeSource,
+        )
+        val vm = TiskarnaViewModel(TiskPlatformy(sluzba, uloziste, transporty), scope)
+        return Sestava(vm, uloziste, ble, denik)
+    }
+
+    @Test
+    fun hledaniNajdeZarizeniVOkoliAPoSkonceniJeNechaVidet() = testVm {
+        val s = sestav()
+        s.vm.otevriVyber()
+        assertTrue(s.stav.vyber.lzeHledat)
+        s.vm.hledej()
+        advanceUntilIdle()
+        assertEquals(listOf(BLE_TISKARNA, BLE_JINE), s.stav.vyber.okoli)
+        assertFalse(s.stav.vyber.hledani)
+        assertTrue(s.stav.vyber.prohledano)
+        assertFalse(s.stav.vyber.chybaHledani)
+    }
+
+    @Test
+    fun hledaniSeNespustiSeZavrenymVyberem() = testVm {
+        val s = sestav()
+        s.vm.hledej()
+        advanceUntilIdle()
+        assertTrue(s.stav.vyber.okoli.isEmpty())
+        assertFalse(s.stav.vyber.prohledano)
+    }
+
+    @Test
+    fun chybaHledaniSeUkaze() = testVm {
+        val s = sestav()
+        s.ble.hledani = flow { throw SecurityException() }
+        s.vm.otevriVyber()
+        s.vm.hledej()
+        advanceUntilIdle()
+        assertTrue(s.stav.vyber.chybaHledani)
+        assertFalse(s.stav.vyber.hledani)
+    }
+
+    @Test
+    fun neznameBleZarizeniJenPoPotvrzeniATiskarnaHned() = testVm {
+        val s = sestav()
+        s.vm.otevriVyber()
+        s.vm.hledej()
+        advanceUntilIdle()
+        s.vm.vyber(BLE_JINE)
+        advanceUntilIdle()
+        assertEquals(BLE_JINE, s.stav.potvrditKandidata)
+        assertNull(s.uloziste.profil)
+
+        s.vm.zrusKandidata()
+        s.vm.vyber(BLE_TISKARNA)
+        advanceUntilIdle()
+        val p = s.uloziste.profil!!
+        assertEquals(DruhPripojeni.BLE, p.druh)
+        assertEquals(BLE_TISKARNA.adresa, p.adresa)
+        assertEquals(ProfilTiskarny.PAKET_BLE, p.paketB, "výchozí paket 20 B (CLAUDE.md)")
+        assertEquals(TEST_BLE_CIL, p.ble, "cíl doplnila zkušební stránka")
+        assertIs<TiskUi.Otazka>(s.stav.tisk)
+    }
+
+    @Test
+    fun vyberBehemHledaniHledaniUkonciPredPripojenim() = testVm {
+        val s = sestav()
+        s.ble.hledani = flow {
+            emit(listOf(BLE_TISKARNA))
+            awaitCancellation()
+        }
+        s.vm.otevriVyber()
+        s.vm.hledej()
+        advanceTimeBy(100)
+        assertTrue(s.stav.vyber.hledani)
+        s.vm.vyber(BLE_TISKARNA)
+        advanceUntilIdle()
+        val poradi = s.denik.udalosti.filter { it == "konec hledani" || it == "pripoj" }
+        assertEquals(listOf("konec hledani", "pripoj"), poradi)
+        assertFalse(s.stav.vyber.otevreny)
+    }
+
+    @Test
+    fun prepnutiZapisuSOdezvouZmeniCilARusiOvereni() = testVm {
+        val s = sestav(testProfilBle().copy(prodlevaMs = 0))
+        advanceUntilIdle()
+        s.vm.nastavZapisSOdezvou(false)
+        advanceUntilIdle()
+        val p = s.uloziste.profil!!
+        assertFalse(p.ble!!.sOdezvou)
+        assertFalse(p.overeno)
+        assertEquals(ProfilTiskarny.PRODLEVA_BLE, p.prodlevaMs, "bez odezvy výchozí prodleva")
+
+        s.vm.nastavZapisSOdezvou(true)
+        advanceUntilIdle()
+        assertTrue(s.uloziste.profil!!.ble!!.sOdezvou)
+        assertEquals(0, s.uloziste.profil!!.prodlevaMs)
+    }
+
+    @Test
+    fun zrychleniBleZvetsiBlokAPoNesedicichZnackachNabidneJenVetsiBlok() = testVm {
+        val vychozi = testProfilBle().copy(paketB = ProfilTiskarny.PAKET_BLE)
+        val s = sestav(vychozi)
+        advanceUntilIdle()
+        s.vm.zrychlit()
+        advanceUntilIdle()
+        assertIs<TiskUi.OtazkaZnacek>(s.stav.tisk)
+        assertEquals(180, s.uloziste.profil!!.paketB)
+        assertTrue(s.uloziste.profil!!.preskakovatPrazdne)
+
+        s.vm.odpovezZnacky(false)
+        advanceUntilIdle()
+        val vraceny = s.uloziste.profil!!
+        assertEquals(ProfilTiskarny.PAKET_BLE, vraceny.paketB)
+        assertEquals(PosunEscJ.NESEDI, vraceny.posunEscJ)
+        assertTrue(vraceny.overeno)
+        assertTrue(s.stav.lzeZrychlit, "u BLE zbývá větší blok")
+
+        s.vm.zrychlit()
+        advanceUntilIdle()
+        assertIs<TiskUi.Otazka>(s.stav.tisk, "jednotka je známá, na značky se už neptá")
+        assertEquals(180, s.uloziste.profil!!.paketB)
+        assertFalse(s.uloziste.profil!!.preskakovatPrazdne)
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        advanceUntilIdle()
+        assertTrue(s.uloziste.profil!!.overeno)
+        assertEquals(180, s.uloziste.profil!!.paketB)
+        assertFalse(s.stav.lzeZrychlit)
+    }
+
+    private companion object {
+        val BLE_TISKARNA = KandidatTiskarny(
+            DruhPripojeni.BLE,
+            "AA:BB:CC:DD:EE:11",
+            "PTP-II",
+            "EE:11",
+            rssi = -50,
+            pravdepodobneTiskarna = true,
+        )
+        val BLE_JINE = KandidatTiskarny(
+            DruhPripojeni.BLE,
+            "AA:BB:CC:DD:EE:12",
+            "Hodinky",
+            "EE:12",
+            rssi = -70,
+            pravdepodobneTiskarna = false,
+        )
+    }
+}

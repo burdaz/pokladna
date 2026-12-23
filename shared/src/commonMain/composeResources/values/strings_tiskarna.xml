@@ -40,6 +40,17 @@
     <string name="printer_paired_error">Seznam zařízení se nepodařilo přečíst.</string>
     <string name="printer_show_all">Zobrazit všechna zařízení</string>
     <string name="printer_not_printer">asi není tiskárna</string>
+    <string name="printer_is_printer">tiskárna</string>
+
+    <string name="printer_nearby_title">Hledat v okolí (Bluetooth LE)</string>
+    <string name="printer_nearby_hint">Pro tiskárny, které se v telefonu nepárují. Umí-li tiskárna i spárování, vyberte ji raději výš: tiskne rychleji.</string>
+    <string name="printer_nearby_permission">K hledání tiskáren v okolí potřebuje aplikace oprávnění „Zařízení v okolí“. Polohu nezjišťuje a nalezená zařízení nikam neposílá.</string>
+    <string name="printer_nearby_allow">Povolit hledání</string>
+    <string name="printer_nearby_search">Hledat v okolí</string>
+    <string name="printer_nearby_again">Hledat znovu</string>
+    <string name="printer_nearby_searching">Hledám zařízení v okolí…</string>
+    <string name="printer_nearby_empty">V okolí se nic nenašlo. Je tiskárna zapnutá a blízko?</string>
+    <string name="printer_nearby_error">Hledání se nepodařilo. Zkontrolujte oprávnění a zapnutý Bluetooth a zkuste to znovu.</string>
 
     <string name="printer_confirm_title">Odeslat zkušební stránku?</string>
     <string name="printer_confirm_text">Odeslat zkušební stránku na „%1$s“? Pokud to není tiskárna, nepokračujte.</string>
@@ -85,6 +96,7 @@
 
     <string name="printer_speed_up">Zrychlit tisk</string>
     <string name="printer_speed_up_hint">Vytiskne zkušební stránku s přeskakováním prázdných řádků. Uloží se jen po odpovědi „V pořádku“.</string>
+    <string name="printer_speed_up_hint_ble">Vytiskne zkušební stránku s většími bloky dat, a sedí-li mezery, i s přeskakováním prázdných řádků. Uloží se jen po odpovědi „V pořádku“.</string>
     <string name="printer_slow">Tisk účtenky bude trvat dlouho. Rychlý text bez diakritiky je mnohem rychlejší, ale bez háčků a čárek.</string>
     <string name="printer_fast_text">Rychlý tisk bez diakritiky</string>
     <string name="printer_back_to_raster">Tisknout s diakritikou</string>
@@ -130,6 +142,8 @@
     <string name="printer_raster_8">ESC * 8</string>
     <string name="printer_raster_slow_transfer">Pro ESC * se nastavil pomalejší přenos (blok %1$d B, prodleva %2$d ms).</string>
     <string name="printer_skip_blank">Přeskakovat prázdné řádky</string>
+    <string name="printer_write_response">Zápis s odezvou (Bluetooth LE)</string>
+    <string name="printer_write_response_hint">Tiskárna potvrzuje příjem každého bloku. Vypněte, jen když zkušební stránka nevyjede.</string>
 
     <string name="printer_forget">Zapomenout tiskárnu</string>
     <string name="printer_forget_title">Zapomenout tiskárnu?</string>
