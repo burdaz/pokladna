@@ -29,6 +29,10 @@ object EscPos {
     private const val ESC = 0x1B
     private const val GS = 0x1D
     private const val LF = 0x0A
+    private const val DLE = 0x10
+    private const val EOT = 0x04
+    private const val ENQ = 0x05
+    private const val DC4 = 0x14
     private const val MODE_24 = 33
     private const val MODE_8 = 1
     private const val PRVNI_ASCII = 0x20
@@ -48,6 +52,12 @@ object EscPos {
      */
     fun vypln(): DavkaTisku =
         DavkaTisku(ByteArray(PRUH_GS * ProfilTiskarny.SIRKA_MAX / BITU + 1), hlavicka = 0, radku = 0)
+
+    /**
+     * `DLE EOT 1` – stavový dotaz na konci úlohy (docs/47 kap. 13.4). Zapisuje ho jen `CekaniNaKonec`, ne `Odesilac`
+     * a ne data rastru: ta jsou zbavená real-time sekvencí, takže na úlohu připadá vždy jediný dotaz.
+     */
+    fun dotazStavu(): ByteArray = prikaz(DLE, EOT, 1)
 
     /** `ESC d 4` – posun papíru na konci. */
     fun konec(): DavkaTisku = cely(prikaz(ESC, 'd'.code, RADKY_NA_KONCI))
@@ -123,7 +133,23 @@ object EscPos {
         prikaz(GS, 'v'.code, '0'.code, 0, naRadek and 0xFF, naRadek shr BITU, h and 0xFF, h shr BITU)
             .copyInto(data)
         bity.copyInto(data, HLAVICKA_GS, od * naRadek, (od + h) * naRadek)
+        rozbijRealTime(data, HLAVICKA_GS, data.size)
         return DavkaTisku(data, HLAVICKA_GS, h)
+    }
+
+    /**
+     * V datech obrázku nahradí `0x10` před `0x04`, `0x05` a `0x14` nulou: tiskárna by sekvenci `DLE EOT`, `DLE ENQ` a
+     * `DLE DC4` provedla i uprostřed dat (stavový bajt navíc, vypnutí, pulz zásuvky, smazání bufferu). Výtisk se
+     * změní nejvýš o jeden bod na sekvenci. Nová sekvence vzniknout nemůže: `0x00` žádná není a následující bajt se
+     * nemění.
+     */
+    private fun rozbijRealTime(data: ByteArray, od: Int, konec: Int) {
+        for (i in od until konec - 1) {
+            if (data[i] == DLE.toByte()) {
+                val dalsi = data[i + 1].toInt() and 0xFF
+                if (dalsi == EOT || dalsi == ENQ || dalsi == DC4) data[i] = 0
+            }
+        }
     }
 
     private fun jePrazdny(bity: ByteArray, radek: Int, naRadek: Int): Boolean =
@@ -170,6 +196,7 @@ object EscPos {
             }
         }
         data[data.lastIndex] = LF.toByte()
+        rozbijRealTime(data, HLAVICKA_HVEZDICKA, data.size)
         return DavkaTisku(data, HLAVICKA_HVEZDICKA, h)
     }
 }

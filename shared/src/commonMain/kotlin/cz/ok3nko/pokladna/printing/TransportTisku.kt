@@ -56,8 +56,14 @@ sealed interface VysledekPripojeni {
     data class Chyba(val typ: String) : VysledekPripojeni
 }
 
-/** Otevřené spojení. Z tiskárny se v1 nic nečte. */
+/**
+ * Otevřené spojení. Z tiskárny se čte jen potvrzení konce úlohy ([prijem], docs/47 kap. 13.4); hodnoty bajtů se
+ * nevykládají ani nelogují.
+ */
 interface PripojeniTisku {
+    /** Příjem od tiskárny; `null` = transport nečte (BLE do PT2b) a dotaz na stav se neposílá. */
+    val prijem: PrijemTisku? get() = null
+
     /**
      * Zapíše jeden blok (nejvýš `maxZapisB`). **Musí jít zrušit:** blokující transport při zrušení korutiny zavře
      * socket, jinak by watchdog (10 s) neměl účinek.
@@ -73,6 +79,15 @@ interface PripojeniTisku {
      * tisk by nešel spustit.
      */
     suspend fun zavri()
+}
+
+/** Příjem od tiskárny. */
+interface PrijemTisku {
+    /**
+     * Přečte do [cil] dostupné bajty (nejvýš `cil.size`), vrací jejich počet, 0 = nic; **neblokuje**. Chyba spojení =
+     * výjimka jako u [PripojeniTisku.zapis] (musí jít zrušit stejným způsobem).
+     */
+    suspend fun precti(cil: ByteArray): Int
 }
 
 /** Tiskárna zápis odmítla (např. chybí párování): služba hlásí „nekompatibilní“. */

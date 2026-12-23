@@ -20,6 +20,12 @@ internal interface SocketSpp {
     /** `write` + `flush`. */
     fun write(bajty: ByteArray)
 
+    /** `InputStream.available()`: kolik bajtů jde přečíst bez blokování; po odpojení protistrany 0. */
+    fun dostupne(): Int
+
+    /** Přečte nejvýš [max] bajtů do [cil] (jen při `dostupne() > 0`), vrací počet; konec proudu = `IOException`. */
+    fun precti(cil: ByteArray, max: Int): Int
+
     fun close()
 }
 
@@ -90,9 +96,28 @@ internal suspend fun pripojSpp(io: CoroutineScope, novy: (Boolean) -> SocketSpp,
     return VysledekPripojeni.Nedostupna
 }
 
-/** Otevřené SPP spojení. `InputStream` se nečte. */
+/**
+ * Otevřené SPP spojení. Čte se jen potvrzení konce úlohy ([prijem]): `available()` a nejvýš 64 B najednou, takže se
+ * nikdy neblokuje na prázdném proudu.
+ */
 internal class PripojeniSpp(private val io: CoroutineScope, private val socket: SocketSpp, private val log: Logger?) :
     PripojeniTisku {
+    override val prijem: PrijemTisku = object : PrijemTisku {
+        /** Jako [zapis]: zrušení zavře socket, [SecurityException] znamená odebrané oprávnění. */
+        override suspend fun precti(cil: ByteArray): Int {
+            var n = 0
+            try {
+                io.blokujici(uvolni = { socket.zavriTise(log) }) {
+                    val k = socket.dostupne()
+                    n = if (k > 0) socket.precti(cil, minOf(k, cil.size, MAX_PRECTENI_B)) else 0
+                }
+            } catch (@Suppress("SwallowedException") e: SecurityException) {
+                throw ZapisOdmitnut()
+            }
+            return n
+        }
+    }
+
     /** Zrušení (watchdog) zavře socket, jinak by blokující zápis nešel přerušit. */
     override suspend fun zapis(blok: ByteArray) {
         try {
@@ -105,5 +130,9 @@ internal class PripojeniSpp(private val io: CoroutineScope, private val socket: 
     /** Zavírání běží mimo volajícího: jeho zrušení (timeout služby) ukončí jen čekání. */
     override suspend fun zavri() {
         io.launch { socket.zavriTise(log) }.join()
+    }
+
+    private companion object {
+        const val MAX_PRECTENI_B = 64
     }
 }

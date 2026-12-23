@@ -52,6 +52,11 @@ Zdroj: self-test tiskárny (autor), bez MAC adresy a sériového čísla kusu. N
 - Výchozí písmo 12×24 (32 znaků na řádek při 384 bodech), výchozí kódová stránka **CP437**, takže čeština textem nejde a účtenka se tiskne rastrem.
 - **UART 9600 8N1 s HW flow control**: je-li to rozhraní vnitřního BT modulu, strop asi 960 B/s pro SPP i BLE.
 - Idle 60 s, automatické vypnutí po 120 min.
+- **Zjištění z ruční zkoušky přes SPP (23. 12. 2026, opravy `47` kap. 13.4):**
+  - přes SPP odpovídá na `DLE EOT 1` (ověří S5);
+  - jednotka `ESC J` je ≈ poloviční proti bodu (≈ 1/360″, přesně neurčeno), proto „Zrychlit tisk“ zužuje mezery a aplikace se ptá na značky;
+  - `ESC *` potřebuje pomalý přenos (20 B / 25 ms);
+  - `GS v 0` s výchozím přenosem je v pořádku.
 - **Výsledky S5 zatím nejsou** (SPP, BLE, GATT UUID, paket, B/s, `GS v 0`, doba rastru); doplní se do tabulky níže a do `09`.
 
 ## Výsledky testů (doplnit)
