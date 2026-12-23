@@ -513,6 +513,7 @@ Na stránce nejsou adresa, údaje prodejce ani zápis do DB. Vlastní API je `Zk
 **Doporučeno Z-B′.**
 - U zápisu bez odezvy `ESC @` neprokáže doručení, jen místní přijetí. To je přijatá mez.
 - Mění se doporučení v `34` kap. 9.2 U23.
+- Systémový tisk (PT4, kap. 5.4) zapisuje `TISK` před předáním `PrintManager`, jako PDF: systém výsledek spolehlivě nehlásí.
 
 ### 8.3 Stavový automat `TiskovaSluzba`
 
@@ -826,6 +827,20 @@ Kde se kód liší od kap. 4–8, platí toto:
 - **Vědomě ponecháno:** koncový stav se páruje podle `trzba.id`. Kdyby ho nikdo nezavřel a v témže procesu se obnovila starší záloha, mohla by nová tržba se stejným `id` ukázat starý výsledek. Na výtisk ani evidenci to vliv nemá, o KOPII rozhoduje DB.
 - **EIČ** se netiskne ani po obnově zálohy s `uctenka.eic=1`: volbu zrušilo #151.
 - **Chybí do dalších PR:** „Vytisknout přes systém…“ (PT4).
+
+### 13.5 Upřesnění při realizaci PT4
+
+(13.4 patří opravě SPP, `fix/tisk-spp`.)
+
+- **Umístění volby:** obrazovka Účtenka nemá nabídku přetečení. „Vytisknout přes systém…“ je proto vždy sekundární tlačítko pod ostatními, s ověřenou tiskárnou i bez ní. Na iOS se nevykreslí (`rememberSystemovyTisk() = null`).
+- **Postup:** `vydej(TISK)` → PDF z výsledku (`jeKopie`, `poradi`) → bajty do paměti → `UctenkaUiState.systemovyTisk` → obrazovka je předá `PrintManager.print` → `predano(uspech)`. Vydání se zapíše před předáním a po selhání se nevrací (U23), stejně jako u PDF.
+- **PDF se po načtení hned smaže:** systém dostane jen bajty přes deskriptor (`AdapterPdfUctenky.onWrite`), soubor nikomu dalšímu nepatří. Když se smazat nepovede, odstraní ho úklid po 24 h.
+- **Předání je synchronní:** od převzetí PDF z ViewModelu po `PrintManager.print` nic nečeká, takže otočení obrazovky úlohu nezdvojí. `bezi` drží od ťuknutí do `predano`. Po úspěšném předání ještě 1,5 s jako po sdílení PDF, aby náhodné ťuknutí nezapsalo další KOPII.
+- **`PrintManager` z Activity:** z jiného kontextu systém tisk odmítne. Chybí-li Activity, nebo systém vyhodí výjimku, je to chyba „tisk přes systém se nepodařilo otevřít“ (`ChybaVystupu.SYSTEMOVY_TISK`). Vydání už je zapsané, další výtisk bude KOPIE.
+- **Název úlohy** je název souboru bez přípony (`uctenka[-test]-<číslo>[-kopie-<n>]`). „Uložit jako PDF“ ho nabídne jako název souboru. Do logu nejde.
+- **Rozvržení:** PDF má jednu stranu 80 mm a na atributech (papír, orientace) nezávisí. Obsah se zapíše jen při prvním rozvržení. Měřítko na A4 řeší tisková služba.
+- **Návod „Půjde vaše tiskárna?“** (kap. 12.2) je v `web/navod.html#tiskarna` a vede na něj odkaz dole v Nastavení › Tiskárna (`URL_NAVODU_TISKARNY`). Do nahrání webu s 0.3.0 otevře jen začátek návodu. Po „nic nepomůže“ ukáže obrazovka větu o „Vytisknout přes systém…“.
+- **Zkušební režim:** volba je i ve zkoušce, PDF nese zkušební označení jako při sdílení.
 
 ## 14. Rozhodnutí (TI) – shrnutí
 
