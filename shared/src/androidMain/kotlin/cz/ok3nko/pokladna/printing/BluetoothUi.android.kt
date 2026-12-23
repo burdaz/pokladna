@@ -29,7 +29,11 @@ internal actual fun rememberBluetooth(): BluetoothStav {
     val zadost = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         bluetooth.poZadosti()
     }
+    val zadostHledani = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        bluetooth.poZadostiHledani()
+    }
     platforma.zadost = { zadost.launch(Manifest.permission.BLUETOOTH_CONNECT) }
+    platforma.zadostHledani = { zadostHledani.launch(Manifest.permission.BLUETOOTH_SCAN) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { bluetooth.obnov() }
     SledujZmenuBluetooth(kontext, bluetooth)
     return bluetooth
@@ -59,6 +63,7 @@ private fun SledujZmenuBluetooth(kontext: Context, bluetooth: BluetoothStav) {
 
 private class BluetoothAndroid(private val kontext: Context) : BluetoothPlatformy {
     var zadost: () -> Unit = {}
+    var zadostHledani: () -> Unit = {}
 
     override fun stav(): StavBluetoothUi = when (stavBluetooth(kontext)) {
         ChybaTisku.BT_NEPODPOROVAN -> StavBluetoothUi.NEDOSTUPNY
@@ -68,6 +73,11 @@ private class BluetoothAndroid(private val kontext: Context) : BluetoothPlatform
     }
 
     override fun zadejOpravneni() = zadost()
+
+    override fun smiHledat(): Boolean =
+        kontext.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+
+    override fun zadejHledani() = zadostHledani()
 
     override fun zapni() = otevri(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
 

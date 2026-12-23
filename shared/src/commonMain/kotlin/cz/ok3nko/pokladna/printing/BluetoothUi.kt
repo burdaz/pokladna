@@ -41,6 +41,12 @@ internal interface BluetoothPlatformy {
 
     /** Nastavení aplikace v telefonu (trvale zamítnuté oprávnění); `false` = nešlo otevřít. */
     fun otevriNastaveniAplikace(): Boolean
+
+    /** Smí se hledat v okolí (Android: `BLUETOOTH_SCAN`, žádá se až s hledáním, docs/47 kap. 13.2). */
+    fun smiHledat(): Boolean = true
+
+    /** Systémová žádost o oprávnění k hledání; po jejím skončení platforma zavolá [BluetoothStav.poZadostiHledani]. */
+    fun zadejHledani() = Unit
 }
 
 /**
@@ -57,11 +63,28 @@ internal class BluetoothStav(private val platforma: BluetoothPlatformy) {
     var nastaveniSelhalo by mutableStateOf(false)
         private set
 
+    /** Oprávnění k hledání v okolí (BLE). */
+    var hledaniPovoleno by mutableStateOf(platforma.smiHledat())
+        private set
+
+    /** Žádost o hledání skončila bez povolení: UI nabídne nastavení aplikace. */
+    var hledaniOdmitnuto by mutableStateOf(false)
+        private set
+
     /** Návrat na obrazovku (i z nastavení telefonu). */
     fun obnov() {
         stav = platforma.stav()
+        hledaniPovoleno = platforma.smiHledat()
         if (stav != StavBluetoothUi.CHYBI_OPRAVNENI) odmitnuto = false
+        if (hledaniPovoleno) hledaniOdmitnuto = false
         if (stav == StavBluetoothUi.ZAPNUTY) nastaveniSelhalo = false
+    }
+
+    fun povolitHledani() = platforma.zadejHledani()
+
+    fun poZadostiHledani() {
+        obnov()
+        hledaniOdmitnuto = !hledaniPovoleno
     }
 
     fun povolit() = platforma.zadejOpravneni()
