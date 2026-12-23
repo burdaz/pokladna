@@ -827,6 +827,309 @@ Kde se kód liší od kap. 4–8, platí toto:
 - **EIČ** se netiskne ani po obnově zálohy s `uctenka.eic=1`: volbu zrušilo #151.
 - **Chybí do dalších PR:** „Vytisknout přes systém…“ (PT4).
 
+### 13.4 Opravy po ruční zkoušce S5 přes SPP (23. 12. 2026) – návrh
+
+Návrh architekta, v2 (kolo 2: zapracované posudky oponenta a bezpecaka), **čeká na schválení** (Q11–Q13). Zdroj: S5 kroky 2, 4 a 7 na referenční tiskárně přes SPP. Mimo rozsah jsou BLE (PT2b), systémový tisk (PT4) a vzhled účtenky (`51`). Moduly `eet` a `core` ani schéma DB se nemění. Žádná nová závislost.
+
+**Změny v2:**
+- O2 nově U-D: u SPP jde výplň a `ESC @` před každou úlohou. Řeší i zrušení, po kterém se příznak smazal a buffer telefonu se zahodil (oponent, KRITICKÉ).
+- Sekvence real-time příkazů (`DLE EOT`, `DLE ENQ`, `DLE DC4`) se v datech rastru rozbijí. Na úlohu tak připadá vždy jeden dotaz a počítání v `Odesilac` odpadá.
+- Učení je jen ano/ne. Dlouhé čekání platí jen u tiskárny, která už odpověděla. Odpověď platí, jen když přijde po dotazu.
+- Strop čtení chrání jen paměť. Limit hlídá smyčka podle hodin, ne zrušení.
+- Rozpad spojení během čekání nejde spolehlivě poznat, návrh to přiznává.
+- Během čekání jde použít „Zrušit“.
+
+| # | Nález | Doporučeno |
+|---|---|---|
+| O1 | Useknutý konec přes SPP u výchozího profilu; tiskárna uvízne uprostřed `GS v 0` | K-B: `DLE EOT 1` na konci a čekání na odpověď; bez odpovědi rezerva podle objemu (Q11) |
+| O2 | Po neúplné nebo zrušené úloze se další úloha neuklidí | U-D: u SPP výplň a `ESC @` před každou úlohou, BLE jako dnes (Q12) |
+| O3 | „Zrychlit tisk“ zužuje mezery (jednotka `ESC J` < bod) | Z-A: ověřit otázkou na značky, jinak nenabízet (Q13) |
+| O4 | `ESC *` 24 a 8 se při výchozím přenosu rozsypou | přepnutí na `ESC *` u SPP nastaví pomalý přenos |
+| O5 | „Bluetooth je vypnutý“ zůstane i po zapnutí | přijímač změny stavu BT, chyba pomine na obou obrazovkách, tisk se sám nespustí |
+
+#### O1 Useknutý konec (hlavní)
+
+**Příčina:**
+- Po posledním zápisu služba čeká jen na dobu tisku (`TiskovaSluzba.dotiskMs` = min(5 s, výška / 480 b·s⁻¹)). Pak zavře socket.
+- `write` + `flush` u RFCOMM skončí, jakmile data převezme Bluetooth v telefonu, ne až když dojdou do tiskárny.
+- `BluetoothSocket.close()` neodeslaný zbytek zahodí. Android nemá API, kterým by se dalo počkat, až data odejdou.
+- Aplikace zapisuje až ≈ 10 kB/s, skutečně odchází ≥ ≈ 7 kB/s. U 30–38 kB tak při zavření může v telefonu ležet několik kB.
+- Tiskárna pak čeká uprostřed pruhu na zbytek dat a nereaguje ani na FEED.
+
+| | Varianta | + | − |
+|---|---|---|---|
+| K-A | Rezerva podle objemu, nic se nečte: dotisk = max(doba tisku, bajtů / R_MIN − doba zápisu) + 1 s, R_MIN ≈ 4 kB/s | TI12 platí dál; stejné i pro BLE | jen odhad: R_MIN se u tiskáren liší (krátká rezerva = useknuto, dlouhá = zdržení); neúplnou úlohu nepozná, takže obsluha nedostane varování |
+| **K-B** | **Za `ESC d 4` stavový dotaz `DLE EOT 1` (`10 04 01`) a čekání na odpověď (jen transport, který umí číst, dnes SPP); bez odpovědi rezerva K-A** | Odpověď přijde, až dotaz projde vším, co bylo odesláno před ním, takže data jsou v tiskárně. Pozná uvízlou tiskárnu: dotaz spolkne jako data obrázku a neodpoví, obsluha dostane varování. Všechny 3 bajty jsou řídicí znaky C0, tiskárna, která příkaz nezná, nic nevytiskne. | Mění TI12 (z tiskárny se čte), proto bezpecak. Tiskárny, které neodpovídají, zůstávají u K-A. |
+| K-C | `GS r 1` (stav, zpracuje se v pořadí) | potvrdí i zpracování dat | levné tiskárny ho umějí méně často; neznámé `GS r` může vytisknout „r“; odpověď přijde až po dotištění |
+
+**Doporučeno K-B (kombinace s K-A).** Podrobnosti:
+- **Konec proudu:** `… ESC d 4`, pak `DLE EOT 1`.
+  - Dotaz zapisuje `CekaniNaKonec`, ne `Odesilac`, a jen přes spojení s `prijem != null`.
+  - Proud BLE zůstává bajt po bajtu stejný (test).
+- **Real-time sekvence v rastru se rozbijí, takže na úlohu připadá vždy jeden dotaz:**
+  - `EscPos.rastr` (`GS v 0` i `ESC *`) v datech najde bajt `0x10`, za kterým následuje `0x04`, `0x05` nebo `0x14`, a nahradí ho `0x00`.
+  - Zmizí tím jeden bod (`0x10` má jediný nastavený bit) a nová sekvence vzniknout nemůže.
+  - Ostatní bajty proudu (hlavičky při šířkách 256–832, `ESC J n`, `ESC d`, text 0x20–0x7E, výplň) takovou sekvenci netvoří. Hlídá to test přes všechny šířky a příkazy.
+  - Zároveň odpadá riziko, že data obrázku spustí `DLE ENQ` nebo `DLE DC4`: u některých tiskáren vypnutí, pulz zásuvky nebo smazání bufferu.
+- **Platná odpověď:**
+  - bajt s `(b and 0x93) == 0x12`, tedy pevné bity stavového bajtu ESC/POS. Hodnota se nevykládá: stav papíru zůstává mimo rozsah;
+  - počítá se jen odpověď, která přišla **po zápisu dotazu**. Těsně před zápisem se vyčte a zahodí vše dostupné: samovolné bajty po připojení nebo po `ESC @`, XON/XOFF, ASB;
+  - odpověď znamená, že dotaz přijalo rozhraní tiskárny, a s ním i všechno před ním. Neznamená „vytištěno“, proto spodní mez daná dobou tisku zůstává.
+- **Čtení SPP (`PrijemTisku.precti`):**
+  - `available()`, pak `read` nejvýš `min(available, 64)` B do znovupoužitého bufferu, takže se nikdy neblokuje;
+  - volá se přes `io.blokujici(uvolni = zavřít socket)` stejně jako `zapis`, `SecurityException` se mapuje stejně;
+  - smyčka čte každých 50 ms;
+  - **limit hlídá smyčka porovnáním s hodinami (`TimeSource`), ne `withTimeout` ani zrušení:** zrušení by přes `blokujici` zavřelo socket dřív, než uplyne `dotiskNavicMs`. Socket zůstává otevřený až do konce `dotiskNavicMs` (test).
+- **Strop chrání jen paměť:**
+  - přečtené bajty se počítají a zahazují;
+  - po 4 KiB na úlohu se čtení ukončí s výsledkem `NEPOTVRZENO`: tiskárna, která pořád něco posílá, nedostane dlouhé čekání.
+- **Log:** jen počty a doba (`prijato`, `cekaniMs`, výsledek). Hodnoty bajtů nikdy, ani v debug buildu. U výjimky jen `simpleName`.
+- **Rozpad spojení během čekání se spolehlivě poznat nedá:**
+  - `available()` po odpojení vrací 0, konec ukáže až blokující `read() == -1`;
+  - `isConnected` odráží jen místní stav.
+  - Čekání proto doběhne do limitu a skončí `NEPOTVRZENO`. Další úloha začne výplní (O2).
+  - `PRERUSENO` vznikne jen tehdy, když `available` nebo `read` hodí výjimku. Celé čekání je obalené `chybySpojeni`.
+- **Učení (`ProfilTiskarny.potvrzujeKonec: Boolean = false`):**
+  - Platí pro každou úlohu, účtenku i zkušební stránku: odpověď přišla → `true`, nepřišla → `false`.
+  - Jediná úloha bez odpovědi vrátí krátkou rezervu, další odpověď vrátí `true`.
+  - Nový výběr tiskárny začíná na `false`.
+- **Limit:**
+  - `potvrzujeKonec = true`: nejvýš `L = min(20 s, 3 s + bajtů / 2 kB/s)`;
+  - `false` (nová tiskárna nebo tiskárna, která neodpovídá): jen rezerva K-A = `clamp(bajtů / R_MIN − doba zápisu, 1 s, 10 s)`. Odpověď se během ní dál přijímá.
+  - Dotisk skončí, až je konec potvrzený (nebo uplyne limit či rezerva) **a zároveň** uplyne doba tisku. Pak ještě `dotiskNavicMs`.
+  - **Přiznaná mez:** tiskárna pomalejší než R_MIN, která neodpovídá, může být dál useknutá. Pomůže průvodce „Useknuté, chybí konec“ (`dotiskNavicMs`), na který odkáže i text varování.
+  - Konstanty doladí S5 podle `cekaniMs`.
+- **„Zrušit“ během čekání:**
+  - `StavTisku.Dotisk(zadani, cekaNaPotvrzeni)`. Při `true` UI ukáže „Čekám na potvrzení tiskárny…“ a tlačítko „Zrušit“.
+  - `zrus()` ukončí jen čekání. Výsledek je `Hotovo(nepotvrzenyKonec = true)`, ne `ZRUSENO`: účtenka už je vydaná a data odeslaná. Učení se nemění.
+  - Zámek `tisk.lock` se uvolní hned, což se týká i `:zkouska`: nečeká se na limit ani na `dotiskNavicMs`, ale až po `zavri()`.
+- **Zápis dotazu může viset:** při plném bufferu RFCOMM tiskárna nebere data.
+  - Dotaz se proto zapisuje se stejným watchdogem jako v `Odesilac` (10 s).
+  - Zároveň se hlídá „Zrušit“. Zrušení smí tady socket zavřít (`blokujici`).
+  - Watchdog → `NEPOTVRZENO` (varování), další úlohu uklidí výplň (U-D).
+  - „Zrušit“ → stejně jako „Zrušit“ v dotisku (`UKONCENO_OBSLUHOU`).
+- **Limit i spodní mez (doba tisku) se počítají od konce zápisu dat,** ne od zápisu dotazu.
+
+```kotlin
+interface PripojeniTisku {
+    suspend fun zapis(blok: ByteArray)
+    suspend fun zavri()
+    /** Příjem od tiskárny; `null` = transport nečte (BLE do PT2b) a dotaz na stav se neposílá. */
+    val prijem: PrijemTisku? get() = null
+}
+interface PrijemTisku {
+    /** Dostupné bajty do [cil] (nejvýš `cil.size`), vrací počet, 0 = nic; neblokuje. Chyba spojení = výjimka jako u `zapis`. */
+    suspend fun precti(cil: ByteArray): Int
+}
+internal interface SocketSpp { /* … */ fun dostupne(): Int; fun precti(cil: ByteArray, max: Int): Int }
+
+// ProfilTiskarny.potvrzujeKonec: Boolean = false               – klíč `potvrzujeKonec`, chybí = false, verze 1 zůstává
+enum class KonecUlohy { POTVRZENO, NEPOTVRZENO, UKONCENO_OBSLUHOU, BEZ_DOTAZU }
+// EscPos.dotazStavu(): ByteArray                               – 10 04 01; data rastru bez 10 04|05|14
+internal class CekaniNaKonec(cas: TimeSource) {
+    /** Vyčte a zahodí dostupné, zapíše dotaz, čeká na platnou odpověď; [ukoncit] = „Zrušit“ obsluhy. */
+    suspend fun over(spojeni: PripojeniTisku, prijem: PrijemTisku, limitMs: Long, minimumMs: Long,
+                     ukoncit: () -> Boolean): KonecUlohy
+}
+// StavTisku.Dotisk(zadani, cekaNaPotvrzeni: Boolean)
+// StavTisku.Hotovo(…, nepotvrzenyKonec: Boolean = false)
+```
+
+```
+odesli (po datech):
+  posli(obsah + konec)                                            → Odeslano(bajtu, doba)
+  Dotisk(cekaNaPotvrzeni = prijem != null && p.potvrzujeKonec)
+  konec = chybySpojeni(priChybe = { PRERUSENO }) {
+    prijem == null → delay(dobaTisku); BEZ_DOTAZU
+    else → cekani.over(spojeni, prijem, limit = p.potvrzujeKonec ? L : rezervaKA, minimum = dobaTisku) { u.zrusit }
+  }
+  delay(dotiskNavicMs)                                            // socket stále otevřený
+  BLE: mozneRozpracovano = false (jako dnes); SPP: příznak se nepoužívá (O2)
+  POTVRZENO → potvrzujeKonec = true;  NEPOTVRZENO → false;  UKONCENO_OBSLUHOU → beze změny
+  Hotovo(nepotvrzenyKonec = UKONCENO_OBSLUHOU || (NEPOTVRZENO && p.potvrzujeKonec))
+```
+
+#### O2 Úklid po neúplném tisku
+
+**Dnes:**
+- Příznak `mozneRozpracovano` je v `tiskarna.cfg` (`noBackupFilesDir`). Sdílí ho oba procesy a přežije restart i zabití procesu.
+- Nastaví se před prvním pruhem a maže se po dotisku nebo po čistém zrušení (13.1).
+- Další úloha podle něj pošle výplň `24 × 832/8 + 1` B a `ESC @` (`TiskovaSluzba.priprav`). Výplň dokončí i rozepsanou hlavičku (`GS v 0`, `ESC d`). Po „Zrušit“ to S5 krok 4 potvrdil.
+- **Chyba 1:** po useknutém konci se příznak po dotisku smazal. Další úloha proto začala bez výplně.
+- **Chyba 2 (oponent):** po `Zruseno(dopsano = true)` se příznak smaže a socket se hned zavře (`TiskovaSluzba.odesli`). Dopsaný pruh a `ESC @` tak mohou zůstat v bufferu telefonu a zahodit se stejně jako v O1. V S5 se rušilo jen při pomalém přenosu, kdy byl buffer skoro prázdný.
+
+| | Varianta | + | − |
+|---|---|---|---|
+| U-A | Příznak maže jen potvrzený konec (K-B); u SPP ho nemaže ani zrušení; BLE jako dnes | výplň jen tam, kde je potřeba | mazání je svázané s učením K-B; tiskárna, která uvízla, ale v reálném čase odpoví, se pozná jako „v pořádku“; víc větví a testů |
+| U-B | Výplň před každou úlohou, i u BLE | nejjednodušší | BLE 20 B: +125 zápisů, tedy ≈ 3–12 s u každé úlohy |
+| U-C | Jen rada vypnout a zapnout tiskárnu | služba se nemění | obsluha neví, kdy radu použít; uvízlá tiskárna zkazí i další výtisk |
+| **U-D** | **U SPP výplň a `ESC @` před každou úlohou; BLE podle příznaku jako dnes** | Pokryje useknutí, zrušení, uvízlou tiskárnu, která přesto odpoví, i ztrátu dat při zahlcení (O4). K-B pak rozhoduje jen o čekání a varování. U SPP příznak odpadá. | ≈ 2,5 kB na úlohu: ≈ 0,35 s při 7 kB/s, u modulu s 960 B/s ≈ 2,6 s (rastrová účtenka tam ale trvá ≈ 40 s) |
+
+**Doporučeno U-D** (shoduje se s preferencí řídicí session a oponenta).
+- Výplň u nečinné tiskárny nic nevytiskne (NUL, ověřeno v S5 krok 4). Kdyby u jiné tiskárny vadila, ukáže se to hned na zkušební stránce, protože ta začíná také výplní.
+- U `ESC *` s pomalým přenosem (O4: 20 B, 25 ms) se výplň prodlouží asi o 3 s. Přijato: tento profil je záložní a pomalý i bez ní.
+- Pořadí Z-B′ zůstává: výplň a `ESC @`, teprve po nich `vydej`.
+- **Hláška při `nepotvrzenyKonec`:** informativní pruh „Tiskárna nepotvrdila konec tisku. Pokud výtisk nedojel celý nebo tiskárna nereaguje, vypněte ji a zapněte. Chybí-li konec opakovaně, použijte v Nastavení › Tiskárna „Useknuté, chybí konec“.“ U účtenky k tomu věta o KOPII jako po `PRERUSENO`.
+  - Hláška se neukáže u tiskárny, která na dotaz nikdy neodpovídá, jinak by svítila pořád.
+- **Kde to spolehlivě nejde:**
+  - tiskárna uvízla jinak než uprostřed příkazu;
+  - u BLE po „Zapomenout tiskárnu“: příznak zmizí s profilem.
+  - V obou případech platí tatáž rada.
+- **Uvízlá tiskárna po zrušení:** až do další úlohy nereaguje na FEED. Další úloha ji uvolní.
+- **BLE:** mazání příznaku po zrušení (odezva ATT potvrzuje jen příjem v modulu) posoudí PT2b.
+
+#### O3 „Zrychlit tisk“ zužuje mezery
+
+**Zjištění:**
+- Poměr mezer vyšel v obou tiscích ≈ 0,52 (45/87 px).
+- Jednotka 1/360″ by dala 0,56, půl bodu (1/406″) 0,50. Jednotka `ESC J` je tedy menší než bod, ale přesná hodnota se z fotky určit nedá.
+- Výchozí nastavení (přeskakování vypnuté) tiskne správně.
+
+| | Varianta | + | − |
+|---|---|---|---|
+| **Z-A** | **Ověřit, jinak nenabízet.** Po zkušební stránce „Zrychlit tisk“ přijde nejdřív otázka „Jsou mezery mezi horním a dolním párem čar stejně velké?“. Ne → přeskakování vypnout, `posunEscJ = NESEDI`, u SPP se „Zrychlit tisk“ už nenabízí (jiné zrychlení tam není). Ano → `SEDI` a dál běžné „Jak vypadá?“ | malé a obecné, nic nepředpokládá o jednotce | tiskárna s jinou jednotkou přijde o zrychlení (SPP: ≈ 1/3 bajtů, při ≥ 7 kB/s ≈ 1–1,5 s) |
+| Z-B | Kalibrace: stránka vytiskne referenční mezeru z rastru a tři kandidáty `ESC J` 48 / 85 / 96 (bod, 1/360″, půl bodu); obsluha vybere shodný; `n = round(řádků × jednotek / 203)` | zrychlení zůstane | víc UI a testů; jen tři pevné jednotky; chyba zaokrouhlení |
+| Z-C | `GS P 0 203` na začátku úlohy (vynutit jednotku) | bez otázky | podpora je nejistá; mění i `ESC 3` (zálohy `ESC *`); u tiskárny, která příkaz nezná, nic nezaručí, ověření je potřeba stejně |
+
+**Doporučeno Z-A teď, Z-B zvážit v PT2b,** pokud se u BLE ukáže, že zrychlení je potřeba.
+- **Profil:** `posunEscJ: PosunEscJ { NEOVERENO, SEDI, NESEDI }`, klíč `posunEscJ`.
+- **`PruvodceTisku.zrychli`:** u `NESEDI` nezapne přeskakování. U SPP proto vrátí `null`, u BLE jen větší blok.
+- **UI:** `TiskUi.OtazkaZnacek`.
+- **Ruční přepínač v Pokročilých** zůstává pro zkušené. Při `NESEDI` je pod ním věta „Tato tiskárna posouvá papír jinou jednotkou, mezery na účtence budou menší.“
+- **Nový výběr tiskárny** vrací `posunEscJ` na `NEOVERENO` (nový profil).
+- **Neznámá hodnota** klíčů `posunEscJ` a `potvrzujeKonec` dá výchozí hodnotu, ne `null` profilu. Výjimku popíše KDoc `FormatProfilu`: budoucí hodnoty (např. jednotky ze Z-B) nesmí ve starší verzi smazat tiskárnu. Hodnota `posunEscJ` se porovnává přesně s `name`. `potvrzujeKonec` je jen `true`/`false` (jako ostatní logické klíče) a cokoli jiného dá `false`. Duplicitní klíč dá `null` jako dnes (test).
+- **Přesná jednotka pro `docs/10`** (volitelné, pravítkem): 2 × `ESC J 255` proti 510 řádkům rastru. Bod = 63,8 mm, 1/360″ = 36,0 mm, půl bodu = 31,9 mm.
+
+#### O4 `ESC *` při výchozím přenosu (řešení)
+
+- **`ProfilTiskarny.sPrikazem(prikaz)`:**
+  - přechod z `GS_V_0` na `ESC_*` u SPP nastaví `paketB = min(paketB, 20)` a `prodlevaMs = max(prodlevaMs, 25)`;
+  - návrat na `GS_V_0` přenos nemění: pomalý přenos mohl nastavit průvodce „Nesmysly“;
+  - BLE se nemění (PT2b).
+- **Volají ho** `TiskarnaViewModel.nastavPrikaz` i `PruvodceTisku` v krocích `nicNevyjelo` a `roztazene`. Krok `nesmysly` přenos zpomalí už sám.
+- **Pokročilé:** jen když se hodnoty opravdu změnily, objeví se pod volbou příkazu věta „Pro ESC * se nastavil pomalejší přenos (blok 20 B, prodleva 25 ms).“ Pole blok a prodleva hned ukážou nové hodnoty.
+
+#### O5 Hláška „Bluetooth je vypnutý“ po zapnutí (řešení)
+
+**Příčina:**
+1. Nastavení › Tiskárna drží `TiskUi.Chyba`, dokud obsluha neklepne na „Zkusit znovu“. Chybu po odstranění potíže zavírá (`ChybaTisku.pominula`) jen obrazovka Účtenka (13.3).
+2. `BluetoothStav.obnov()` běží jen při `ON_RESUME`. Po systémovém dotazu adaptér chvíli hlásí `STATE_TURNING_ON` a `isEnabled` je ještě `false`. Další podnět už nepřijde.
+   - Stejně se nepozná ani zapnutí ze stahovací lišty.
+   - Proto to nejspíš postihuje i Účtenku.
+
+**Řešení:**
+- **`rememberBluetooth` (androidMain):** dokud je obrazovka zobrazená, poslouchá přijímač `BluetoothAdapter.ACTION_STATE_CHANGED`.
+  - Registrace `ContextCompat.registerReceiver(…, RECEIVER_NOT_EXPORTED)` v `DisposableEffect(kontext)` podle vzoru z `docs/32`, odregistrace v `onDispose`.
+  - `onReceive` nečte extras, jen zavolá `obnov()`.
+  - Manifest se nemění.
+  - Příjem na API 31+ nepotřebuje `BLUETOOTH_CONNECT`: oprávnění se vyžaduje jen u aplikací s cílem R a nižším ([BluetoothAdapter#ACTION_STATE_CHANGED](https://developer.android.com/reference/android/bluetooth/BluetoothAdapter#ACTION_STATE_CHANGED)).
+- **`pominula`:** přesunout z `uctenka/TiskUctenkyUi.kt` do `printing` a použít i v nové `TiskarnaViewModel.poZmeneBluetooth(stav)`.
+  - Volá ji `TiskarnaRoute` z `LaunchedEffect(bluetooth.stav)`, stejně jako `UctenkaRoute`.
+  - Pominulá chyba `BT_VYPNUTY` nebo `CHYBI_OPRAVNENI` přejde na `TiskUi.Nic`. Služba už je potvrzená.
+- **Tisk se sám nespustí na žádné obrazovce (13.3):**
+  - U účtenky vzniká `BT_VYPNUTY` před `vydej`, takže se nic nespotřebovalo. Samovolný tisk by ale mohl přijít, když obsluha dělá něco jiného, a souběh s jejím vlastním „Vytisknout“ by dal výtisk navíc (KOPII).
+  - U zkušební stránky by to nevadilo, jednotné chování je ale srozumitelnější.
+
+#### Dotčené soubory a typy
+
+| Oblast | Soubory (`shared/src/…`) |
+|---|---|
+| O1, O2 jádro | `commonMain/…/printing/TransportTisku.kt` (`PripojeniTisku.prijem`, `PrijemTisku`), `EscPos.kt` (`dotazStavu`, rozbití `10 04/05/14` v datech rastru), nový `CekaniNaKonec.kt`, `TiskovaSluzba.kt` (`priprav`: u SPP výplň vždy; `odesli`: čekání, učení, „Zrušit“ v dotisku), `StavTisku.kt` (`Dotisk.cekaNaPotvrzeni`, `Hotovo.nepotvrzenyKonec`), `ProfilTiskarny.kt` + `FormatProfilu.kt` (`potvrzujeKonec`, `posunEscJ`, `sPrikazem`) |
+| O1 SPP | `androidMain/…/printing/SpojeniSpp.kt` (`SocketSpp.dostupne/precti`, `PripojeniSpp.prijem`), `SppTransport.kt` (`SocketAndroid` nad `inputStream`) |
+| O1–O4 UI | `nastaveni/tiskarna/TiskarnaViewModel.kt`, `TiskarnaUiState.kt` (`TiskUi.OtazkaZnacek`, hláška, dotisk se „Zrušit“), `PrubehTisku.kt` (dnes dotisk bez „Zrušit“), `PokrocileObsah.kt`, `PruvodceTisku.kt`; `uctenka/TiskUctenkyUi.kt` (`PrubehUctenky.Dotisk`/`Hotovo` s novými poli), `TiskUctenkyObsah.kt`, `UctenkaViewModel.kt` |
+| O5 | `androidMain/…/printing/BluetoothUi.android.kt` (přijímač), `printing/` (`pominula`), `TiskarnaRoute.kt`, `TiskarnaViewModel.kt` |
+| Texty | Compose resources: nepotvrzený konec (pokladna/zkouška, s větou o KOPII a odkazem na „Useknuté, chybí konec“), „Čekám na potvrzení tiskárny…“, otázka na značky a odpovědi, věta o pomalém přenosu u `ESC *`, výsledek „jednotka nesedí“, varování u přepínače přeskakování |
+
+#### Nutné testy
+
+- **`EscPosTest`:**
+  - v datech rastru (`GS v 0`, `ESC *` 24 a 8, s `ESC J` i bez) se `10 04`, `10 05` a `10 14` změní na `00 …`;
+  - celý proud pro všechny šířky 256–832 a oba režimy neobsahuje `10 04|05|14` (vlastnostní test);
+  - dekodér: rozdíl proti původní bitmapě je nejvýš jeden bod na sekvenci;
+  - textový režim: na konci `ESC d 4`, `DLE EOT` posílá jen `CekaniNaKonec`.
+- **`CekaniNaKonecTest`** (virtuální čas, falešný příjem):
+  - odpověď → `POTVRZENO`, ale ne dřív než `minimumMs`;
+  - bez odpovědi → `NEPOTVRZENO` přesně v limitu;
+  - limit hlídají hodiny, ne zrušení: socket se nezavře;
+  - limit i spodní mez se počítají od konce zápisu dat;
+  - zápis dotazu visí → konec nejpozději po watchdogu (`NEPOTVRZENO`);
+  - „Zrušit“ během visícího zápisu → konec (`UKONCENO_OBSLUHOU`), zámek se uvolní;
+  - samovolný platný bajt **před** dotazem se zahodí a nepotvrdí;
+  - neplatné bajty (`0x00`, `0x11`, `0x13`, ASB) se nepočítají;
+  - víc než 4 KiB cizích bajtů → čtení skončí, `NEPOTVRZENO`, paměť jen 64 B;
+  - `ukoncit` → `UKONCENO_OBSLUHOU`;
+  - výjimka čtení probublá.
+- **`TiskovaSluzbaTest` / `…KritickeTest`:**
+  - SPP: každá úloha začne výplní a `ESC @`, i po potvrzeném konci a po zrušení;
+  - učení `potvrzujeKonec` z účtenky i ze zkušební stránky, oběma směry;
+  - účtenka u nové tiskárny (`false`) čeká jen rezervu K-A, ne `L`;
+  - `nepotvrzenyKonec` jen u `true` bez odpovědi a po „Zrušit“ v dotisku. „Zrušit“ v dotisku dá `Hotovo`, ne `ZRUSENO`, zámek se uvolní;
+  - výjimka čtení → `PRERUSENO` (log jen `simpleName`);
+  - socket otevřený až do konce `dotiskNavicMs`;
+  - u každé úlohy se `vydej` zavolá jen jednou; `nepotvrzenyKonec` ani pominulá chyba BT nespustí další tisk;
+  - **BLE (`prijem = null`): proud bez `DLE EOT`, výplň i mazání příznaku jako dnes**.
+- **`FakeTisk.kt`:** `FakeSpojeni.prijem` ve variantách:
+  - odpoví hned po přijetí dotazu (real-time);
+  - odpoví se zpožděním (zpracování v pořadí);
+  - neodpoví nikdy;
+  - pošle samovolný bajt po připojení;
+  - zahltí cizími bajty.
+- **`SpojeniSppTest` (androidHostTest):**
+  - `precti` při `dostupne() == 0` nečte a neblokuje;
+  - čte nejvýš 64 B;
+  - po odpojení protistrany vrací 0 (jako Android), po místním zavření výjimku;
+  - `SecurityException` se mapuje jako u `zapis`.
+- **`SluzbaSppTest`:** celý tok s falešným socketem, který odpovídá, i s tím, který mlčí (limit); zrušení u SPP a další úloha s výplní; zaseklé `close` dál nejvýš 5 s.
+- **`UctenkaTiskViewModelTest`:** `nepotvrzenyKonec` nemění `kopie` ani `vydana`.
+- **`ProfilTiskarnyTest`:**
+  - formát `potvrzujeKonec` a `posunEscJ` tam a zpět;
+  - neznámá hodnota → výchozí, starý soubor bez klíčů → výchozí, duplicitní klíč → `null`;
+  - `sPrikazem` (SPP rychlý → pomalý; pomalejší zůstane; BLE beze změny; návrat na `GS_V_0` beze změny).
+- **`PruvodceTiskuTest`:** `zrychli` při `NESEDI` (SPP `null`, BLE jen blok); krok na `ESC *` u SPP s pomalým přenosem.
+- **`TiskarnaViewModelTest`:**
+  - otázka na značky: Ne → `NESEDI`, vrácení profilu, „Zrychlit“ už se nenabízí; Ano → standardní otázka;
+  - `nastavPrikaz` s větou o přenosu;
+  - pominulá chyba BT bez nového tisku, jiné chyby zůstanou.
+- **`UctenkaTiskViewModelTest`:** hláška `nepotvrzenyKonec`; pominulá chyba nespustí `tiskni`.
+- **`BluetoothStavTest`:** `obnov` z přijímače.
+- **Ručně (emulátor, i API 31/32):** dotaz „Zapnout Bluetooth“ i stahovací lišta na obou obrazovkách.
+- **S5 (Motorola):**
+  - výchozí profil SPP: 10× zkušební stránka a 3× účtenka bez useknutí, z logu `cekaniMs`;
+  - „Zrušit“ uprostřed tisku při výchozím přenosu, hned další tisk je čistý;
+  - Bluetooth telefonu vypnout uprostřed tisku (tiskárna zůstane zapnutá), zapnout a tisknout znovu: výtisk čistý bez vypnutí tiskárny;
+  - přepnutí na `ESC *` nastaví pomalý přenos a tiskne čistě;
+  - „Zrychlit“ s otázkou na značky;
+  - O5 na zařízení.
+
+#### Dopady po schválení
+
+- **`docs/47`:**
+  - TI12 nově: „Z tiskárny se čte jen potvrzení, že rozhraní tiskárny přijalo konec úlohy (`DLE EOT 1`, SPP). Neznamená to vytištěno a hodnota stavu se nevykládá.“;
+  - k tomu kap. 1 (mimo rozsah), 4 (`PripojeniTisku`), 5.2 („`InputStream` se v1 nečte“), 6.2 (začátek úlohy u SPP vždy s výplní, řádek „konec“, data rastru bez real-time sekvencí), 6.3 (dotisk), 7.1 (Zrychlit), 10.6 a 14;
+  - 10.6, vstup z tiskárny: jen `available` a nejvýš 64 B, strop 4 KiB, maska, nic do logu. **Přijaté riziko:** podvržená nebo náhodná odpověď jen potlačí varování, výtisk ani evidenci neovlivní; `DLE DC4` v datech odstraní rozbití sekvencí. Náhrada `0x10` → `0x00` změní výtisk nejvýš o jeden bod na sekvenci; účtenka nemá QR ani čárový kód, proto přijato.
+- **`docs/10`:** řádek PTP-II doplnit o „odpovídá na `DLE EOT`“ a jednotku `ESC J`.
+- **Agenti:**
+  - bezpecak povinný: vstup z tiskárny, přijímač broadcastu;
+  - oponent;
+  - koder sonnet;
+  - tester opus pro `CekaniNaKonec`, rozbití sekvencí v `EscPos` a `TiskovaSluzba`, ostatní sonnet.
+- **PR:** jeden `fix/tisk-spp`, pořadí O1 + O2 → O4 → O5 → O3.
+
+**Otázky pro autora:**
+- **Q11 (O1, TI12) Jak zajistit, že data před zavřením spojení SPP odejdou do tiskárny?**
+  - (A) stavový dotaz `DLE EOT 1` po datech (real-time sekvence v rastru rozbité) a čekání na odpověď; dlouhé čekání jen u tiskárny, která už odpověděla, jinak rezerva podle objemu; „Zrušit“ ukončí čekání (K-B) (Recommended);
+  - (B) jen rezerva podle objemu, z tiskárny se nic nečte (K-A);
+  - (C) `GS r 1` a čekání na odpověď (K-C).
+- **Q12 (O2) Kdy před úlohou posílat nulovou výplň a `ESC @`?**
+  - (A) u SPP před každou úlohou (≈ 0,35 s), u BLE podle příznaku jako dnes (U-D) (Recommended);
+  - (B) jen když konec předchozí úlohy nebyl potvrzen, u SPP ani po zrušení (U-A);
+  - (C) před každou úlohou i u BLE (U-B);
+  - (D) jen po známém přerušení, jinak rada vypnout a zapnout (U-C).
+- **Q13 (O3) Co udělat se „Zrychlit tisk“, když jednotka `ESC J` neodpovídá bodu?**
+  - (A) ověřit otázkou na značky, jinak přeskakování nenabízet; kalibraci zvážit v PT2b (Z-A) (Recommended);
+  - (B) kalibrace výběrem ze tří jednotek a přepočet (Z-B);
+  - (C) vynutit jednotku `GS P` (Z-C).
+
 ## 14. Rozhodnutí (TI) – shrnutí
 
 | # | Rozhodnutí | Stav |
