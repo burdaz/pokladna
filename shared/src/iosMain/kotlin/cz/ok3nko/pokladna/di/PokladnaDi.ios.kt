@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.di
 
+import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.cas.modulNastaveniCasu
 import cz.ok3nko.pokladna.core.db.ulozisteDb
 import cz.ok3nko.pokladna.core.platform.systemoveHodiny
@@ -7,6 +8,9 @@ import cz.ok3nko.pokladna.core.platform.zarizeniTrezor
 import cz.ok3nko.pokladna.export.SouboryExportu
 import cz.ok3nko.pokladna.export.SouboryExportuIos
 import cz.ok3nko.pokladna.log.inicializujLogovani
+import cz.ok3nko.pokladna.nastaveni.uctenka.logo.BezpecnyDekoder
+import cz.ok3nko.pokladna.nastaveni.uctenka.logo.DekoderObrazku
+import cz.ok3nko.pokladna.nastaveni.uctenka.logo.DekoderObrazkuIos
 import cz.ok3nko.pokladna.pozadi.PlanovacPozadiLog
 import cz.ok3nko.pokladna.pozadi.Popredi
 import cz.ok3nko.pokladna.pozadi.StavPopredi
@@ -46,6 +50,7 @@ fun startPokladnaDi() {
             module {
                 single<SouboryExportu> { SouboryExportuIos() }
                 single<PdfUctenky> { PdfUctenkyIos() }
+                single<DekoderObrazku> { BezpecnyDekoder(DekoderObrazkuIos(), getOrNull<Logger>()) }
                 if (logovani != null) {
                     single { logovani }
                     single { logovani.logger }

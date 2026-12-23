@@ -17,6 +17,9 @@ import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.log.ADRESAR_LOGU
 import cz.ok3nko.pokladna.log.ADRESAR_LOGU_ZKOUSKY
 import cz.ok3nko.pokladna.log.inicializujLogovani
+import cz.ok3nko.pokladna.nastaveni.uctenka.logo.BezpecnyDekoder
+import cz.ok3nko.pokladna.nastaveni.uctenka.logo.DekoderObrazku
+import cz.ok3nko.pokladna.nastaveni.uctenka.logo.DekoderObrazkuAndroid
 import cz.ok3nko.pokladna.pozadi.NotifikaceEvidence
 import cz.ok3nko.pokladna.pozadi.PlanovacPozadiLog
 import cz.ok3nko.pokladna.pozadi.PlanovacWorkManager
@@ -80,6 +83,7 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
                 single<Context> { app }
                 single<SouboryExportu> { SouboryExportuAndroid.pro(app, logovani?.logger) }
                 single<PdfUctenky> { PdfUctenkyAndroid.pro(app) }
+                single<DekoderObrazku> { BezpecnyDekoder(DekoderObrazkuAndroid(), getOrNull<Logger>()) }
                 if (logovani != null) {
                     single { logovani }
                     single { logovani.logger }
