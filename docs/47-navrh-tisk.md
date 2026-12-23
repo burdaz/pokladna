@@ -827,9 +827,9 @@ Kde se kód liší od kap. 4–8, platí toto:
 - **EIČ** se netiskne ani po obnově zálohy s `uctenka.eic=1`: volbu zrušilo #151.
 - **Chybí do dalších PR:** „Vytisknout přes systém…“ (PT4).
 
-### 13.4 Opravy po ruční zkoušce S5 přes SPP (23. 12. 2026) – návrh
+### 13.4 Opravy po ruční zkoušce S5 přes SPP (23. 12. 2026)
 
-Návrh architekta, v2 (kolo 2: zapracované posudky oponenta a bezpecaka), **čeká na schválení** (Q11–Q13). Zdroj: S5 kroky 2, 4 a 7 na referenční tiskárně přes SPP. Mimo rozsah jsou BLE (PT2b), systémový tisk (PT4) a vzhled účtenky (`51`). Moduly `eet` a `core` ani schéma DB se nemění. Žádná nová závislost.
+Návrh architekta, v2 (kolo 2: zapracované posudky oponenta a bezpecaka), **schválen autorem 23. 12. 2026** (Q11 A, Q12 A, Q13 A; O5 bez samovolného tisku zkušební stránky). Zdroj: S5 kroky 2, 4 a 7 na referenční tiskárně přes SPP. Mimo rozsah jsou BLE (PT2b), systémový tisk (PT4) a vzhled účtenky (`51`). Moduly `eet` a `core` ani schéma DB se nemění. Žádná nová závislost.
 
 **Změny v2:**
 - O2 nově U-D: u SPP jde výplň a `ESC @` před každou úlohou. Řeší i zrušení, po kterém se příznak smazal a buffer telefonu se zahodil (oponent, KRITICKÉ).
@@ -1115,7 +1115,9 @@ odesli (po datech):
   - tester opus pro `CekaniNaKonec`, rozbití sekvencí v `EscPos` a `TiskovaSluzba`, ostatní sonnet.
 - **PR:** jeden `fix/tisk-spp`, pořadí O1 + O2 → O4 → O5 → O3.
 
-**Otázky pro autora:**
+**Rozhodnutí autora (23. 12. 2026):** Q11 A (K-B, mění TI12), Q12 A (U-D), Q13 A (Z-A). U O5 se po zapnutí Bluetooth zkušební stránka sama nevytiskne (stejně jako účtenka).
+
+**Otázky pro autora (zodpovězeno):**
 - **Q11 (O1, TI12) Jak zajistit, že data před zavřením spojení SPP odejdou do tiskárny?**
   - (A) stavový dotaz `DLE EOT 1` po datech (real-time sekvence v rastru rozbité) a čekání na odpověď; dlouhé čekání jen u tiskárny, která už odpověděla, jinak rezerva podle objemu; „Zrušit“ ukončí čekání (K-B) (Recommended);
   - (B) jen rezerva podle objemu, z tiskárny se nic nečte (K-A);
