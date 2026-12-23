@@ -102,6 +102,8 @@ Soubor se otevře vlastním driverem až po kontrole otisku. Starší schéma se
 
 V PLAYGROUNDu (Z = 0) se nevolí a příznak se smaže při otevření.
 
+**Vzhled účtenky** (`51` kap. 10, 16): klíče a hodnoty ověřuje `ZnameKliceNastaveni.znamyKlic` / `platnaHodnota`. Neplatný `uctenka.text.konec` se při obnově **přepíše na `T1`** (výslovně prázdný konec; smazáním by se vrátila záložní `text_paticka`), jiný neplatný klíč vzhledu se smaže. Počet jde do `VysledekObnovy.zahozenyVzhled`; hlášku ukáže výsledek obnovy (UV1b), ne náhled.
+
 ### 2.5 Umělé pokusy a `prvni_zaslani`
 
 Každá `CEKA` bez pokusu kromě `LOKALNI_CHYBA` dostane jeden pokus rovnou ukončený jako `PRERUSENO`: `dat_odesl` a `ukonceno` = čas zálohy, audit `PRERUSENY_POKUS` se `zdroj=OBNOVA`. Skutečné odeslání pak má `prvni_zaslani=false`, protože starý telefon ji po záloze odeslat mohl.
