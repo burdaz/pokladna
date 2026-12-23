@@ -13,6 +13,7 @@ import cz.ok3nko.pokladna.jadro.testTextyUctenky
 import cz.ok3nko.pokladna.jadro.testUctenka
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.printing.ChybaTisku
+import cz.ok3nko.pokladna.printing.DruhPripojeni
 import cz.ok3nko.pokladna.printing.FakeKreslic
 import cz.ok3nko.pokladna.printing.FakePodminky
 import cz.ok3nko.pokladna.printing.FakeTransport
@@ -25,7 +26,8 @@ import cz.ok3nko.pokladna.printing.StavTisku
 import cz.ok3nko.pokladna.printing.TiskPlatformy
 import cz.ok3nko.pokladna.printing.TiskovaSluzba
 import cz.ok3nko.pokladna.printing.ZadaniTisku
-import cz.ok3nko.pokladna.printing.testProfil
+import cz.ok3nko.pokladna.printing.jakoBle
+import cz.ok3nko.pokladna.printing.testProfilBle
 import cz.ok3nko.pokladna.printing.testTextyStranky
 import cz.ok3nko.pokladna.printing.testZadani
 import kotlinx.coroutines.CompletableDeferred
@@ -44,7 +46,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class UctenkaTiskViewModelTest {
     private class T(scope: TestScope, profil: ProfilTiskarny?) {
-        val transport = FakeTransport()
+        val transport = FakeTransport(DruhPripojeni.BLE).jakoBle()
         val uloziste = FakeUloziste(profil)
         val vydavatel = FakeVydavatel()
         val jadro = FakeJadro()
@@ -87,7 +89,7 @@ class UctenkaTiskViewModelTest {
         )
     }
 
-    private fun TestScope.sestav(profil: ProfilTiskarny? = testProfil()) = T(this, profil)
+    private fun TestScope.sestav(profil: ProfilTiskarny? = testProfilBle()) = T(this, profil)
 
     private val UctenkaViewModel.prubeh get() = uiState.value.tisk.prubeh
 
@@ -106,7 +108,7 @@ class UctenkaTiskViewModelTest {
         val t = sestav(profil = null)
         val vm = t.vm()
         assertEquals(DostupnostTisku.BEZ_OVERENE, vm.uiState.value.tisk.dostupnost)
-        t.uloziste.profil = testProfil()
+        t.uloziste.profil = testProfilBle()
         vm.poNavratu()
         assertEquals(DostupnostTisku.OVERENA, vm.uiState.value.tisk.dostupnost)
     }
@@ -322,11 +324,11 @@ class UctenkaTiskViewModelTest {
     /** Nastavení vrací nepotvrzené zrychlení až po svém zavření. */
     @Test
     fun overeniVraceneTesnePoNavratuSeNacte() = testVm {
-        val t = sestav(profil = testProfil(overeno = false))
+        val t = sestav(profil = testProfilBle(overeno = false))
         val vm = t.vm()
         advanceUntilIdle()
         vm.poNavratu()
-        t.uloziste.profil = testProfil()
+        t.uloziste.profil = testProfilBle()
         assertEquals(DostupnostTisku.BEZ_OVERENE, vm.uiState.value.tisk.dostupnost)
         advanceUntilIdle()
         assertEquals(DostupnostTisku.OVERENA, vm.uiState.value.tisk.dostupnost)

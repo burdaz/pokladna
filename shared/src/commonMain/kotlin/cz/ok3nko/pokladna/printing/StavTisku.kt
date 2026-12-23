@@ -33,15 +33,20 @@ sealed interface StavTisku {
     /** Průběh v řádcích. */
     data class Odesilani(override val zadani: ZadaniTisku, val radek: Int, val radku: Int) : StavTisku
 
-    data class Dotisk(override val zadani: ZadaniTisku) : StavTisku
+    /** [cekaNaPotvrzeni] = čeká se na odpověď tiskárny (SPP); jen tehdy má smysl „Zrušit“. */
+    data class Dotisk(override val zadani: ZadaniTisku, val cekaNaPotvrzeni: Boolean = false) : StavTisku
 
-    /** [dobaMs] = doba přenosu dat; [vydana] = co se vytisklo (jen u účtenky). */
+    /**
+     * [dobaMs] = doba přenosu dat; [vydana] = co se vytisklo (jen u účtenky); [nepotvrzenyKonec] = tiskárna, která
+     * jindy odpovídá, konec úlohy nepotvrdila, nebo obsluha čekání ukončila (výtisk mohl být useknutý).
+     */
     data class Hotovo(
         override val zadani: ZadaniTisku,
         val kopie: Boolean,
         val nouzove: Boolean,
         val dobaMs: Long,
         val vydana: VydanaUctenka? = null,
+        val nepotvrzenyKonec: Boolean = false,
     ) : StavTisku
 
     /**

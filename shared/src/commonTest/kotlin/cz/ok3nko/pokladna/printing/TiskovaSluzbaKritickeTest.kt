@@ -61,12 +61,13 @@ class TiskovaSluzbaKritickeTest {
 
     private class S(
         test: TestScope,
-        profil: ProfilTiskarny? = testProfil(),
+        profil: ProfilTiskarny? = testProfilBle(),
         scope: CoroutineScope = test,
         transporty: (FakeTransport) -> List<TransportTisku> = { listOf(it) },
     ) {
         val denik = DenikTisku()
         val transport = FakeTransport(profil?.druh ?: DruhPripojeni.SPP, denik)
+            .also { if (profil?.ble == TEST_BLE_CIL) it.zjistenyBle = TEST_BLE_CIL }
         val spojeni = transport.spojeni
         val uloziste = FakeUloziste(profil)
         val zamek = FakeZamek(denik)
@@ -103,7 +104,7 @@ class TiskovaSluzbaKritickeTest {
             kreslic.priPlanu = {}
             kreslic.pruh = { w, _, h -> ByteArray(w / 8 * h) { 0x55 } }
             spojeni.priZapisu = { _, _ -> }
-            transport.priPripojeni = { VysledekPripojeni.Ok(spojeni, null, 512, null) }
+            transport.priPripojeni = { VysledekPripojeni.Ok(spojeni, TEST_BLE_CIL, 512, null) }
         }
     }
 
@@ -159,7 +160,7 @@ class TiskovaSluzbaKritickeTest {
         )
         for ((i, p) in selhani.withIndex()) {
             for (rozpracovano in listOf(false, true)) {
-                val s = S(this, testProfil().copy(mozneRozpracovano = rozpracovano))
+                val s = S(this, testProfilBle().copy(mozneRozpracovano = rozpracovano))
                 // u rozpracovaného tisku selže až ESC @ po nulové výplni
                 s.spojeni.priZapisu = { _, blok -> if (jeInit(blok)) p.first() }
                 overChybu(tisk(s), p.second, zapsano = false, "$i $rozpracovano")
@@ -174,7 +175,7 @@ class TiskovaSluzbaKritickeTest {
     fun tiskneSeVydanaUctenkaNeNahled() = runTest {
         val kopie = Uctenka(listOf(Radek.Upozorneni("KOPIE"), Radek.Text("vydaná")))
         for (rezim in RezimTisku.entries) {
-            val s = S(this, testProfil().copy(rezim = rezim))
+            val s = S(this, testProfilBle().copy(rezim = rezim))
             s.vydavatel.vysledek = { vydana(kopie, jeKopie = true) }
             val h = assertIs<StavTisku.Hotovo>(tisk(s))
             assertTrue(h.kopie && !h.nouzove)
@@ -242,7 +243,7 @@ class TiskovaSluzbaKritickeTest {
         overChybu(tisk(bezKresleni), ChybaTisku.NEPODPOROVANO_PLATFORMOU, zapsano = false)
         assertTrue(bezKresleni.denik.udalosti.isEmpty())
         // textový režim kreslení nepotřebuje a výšku rastru nehlídá
-        val textem = S(this, testProfil().copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY))
+        val textem = S(this, testProfilBle().copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY))
         textem.kreslic.podporovano = false
         textem.kreslic.vyska = 100_000
         assertIs<StavTisku.Hotovo>(tisk(textem))
@@ -301,7 +302,7 @@ class TiskovaSluzbaKritickeTest {
                     delay(12_500)
                     s.denik.pridej("otevreno")
                 }
-                VysledekPripojeni.Ok(s.spojeni, null, 512, null)
+                VysledekPripojeni.Ok(s.spojeni, TEST_BLE_CIL, 512, null)
             }
             // výsledek se nesmí ztratit na zrušeném withContext: vrací ho až za ním
             assertTrue(s.sluzba.tiskni(testZadani()))
@@ -340,7 +341,7 @@ class TiskovaSluzbaKritickeTest {
 
     @Test
     fun zrusBehemVyplneNechaPriznakRozpracovani() = runTest {
-        val s = S(this, testProfil().copy(mozneRozpracovano = true))
+        val s = S(this, testProfilBle().copy(mozneRozpracovano = true))
         s.spojeni.priZapisu = { poradi, _ -> if (poradi == 0) s.sluzba.zrus() }
         overChybu(tisk(s), ChybaTisku.ZRUSENO, zapsano = false)
         assertEquals(0, s.vydavatel.volani)
@@ -480,7 +481,7 @@ class TiskovaSluzbaKritickeTest {
     /** Přerušeno na 576 bodech, profil přepnut na 384: výplň musí stačit i na původní širší pruh. */
     @Test
     fun zmenaSirkyPoPreruseniDaCistyVytisk() = runTest {
-        val s = S(this, testProfil().copy(sirkaBodu = 576))
+        val s = S(this, testProfilBle().copy(sirkaBodu = 576))
         s.spojeni.priZapisu = { i, _ -> if (i == 2) throw ZapisOdmitnut() }
         assertEquals(ChybaTisku.PRERUSENO, assertIs<StavTisku.Chyba>(tisk(s)).druh)
         s.spojeni.priZapisu = { _, _ -> }
@@ -495,7 +496,7 @@ class TiskovaSluzbaKritickeTest {
     fun prubehNikdyNepresahneCelek() = runTest {
         for (prikaz in PrikazRastru.entries) {
             for (preskakovat in listOf(false, true)) {
-                val s = S(this, testProfil().copy(prikazRastru = prikaz, preskakovatPrazdne = preskakovat))
+                val s = S(this, testProfilBle().copy(prikazRastru = prikaz, preskakovatPrazdne = preskakovat))
                 val stavy = mutableListOf<StavTisku.Odesilani>()
                 val sber = launch(UnconfinedTestDispatcher(testScheduler)) {
                     s.sluzba.stav.collect { if (it is StavTisku.Odesilani) stavy += it }
@@ -520,7 +521,7 @@ class TiskovaSluzbaKritickeTest {
         val uvazle = object : PripojeniTisku by s.spojeni {
             override suspend fun zavri() = awaitCancellation()
         }
-        s.transport.priPripojeni = { VysledekPripojeni.Ok(uvazle, null, 512, null) }
+        s.transport.priPripojeni = { VysledekPripojeni.Ok(uvazle, TEST_BLE_CIL, 512, null) }
         assertIs<StavTisku.Hotovo>(tisk(s))
         assertEquals("odemceno", s.denik.udalosti.last())
     }
@@ -575,13 +576,13 @@ class TiskovaSluzbaKritickeTest {
         assertIs<StavTisku.Hotovo>(tisk(s))
         assertEquals(false, priznaky.first())
         assertTrue(priznaky.size > 2 && priznaky.drop(1).all { it == true })
-        assertEquals(testProfil(), s.uloziste.profil)
+        assertEquals(testProfilBle(), s.uloziste.profil)
     }
 
     @Test
     fun poPreruseniVyjdeDalsiVytiskCisty() = runTest {
         for (prikaz in PrikazRastru.entries) {
-            val s = S(this, testProfil().copy(prikazRastru = prikaz, paketB = 100))
+            val s = S(this, testProfilBle().copy(prikazRastru = prikaz, paketB = 100))
             var selhat = 7
             s.spojeni.priZapisu = { poradi, _ -> if (poradi == selhat) throw Odpojeno() }
             overChybu(tisk(s), ChybaTisku.PRERUSENO, zapsano = true)
@@ -600,14 +601,14 @@ class TiskovaSluzbaKritickeTest {
 
     @Test
     fun soubeznaZmenaProfiluSeNeprepise() = runTest {
-        val jina = testProfil().copy(adresa = "AA:BB:CC:DD:EE:FF", nazev = "Nová")
+        val jina = testProfilBle().copy(adresa = "AA:BB:CC:DD:EE:FF", nazev = "Nová")
         val zmeny = listOf(
             // jiná tiskárna, jiný druh a zapomenutí: beze změny
             jina to jina,
-            testProfil(DruhPripojeni.BLE) to testProfil(DruhPripojeni.BLE),
+            testProfil(DruhPripojeni.SPP) to testProfil(DruhPripojeni.SPP),
             null to null,
             // tatáž tiskárna: nastavení obsluhy zůstane, smaže se jen příznak
-            testProfil().copy(paketB = 99, mozneRozpracovano = true) to testProfil().copy(paketB = 99),
+            testProfilBle().copy(paketB = 99, mozneRozpracovano = true) to testProfilBle().copy(paketB = 99),
         )
         for ((i, z) in zmeny.withIndex()) {
             for (zadani in listOf(testZadani(), ZadaniTisku.ZkusebniStranka)) {
@@ -693,7 +694,7 @@ class TiskovaSluzbaKritickeTest {
 
     @Test
     fun dotiskNavicProdlouziCekaniPredZavrenim() = runTest {
-        val s = S(this, testProfil().copy(dotiskNavicMs = 8_000))
+        val s = S(this, testProfilBle().copy(dotiskNavicMs = 8_000))
         s.kreslic.vyska = 480 // dotisk 1 s
         val h = assertIs<StavTisku.Hotovo>(tisk(s))
         assertEquals(9_000, currentTime)
@@ -702,7 +703,7 @@ class TiskovaSluzbaKritickeTest {
 
     @Test
     fun uctenkaTextemBezDiakritiky() = runTest {
-        val profil = testProfil().copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY)
+        val profil = testProfilBle().copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY)
         val u = Uctenka(listOf(Radek.Nadpis("KOPIE"), Radek.Text("Příliš žluťoučký kůň")))
         val s = S(this, profil)
         s.vydavatel.vysledek = { vydana(u, jeKopie = true) }
@@ -729,7 +730,7 @@ class TiskovaSluzbaKritickeTest {
     @Test
     fun blokPodleSpojeniAProdlevaZProfilu() = runTest {
         for ((max, blok) in listOf(512 to 180, 50 to 50, 3 to 20)) {
-            val s = S(this, testProfil().copy(paketB = 180, prodlevaMs = 30))
+            val s = S(this, testProfilBle().copy(paketB = 180, prodlevaMs = 30))
             s.transport.maxZapisB = max
             val zacatek = currentTime
             val h = assertIs<StavTisku.Hotovo>(tisk(s))
@@ -742,7 +743,7 @@ class TiskovaSluzbaKritickeTest {
 
     @Test
     fun prubehVRadcich() = runTest {
-        val s = S(this, testProfil().copy(prodlevaMs = 10))
+        val s = S(this, testProfilBle().copy(prodlevaMs = 10))
         val prubeh = mutableListOf<Pair<Int, Int>>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             s.sluzba.stav.collect { if (it is StavTisku.Odesilani) prubeh += it.radek to it.radku }
