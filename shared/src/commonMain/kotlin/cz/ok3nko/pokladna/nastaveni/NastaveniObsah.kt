@@ -42,6 +42,8 @@ import cz.ok3nko.pokladna.resources.presets_row_hint
 import cz.ok3nko.pokladna.resources.presets_row_title
 import cz.ok3nko.pokladna.resources.printer_row_hint
 import cz.ok3nko.pokladna.resources.printer_title
+import cz.ok3nko.pokladna.resources.receipt_text_row_hint
+import cz.ok3nko.pokladna.resources.receipt_text_row_title
 import cz.ok3nko.pokladna.resources.seller_row_hint
 import cz.ok3nko.pokladna.resources.seller_row_title
 import cz.ok3nko.pokladna.resources.settings_return_limit_err_invalid
@@ -74,6 +76,7 @@ fun NastaveniObsah(
     onOtevritDiagnostiku: () -> Unit,
     modifier: Modifier = Modifier,
     onProdejce: () -> Unit = {},
+    onUctenka: () -> Unit = {},
     onCertifikat: () -> Unit = {},
     onUdajePokladny: () -> Unit = {},
     onOAplikaci: () -> Unit = {},
@@ -105,7 +108,7 @@ fun NastaveniObsah(
                 popis = stringResource(Res.string.presets_row_hint),
                 onClick = onPredvolby,
             )
-            if (!zkusebni) RadkyPokladny(uiState, onProdejce, onUdajePokladny, onCertifikat)
+            if (!zkusebni) RadkyPokladny(uiState, onProdejce, onUctenka, onUdajePokladny, onCertifikat)
             RadekTiskarny(onTiskarna)
             oznameni()
             LimitVratky(uiState, akceLimitu)
@@ -152,6 +155,7 @@ private fun RadekTiskarny(onClick: (() -> Unit)?) {
 private fun RadkyPokladny(
     uiState: NastaveniUiState,
     onProdejce: () -> Unit,
+    onUctenka: () -> Unit,
     onUdajePokladny: () -> Unit,
     onCertifikat: () -> Unit,
 ) {
@@ -159,6 +163,11 @@ private fun RadkyPokladny(
         titulek = stringResource(Res.string.seller_row_title),
         popis = stringResource(Res.string.seller_row_hint),
         onClick = onProdejce,
+    )
+    RadekNastaveni(
+        titulek = stringResource(Res.string.receipt_text_row_title),
+        popis = stringResource(Res.string.receipt_text_row_hint),
+        onClick = onUctenka,
     )
     RadekNastaveni(
         titulek = stringResource(Res.string.data_row_title),
