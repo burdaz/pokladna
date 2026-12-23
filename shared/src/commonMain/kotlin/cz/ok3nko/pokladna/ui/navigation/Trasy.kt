@@ -63,6 +63,10 @@ data object Predvolby
 @Serializable
 data object Prodejce
 
+/** Nastavení › Účtenka: vlastní text na konci účtenky a náhled VZOR (docs/51 kap. 8.2); ve zkoušce trasa není. */
+@Serializable
+data object NastaveniUctenky
+
 /** QR platba nad otevřenou rezervací; argument je číslo dokladu (= VS), žádné tajemství (docs/36 kap. 5.3). */
 @Serializable
 data class QrPlatba(val poradCis: String)
@@ -131,7 +135,8 @@ data object VstupZkousky
 /**
  * Trasy, které zkušební graf nemá (docs/45 kap. 3.3, 3.7): Onboarding (údaje pokladny, certifikát, test spojení),
  * správa certifikátu, obnova ze zálohy, vstup do zkoušky a údaje prodejce (na zkušebním výtisku je vždy prodejce
- * „UKÁZKA“, skutečné údaje se do zkoušky nezadávají); diagnostika má navíc vlastní podmínku `jeLadici`. V grafu je
+ * „UKÁZKA“, skutečné údaje se do zkoušky nezadávají), nastavení účtenky (zkušební DB vlastní text nemá, docs/51
+ * kap. 9); diagnostika má navíc vlastní podmínku `jeLadici`. V grafu je
  * podmiňuje [trasaDostupna], navigaci na ně `naTrasu` v `PokladnaNavHost`.
  */
 internal val TRASY_BEZ_ZKOUSKY: Set<KClass<*>> =
@@ -139,6 +144,7 @@ internal val TRASY_BEZ_ZKOUSKY: Set<KClass<*>> =
         Onboarding::class,
         Certifikat::class,
         Prodejce::class,
+        NastaveniUctenky::class,
         Diagnostika::class,
         ObnovaOtazka::class,
         Obnova::class,

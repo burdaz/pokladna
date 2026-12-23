@@ -774,6 +774,7 @@ class FakeJadro(
     override val mazani: FakeMazani = FakeMazani(),
     override val zaloha: FakeZaloha = FakeZaloha(),
     override val uctenky: FakeUctenky = FakeUctenky(),
+    override val vzhledUctenky: FakeVzhledUctenky = FakeVzhledUctenky(),
 ) : Jadro {
     override var prostredi: EetEnvironment = EetEnvironment.PLAYGROUND
     val casFlow = MutableStateFlow(StavCasu.NEOVERENO)
