@@ -18,6 +18,9 @@ class FakeVzhledUctenky : VzhledUctenkyService {
     /** Čtení nebo zápis vyhodí výjimku (kontrakt core to nedělá; ověřuje obranu `shared`). */
     var vyjimka: Throwable? = null
 
+    /** Je-li nastaveno, `ulozTexty` po zaznamenání volání čeká na dokončení (řízený souběh dvou uložení). */
+    var brana: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
     var pocetCteni = 0
     val ulozene = mutableListOf<List<OdstavecTextu>>()
 
@@ -30,6 +33,7 @@ class FakeVzhledUctenky : VzhledUctenkyService {
     override suspend fun ulozTexty(konec: List<OdstavecTextu>): VysledekVzhledu<Unit> {
         vyjimka?.let { throw it }
         ulozene += konec
+        brana?.await()
         ulozVysledek?.let { return it }
         vzhled = VzhledUctenky(konec, poskozeno = false)
         return VysledekVzhledu.Ok(Unit)
