@@ -24,13 +24,13 @@ Stav 11. 12. 2026. Cíl: levná 58mm termotiskárna, která tiskne z **Androidu 
 
 1. Inzerát uvádí **iOS** nebo **Bluetooth 4.0 / BLE / dual mode** a **ESC/POS**.
 2. Po vybalení ověřit v aplikaci **nRF Connect** (Android i iOS) nebo **LightBlue** (iOS), že tiskárna inzeruje GATT službu a zapisovatelnou charakteristiku. Zapsat UUID sem do tabulky níže.
-3. Spustit diagnostiku aplikace (`docs/09`, sekce 4; odebraná 19. 12. 2026, vrátí se s tiskem) a poslat log.
+3. V aplikaci vytisknout zkušební stránku (Nastavení › Tiskárna, `47` kap. 7).
 
 ## Známé GATT služby a charakteristiky tiskáren
 
 | Služba | Zápis | Typicky |
 |---|---|---|
-| `E7810A71-73AE-499D-8C15-FAA9AEF0C3F2` | `BEF8D6C9-9C21-4C9E-B632-BD58C1009F9F` | Gprinter, Xprinter, Munbyn |
+| `E7810A71-73AE-499D-8C15-FAA9AEF0C3F2` | `BEF8D6C9-9C21-4C9E-B632-BD58C1009F9F` | Gprinter, Xprinter, Munbyn, Cashino PTP-II |
 | `49535343-FE7D-4AE5-8FA9-9FAFD205E455` | `49535343-8841-43F4-A8D4-ECBE34729BB3` | Microchip ISSC (GOOJPRT, mnoho 58mm) |
 | `000018F0-…` | `00002AF1-…` | „generic“, Epson-kompatibilní |
 | `0000FFE0-…` / `0000FF00-…` | `FFE1` / `FF02` | HM-10 / Telink UART můstky |
@@ -50,17 +50,19 @@ Zdroj: self-test tiskárny (autor), bez MAC adresy a sériového čísla kusu. N
 
 - Systém `PTP-II/BT24`, FW `V5.15 20200305`; sekce `[BT_SPP + BLE]` (dual mode: SPP i BLE), název `PTP-II`, PIN `0000`.
 - Výchozí písmo 12×24 (32 znaků na řádek při 384 bodech), výchozí kódová stránka **CP437**, takže čeština textem nejde a účtenka se tiskne rastrem.
-- **UART 9600 8N1 s HW flow control**: je-li to rozhraní vnitřního BT modulu, strop asi 960 B/s pro SPP i BLE.
+- **UART 9600 8N1 s HW flow control** (self-test): obavu ze stropu asi 960 B/s S5 u SPP nepotvrdila, viz níže; u BLE neověřeno.
 - Idle 60 s, automatické vypnutí po 120 min.
-- **Zjištění z ruční zkoušky přes SPP (23. 12. 2026, opravy `47` kap. 13.4):**
-  - přes SPP odpovídá na `DLE EOT 1` (ověří S5);
-  - jednotka `ESC J` je ≈ poloviční proti bodu (≈ 1/360″, přesně neurčeno), proto „Zrychlit tisk“ zužuje mezery a aplikace se ptá na značky;
-  - `ESC *` potřebuje pomalý přenos (20 B / 25 ms);
-  - `GS v 0` s výchozím přenosem je v pořádku.
-- **Výsledky S5 zatím nejsou** (SPP, BLE, GATT UUID, paket, B/s, `GS v 0`, doba rastru); doplní se do tabulky níže a do `09`.
+- **S5 přes SPP (23. 12. 2026, `09` kap. 11; build před #159):**
+  - GATT: služba `E7810A71-73AE-499D-8C15-FAA9AEF0C3F2`, v ní jediná charakteristika `BEF8D6C9-9C21-4C9E-B632-BD58C1009F9F` (read, write, write without response, notify, indicate); inzeruje ji, BLE adresa je shodná s klasickou;
+  - rychlost SPP asi 7–10 kB/s (aplikace hlásí nejvýš 10 258 B/s, horní odhad), rastrová účtenka asi 4–6 s (odhad);
+  - `GS v 0` s výchozím přenosem v pořádku = výchozí profil;
+  - `ESC *` (8 i 24) jen s pomalým přenosem (20 B / 25 ms), jinak rozsypaný;
+  - jednotka `ESC J` je asi 1/360″, ne 1 bod (odhad z fotek výtisku), proto „Zrychlit tisk“ zužoval mezery;
+  - `DLE EOT 1` přes SPP (#159, `47` kap. 13.4) na tiskárně ještě neověřeno.
+- **BLE zatím neověřeno** (S5 krok 3).
 
 ## Výsledky testů (doplnit)
 
 | Tiskárna | FW / název BLE | Služba / charakteristika | Paket | B/s | Android | iOS | CP852 | Rastr | Pozn. |
 |---|---|---|---|---|---|---|---|---|---|
-| Cashino PTP-II (BT24, V5.15) | `PTP-II` | S5 zatím neověřeno | | | | | | | self-test viz výše |
+| Cashino PTP-II (BT24, V5.15) | `PTP-II` | `E7810A71…` / `BEF8D6C9…` | SPP blok 256 B; BLE neověřeno | SPP asi 7–10 kB/s | SPP ✅, BLE ☐ | ☐ | netestováno (rastr) | `GS v 0` ✅; `ESC *` jen pomalu | `ESC J` asi 1/360″ |
