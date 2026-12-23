@@ -27,7 +27,7 @@ Recenzenti: oponent (K = kritické, D = důležité) a bezpecak (B = důležité
 | B3 `PRIVACY.md` | přesné nové znění cs i en | 10.4 |
 | B4 výjimky z vrstvy Bluetooth | `Throwable` → `Chyba`, `CoroutineExceptionHandler`, `checkBluetoothAddress`; test | 8.3, 11 |
 | drobné oponenta | API zkušební stránky a texty v resources; vlastní formát místo JSON; průběh v řádcích; `SOUBEH`; `vydej` v `NonCancellable`; SPP (`UNKNOWN`, watchdog zavře socket, zastavit sken); `getRemoteLeDevice`; PT4 z výsledku `vydej`; PT2a/PT2b; kritické testy opus; Diagnostika nezrušená; `ESC *` 8 bodů | průběžně |
-| drobné bezpecaka | M8b přesně (všechny tagy, `0x10000`, bez `maxSdkVersion`, samotest z `aapt2`), M8c povinná; zákaz `kable-default-permissions`; očištění názvu (Cc, Cf, surogáty, kódové body); v1 nic nečte z tiskárny; validace profilu; logování Kable; MAC v `Redakce`; systémový tisk bez FileProvideru; tabulka hrozeb; znění `docs/42` | 5, 7.3, 8.3, 10 |
+| drobné bezpecaka | M8b přesně (všechny tagy, `0x10000`, bez `maxSdkVersion`, samotest z `aapt2`), M8c povinná; zákaz `kable-default-permissions`; očištění názvu (Cc, Cf, surogáty, kódové body); z tiskárny se čte jen potvrzení konce úlohy u SPP (TI12 nově, kap. 13.4); validace profilu; logování Kable; MAC v `Redakce`; systémový tisk bez FileProvideru; tabulka hrozeb; znění `docs/42` | 5, 7.3, 8.3, 10 |
 | self-test referenční tiskárny (autor) | doplněn do kap. 0 a 12; možný strop ≈ 960 B/s → měření doby v průvodci, volitelný rychlý režim „text bez diakritiky“ (TI17, Q10) | 0, 4, 6.4, 7.1, 12 |
 
 **Odmítnuto:**
@@ -105,7 +105,7 @@ Návrh na těchto údajích nestaví. Do repa se nezapisuje MAC adresa ani séri
 - kódové stránky;
 - MFi SDK;
 - Wi-Fi a USB (kromě systémového tisku);
-- čtení z tiskárny včetně stavu papíru (TI12);
+- čtení z tiskárny kromě potvrzení konce úlohy u SPP (`DLE EOT 1`, TI12 nově, kap. 13.4); stav papíru a vykládání stavových bajtů zůstává mimo;
 - služba v popředí;
 - „cat printers“;
 - telemetrie.
@@ -207,9 +207,11 @@ sealed interface VysledekPripojeni {
     data object Nedostupna; data object Nekompatibilni; data class Chyba(val typ: String)
 }
 interface PripojeniTisku {
-    suspend fun zapis(blok: ByteArray)     // v1 se z tiskárny nic nečte
+    suspend fun zapis(blok: ByteArray)
     suspend fun zavri()
+    val prijem: PrijemTisku? get() = null   // jen SPP; čte se výhradně potvrzení konce úlohy (kap. 13.4)
 }
+interface PrijemTisku { suspend fun precti(cil: ByteArray): Int }   // neblokuje, nejvýš 64 B najednou
 
 interface KreslicRastru {
     val podporovano: Boolean                                   // iOS do „iOS release“ false
@@ -313,7 +315,7 @@ enum class ChybaTisku {
   - `OutputStream.write` + `flush`, výchozí blok 256 B a prodleva 10 ms;
   - RFCOMM řízení toku a HW flow control modulu by měly zpomalit zápis samy; S5 ověří, že se nic neztrácí;
   - watchdog u blokujícího `write` (10 s bez postupu) zavře socket;
-  - `InputStream` se v1 nečte.
+  - `InputStream` se čte jen kvůli potvrzení konce úlohy (`DLE EOT 1`, kap. 13.4): `available()` a nejvýš 64 B, strop 4 KiB na úlohu, hodnoty bajtů se nevykládají ani nelogují.
 
 ### 5.3 Výběr v UI (Android)
 
@@ -362,14 +364,15 @@ enum class ChybaTisku {
 
 | Účel | Příkaz |
 |---|---|
-| začátek úlohy | při `mozneRozpracovano` nulová výplň `24 × sirkaBodu/8` B (K2), pak vždy `ESC @` |
+| začátek úlohy | u SPP vždy, u BLE při `mozneRozpracovano`: nulová výplň `24 × sirkaBodu/8` B (K2), pak vždy `ESC @` (kap. 13.4, O2) |
 | rastr (výchozí) | `GS v 0 m=0 xL xH yL yH` + data, **pruh 24 řádků** (K2; S5 ověří, že mezi pruhy nejsou bílé mezery, jinak 32/64) |
 | rastr (záloha 1) | `ESC 3 24` + po 24 řádcích `ESC * 33 nL nH` + sloupcová data + `LF`; na konci `ESC 2` |
 | rastr (záloha 2) | `ESC 3 8` + po 8 řádcích `ESC * 1 nL nH` + data + `LF` |
 | prázdné řádky | jen s `preskakovatPrazdne`: `ESC J n` (n ≤ 255), jinak jdou rastrem (D5) |
 | text bez diakritiky (jen `TEXT_BEZ_DIAKRITIKY`) | `ESC @` (výchozí písmo A) + řádky `TextovaUctenka` (32/48 znaků) převedené na ASCII 0x20–0x7E + `LF`; bez `ESC t` |
-| konec | `ESC d 4` |
+| konec | `ESC d 4`; u SPP pak stavový dotaz `DLE EOT 1` (`10 04 01`), zapisuje ho jen `CekaniNaKonec` (kap. 13.4) |
 
+- **Data rastru bez real-time sekvencí:** `EscPos.rastr` nahradí bajt `0x10` následovaný `0x04`, `0x05` nebo `0x14` bajtem `0x00` (změní nejvýš jeden bod na sekvenci); `DLE EOT`, `DLE ENQ` a `DLE DC4` tak vzniknou jen jako záměrný dotaz.
 - **Odstraní se** `textCp852`, `Cp852`, `align`, `bold` a `size`.
 - `textAscii` zůstane pro první řádek zkušební stránky a pro textový režim.
 - `EscPos` přejde na rostoucí `ByteArray`. Data se generují po pruzích a streamují.
@@ -384,7 +387,11 @@ enum class ChybaTisku {
 - Pruhy (nebo textové řádky) jdou do bloků podle kap. 5.1. Prodleva platí u BLE bez odezvy a u SPP.
 - Průběh se počítá **v řádcích**, ne v bajtech.
 - Měří se doba přenosu a bajty za sekundu. Zkušební tisk je uloží do `zmerenoBps`.
-- Po posledním bloku následuje `Dotisk`: `min(5 s, vyska / 8 / 60 mm·s⁻¹)`, pak zavření spojení.
+- Po posledním bloku následuje `Dotisk`, pak zavření spojení (podrobně kap. 13.4):
+  - BLE (`prijem == null`): `min(5 s, vyska / 8 / 60 mm·s⁻¹)`;
+  - SPP: `DLE EOT 1` a čekání na platnou odpověď (jen po dotazu); limit `min(20 s, 3 s + bajtů / 2 kB/s)` u tiskárny, která už odpověděla (`potvrzujeKonec`), jinak rezerva `clamp(bajtů / 4 kB/s − doba zápisu, 1 s, 10 s)`;
+  - spodní mez je doba tisku (odpověď neznamená „vytištěno“), pak ještě `dotiskNavicMs` při otevřeném spojení;
+  - „Zrušit“ v dotisku platí jen u tiskárny, která potvrzuje konec (UI ho jinde nenabízí); ukončí čekání, výsledek `Hotovo(nepotvrzenyKonec = true)`.
 
 ### 6.4 Odhad rychlosti
 
@@ -430,7 +437,7 @@ enum class ChybaTisku {
 
   Když nic nepomůže: „Tiskárna asi nepodporuje ESC/POS rastr“, nabídka rychlého textového režimu, odkaz na návod (kap. 12.2) a na systémový tisk.
 
-- **Zrychlit tisk** (po „V pořádku“): zkušební tisk se zapnutým přeskakováním prázdných řádků, u BLE navíc s blokem `min(maxZapisB, 180)`. Uloží se jen po „V pořádku“, jinak se vrátí předchozí hodnoty.
+- **Zrychlit tisk** (po „V pořádku“): zkušební tisk se zapnutým přeskakováním prázdných řádků, u BLE navíc s blokem `min(maxZapisB, 180)`. Uloží se jen po „V pořádku“, jinak se vrátí předchozí hodnoty. Nejdřív přijde otázka na značky: „Jsou mezery mezi horním a dolním párem čar stejně velké?“ Ne → přeskakování vypnout, `posunEscJ = NESEDI`, u SPP se „Zrychlit tisk“ už nenabízí (kap. 13.4, O3, Q13 A); Ano → `SEDI` a běžné „Jak vypadá?“.
 - **Rychlý tisk bez diakritiky** (Q10): přepne `rezim` na `TEXT_BEZ_DIAKRITIKY` po zkušební stránce v tomto režimu. Ukázka je „Prilis zlutoucky kun“. Kdykoli jde vrátit.
 - **Pokročilé (sbalené):**
   - šířka: předvolby 58/80 mm nebo ruční zadání, násobek 8 v rozsahu 256–832 (D7);
@@ -674,7 +681,7 @@ Platí i pro kopii `shared/.../files/zasady.md` (shodu hlídá `PribaleneTextyTe
 | EIČ po Bluetooth | EIČ se na účtenku netiskne nikdy (`34` kap. 9.3, volba odstraněna v `51` UV0) |
 | poloha z BT skenu | `neverForLocation`, žádné oprávnění k poloze, M8b |
 | poškozený nebo podvržený `tiskarna.cfg` | 4 KiB, regexy, pevné výčty, rozsahy, `null` při chybě |
-| vstup z tiskárny (přetečení, parser) | v1 nic nečte (žádné notifikace GATT ani `InputStream`) |
+| vstup z tiskárny (přetečení, parser) | SPP čte jen potvrzení konce: `available` a nejvýš 64 B, strop 4 KiB na úlohu, platná odpověď jen po dotazu (maska pevných bitů), nic do logu. BLE nic nečte. **Přijaté riziko:** podvržená nebo náhodná odpověď jen potlačí varování, výtisk ani evidenci neovlivní. Náhrada `0x10` → `0x00` v datech rastru změní výtisk nejvýš o jeden bod na sekvenci; účtenka nemá QR ani čárový kód, proto přijato |
 | výjimka z Bluetooth shodí proces | `Throwable` → `Chyba`, `CoroutineExceptionHandler`, `checkBluetoothAddress` |
 | proložené zápisy dvou procesů | zámek souboru |
 | ustřižený nebo neúplný výtisk | `PRERUSENO`, další je KOPIE, rada vypnout a zapnout; zkušební stránka ustřižená = přijatelné |
@@ -906,7 +913,7 @@ Návrh architekta, v2 (kolo 2: zapracované posudky oponenta a bezpecaka), **sch
 - **Zápis dotazu může viset:** při plném bufferu RFCOMM tiskárna nebere data.
   - Dotaz se proto zapisuje se stejným watchdogem jako v `Odesilac` (10 s).
   - Zároveň se hlídá „Zrušit“. Zrušení smí tady socket zavřít (`blokujici`).
-  - Watchdog → `NEPOTVRZENO` (varování), další úlohu uklidí výplň (U-D).
+  - Watchdog → `NEPOTVRZENO` (varování jen u `potvrzujeKonec = true`), další úlohu uklidí výplň (U-D).
   - „Zrušit“ → stejně jako „Zrušit“ v dotisku (`UKONCENO_OBSLUHOU`).
 - **Limit i spodní mez (doba tisku) se počítají od konce zápisu dat,** ne od zápisu dotazu.
 
@@ -1101,6 +1108,15 @@ odesli (po datech):
   - „Zrychlit“ s otázkou na značky;
   - O5 na zařízení.
 
+#### Upřesnění při realizaci (`fix/tisk-spp`)
+
+- **Čtení odpovědi** běží do `max(limit, doba tisku)`: pozdní odpověď během tisku se ještě naučí (`potvrzujeKonec = true`).
+- **Pozdní „Zrušit“ z fáze odesílání** se při vstupu do dotisku zahodí. V dotisku platí jen u tiskárny s `potvrzujeKonec` (jinde ho UI nenabízí).
+- **Po watchdogu nebo zrušení zápisu dotazu** se `dotiskNavicMs` nečeká (socket je zavřený).
+- **„Zrušit“ po přijatém potvrzení** = `POTVRZENO` bez varování.
+- **Varování u watchdogu zápisu dotazu** jen u `potvrzujeKonec = true`.
+- **Známé a ponechané:** rezerva K-A nepočítá bajty výplně (doladí S5); matice K2 v `TiskovaSluzbaKritickeTest` běží jen pro BLE.
+
 #### Dopady po schválení
 
 - **`docs/47`:**
@@ -1147,7 +1163,7 @@ odesli (po datech):
 | TI9 | Tisk ve scope procesu, stav nese zadání, jediný zápis `vydej(TISK)`, bez FGS | doporučeno |
 | TI10 | Systémový tisk jako doplněk, `vydej(TISK)` → nové PDF → systém | autor 22. 12.; termín Q8 |
 | TI11 | SPP jen ze spárovaných (párování v systému), třídění podle `BluetoothClass` | Q6 |
-| TI12 | Z tiskárny se v1 nic nečte (ani `DLE EOT`) | Q7 |
+| TI12 | Z tiskárny se čte jen potvrzení, že rozhraní tiskárny přijalo konec úlohy (`DLE EOT 1`, SPP). Neznamená to vytištěno a hodnota stavu se nevykládá. (Původně: nic se nečte, Q7; změněno 23. 12. 2026, Q11 A, kap. 13.4) | Q7, Q11 |
 | TI13 | Tisk z Potvrzení přes obrazovku Účtenka | Q3 |
 | TI14 | Účtenka se tiskne jen s ověřeným profilem (`overeno=true`) | doporučeno (D10) |
 | TI15 | Přeskakování prázdných řádků (`ESC J`) je přepínač, výchozí vypnutý | doporučeno (D5) |
