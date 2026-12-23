@@ -208,6 +208,132 @@ internal class PolozkyKeychainuIosTest {
         assertEquals("cz.ok3nko.pokladna.trezor.PRODUKCE", PolozkyKeychainu.sluzbaTrezoru(PRODUKCE))
     }
 
+    /**
+     * Zúžení na skutečných voláních (docs/52 kap. 2.1, B6/N3): každý dotaz všech operací (čtení, zápis, oprava
+     * atributů, hledání jména, přejmenování) má třídu GenericPassword, přesnou službu prostředí volání a účet jen
+     * `znacka`/`stav`/`stav.vadny-*`; přejmenování mění jen `stav` → `stav.vadny-*`; mazání se nevolá (fake hází).
+     */
+    @Test
+    fun kazdyDotazJenGenericPasswordSluzbaProstrediAPovolenyUcet() {
+        for (p in EetEnvironment.entries) {
+            val z = ZaznamKeychain()
+            val k = PolozkyKeychainu(z)
+            assertEquals(PolozkyKeychainu.Cteni.Chybi, k.cti(p, znacka, 64))
+            assertEquals(OsStatus.USPECH, k.zapis(p, znacka, "u".encodeToByteArray()))
+            assertEquals(OsStatus.USPECH, k.zapis(p, stav, "s".encodeToByteArray()))
+            assertEquals(OsStatus.USPECH, k.zapis(p, stav, "t".encodeToByteArray()))
+            assertIs<PolozkyKeychainu.Cteni.Data>(k.cti(p, stav, 64))
+            assertEquals(PolozkyKeychainu.Odlozeni.Ok, k.odlozStav(p, 1_800_000_000))
+            assertEquals(OsStatus.USPECH, k.zapis(p, stav, "u".encodeToByteArray()))
+            assertEquals(PolozkyKeychainu.Odlozeni.Ok, k.odlozStav(p, 1_800_000_000))
+            assertTrue(z.dotazy.size >= 10, "${z.dotazy.size}")
+            val sluzba = PolozkyKeychainu.sluzbaTrezoru(p)
+            for ((genericka, s, u) in z.dotazy) {
+                assertTrue(genericka, "$p: třída")
+                assertEquals(sluzba, s, "$p: služba")
+                assertTrue(u == "znacka" || u == "stav" || u?.startsWith("stav.vadny-1800000000") == true, "$p: $u")
+            }
+            val prejmenovani = z.noveUcty.filterNotNull()
+            assertEquals(listOf("stav.vadny-1800000000", "stav.vadny-1800000000-1"), prejmenovani)
+            val jine = EetEnvironment.entries.single { it != p }
+            assertTrue(atributy(jine, "stav").isEmpty() && atributy(jine, "znacka").isEmpty(), "$jine nedotčeno")
+            uklid()
+        }
+    }
+
+    /** Chyba uprostřed hledání volného jména (−25308 u třetího) → `Chyba`, nic se nepřejmenuje, data zůstanou. */
+    @Test
+    fun chybaUprostredHledaniJmena() {
+        var hledani = 0
+        val z = ZaznamKeychain(podvrh = { op, d ->
+            if (op == ZaznamKeychain.Op.NAJDI && ucet(d)?.startsWith("stav.vadny-") == true) {
+                if (++hledani < 3) OsStatus.USPECH else OsStatus.NEDOSTUPNE
+            } else {
+                null
+            }
+        })
+        val k = PolozkyKeychainu(z)
+        assertEquals(OsStatus.USPECH, k.zapis(PRODUKCE, stav, "data".encodeToByteArray()))
+        val uprav = z.operace.count { it == ZaznamKeychain.Op.UPRAV }
+        assertEquals(PolozkyKeychainu.Odlozeni.Chyba(OsStatus.NEDOSTUPNE), k.odlozStav(PRODUKCE, 7))
+        assertEquals(3, hledani)
+        assertEquals(listOf("stav.vadny-7", "stav.vadny-7-1", "stav.vadny-7-2"), z.ucty.takeLast(3))
+        assertEquals(uprav, z.operace.count { it == ZaznamKeychain.Op.UPRAV }, "nic se nepřejmenovalo")
+        assertContentEquals("data".encodeToByteArray(), data(k.cti(PRODUKCE, stav, 100)))
+        assertTrue(atributy(PRODUKCE, "stav.vadny-7").isEmpty())
+    }
+
+    /** Souběh při přejmenování (SecItemUpdate −25299: cílové jméno mezitím vzniklo) → `Chyba`, `stav` zůstane. */
+    @Test
+    fun soubehPriPrejmenovani() {
+        val z = ZaznamKeychain(podvrh = { op, _ ->
+            if (op == ZaznamKeychain.Op.UPRAV) OsStatus.DUPLICITA else null
+        })
+        assertEquals(OsStatus.USPECH, PolozkyKeychainu.systemove().zapis(PLAYGROUND, stav, byteArrayOf(9)))
+        assertEquals(PolozkyKeychainu.Odlozeni.Chyba(OsStatus.DUPLICITA), PolozkyKeychainu(z).odlozStav(PLAYGROUND, 8))
+        assertEquals(listOf<String?>("stav.vadny-8"), z.noveUcty.toList())
+        assertContentEquals(byteArrayOf(9), dataUctu(PLAYGROUND, "stav"))
+        assertTrue(atributy(PLAYGROUND, "stav.vadny-8").isEmpty())
+    }
+
+    /** Odložení v PRODUKCI nesahá na `stav` ani na odložené položky PG (a naopak). */
+    @Test
+    fun odlozeniOddelenePodleProstredi() {
+        val k = PolozkyKeychainu.systemove()
+        assertEquals(OsStatus.USPECH, k.zapis(PLAYGROUND, stav, "pg".encodeToByteArray()))
+        assertEquals(OsStatus.USPECH, k.zapis(PRODUKCE, stav, "prod".encodeToByteArray()))
+        assertEquals(PolozkyKeychainu.Odlozeni.Ok, k.odlozStav(PRODUKCE, 1_800_000_000))
+        assertContentEquals("pg".encodeToByteArray(), data(k.cti(PLAYGROUND, stav, 100)), "PG stav zůstává")
+        assertTrue(atributy(PLAYGROUND, "stav.vadny-1800000000").isEmpty(), "PG bez odložené položky")
+        assertContentEquals("prod".encodeToByteArray(), dataUctu(PRODUKCE, "stav.vadny-1800000000"))
+        // stejné jméno odložené položky v PG je volné (kolize se počítají jen ve službě prostředí)
+        assertEquals(PolozkyKeychainu.Odlozeni.Ok, k.odlozStav(PLAYGROUND, 1_800_000_000))
+        assertContentEquals("pg".encodeToByteArray(), dataUctu(PLAYGROUND, "stav.vadny-1800000000"))
+        assertTrue(atributy(PLAYGROUND, "stav.vadny-1800000000-1").isEmpty())
+    }
+
+    /** Úspěch bez dat (`CFData` chybí) → `Chyba(DEKODOVANI)`, ne prázdná data ani `Chybi`. */
+    @Test
+    fun uspechBezDatJeChybaDekodovani() {
+        val k = PolozkyKeychainu(ZaznamKeychain(podvrh = { op, _ -> if (op == ZaznamKeychain.Op.NAJDI) 0 else null }))
+        assertEquals(PolozkyKeychainu.Cteni.Chyba(OsStatus.DEKODOVANI), k.cti(PRODUKCE, znacka, 100))
+    }
+
+    /** Update −25308 (zamčeno) se vrátí hned: žádné SecItemAdd ani zpětné čtení. Přepis existující = bez Add. */
+    @Test
+    fun zapisNedostupnyBezAddAPrepisBezAdd() {
+        val zamceno = ZaznamKeychain(podvrh = { op, _ ->
+            if (op == ZaznamKeychain.Op.UPRAV) OsStatus.NEDOSTUPNE else null
+        })
+        assertEquals(OsStatus.NEDOSTUPNE, PolozkyKeychainu(zamceno).zapis(PRODUKCE, stav, byteArrayOf(1)))
+        assertEquals(listOf(ZaznamKeychain.Op.UPRAV), zamceno.operace)
+        val z = ZaznamKeychain()
+        val k = PolozkyKeychainu(z)
+        assertEquals(OsStatus.USPECH, k.zapis(PRODUKCE, stav, byteArrayOf(1)))
+        assertEquals(
+            listOf(ZaznamKeychain.Op.UPRAV, ZaznamKeychain.Op.PRIDEJ, ZaznamKeychain.Op.NAJDI),
+            z.operace,
+            "založení: Update −25300 → Add → zpětné čtení",
+        )
+        z.operace.clear()
+        assertEquals(OsStatus.USPECH, k.zapis(PRODUKCE, stav, byteArrayOf(2)))
+        assertEquals(listOf(ZaznamKeychain.Op.UPRAV, ZaznamKeychain.Op.NAJDI), z.operace, "přepis bez Add")
+        assertContentEquals(byteArrayOf(2), data(k.cti(PRODUKCE, stav, 10)))
+        assertEquals(1, atributy(PRODUKCE, "stav").size)
+    }
+
+    /** Záporný čas dá jméno mimo povolený tvar: chyba volajícího (IAE), nic se nezmění. */
+    @Test
+    fun zapornyCasOdlozeniJeChybaVolajiciho() {
+        val k = PolozkyKeychainu.systemove()
+        assertEquals(OsStatus.USPECH, k.zapis(PRODUKCE, stav, byteArrayOf(3)))
+        assertFailsWith<IllegalArgumentException> { k.odlozStav(PRODUKCE, -1) }
+        assertContentEquals(byteArrayOf(3), dataUctu(PRODUKCE, "stav"))
+        // největší epocha (19 číslic) je ještě povolený tvar
+        assertEquals(PolozkyKeychainu.Odlozeni.Ok, k.odlozStav(PRODUKCE, Long.MAX_VALUE))
+        assertContentEquals(byteArrayOf(3), dataUctu(PRODUKCE, "stav.vadny-${Long.MAX_VALUE}"))
+    }
+
     // --- pomocné ---
 
     private fun data(c: PolozkyKeychainu.Cteni): ByteArray = assertIs<PolozkyKeychainu.Cteni.Data>(c).bajty
@@ -247,25 +373,43 @@ internal class PolozkyKeychainuIosTest {
         val operace = mutableListOf<Op>()
         val ucty = mutableListOf<String?>()
 
+        /** Každý dotaz (i atributy SecItemAdd): třída GenericPassword?, služba, účet. */
+        val dotazy = mutableListOf<Triple<Boolean, String?, String?>>()
+
+        /** Účet v `zmeny` každého SecItemUpdate (`null` = účet se nemění). */
+        val noveUcty = mutableListOf<String?>()
+
         /** Pro každé SecItemAdd / SecItemUpdate: obsahují atributy [zakladniAtributy]? */
         val pridani = mutableListOf<Boolean>()
         val upravy = mutableListOf<Boolean>()
 
+        private fun zapisDotaz(d: CFDictionaryRef) {
+            dotazy += Triple(
+                cfRovno(CFDictionaryGetValue(d, kSecClass), kSecClassGenericPassword),
+                text(CFDictionaryGetValue(d, kSecAttrService)),
+                ucet(d),
+            )
+        }
+
         override fun pridej(atributy: CFDictionaryRef): Int {
             operace += Op.PRIDEJ
             pridani += spravneAtributy(atributy)
+            zapisDotaz(atributy)
             return podvrh(Op.PRIDEJ, atributy) ?: SystemovyKeychain.pridej(atributy)
         }
 
         override fun najdi(dotaz: CFDictionaryRef): Nalez {
             operace += Op.NAJDI
             ucty += ucet(dotaz)
+            zapisDotaz(dotaz)
             return podvrh(Op.NAJDI, dotaz)?.let { Nalez(it, null) } ?: SystemovyKeychain.najdi(dotaz)
         }
 
         override fun uprav(dotaz: CFDictionaryRef, zmeny: CFDictionaryRef): Int {
             operace += Op.UPRAV
             upravy += spravneAtributy(zmeny)
+            zapisDotaz(dotaz)
+            noveUcty += ucet(zmeny)
             return podvrh(Op.UPRAV, dotaz) ?: SystemovyKeychain.uprav(dotaz, zmeny)
         }
 

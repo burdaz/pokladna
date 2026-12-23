@@ -42,4 +42,57 @@ class PlatformaPozadiIosTest {
             app.close()
         }
     }
+
+    /**
+     * PRODUKCE se nezačne otevírat vůbec: skutečné vstupy platformy obalené počítadlem – úložiště DB, sonda ani
+     * verze aplikace (čte se až uvnitř otevření) se nezavolají, i když se otevření zkusí opakovaně a se založením.
+     */
+    @Test
+    fun produkceNesahaNaUlozisteANaSondu() = runTest {
+        val p = platformaPozadi()
+        var uloziste = 0
+        var sonda = 0
+        var verze = 0
+        val obalena = PlatformaPozadi(
+            ulozisteDb = {
+                uloziste++
+                p.ulozisteDb()
+            },
+            trezor = p.trezor,
+            hodiny = p.hodiny,
+            stavPopredi = p.stavPopredi,
+            pozadi = p.pozadi,
+            verzeAplikace = {
+                verze++
+                p.verzeAplikace()
+            },
+            produkcePovolena = p.produkcePovolena,
+            prepinacZkousky = p.prepinacZkousky,
+            chranenaDataDostupna = {
+                sonda++
+                p.chranenaDataDostupna()
+            },
+        )
+        val overene = OvereneProstredi.vyhodnot(VstupyPojistky(ladiciBinarka = false, idAplikace = ID_PRODUKCE))
+        val app = koinApplication {
+            modules(modulyGrafu(overene) + platformniModulPovoleno(overene, obalena, emptyList()))
+        }
+        try {
+            val relace = app.koin.get<RelacePokladny>()
+            for (z in listOf(Zalozeni.NEZAKLADAT, Zalozeni.ZALOZIT, Zalozeni.NEZAKLADAT)) {
+                assertEquals(OtevreniVysledek.NeocekavanaChyba("NepovolenaDb"), relace.otevri(z), "$z")
+            }
+            assertEquals(0, uloziste, "úložiště DB PRODUKCE")
+            assertEquals(0, sonda, "sonda")
+            assertEquals(0, verze, "otevření nezačalo")
+        } finally {
+            app.close()
+        }
+    }
+
+    /** Sonda chráněných dat je zapojená (ne výchozí `{ null }` Androidu): na simulátoru je čitelná. */
+    @Test
+    fun sondaJeZapojena() {
+        assertEquals(true, platformaPozadi().chranenaDataDostupna())
+    }
 }

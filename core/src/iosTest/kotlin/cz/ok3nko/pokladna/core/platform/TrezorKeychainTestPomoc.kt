@@ -6,12 +6,16 @@ import cz.ok3nko.eet.api.EetEnvironment
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.UByteVar
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
+import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
+import platform.CoreFoundation.CFDataCreate
 import platform.CoreFoundation.CFDataGetBytePtr
 import platform.CoreFoundation.CFDataGetLength
 import platform.CoreFoundation.CFDataRef
@@ -25,6 +29,7 @@ import platform.CoreFoundation.kCFBooleanTrue
 import platform.CoreFoundation.kCFTypeDictionaryKeyCallBacks
 import platform.CoreFoundation.kCFTypeDictionaryValueCallBacks
 import platform.Foundation.CFBridgingRetain
+import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
 import platform.Security.kSecAttrAccount
@@ -32,6 +37,7 @@ import platform.Security.kSecAttrService
 import platform.Security.kSecClass
 import platform.Security.kSecClassGenericPassword
 import platform.Security.kSecReturnData
+import platform.Security.kSecValueData
 
 /**
  * Úklid a přímé čtení položek trezoru v Keychainu simulátoru (docs/52 kap. 2.6): `SecItemDelete` přímo
@@ -67,6 +73,22 @@ internal object TrezorKeychainTestPomoc {
         for (p in EetEnvironment.entries) {
             val s = dotaz(p, null) { SecItemDelete(it) }
             check(s == 0 || s == NENALEZENO) { "SecItemDelete $s" }
+        }
+    }
+
+    /**
+     * Přímé `SecItemAdd` libovolného účtu služby trezoru (příprava kolizí `stav.vadny-*`); vrací OSStatus. Atributy
+     * dostupnosti se nenastavují – jen testovací příprava, produkční zápis jde přes adaptér.
+     */
+    fun pridej(p: EetEnvironment, ucet: String, data: ByteArray): Int = dotaz(p, ucet) { q ->
+        val d = data.usePinned {
+            checkNotNull(CFDataCreate(null, it.addressOf(0).reinterpret<UByteVar>(), data.size.toLong()))
+        }
+        try {
+            CFDictionarySetValue(q, kSecValueData, d)
+            SecItemAdd(q, null)
+        } finally {
+            CFRelease(d)
         }
     }
 
