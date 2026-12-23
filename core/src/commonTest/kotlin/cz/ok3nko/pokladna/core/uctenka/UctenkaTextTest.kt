@@ -424,9 +424,9 @@ class UctenkaTextTest {
     private val dlouhe = vydani(
         doklad(celkem = 18_518),
         listOf(dlouhy),
-        PRODEJCE.copy(
-            provozovna = "Stánek č. 12, Vánoční trhy náměstí Svobody",
-            paticka = "Děkujeme za nákup a těšíme se na Vaši další návštěvu u našeho stánku",
+        PRODEJCE.copy(provozovna = "Stánek č. 12, Vánoční trhy náměstí Svobody"),
+        vzhled = VzhledUctenky(
+            listOf(OdstavecTextu("Děkujeme za nákup a těšíme se na Vaši další návštěvu u našeho stánku")),
         ),
     )
 
@@ -455,6 +455,7 @@ class UctenkaTextTest {
         |Děkujeme za nákup a těšíme se na
         |  Vaši další návštěvu u našeho
         |             stánku
+        |$cara32
         """.trimMargin(),
         text(dlouhe, 32),
     )
@@ -480,6 +481,7 @@ class UctenkaTextTest {
         |$cara48
         |  Děkujeme za nákup a těšíme se na Vaši další
         |            návštěvu u našeho stánku
+        |$cara48
         """.trimMargin(),
         text(dlouhe, 48),
     )

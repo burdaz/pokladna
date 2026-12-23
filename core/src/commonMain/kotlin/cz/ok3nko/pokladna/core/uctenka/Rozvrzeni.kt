@@ -1,7 +1,10 @@
 package cz.ok3nko.pokladna.core.uctenka
 
-/** Styl řádku (písmo se vybírá v rendereru). */
-enum class StylRadku { NORMAL, TUCNY, NADPIS }
+/**
+ * Styl řádku (písmo se vybírá v rendereru). `MALY*` = velikost S, `NORMAL`/`TUCNY` = M, `VELKY` a `NADPIS` = L
+ * (`NADPIS` = velký tučný, i nadpis účtenky).
+ */
+enum class StylRadku { MALY, MALY_TUCNY, NORMAL, TUCNY, VELKY, NADPIS }
 
 /** Měřidlo šířky textu: PDF měří písmem platformy, text 32/48 znaků počtem kódových bodů. */
 fun interface MeridloTextu {
@@ -45,7 +48,10 @@ object Rozvrzeni {
             when (r) {
                 is Radek.Nadpis -> text(zalam(r.text, StylRadku.NADPIS), StylRadku.NADPIS, Zarovnani.STRED)
 
-                is Radek.Text -> text(zalam(r.text, styl(r.tucne)), styl(r.tucne), r.zarovnani)
+                is Radek.Text -> {
+                    val s = styl(r.velikost, r.tucne)
+                    text(zalamSPrazdnymi(r.text, s), s, r.zarovnani)
+                }
 
                 is Radek.Hodnota -> dvojice(zalam(r.popis, styl(r.tucne)), r.hodnota, styl(r.tucne))
 
@@ -67,6 +73,12 @@ object Rozvrzeni {
         }
 
         fun styl(tucne: Boolean) = if (tucne) StylRadku.TUCNY else StylRadku.NORMAL
+
+        fun styl(velikost: VelikostTextu, tucne: Boolean) = when (velikost) {
+            VelikostTextu.S -> if (tucne) StylRadku.MALY_TUCNY else StylRadku.MALY
+            VelikostTextu.M -> if (tucne) StylRadku.TUCNY else StylRadku.NORMAL
+            VelikostTextu.L -> if (tucne) StylRadku.NADPIS else StylRadku.VELKY
+        }
 
         /**
          * Pravá část = `detail   částka`. Nevejde-li se do šířky, jdou detail a částka na samostatné řádky zarovnané
@@ -117,6 +129,25 @@ object Rozvrzeni {
         /** Zalomení po slovech; `\n` (i `\r\n`, `\r`) je konec odstavce, další odstavec začíná na novém řádku. */
         fun zalam(text: String, styl: StylRadku): List<String> =
             text.replace("\r\n", "\n").replace('\r', '\n').split('\n').flatMap { zalamOdstavec(it, styl) }
+
+        /**
+         * Jako [zalam], ale prázdný řádek uvnitř textu zůstane jedním prázdným výstupním řádkem (víc prázdných za
+         * sebou se sloučí, prázdné řádky na začátku a na konci se zahodí). Pro vlastní text účtenky (docs/51 kap. 6.1).
+         */
+        fun zalamSPrazdnymi(text: String, styl: StylRadku): List<String> {
+            val vysledek = mutableListOf<String>()
+            val casti = text.replace("\r\n", "\n").replace('\r', '\n').split('\n')
+            for (cast in casti) {
+                val radky = zalamOdstavec(cast, styl)
+                if (radky.isEmpty()) {
+                    if (vysledek.isNotEmpty() && vysledek.last().isNotEmpty()) vysledek += ""
+                } else {
+                    vysledek += radky
+                }
+            }
+            while (vysledek.isNotEmpty() && vysledek.last().isEmpty()) vysledek.removeAt(vysledek.lastIndex)
+            return vysledek
+        }
 
         fun zalamOdstavec(text: String, styl: StylRadku): List<String> {
             val radky = mutableListOf<String>()

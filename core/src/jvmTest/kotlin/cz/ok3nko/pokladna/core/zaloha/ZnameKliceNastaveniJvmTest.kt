@@ -31,7 +31,7 @@ class ZnameKliceNastaveniJvmTest {
             deklarace.findAll(f.readText()).map { it.groupValues[2] }
         }.toList()
         assertTrue(vse.size >= 5, "sken musí najít deklarace klíčů")
-        val chybi = vse.filter { it !in mimoSeznam && !ZnameKliceNastaveni.znamy(it, "1;x") }
+        val chybi = vse.filter { it !in mimoSeznam && !ZnameKliceNastaveni.znamyKlic(it) }
         assertEquals(emptyList(), chybi, "klíče `nastaveni` mimo ZnameKliceNastaveni")
     }
 }

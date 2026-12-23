@@ -83,6 +83,15 @@ interface PripravaUctenek {
 
     /** Další `zaznamenejVydani` pro [trzba] narazí na souběžný zápis (→ `Soubeh`); `false` = nelze simulovat. */
     suspend fun pripravSoubeh(trzba: TrzbaId): Boolean
+
+    /** Vlastní text na konci účtenky (docs/51): uložený [odstavce], `null` = klíč chybí. */
+    suspend fun nastavKonec(odstavce: List<OdstavecTextu>?)
+
+    /** Stará patička prodejce (`text_paticka`), `null` = žádná. */
+    suspend fun nastavPaticku(text: String?)
+
+    /** Uložená hodnota konce je neplatná (např. neznámá verze). */
+    suspend fun poskodKonec()
 }
 
 const val JMENO_PRODEJCE = "Včelařství Novák"
@@ -325,6 +334,68 @@ abstract class EvidenceUctenekKontrakt {
         val p = priprava()
         val v = p.vydani(p.trzba(listOf(polozka("Stan", 1000, 100_000, 100_000)), 100_000, hotove = 40_000))
         assertEquals(40_000L to 60_000L, v.doklad.hotove.hodnota to v.doklad.qr.hodnota)
+    }
+
+    // ---- vlastní vzhled účtenky (docs/51 kap. 4.3)
+
+    private val odstavec = OdstavecTextu("Děkujeme", VelikostTextu.L, tucne = true, zarovnani = Zarovnani.VLEVO)
+
+    @Test
+    fun bezKliceAPaticky() = runTest {
+        val p = priprava()
+        val t = p.trzba()
+        assertEquals(VzhledUctenky.ZADNY, p.vydani(t).vzhled)
+    }
+
+    @Test
+    fun bezKliceSPatickouJeJedenOdstavecMNetucneStred() = runTest {
+        val p = priprava()
+        p.nastavPaticku("Děkujeme za nákup")
+        val t = p.trzba()
+        val ocekavano = VzhledUctenky(listOf(OdstavecTextu("Děkujeme za nákup", VelikostTextu.M, false, Zarovnani.STRED)))
+        assertEquals(ocekavano, p.vydani(t).vzhled)
+        assertEquals(ocekavano, assertIs<VysledekUctenky.Ok<Vydani>>(p.evidence.nacti(t)).hodnota.vzhled)
+    }
+
+    @Test
+    fun ulozenyKonecMaPrednostPredPatickou() = runTest {
+        val p = priprava()
+        p.nastavPaticku("Stará patička")
+        p.nastavKonec(listOf(odstavec))
+        val t = p.trzba()
+        val v = p.vydani(t).vzhled
+        assertEquals(VzhledUctenky(listOf(odstavec)), v)
+        assertFalse(v.poskozeno)
+    }
+
+    @Test
+    fun vyslovnePrazdnyKonecNevraciPatickuAniNepoukoduje() = runTest {
+        val p = priprava()
+        p.nastavPaticku("Stará patička")
+        p.nastavKonec(emptyList())
+        val v = p.vydani(p.trzba()).vzhled
+        assertEquals(VzhledUctenky.ZADNY, v)
+    }
+
+    @Test
+    fun poskozenyKonecJePrazdnyPoskozenyABezZalozniHodnoty() = runTest {
+        val p = priprava()
+        p.nastavPaticku("Stará patička")
+        p.nastavKonec(listOf(odstavec))
+        p.poskodKonec()
+        val t = p.trzba()
+        val v = p.vydani(t).vzhled
+        assertTrue(v.poskozeno)
+        assertEquals(emptyList(), v.konec, "bez záložní patičky")
+        assertTrue(assertIs<VysledekUctenky.Ok<Vydani>>(p.evidence.nacti(t)).hodnota.vzhled.poskozeno)
+    }
+
+    @Test
+    fun poskozenyVzhledNezpusobiChybuVydani() = runTest {
+        val p = priprava()
+        p.poskodKonec()
+        val t = p.trzba()
+        assertIs<VysledekUctenky.Ok<Vydani>>(p.evidence.zaznamenejVydani(t, KanalUctenky.PDF, CAS, null))
     }
 
     private companion object {

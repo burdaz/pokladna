@@ -37,6 +37,8 @@ internal class VysledekPripravy(
     val propadlychQr: Int,
     val zahozenychKlicu: Int,
     val zaplaceneQr: List<ZaplacenaQr> = emptyList(),
+    /** Známý klíč vzhledu účtenky s neplatnou hodnotou: smazán, počítá se zvlášť od [zahozenychKlicu] (docs/51 kap. 10). */
+    val zahozenyVzhled: Int = 0,
 )
 
 /**
@@ -103,7 +105,7 @@ internal class PripravaObnovy(
         )
         // 1 vyčistit nastavení: stav obnovy a poslední záloha patří starému telefonu
         d.execute(null, "DELETE FROM nastaveni WHERE klic LIKE 'obnova.%' OR klic = 'zaloha.posledni'", 0)
-        val zahozenych = zahodNezname(d)
+        val (zahozenych, zahozenyVzhled) = zahodNezname(d)
         // statistiky plánovače z cizího souboru se nepřebírají (přepočítají se podle skutečných dat)
         for (t in listOf("sqlite_stat1", "sqlite_stat4")) {
             if ((d.dotazLong("SELECT count(*) FROM sqlite_master WHERE name = '$t'") ?: 0L) > 0L) {
@@ -152,7 +154,7 @@ internal class PripravaObnovy(
         )
         // 8 nová instalace: telefon po obnově není pokračováním původního
         d.execute(null, "UPDATE db_info SET instalace = ? WHERE id = 1", 1) { bindString(0, v.instalaceUuid) }
-        return VysledekPripravy(prerusenych, umelych, propadlych, zahozenych, zaplacene)
+        return VysledekPripravy(prerusenych, umelych, propadlych, zahozenych, zaplacene, zahozenyVzhled)
     }
 
     private fun SqlDriver.dotazRetezec(sql: String): String? = executeQuery(
@@ -162,8 +164,11 @@ internal class PripravaObnovy(
         0,
     ).value
 
-    /** Klíče `nastaveni`, které `core` nezná ([ZnameKliceNastaveni]), se zahodí; vrací jejich počet (kap. 2.4). */
-    private fun zahodNezname(d: SqlDriver): Int {
+    /**
+     * Klíče `nastaveni`, které `core` nezná ([ZnameKliceNastaveni]), se zahodí; známý klíč vzhledu účtenky s neplatnou
+     * hodnotou se také smaže, ale počítá se zvlášť (docs/51 kap. 10). Vrací počty (neznámé, vzhled).
+     */
+    private fun zahodNezname(d: SqlDriver): Pair<Int, Int> {
         val radky = d.executeQuery(
             null,
             "SELECT klic, hodnota FROM nastaveni",
@@ -174,9 +179,14 @@ internal class PripravaObnovy(
             },
             0,
         ).value
-        val cizi = radky.filter { !ZnameKliceNastaveni.znamy(it.first, it.second) }
-        for ((klic, _) in cizi) d.execute(null, "DELETE FROM nastaveni WHERE klic = ?", 1) { bindString(0, klic) }
-        return cizi.size
+        val cizi = radky.filter { !ZnameKliceNastaveni.znamyKlic(it.first) }
+        val neplatne = radky.filter {
+            ZnameKliceNastaveni.znamyKlic(it.first) && !ZnameKliceNastaveni.platnaHodnota(it.first, it.second)
+        }
+        for ((klic, _) in cizi + neplatne) {
+            d.execute(null, "DELETE FROM nastaveni WHERE klic = ?", 1) { bindString(0, klic) }
+        }
+        return cizi.size to neplatne.size
     }
 
     /** 3 pokus `PROBIHA` → `PRERUSENO` s auditem (`zdroj=OBNOVA`). */

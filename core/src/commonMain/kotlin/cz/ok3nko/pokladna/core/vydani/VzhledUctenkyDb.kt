@@ -1,0 +1,111 @@
+package cz.ok3nko.pokladna.core.vydani
+
+import co.touchlab.kermit.Logger
+import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.db.BranaDb
+import cz.ok3nko.pokladna.core.db.DbZavrenaException
+import cz.ok3nko.pokladna.core.db.PokladnaDb
+import cz.ok3nko.pokladna.core.db.RezimDb
+import cz.ok3nko.pokladna.core.db.ZapisDb
+import cz.ok3nko.pokladna.core.uctenka.KodekVzhledu
+import cz.ok3nko.pokladna.core.uctenka.MistoTextu
+import cz.ok3nko.pokladna.core.uctenka.OdstavecTextu
+import cz.ok3nko.pokladna.core.uctenka.ValidaceVzhledu
+import cz.ok3nko.pokladna.core.uctenka.VysledekVzhledu
+import cz.ok3nko.pokladna.core.uctenka.VzhledUctenky
+import cz.ok3nko.pokladna.core.uctenka.VzhledUctenkyService
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * [VzhledUctenkyService] nad tabulkou `nastaveni` (docs/51 kap. 4). Zápis v zápisové transakci ([ZapisDb]), čtení
+ * přes dispečer zápisů a bránu jako u ostatních služeb. Do logu jen název klíče a typ chyby, nikdy text.
+ */
+internal class VzhledUctenkyDb(
+    private val zapis: ZapisDb,
+    private val db: PokladnaDb,
+    private val brana: BranaDb,
+    private val rezim: RezimDb,
+    private val ted: () -> Long,
+    private val log: Logger? = null,
+) : VzhledUctenkyService {
+    override suspend fun nacti(): VysledekVzhledu<VzhledUctenky> = osetri("Čtení vzhledu účtenky selhalo") {
+        val v = withContext(zapis.dispatcher) {
+            brana.operace { brana.hlidej { db.nactiVzhled(log) } }
+        }
+        VysledekVzhledu.Ok(v)
+    }
+
+    override suspend fun ulozTexty(konec: List<OdstavecTextu>): VysledekVzhledu<Unit> {
+        if (rezim == RezimDb.JEN_OVERENI) return VysledekVzhledu.JenOvereni
+        val v = ValidaceVzhledu.odstavce(konec, MistoTextu.KONEC)
+        val odstavce = v.odstavce ?: return VysledekVzhledu.NeplatneUdaje(v.chyby)
+        return osetri("Uložení vzhledu účtenky selhalo") {
+            val cas = ted()
+            // jedna transakce: klíč konce i vynulování staré patičky (jinak by se po poškození klíče vrátila)
+            zapis.zapis {
+                konfiguraceQueries.ulozitNastaveni(KLIC_KONEC, KodekVzhledu.zakodujText(odstavce))
+                val p = konfiguraceQueries.udajeProdejce().executeAsOneOrNull()
+                if (p != null && p.text_paticka != null) {
+                    konfiguraceQueries.ulozitProdejce(
+                        p.jmeno, p.ico, p.adresa, p.provozovna, null, p.vychozi_popis, p.iban, p.qr_zprava, cas,
+                    )
+                }
+            }
+            VysledekVzhledu.Ok(Unit)
+        }
+    }
+
+    private suspend fun <T> osetri(zprava: String, blok: suspend () -> VysledekVzhledu<T>): VysledekVzhledu<T> = try {
+        blok()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
+        VysledekVzhledu.DbNedostupna(brana.zdravi.value)
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        log?.w { "$zprava: ${e::class.simpleName}" }
+        if (brana.zdravi.value != ZdraviDb.OK) {
+            VysledekVzhledu.DbNedostupna(brana.zdravi.value)
+        } else {
+            VysledekVzhledu.Chyba(e::class.simpleName ?: "?")
+        }
+    }
+
+    internal companion object {
+        /** `nastaveni.klic`: text na konci účtenky, formát [KodekVzhledu] (docs/51 kap. 4.2). */
+        const val KLIC_KONEC = "uctenka.text.konec"
+    }
+}
+
+/**
+ * Čtení vzhledu pro účtenku (docs/51 kap. 4.3), společné pro [EvidenceUctenekDb] a [VzhledUctenkyDb]:
+ * - klíč konce chybí a `text_paticka` je vyplněná → jeden odstavec (M, netučně, střed), tedy dnešní vzhled;
+ * - klíč konce chybí a `text_paticka` je NULL → bez konce;
+ * - hodnota je neplatná → prázdný konec, `poskozeno = true`, **bez záložní hodnoty**; do logu jen název klíče;
+ * - vzhled nikdy nezpůsobí chybu (výjimka při čtení = poškozeno).
+ *
+ * Volající dodá `text_paticka` ze stejného čtení prodejce; ten se čte **před** klíčem, takže souběžné první
+ * uložení konce (klíč i `text_paticka = NULL` v jedné transakci) nikdy neukáže „bez konce“ místo starého či nového.
+ */
+internal fun PokladnaDb.nactiVzhled(log: Logger?, textPaticka: String? = textPaticka()): VzhledUctenky = try {
+    val hodnota = konfiguraceQueries.nastaveni(VzhledUctenkyDb.KLIC_KONEC).executeAsOneOrNull()
+    when {
+        hodnota == null ->
+            if (textPaticka == null) VzhledUctenky.ZADNY else VzhledUctenky(listOf(OdstavecTextu(textPaticka)))
+
+        else -> KodekVzhledu.dekodujText(hodnota, MistoTextu.KONEC)?.let { VzhledUctenky(it) }
+            ?: poskozenyVzhled(log)
+    }
+} catch (e: CancellationException) {
+    throw e
+} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    log?.w { "Čtení vzhledu účtenky selhalo: ${e::class.simpleName}" }
+    VzhledUctenky(emptyList(), poskozeno = true)
+}
+
+private fun PokladnaDb.textPaticka(): String? = konfiguraceQueries.prodejce().executeAsOneOrNull()?.text_paticka
+
+private fun poskozenyVzhled(log: Logger?): VzhledUctenky {
+    log?.w { "Vzhled účtenky: neplatná hodnota klíče ${VzhledUctenkyDb.KLIC_KONEC}" }
+    return VzhledUctenky(emptyList(), poskozeno = true)
+}

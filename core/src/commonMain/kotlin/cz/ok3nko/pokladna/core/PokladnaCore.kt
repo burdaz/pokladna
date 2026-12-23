@@ -78,9 +78,11 @@ import cz.ok3nko.pokladna.core.rada.TokenVolby
 import cz.ok3nko.pokladna.core.rada.VolbaZ
 import cz.ok3nko.pokladna.core.uctenka.EvidenceUctenek
 import cz.ok3nko.pokladna.core.uctenka.UctenkyService
+import cz.ok3nko.pokladna.core.uctenka.VzhledUctenkyService
 import cz.ok3nko.pokladna.core.uzaverka.Uzaverky
 import cz.ok3nko.pokladna.core.uzaverka.UzaverkyDb
 import cz.ok3nko.pokladna.core.vydani.EvidenceUctenekDb
+import cz.ok3nko.pokladna.core.vydani.VzhledUctenkyDb
 import cz.ok3nko.pokladna.core.zaloha.VymenaDb
 import cz.ok3nko.pokladna.core.zaloha.Zaloha
 import cz.ok3nko.pokladna.core.zaloha.ZalohaDb
@@ -123,6 +125,8 @@ import kotlin.time.TimeSource
  * @param chranenaDataDostupna [Q9 A]: iOS – `true` = chráněná data dostupná, I/O je pak `ChybaIo`;
  *   jinak (`false`/`null`) `NedostupnaDoOdemceni`. Jen upřesnění, ne sonda; mimo iOS se nepoužije.
  * @param logger volitelný (Kermit): jen typ výsledku, důvod a kódy – nikdy cesty, instalace ani značky
+ * @param cistVzhled `false` = zkouška (docs/45, docs/51 kap. 9): účtenky nečtou vlastní logo a texty, výtisk
+ *   zkoušky nemá vypadat jako skutečná účtenka prodejce
  */
 class OtevreniParametry(
     val prostredi: EetEnvironment,
@@ -136,6 +140,7 @@ class OtevreniParametry(
     val kontrola: KontrolaDb = KontrolaDb.PODLE_PRAVIDEL,
     val chranenaDataDostupna: () -> Boolean? = { null },
     val logger: Logger? = null,
+    val cistVzhled: Boolean = true,
 ) {
     init {
         require(rezim == RezimDb.PLNY || prostredi == EetEnvironment.PLAYGROUND) {
@@ -180,6 +185,8 @@ class PokladnaCore internal constructor(
     private val prodejBezBranyB2: Boolean = false,
     /** Testy (`HakyOtevreni.qrVProdukci`): hodnota vypínače QR v PRODUKCI; produkce `null` = konstanta. */
     private val qrVProdukci: Boolean? = null,
+    /** `false` = zkouška: účtenky bez vlastního vzhledu ([OtevreniParametry.cistVzhled]). */
+    private val cistVzhled: Boolean = true,
 ) {
     /** `versionCode` aplikace z povinných parametrů EET (manifest zálohy, docs/41 kap. 2.2); nejde zapomenout. */
     internal val verzeAplikace: Int get() = eet.verzeAplikace
@@ -698,7 +705,8 @@ class PokladnaCore internal constructor(
     val zaloha: Zaloha = ZalohaDb(this)
 
     /** Evidence vydaných účtenek (docs/35 kap. 5); jediný zdroj pro [uctenky]. */
-    internal val evidenceUctenek: EvidenceUctenek = EvidenceUctenekDb(zapis, db, brana, rezim, log)
+    internal val evidenceUctenek: EvidenceUctenek =
+        EvidenceUctenekDb(zapis, db, brana, rezim, log, cistVzhled = cistVzhled)
 
     /** Předvolby položek (docs/35 kap. 4). */
     val predvolby: Predvolby =
@@ -709,6 +717,9 @@ class PokladnaCore internal constructor(
 
     /** Vydání a náhled účtenky (docs/34 kap. 9). */
     val uctenky: UctenkyService = UctenkyService.vytvor(evidenceUctenek, ted, logger)
+
+    /** Vlastní texty účtenky (docs/51): čtení pro editor a uložení textu na konci. */
+    val vzhledUctenky: VzhledUctenkyService = VzhledUctenkyDb(zapis, db, brana, rezim, ted, log)
 
     /** Uzávěrka a přehledy (docs/35 kap. 6). */
     val uzaverky: Uzaverky = UzaverkyDb(this)

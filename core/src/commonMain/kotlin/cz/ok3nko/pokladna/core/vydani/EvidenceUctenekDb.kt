@@ -19,6 +19,7 @@ import cz.ok3nko.pokladna.core.uctenka.PolozkaUctenky
 import cz.ok3nko.pokladna.core.uctenka.ProdejceUctenky
 import cz.ok3nko.pokladna.core.uctenka.Vydani
 import cz.ok3nko.pokladna.core.uctenka.VysledekUctenky
+import cz.ok3nko.pokladna.core.uctenka.VzhledUctenky
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -31,7 +32,11 @@ import kotlin.coroutines.cancellation.CancellationException
  * konfigurace pokladny; prodejce a rozpad platby jsou aktuální (U2). Řetězec nápravy (docs/26 D1) zatím v DB není,
  * kořenem je proto sama tržba.
  *
+ * Vlastní vzhled účtenky (docs/51 kap. 4.3) se čte ve stejném úseku jako prodejce ([nactiVzhled]); vzhled nikdy
+ * nezpůsobí chybu vydání.
+ *
  * @param hakPredZapisem test: běží v transakci po výpočtu pořadí těsně před zápisem (simulace souběžného zápisu)
+ * @param cistVzhled `false` = zkouška (docs/45, docs/51 kap. 9): [Vydani.vzhled] je vždy [VzhledUctenky.ZADNY]
  */
 internal class EvidenceUctenekDb(
     private val zapis: ZapisDb,
@@ -40,6 +45,7 @@ internal class EvidenceUctenekDb(
     private val rezim: RezimDb = RezimDb.PLNY,
     private val log: Logger? = null,
     private val hakPredZapisem: (PokladnaDb.() -> Unit)? = null,
+    private val cistVzhled: Boolean = true,
 ) : EvidenceUctenek {
     /** Vše, z čeho se vydání sestaví; [poradi] = pořadí příštího vydání, [jeKopie] podle dřívějších vydání (U3). */
     private class Podklad(
@@ -49,8 +55,9 @@ internal class EvidenceUctenekDb(
         val poradi: Long,
         val jeKopie: Boolean,
         val popisPrvniho: String?,
+        val vzhled: VzhledUctenky,
     ) {
-        fun vydani(popis: String?) = Vydani(poradi.toInt(), jeKopie, doklad, polozky, prodejce, popis)
+        fun vydani(popis: String?) = Vydani(poradi.toInt(), jeKopie, doklad, polozky, prodejce, popis, vzhled)
     }
 
     override suspend fun zaznamenejVydani(
@@ -145,6 +152,8 @@ internal class EvidenceUctenekDb(
                 poradi = vydanaUctenkaQueries.dalsiPoradi(id).executeAsOne(),
                 jeKopie = vydanaUctenkaQueries.existujeVydaniKopie(id).executeAsOne(),
                 popisPrvniho = vydanaUctenkaQueries.popisPrvniho(id).executeAsOneOrNull()?.popis_sortimentu,
+                // `text_paticka` je přečtená výše (před klíčem), viz [nactiVzhled]
+                vzhled = if (cistVzhled) nactiVzhled(log, pr.text_paticka) else VzhledUctenky.ZADNY,
             ),
         )
     }
