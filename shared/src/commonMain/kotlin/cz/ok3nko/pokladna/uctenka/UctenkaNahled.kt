@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.uctenka
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,10 +15,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import cz.ok3nko.pokladna.core.uctenka.MeridloTextu
 import cz.ok3nko.pokladna.core.uctenka.RadekVystupu
@@ -41,8 +44,8 @@ private const val SIRKA_BEZ_ZALOMENI = 1.0e6f
  * Zalamování textu dělá Compose podle šířky displeje.
  */
 @Composable
-fun UctenkaNahled(uctenka: Uctenka, modifier: Modifier = Modifier) {
-    val radky = remember(uctenka) { radkyNahledu(uctenka) }
+fun UctenkaNahled(uctenka: Uctenka, modifier: Modifier = Modifier, na58mm: Boolean = false) {
+    val radky = remember(uctenka, na58mm) { if (na58mm) radky58mm(uctenka) else radkyNahledu(uctenka) }
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = PAPIR,
@@ -50,24 +53,66 @@ fun UctenkaNahled(uctenka: Uctenka, modifier: Modifier = Modifier) {
         shape = MaterialTheme.shapes.small,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            radky.forEach { RadekNahledu(it) }
+        BoxWithConstraints {
+            val hustota = LocalDensity.current
+            // 58mm vzor: velikost písma se odvodí z šířky papíru, aby se řádek o plné kapacitě vešel bez zalomení
+            val velikost: ((StylRadku) -> TextUnit)? = if (na58mm) {
+                val sirka = maxWidth - OKRAJ_PAPIRU * 2
+                { s -> with(hustota) { (sirka / kapacita58mm(s) / ROZMER_ZNAKU).toSp() } }
+            } else {
+                null
+            }
+            Column(modifier = Modifier.padding(OKRAJ_PAPIRU)) {
+                radky.forEach { RadekNahledu(it, velikost) }
+            }
         }
     }
 }
+
+private val OKRAJ_PAPIRU = 16.dp
+
+/** Průměrná šířka znaku proporcionálního písma v násobcích výšky písma (konzervativně). */
+private const val ROZMER_ZNAKU = 0.6f
+
+/** Kolik znaků se vejde na 58mm řádek daného stylu (stejné hodnoty jako `ValidaceVzhledu`: S 40, M 32, L 22). */
+private fun kapacita58mm(s: StylRadku): Float = when (s) {
+    StylRadku.MALY, StylRadku.MALY_TUCNY -> KAPACITA_S
+    StylRadku.NORMAL, StylRadku.TUCNY -> KAPACITA_M
+    StylRadku.VELKY, StylRadku.NADPIS -> KAPACITA_L
+}
+
+/**
+ * Řádky vzoru zalomené na 58 mm stejným měřidlem jako počítadlo řádků editoru (`ValidaceVzhledu`): znak stylu s
+ * kapacitou N zabírá `SIRKA_58MM / N`; společný násobek kapacit (40, 32, 22) drží čísla celá, takže se nic
+ * nezaokrouhluje. Počet řádků vlastního textu tak sedí s „řádků X / 16“.
+ */
+internal fun radky58mm(u: Uctenka): List<RadekVystupu> = Rozvrzeni.rozvrhni(
+    u,
+    SIRKA_58MM,
+    MeridloTextu { text, styl -> text.codePointsPocet() * (SIRKA_58MM / kapacita58mm(styl)) },
+)
+
+private const val SIRKA_58MM = 1_760f
+private const val KAPACITA_S = 40f
+private const val KAPACITA_M = 32f
+private const val KAPACITA_L = 22f
+
+private fun String.codePointsPocet(): Int = count { !it.isLowSurrogate() }
 
 private val PAPIR = Color.White
 private val INKOUST = Color.Black
 
 @Composable
-private fun styl(s: StylRadku): TextStyle {
-    // poměr S : M : L jako na výtisku (7,5 : 9 : 12 b)
+private fun styl(s: StylRadku, velikost: ((StylRadku) -> TextUnit)? = null): TextStyle {
+    // S, M a L se jen přibližně blíží výtisku (14, 16 a 22 sp proti 7,5 : 9 : 12 b); vzor na 58 mm odvozuje velikost
+    // z šířky papíru (`velikost`), aby měl stejné zalomení jako výtisk
     val zaklad = when (s) {
         StylRadku.MALY, StylRadku.MALY_TUCNY -> MaterialTheme.typography.bodyMedium
         StylRadku.NORMAL, StylRadku.TUCNY -> MaterialTheme.typography.bodyLarge
         StylRadku.VELKY, StylRadku.NADPIS -> MaterialTheme.typography.titleLarge
     }
-    return if (s.tucny) zaklad.copy(fontWeight = FontWeight.Bold) else zaklad
+    val vlastni = velikost?.let { zaklad.copy(fontSize = it(s)) } ?: zaklad
+    return if (s.tucny) vlastni.copy(fontWeight = FontWeight.Bold) else vlastni
 }
 
 /**
@@ -101,11 +146,12 @@ private fun DvojiceRadek(vlevo: @Composable () -> Unit, vpravo: @Composable () -
 private val MEZERA_DVOJICE = 8.dp
 
 @Composable
-private fun RadekNahledu(r: RadekVystupu) {
+private fun RadekNahledu(r: RadekVystupu, velikost: ((StylRadku) -> TextUnit)? = null) {
     when (r) {
         is RadekVystupu.Text -> Text(
             text = r.text,
-            style = styl(r.styl),
+            style = styl(r.styl, velikost),
+            softWrap = velikost == null,
             color = INKOUST,
             textAlign = when (r.zarovnani) {
                 Zarovnani.VLEVO -> TextAlign.Start
@@ -116,8 +162,10 @@ private fun RadekNahledu(r: RadekVystupu) {
         )
 
         is RadekVystupu.Dvojice -> DvojiceRadek(
-            vlevo = { Text(text = r.vlevo, style = styl(r.styl), color = INKOUST) },
-            vpravo = { Text(text = r.vpravo, style = styl(r.styl), color = INKOUST, textAlign = TextAlign.End) },
+            vlevo = { Text(text = r.vlevo, style = styl(r.styl, velikost), color = INKOUST) },
+            vpravo = {
+                Text(text = r.vpravo, style = styl(r.styl, velikost), color = INKOUST, textAlign = TextAlign.End)
+            },
         )
 
         is RadekVystupu.Cara -> Column(

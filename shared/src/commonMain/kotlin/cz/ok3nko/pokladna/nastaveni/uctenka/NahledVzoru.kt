@@ -20,6 +20,7 @@ import cz.ok3nko.pokladna.resources.receipt_sample_banner
 import cz.ok3nko.pokladna.resources.receipt_sample_eet
 import cz.ok3nko.pokladna.resources.receipt_sample_item_1
 import cz.ok3nko.pokladna.resources.receipt_sample_item_2
+import cz.ok3nko.pokladna.resources.receipt_sample_number
 import cz.ok3nko.pokladna.resources.receipt_sample_seller_address
 import cz.ok3nko.pokladna.resources.receipt_sample_seller_name
 import cz.ok3nko.pokladna.uctenka.CtecRetezcu
@@ -34,6 +35,8 @@ class TextyVzoru(
     val adresa: String,
     val polozka1: String,
     val polozka2: String,
+    /** Číslo dokladu a značka pokladny ve vzoru („VZOR“, nikdy ne tvar `RRZNNNNNNN`). */
+    val cislo: String,
 )
 
 /**
@@ -50,6 +53,7 @@ suspend fun nactiTextyVzoru(zaklad: TextyUctenky, nacti: CtecRetezcu): TextyVzor
     adresa = nacti(Res.string.receipt_sample_seller_address),
     polozka1 = nacti(Res.string.receipt_sample_item_1),
     polozka2 = nacti(Res.string.receipt_sample_item_2),
+    cislo = nacti(Res.string.receipt_sample_number),
 )
 
 /**
@@ -59,7 +63,6 @@ suspend fun nactiTextyVzoru(zaklad: TextyUctenky, nacti: CtecRetezcu): TextyVzor
  * PLAYGROUND je tu jen příznak, kterým `core` přidá upozornění nahoru i dolů; jeho text je „VZOR – NENÍ DOKLAD“.
  */
 internal object VzorUctenky {
-    const val CISLO_DOKLADU = "VZOR"
     private const val CENA_A = 4_500L
     private const val CENA_B = 3_500L
     private const val KUSY_A = 2_000L
@@ -72,14 +75,14 @@ internal object VzorUctenky {
             trzbaId = TrzbaId(0),
             typ = TypTrzby.PRODEJ,
             prostredi = EetEnvironment.PLAYGROUND,
-            poradCis = CISLO_DOKLADU,
+            poradCis = t.cislo,
             datTrzby = cas,
             celkem = celkem,
             hotove = celkem,
             qr = Halere(0),
             eicPopl = "",
             idJednotky = ID_JEDNOTKY,
-            idPokl = CISLO_DOKLADU,
+            idPokl = t.cislo,
             stavEet = StavEet.CEKA,
             pok = null,
             puvodniPoradCis = null,

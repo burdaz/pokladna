@@ -22,6 +22,7 @@ class VzorUctenkyTest {
         adresa = "Adresa prodejce",
         polozka1 = "Ukázková položka A",
         polozka2 = "Ukázková položka B",
+        cislo = "VZOR",
     )
 
     private val prodejce = UdajeProdejce(
@@ -72,7 +73,7 @@ class VzorUctenkyTest {
         assertTrue(t.any { it.startsWith("Doklad č. VZOR") }, "číslo dokladu je VZOR: $t")
         assertFalse(t.any { Regex("""\d{10}""").containsMatchIn(it) }, "žádné číslo ve tvaru RRZNNNNNNN")
         assertTrue("EET: VZOR" in t)
-        assertEquals("VZOR", VzorUctenky.CISLO_DOKLADU)
+        assertEquals("VZOR", vzor.cislo)
     }
 
     @Test

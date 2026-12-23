@@ -35,11 +35,11 @@
 
     <string name="receipt_text_counter">Řádků %1$d / %2$d · znaků %3$d / %4$d</string>
     <string name="receipt_text_err_char">Znak „%1$s“ na pozici %2$d se na účtenku nedá vytisknout. Nahraďte ho.</string>
+    <string name="receipt_text_err_char_code">Na pozici %2$d je neviditelný nebo řídicí znak %1$s, který se na účtenku nedá vytisknout. Smažte ho.</string>
     <string name="receipt_text_err_combining">Na pozici %1$d je rozložená diakritika. Napište písmeno s diakritikou přímo.</string>
     <string name="receipt_text_err_long">Odstavec je delší než %1$d znaků.</string>
     <string name="receipt_text_err_chars_total">Text má víc než %1$d znaků celkem.</string>
     <string name="receipt_text_err_lines">Text je na účtence delší než %1$d řádků. Zkraťte ho nebo smažte odstavec.</string>
-    <string name="receipt_text_err_paragraphs">Nejvýš %1$d odstavců.</string>
 
     <string name="receipt_text_save">Uložit</string>
     <string name="receipt_text_saving">Ukládám…</string>
@@ -60,6 +60,7 @@
     <string name="receipt_sample_eet">EET: VZOR</string>
     <string name="receipt_sample_seller_name">Název prodejce</string>
     <string name="receipt_sample_seller_address">Adresa prodejce</string>
+    <string name="receipt_sample_number">VZOR</string>
     <string name="receipt_sample_item_1">Ukázková položka A</string>
     <string name="receipt_sample_item_2">Ukázková položka B</string>
 </resources>

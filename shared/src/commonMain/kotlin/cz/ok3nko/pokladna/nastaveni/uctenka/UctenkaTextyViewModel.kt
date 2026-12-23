@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber") // kódové body Unicode (rozsahy znaků, náhradní páry UTF-16)
+
 package cz.ok3nko.pokladna.nastaveni.uctenka
 
 import androidx.lifecycle.ViewModel
@@ -48,8 +50,8 @@ data class OdstavecEditoru(
 
 /** Chyba jednoho odstavce pro UI; pozice jsou od 1. */
 sealed interface ChybaOdstavceUi {
-    /** [znak] je ten, který se nedá vytisknout (může být prázdný, vyjde-li pozice mimo text). */
-    data class ZnakMimoSadu(val pozice: Int, val znak: String) : ChybaOdstavceUi
+    /** [znak] se nedá vytisknout (prázdný mimo text); [kod] = neviditelný znak, [znak] je jeho `U+XXXX`. */
+    data class ZnakMimoSadu(val pozice: Int, val znak: String, val kod: Boolean = false) : ChybaOdstavceUi
 
     data class KombinujiciZnak(val pozice: Int) : ChybaOdstavceUi
 
@@ -87,6 +89,8 @@ data class UctenkaTextyUiState(
     val chybaZnaku: Boolean = false,
     val radku: Int = 0,
     val znaku: Int = 0,
+    /** Délka normalizovaného textu každé karty (klíč = id), stejně jako ji počítá `core`. */
+    val znakyKaret: Map<Int, Int> = emptyMap(),
     val zmeneno: Boolean = false,
     val uklada: Boolean = false,
     val vysledek: VysledekUlozeniTextu? = null,
@@ -100,7 +104,8 @@ data class UctenkaTextyUiState(
     val prekrocenZnaku: Boolean get() = chybaZnaku
     val bezChyb: Boolean get() = chyby.isEmpty() && !prekrocenRadku && !prekrocenZnaku
 
-    val lzeUlozit: Boolean get() = faze == FazeEditoru.EDITACE && zmeneno && bezChyb && !uklada
+    /** Poškozený text jde nahradit i prázdným (uložit bez změny); jinak se ukládá jen změna. */
+    val lzeUlozit: Boolean get() = faze == FazeEditoru.EDITACE && (zmeneno || poskozeno) && bezChyb && !uklada
 
     override fun toString() = "UctenkaTextyUiState(faze=$faze, odstavcu=${odstavce.size}, zmeneno=$zmeneno)"
 
@@ -152,7 +157,12 @@ class UctenkaTextyViewModel(
     /** Načte uložený text a prodejce pro náhled (jednou; „Zkusit znovu“ po selhání). */
     fun nacti() {
         if (nacitaSe || _stav.value.faze == FazeEditoru.EDITACE) return
-        val j = jadro() ?: return
+        val j = jadro()
+        if (j == null) {
+            // jádro se mezitím zavřelo (nebo se ještě neotevřelo): ukáže se selhání s „Zkusit znovu“, ne věčné načítání
+            _stav.update { it.copy(faze = FazeEditoru.NACTENI_SELHALO) }
+            return
+        }
         nacitaSe = true
         _stav.update { it.copy(faze = FazeEditoru.NACITANI) }
         viewModelScope.launch {
@@ -205,7 +215,9 @@ class UctenkaTextyViewModel(
         s.copy(odstavce = s.odstavce + novy, fokusId = novy.id)
     }
 
-    fun smaz(id: Int) = uprav(zrusVysledek = true) { s -> s.copy(odstavce = s.odstavce.filter { it.id != id }) }
+    fun smaz(id: Int) = uprav(zrusVysledek = true) { s ->
+        if (s.uklada) s else s.copy(odstavce = s.odstavce.filter { it.id != id })
+    }
 
     fun zmenText(id: Int, text: String) = zmenOdstavec(id) { it.copy(text = text.take(MAX_VSTUP)) }
 
@@ -236,14 +248,22 @@ class UctenkaTextyViewModel(
         val v = ValidaceVzhledu.odstavce(koncept, MistoTextu.KONEC)
         val neprazdne = koncept.filter { it.text.isNotBlank() }
         val pouzite = v.odstavce ?: neprazdne.map { it.copy(text = it.text.trim()) }
+        val znakyKaret = s.odstavce.associate { it.id to delkaNormalizovana(it) }
         return s.copy(
             chyby = chybyOdstavcu(s.odstavce, v.chyby),
             chybaZnaku = v.chyby.any { it is ChybaVzhledu.PrilisZnaku },
             radku = ValidaceVzhledu.radku(neprazdne),
-            znaku = neprazdne.sumOf { it.text.trim().length },
+            znakyKaret = znakyKaret,
+            znaku = znakyKaret.values.sum(),
             zmeneno = pouzite.map { it.copy(text = it.text.trim()) } != zaklad.map { it.copy(text = it.text.trim()) },
             nahled = nahled(pouzite),
         )
+    }
+
+    /** Délka textu odstavce po normalizaci `core` (ořez okrajů a mezer na koncích řádků); chybný text jako surový. */
+    private fun delkaNormalizovana(o: OdstavecEditoru): Int {
+        val v = ValidaceVzhledu.odstavce(listOf(o.naOdstavec()), MistoTextu.KONEC)
+        return v.odstavce?.firstOrNull()?.text?.length ?: o.text.trim().length
     }
 
     private fun nahled(konec: List<OdstavecTextu>): Uctenka? =
@@ -282,7 +302,7 @@ class UctenkaTextyViewModel(
                     zaklad = konec
                     prepocti(
                         s.copy(
-                            odstavce = zOdstavcu(konec),
+                            odstavce = zachovejId(s.odstavce, konec),
                             poskozeno = false,
                             uklada = false,
                             vysledek = VysledekUlozeniTextu.ULOZENO,
@@ -303,6 +323,16 @@ class UctenkaTextyViewModel(
                 is VysledekVzhledu.Chyba -> s.copy(uklada = false, vysledek = VysledekUlozeniTextu.CHYBA)
             }
         }
+    }
+
+    /**
+     * Po uložení nahradí texty normalizovanými, ale karty zůstanou (id, tedy i fokus a pozice): vypustí se jen ty,
+     * které `core` při uložení vynechal (prázdné). Nesedí-li počty, postaví se karty znovu.
+     */
+    private fun zachovejId(stare: List<OdstavecEditoru>, konec: List<OdstavecTextu>): List<OdstavecEditoru> {
+        val zustavaji = stare.filter { delkaNormalizovana(it) > 0 }
+        if (zustavaji.size != konec.size) return zOdstavcu(konec)
+        return zustavaji.zip(konec) { o, k -> o.copy(text = k.text) }
     }
 
     /** Zpět / Zavřít: s neuloženými změnami se nejdřív zeptá, jinak se editor zavře. */
@@ -339,7 +369,7 @@ internal fun chybyOdstavcu(
     for (c in chyby) {
         when (c) {
             is ChybaVzhledu.ZnakMimoSadu ->
-                pridej(c.odstavec, ChybaOdstavceUi.ZnakMimoSadu(c.pozice + 1, znakNa(odstavce, c)))
+                pridej(c.odstavec, znakNa(odstavce, c))
 
             is ChybaVzhledu.KombinujiciZnak -> pridej(c.odstavec, ChybaOdstavceUi.KombinujiciZnak(c.pozice + 1))
 
@@ -351,10 +381,37 @@ internal fun chybyOdstavcu(
     return vysledek
 }
 
-/** Znak (celý kódový bod) na pozici chyby; pozice je UTF-16 index po převodu konců řádků na LF. */
-private fun znakNa(odstavce: List<OdstavecEditoru>, c: ChybaVzhledu.ZnakMimoSadu): String {
+/**
+ * Znak (celý kódový bod) na pozici chyby; pozice je UTF-16 index po převodu konců řádků na LF. Neviditelné, řídicí,
+ * oddělovací a značkové znaky (bidi, nulová šířka, tag) se v textu nedají poznat, proto se ukážou jako `U+XXXX`.
+ */
+private fun znakNa(odstavce: List<OdstavecEditoru>, c: ChybaVzhledu.ZnakMimoSadu): ChybaOdstavceUi.ZnakMimoSadu {
     val text = odstavce.getOrNull(c.odstavec)?.text?.replace("\r\n", "\n")?.replace('\r', '\n').orEmpty()
-    if (c.pozice !in text.indices) return ""
-    val konec = if (text[c.pozice].isHighSurrogate() && c.pozice + 1 < text.length) c.pozice + 2 else c.pozice + 1
-    return text.substring(c.pozice, konec)
+    val pozice = c.pozice + 1
+    if (c.pozice !in text.indices) return ChybaOdstavceUi.ZnakMimoSadu(pozice, "")
+    val dvojice = text[c.pozice].isHighSurrogate() && c.pozice + 1 < text.length
+    val znak = text.substring(c.pozice, if (dvojice) c.pozice + 2 else c.pozice + 1)
+    val bod = if (dvojice) 0x10000 + ((znak[0].code - 0xD800) shl 10) + (znak[1].code - 0xDC00) else znak[0].code
+    return if (jeNeviditelny(bod, znak)) {
+        ChybaOdstavceUi.ZnakMimoSadu(pozice, "U+" + bod.toString(16).uppercase().padStart(4, '0'), kod = true)
+    } else {
+        ChybaOdstavceUi.ZnakMimoSadu(pozice, znak)
+    }
 }
+
+private val NEVIDITELNE = setOf(
+    CharCategory.CONTROL,
+    CharCategory.FORMAT,
+    CharCategory.SURROGATE,
+    CharCategory.PRIVATE_USE,
+    CharCategory.UNASSIGNED,
+    CharCategory.SPACE_SEPARATOR,
+    CharCategory.LINE_SEPARATOR,
+    CharCategory.PARAGRAPH_SEPARATOR,
+    CharCategory.NON_SPACING_MARK,
+    CharCategory.ENCLOSING_MARK,
+    CharCategory.COMBINING_SPACING_MARK,
+)
+
+private fun jeNeviditelny(bod: Int, znak: String): Boolean =
+    if (bod > Char.MAX_VALUE.code) bod in 0xE0000..0xE0FFF else znak[0].category in NEVIDITELNE

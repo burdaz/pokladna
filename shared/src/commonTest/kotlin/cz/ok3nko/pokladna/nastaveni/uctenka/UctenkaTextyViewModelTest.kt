@@ -4,6 +4,7 @@ import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.uctenka.ChybaVzhledu
 import cz.ok3nko.pokladna.core.uctenka.OdstavecTextu
 import cz.ok3nko.pokladna.core.uctenka.Radek
+import cz.ok3nko.pokladna.core.uctenka.RadekVystupu
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
 import cz.ok3nko.pokladna.core.uctenka.VelikostTextu
 import cz.ok3nko.pokladna.core.uctenka.VysledekVzhledu
@@ -14,6 +15,7 @@ import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.testTextyUctenky
 import cz.ok3nko.pokladna.jadro.testVm
+import cz.ok3nko.pokladna.uctenka.radky58mm
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,6 +30,7 @@ class UctenkaTextyViewModelTest {
         adresa = "Adresa prodejce",
         polozka1 = "Ukázková položka A",
         polozka2 = "Ukázková položka B",
+        cislo = "VZOR",
     )
 
     private fun sestav(j: FakeJadro = FakeJadro(), texty: suspend () -> TextyVzoru = { vzor }) =
@@ -462,6 +465,106 @@ class UctenkaTextyViewModelTest {
         assertNull(vm2.stav.value.nahled)
         vm2.napis("Text")
         assertTrue(vm2.stav.value.lzeUlozit)
+    }
+
+    // ---------------------------------------------------------------- opravy po recenzích
+
+    /** Počet textových řádků vlastního textu ve vzoru zalomeném na 58 mm = počítadlo „řádků X / 16“. */
+    @Test
+    fun radkyVzoruNa58mmSediSPocitadlem() = testVm {
+        val (vm, _) = sestav()
+        val bez = radky58mm(checkNotNull(vm.stav.value.nahled)).count { it is RadekVystupu.Text }
+        val texty = listOf(
+            Triple("Zapsán v živnostenském rejstříku pod číslem 12345 u Městského úřadu", VelikostTextu.S, false),
+            Triple("Děkujeme za nákup a přejeme hezký den\n\nPřijďte zase", VelikostTextu.L, true),
+            Triple("Velká dvouslova ".repeat(5), VelikostTextu.M, false),
+        )
+        for ((text, velikost, tucne) in texty) {
+            val id = vm.napis(text)
+            vm.zmenVelikost(id, velikost)
+            vm.zmenTucne(id, tucne)
+            val s = vm.stav.value
+            val s58 = radky58mm(checkNotNull(s.nahled)).count { it is RadekVystupu.Text }
+            assertEquals(s.radku, s58 - bez, "po odstavci s velikostí $velikost")
+        }
+    }
+
+    @Test
+    fun pokazenyTextJdeUlozitIPrazdny() = testVm {
+        val j = FakeJadro()
+        j.vzhledUctenky.vzhled = VzhledUctenky(emptyList(), poskozeno = true)
+        val (vm, _) = sestav(j)
+        assertFalse(vm.stav.value.zmeneno)
+        assertTrue(vm.stav.value.lzeUlozit)
+        vm.uloz()
+        assertEquals(listOf(emptyList()), j.vzhledUctenky.ulozene)
+        assertFalse(vm.stav.value.poskozeno)
+        assertFalse(vm.stav.value.lzeUlozit)
+    }
+
+    @Test
+    fun pocitadlaZnakuJsouZNormalizovanehoTextu() = testVm {
+        val (vm, _) = sestav()
+        val a = vm.napis("   Ahoj   \n  svete  \n\n")
+        vm.napis("  \n ")
+        val s = vm.stav.value
+        assertEquals("Ahoj\n  svete".length, s.znakyKaret[a])
+        assertEquals("Ahoj\n  svete".length, s.znaku)
+    }
+
+    @Test
+    fun poUlozeniZustanouIdKaretAPrazdneZmizi() = testVm {
+        val (vm, _) = sestav()
+        val a = vm.napis("První ")
+        val prazdna = vm.napis("   ")
+        val c = vm.napis("Třetí")
+        vm.uloz()
+        assertEquals(listOf(a, c), vm.stav.value.odstavce.map { it.id })
+        assertTrue(prazdna !in vm.stav.value.odstavce.map { it.id })
+        assertEquals("První", vm.stav.value.odstavce[0].text)
+    }
+
+    @Test
+    fun smazaniBehemUkladaniSeIgnoruje() = testVm {
+        val (vm, j) = sestav()
+        val id = vm.napis("Text")
+        val brana = kotlinx.coroutines.CompletableDeferred<Unit>()
+        j.vzhledUctenky.brana = brana
+        vm.uloz()
+        assertTrue(vm.stav.value.uklada)
+        vm.smaz(id)
+        assertEquals(1, vm.stav.value.odstavce.size)
+        brana.complete(Unit)
+        assertFalse(vm.stav.value.uklada)
+    }
+
+    @Test
+    fun neviditelnyZnakSeUkazeJakoKodovyBod() = testVm {
+        val (vm, _) = sestav()
+        val id = vm.napis("A\u200BB")
+        assertEquals(
+            listOf<ChybaOdstavceUi>(ChybaOdstavceUi.ZnakMimoSadu(2, "U+200B", kod = true)),
+            vm.stav.value.chyby[id],
+        )
+        vm.zmenText(id, "A\u202EB")
+        assertEquals(
+            listOf<ChybaOdstavceUi>(ChybaOdstavceUi.ZnakMimoSadu(2, "U+202E", kod = true)),
+            vm.stav.value.chyby[id],
+        )
+        vm.zmenText(id, "A\u0007B")
+        assertEquals("U+0007", (vm.stav.value.chyby[id]!!.single() as ChybaOdstavceUi.ZnakMimoSadu).znak)
+    }
+
+    @Test
+    fun zavrenyJadroPriNactenichNekonciVNacitani() = testVm {
+        val zdroj = FakeZdroj()
+        val vm = UctenkaTextyViewModel(zdroj, { vzor }, hodiny = { CAS })
+        assertEquals(FazeEditoru.NACITANI, vm.stav.value.faze)
+        vm.nacti()
+        assertEquals(FazeEditoru.NACTENI_SELHALO, vm.stav.value.faze, "jádro není otevřené: ukáže se selhání")
+        zdroj.stavFlow.value = StavJadra.Otevreno(FakeJadro())
+        vm.nacti()
+        assertEquals(FazeEditoru.EDITACE, vm.stav.value.faze)
     }
 
     private companion object {

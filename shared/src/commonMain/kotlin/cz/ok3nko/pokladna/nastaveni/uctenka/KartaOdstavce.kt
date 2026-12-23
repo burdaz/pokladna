@@ -43,6 +43,7 @@ import cz.ok3nko.pokladna.resources.receipt_text_bold_desc
 import cz.ok3nko.pokladna.resources.receipt_text_card_title
 import cz.ok3nko.pokladna.resources.receipt_text_delete
 import cz.ok3nko.pokladna.resources.receipt_text_err_char
+import cz.ok3nko.pokladna.resources.receipt_text_err_char_code
 import cz.ok3nko.pokladna.resources.receipt_text_err_combining
 import cz.ok3nko.pokladna.resources.receipt_text_err_long
 import cz.ok3nko.pokladna.resources.receipt_text_field_counter
@@ -71,6 +72,7 @@ internal fun KartaOdstavce(
     poradi: Int,
     odstavec: OdstavecEditoru,
     chyby: List<ChybaOdstavceUi>,
+    znaku: Int,
     povolit: Boolean,
     ziskatFokus: Boolean,
     akce: AkceOdstavce,
@@ -117,7 +119,7 @@ internal fun KartaOdstavce(
                     )
                 }
             }
-            PoleTextu(odstavec, chyby, povolit, fokus, akce.onText)
+            PoleTextu(odstavec, chyby, znaku, povolit, fokus, akce.onText)
             VelikostATucne(odstavec, povolit, akce)
             ZarovnaniOdstavce(odstavec.zarovnani, povolit) { akce.onZarovnani(odstavec.id, it) }
         }
@@ -128,6 +130,7 @@ internal fun KartaOdstavce(
 private fun PoleTextu(
     odstavec: OdstavecEditoru,
     chyby: List<ChybaOdstavceUi>,
+    znaku: Int,
     povolit: Boolean,
     fokus: FocusRequester,
     onText: (Int, String) -> Unit,
@@ -147,7 +150,7 @@ private fun PoleTextu(
                 Text(
                     text = stringResource(
                         Res.string.receipt_text_field_counter,
-                        odstavec.text.length,
+                        znaku,
                         UctenkaTextyUiState.MAX_ZNAKU_ODSTAVCE,
                     ),
                 )
@@ -159,8 +162,15 @@ private fun PoleTextu(
 
 @Composable
 private fun textChyby(c: ChybaOdstavceUi): String = when (c) {
-    is ChybaOdstavceUi.ZnakMimoSadu -> stringResource(Res.string.receipt_text_err_char, c.znak, c.pozice)
+    is ChybaOdstavceUi.ZnakMimoSadu ->
+        if (c.kod) {
+            stringResource(Res.string.receipt_text_err_char_code, c.znak, c.pozice)
+        } else {
+            stringResource(Res.string.receipt_text_err_char, c.znak, c.pozice)
+        }
+
     is ChybaOdstavceUi.KombinujiciZnak -> stringResource(Res.string.receipt_text_err_combining, c.pozice)
+
     ChybaOdstavceUi.Dlouhy -> stringResource(Res.string.receipt_text_err_long, UctenkaTextyUiState.MAX_ZNAKU_ODSTAVCE)
 }
 

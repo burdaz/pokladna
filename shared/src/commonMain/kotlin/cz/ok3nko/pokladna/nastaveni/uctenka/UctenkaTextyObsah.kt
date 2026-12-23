@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_try_again
@@ -124,14 +125,17 @@ private fun Editor(stav: UctenkaTextyUiState, akce: UctenkaTextyAkce) {
     }
     val povolit = !stav.uklada
     stav.odstavce.forEachIndexed { i, o ->
-        KartaOdstavce(
-            poradi = i + 1,
-            odstavec = o,
-            chyby = stav.chyby[o.id].orEmpty(),
-            povolit = povolit,
-            ziskatFokus = stav.fokusId == o.id,
-            akce = akce.odstavec,
-        )
+        key(o.id) {
+            KartaOdstavce(
+                poradi = i + 1,
+                odstavec = o,
+                chyby = stav.chyby[o.id].orEmpty(),
+                znaku = stav.znakyKaret[o.id] ?: 0,
+                povolit = povolit,
+                ziskatFokus = stav.fokusId == o.id,
+                akce = akce.odstavec,
+            )
+        }
     }
     SekundarniAkce(stringResource(Res.string.receipt_text_add), akce.onPridat, enabled = stav.lzePridat)
     if (stav.odstavce.size >= UctenkaTextyUiState.MAX_ODSTAVCU) {
@@ -146,7 +150,7 @@ private fun Editor(stav: UctenkaTextyUiState, akce: UctenkaTextyAkce) {
         style = MaterialTheme.typography.titleLarge,
     )
     Text(text = stringResource(Res.string.receipt_sample_help), style = MaterialTheme.typography.bodyMedium)
-    stav.nahled?.let { UctenkaNahled(it) }
+    stav.nahled?.let { UctenkaNahled(it, na58mm = true) }
 }
 
 /** Trvalá nápověda (docs/51 kap. 8.2): zápis v rejstříku, dopad na kopie, doba tisku. */

@@ -54,6 +54,7 @@ private val TEXTY_VZORU = TextyVzoru(
     adresa = "Adresa prodejce",
     polozka1 = "Ukázková položka A",
     polozka2 = "Ukázková položka B",
+    cislo = "VZOR",
 )
 
 private val ZAPIS = OdstavecTextu("Zapsán v živnostenském rejstříku", VelikostTextu.S)

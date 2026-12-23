@@ -24,6 +24,7 @@ class UctenkaTextyHraniceTest {
         adresa = "Adresa prodejce",
         polozka1 = "A",
         polozka2 = "B",
+        cislo = "VZOR",
     )
 
     private fun sestav(j: FakeJadro = FakeJadro()) =
