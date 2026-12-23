@@ -252,6 +252,86 @@ class TiskovaSluzbaKonecUlohyTest {
         assertEquals(false, s.uloziste.profil?.potvrzujeKonec)
     }
 
+    @Test
+    fun poWatchdoguDotazuSeNaDotiskNavicNecekaSocketJeZavreny() = runTest {
+        val s = S(this, testProfil().copy(dotiskNavicMs = 30_000))
+        s.spojeni.priZapisu = { _, blok -> if (blok.contentEquals(EscPos.dotazStavu())) awaitCancellation() }
+        val od = currentTime
+        assertIs<StavTisku.Hotovo>(tisk(s))
+        assertKolem(Odesilac.WATCHDOG_MS, currentTime - od, "jen watchdog, bez dotiskNavicMs")
+        assertEquals(1, s.spojeni.zavreno)
+    }
+
+    // --- „Zrušit“ v dotisku: jen tam, kde ho UI nabízí
+
+    @Test
+    fun zrusitPoPotvrzeniJeHotovoBezVarovaniAPreskociDotiskNavic() = runTest {
+        val s = S(this, testProfil().copy(potvrzujeKonec = true, dotiskNavicMs = 30_000), radku = 2_000)
+        assertTrue(s.sluzba.tiskni(testZadani()))
+        runCurrent()
+        while (s.casDotazu < 0) advanceTimeBy(10)
+        assertEquals(true, assertIs<StavTisku.Dotisk>(s.stav).cekaNaPotvrzeni)
+        advanceTimeBy(1_000) // odpověď už přišla, doba tisku (≈ 4,2 s) ještě běží
+        val zrusenoV = currentTime
+        s.sluzba.zrus()
+        advanceTimeBy(CekaniNaKonec.KROK_MS * 2)
+        val h = assertIs<StavTisku.Hotovo>(s.stav)
+        assertFalse(h.nepotvrzenyKonec, "tiskárna konec potvrdila")
+        assertTrue(currentTime - zrusenoV <= CekaniNaKonec.KROK_MS * 2, "bez zbytku doby tisku i dotiskNavicMs")
+        assertEquals(true, s.uloziste.profil?.potvrzujeKonec)
+        assertEquals(1, s.spojeni.zavreno)
+        assertEquals(1, s.vydavatel.volani)
+    }
+
+    /** Obsluha klepne „Zrušit“ při zápisu posledního bloku dat: [Odesilac] už nekontroluje, data odešla. */
+    private fun S.zrusitPriPoslednimBloku(test: TestScope): () -> Long {
+        var casKonce = -1L
+        val puvodni = spojeni.priZapisu
+        spojeni.priZapisu = { poradi, blok ->
+            puvodni(poradi, blok)
+            if (blok.contentEquals(EscPos.konec().bajty)) {
+                casKonce = test.testScheduler.currentTime
+                sluzba.zrus()
+            }
+        }
+        return { casKonce }
+    }
+
+    @Test
+    fun pozdniZrusitNeskratiDotiskUBle() = runTest {
+        val s = S(this, testProfilBle().copy(dotiskNavicMs = 5_000))
+        s.spojeni.prijem = null
+        s.transport.jakoBle()
+        val casKonce = s.zrusitPriPoslednimBloku(this)
+        val h = assertIs<StavTisku.Hotovo>(tisk(s))
+        assertTrue(casKonce() >= 0, "poslední blok se zapsal")
+        assertTrue(currentTime - casKonce() >= dobaTisku(60) + 5_000, "doba tisku i dotiskNavicMs celé")
+        assertFalse(h.nepotvrzenyKonec)
+        assertEquals(0, s.spojeni.pocetDotazu)
+    }
+
+    @Test
+    fun pozdniZrusitNeskratiCekaniUTiskarnyKteraNepotvrzuje() = runTest {
+        val s = S(this, testProfil().copy(dotiskNavicMs = 5_000), odpovida = false)
+        val casKonce = s.zrusitPriPoslednimBloku(this)
+        val h = assertIs<StavTisku.Hotovo>(tisk(s))
+        assertTrue(casKonce() >= 0)
+        assertEquals(false, assertNotNull(s.uloziste.profil).potvrzujeKonec)
+        // UI „Zrušit“ v dotisku nenabízí: rezerva (≥ 1 s) i dotiskNavicMs proběhnou celé
+        assertTrue(currentTime - s.casDotazu >= 1_000 + 5_000, "${currentTime - s.casDotazu}")
+        assertFalse(h.nepotvrzenyKonec)
+    }
+
+    @Test
+    fun pozdniZrusitSeUNauceneTiskarnyZahodiAKonecSePotvrdi() = runTest {
+        val s = S(this, testProfil().copy(potvrzujeKonec = true, dotiskNavicMs = 5_000))
+        val casKonce = s.zrusitPriPoslednimBloku(this)
+        val h = assertIs<StavTisku.Hotovo>(tisk(s))
+        assertTrue(casKonce() >= 0)
+        assertFalse(h.nepotvrzenyKonec, "zrušení z odesílání přišlo pozdě, konec se potvrdil")
+        assertTrue(currentTime - s.casDotazu >= dobaTisku(60) + 5_000, "${currentTime - s.casDotazu}")
+    }
+
     // --- chyby při čekání
 
     @Test

@@ -177,7 +177,8 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     private suspend fun zamitniJednotku(vytisteny: ProfilTiskarny) {
         val puvodni = navrat
         if (puvodni != null) {
-            navrat = puvodni.copy(posunEscJ = PosunEscJ.NESEDI)
+            // i přeskakování zapnuté ručně v Pokročilých: s touto jednotkou zužuje mezery
+            navrat = puvodni.copy(posunEscJ = PosunEscJ.NESEDI, preskakovatPrazdne = false)
             vrat()
         } else {
             tisk.uloziste.uprav { aktualni ->

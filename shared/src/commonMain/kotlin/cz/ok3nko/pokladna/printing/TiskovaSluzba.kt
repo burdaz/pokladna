@@ -79,7 +79,10 @@ class TiskovaSluzba(
         return true
     }
 
-    /** Zruší běžící úlohu; po odeslání všech dat (dotisk) už nic neudělá. */
+    /**
+     * Zruší běžící úlohu. Po odeslání všech dat (dotisk) ukončí jen čekání na potvrzení konce u tiskárny, která
+     * konec potvrzuje (UI tam „Zrušit“ nabízí); jinak už nic neudělá.
+     */
     fun zrus() {
         aktivni.value?.zrusit?.value = true
     }
@@ -402,11 +405,17 @@ class TiskovaSluzba(
     ): StavTisku {
         u.faze = "dotisk"
         val prijem = spojeni.prijem
-        mStav.value = StavTisku.Dotisk(u.zadani, cekaNaPotvrzeni = prijem != null && p.potvrzujeKonec)
+        // „Zrušit“ platí jen tam, kde ho UI v dotisku nabízí; pozdní zrušení z odesílání se zahodí (data už odešla)
+        val zrusitelne = prijem != null && p.potvrzujeKonec
+        u.zrusit.value = false
+        mStav.value = StavTisku.Dotisk(u.zadani, cekaNaPotvrzeni = zrusitelne)
         log?.i { "Tisk: odesláno (radku=${obsah.radku}, bajtu=${vysledek.bajtu}, doba=${vysledek.dobaMs} ms)" }
-        val konec = cekejNaKonec(u, p, spojeni, prijem, vysledek, dotiskMs(p.rezim, obsah.radku))
+        val zruseno = { zrusitelne && u.zrusit.value }
+        val cekani = CekaniNaKonec(cas)
+        val konec = cekejNaKonec(cekani, p, spojeni, prijem, vysledek, dotiskMs(p.rezim, obsah.radku), zruseno)
             ?: return chyba(u, ChybaTisku.PRERUSENO)
-        if (konec != KonecUlohy.UKONCENO_OBSLUHOU && !u.zrusit.value) delay(p.dotiskNavicMs.toLong())
+        val dal = konec != KonecUlohy.UKONCENO_OBSLUHOU && !zruseno() && !cekani.socketZavren
+        if (dal) delay(p.dotiskNavicMs.toLong())
         // až po dotisku: do té doby mohou být data v bufferu a konec procesu by je utrhl
         if (p.druh == DruhPripojeni.BLE) uprav(p) { it.copy(mozneRozpracovano = false) }
         when (konec) {
@@ -420,28 +429,25 @@ class TiskovaSluzba(
     }
 
     /** `null` = chyba spojení při čekání (výjimku už zaznamenal [chybySpojeni]). */
+    @Suppress("LongParameterList")
     private suspend fun cekejNaKonec(
-        u: Uloha,
+        cekani: CekaniNaKonec,
         p: ProfilTiskarny,
         spojeni: PripojeniTisku,
         prijem: PrijemTisku?,
         vysledek: VysledekOdeslani.Odeslano,
         dobaTiskuMs: Long,
-    ): KonecUlohy? {
-        val zacatek = cas.markNow()
-        return chybySpojeni<KonecUlohy?>(priChybe = { null }) {
-            if (prijem == null) {
-                delay(dobaTiskuMs)
-                return@chybySpojeni KonecUlohy.BEZ_DOTAZU
-            }
-            val cekani = CekaniNaKonec(cas)
-            val limit = if (p.potvrzujeKonec) limitPotvrzeni(vysledek.bajtu) else rezerva(vysledek)
-            val konec = cekani.over(spojeni, prijem, limit, dobaTiskuMs) { u.zrusit.value }
-            log?.i { "Tisk: konec $konec (prijato=${cekani.prijato}, cekaniMs=${cekani.cekaniMs})" }
-            val zbyva = dobaTiskuMs - zacatek.elapsedNow().inWholeMilliseconds
-            if (konec == KonecUlohy.NEPOTVRZENO && zbyva > 0) delay(zbyva)
-            konec
+        zruseno: () -> Boolean,
+    ): KonecUlohy? = chybySpojeni<KonecUlohy?>(priChybe = { null }) {
+        if (prijem == null) {
+            delay(dobaTiskuMs)
+            return@chybySpojeni KonecUlohy.BEZ_DOTAZU
         }
+        val limit = if (p.potvrzujeKonec) limitPotvrzeni(vysledek.bajtu) else rezerva(vysledek)
+        // čeká se nejméně dobu tisku (spodní mez), i bez odpovědi; „Zrušit“ ji zkrátí
+        val konec = cekani.over(spojeni, prijem, limit, dobaTiskuMs, zruseno)
+        log?.i { "Tisk: konec $konec (prijato=${cekani.prijato}, cekaniMs=${cekani.cekaniMs})" }
+        konec
     }
 
     /** Tiskárna, která už odpověděla: nejvýš `min(20 s, 3 s + bajtů / 2 kB/s)`. */

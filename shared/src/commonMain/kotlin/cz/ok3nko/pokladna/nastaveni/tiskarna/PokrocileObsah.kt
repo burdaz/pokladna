@@ -121,8 +121,8 @@ private fun PrikazRastruVolby(profil: ProfilTiskarny, pomalyPrenos: Boolean, pov
         Text(
             stringResource(
                 Res.string.printer_raster_slow_transfer,
-                ProfilTiskarny.PAKET_HVEZDICKA,
-                ProfilTiskarny.PRODLEVA_HVEZDICKA,
+                profil.paketB,
+                profil.prodlevaMs,
             ),
             style = MaterialTheme.typography.bodyMedium,
         )

@@ -37,13 +37,17 @@ internal class CekaniNaKonec(private val cas: TimeSource) {
     var prijato: Int = 0
         private set
 
+    /** Zápis dotazu se zrušil (watchdog nebo „Zrušit“) a transport tím zavřel socket: dál se nečeká. */
+    var socketZavren: Boolean = false
+        private set
+
     /** Jak dlouho čekání trvalo (od konce zápisu dat). */
     var cekaniMs: Long = 0
         private set
 
     /**
      * Vyčte a zahodí dostupné bajty, zapíše dotaz a čeká na platnou odpověď. Čas se počítá od volání (= od konce
-     * zápisu dat). [limitMs] platí pro odpověď; přijde-li, vrátí se nejdřív po [minimumMs].
+     * zápisu dat). Na odpověď se čeká do max([limitMs], [minimumMs]); přijde-li, vrátí se nejdřív po [minimumMs].
      *
      * Chyby spojení (výjimky [PrijemTisku.precti] a [PripojeniTisku.zapis]) probublají volajícímu.
      *
@@ -59,10 +63,13 @@ internal class CekaniNaKonec(private val cas: TimeSource) {
     ): KonecUlohy {
         val zacatek = cas.markNow()
         prijato = 0
+        socketZavren = false
         val buffer = ByteArray(BUFFER_B)
         val konec = try {
             vycti(prijem, buffer)?.let { return it }
-            when (zapisDotaz(spojeni, ukoncit)) {
+            val zapis = zapisDotaz(spojeni, ukoncit)
+            socketZavren = zapis != ZapisDotazu.OK
+            when (zapis) {
                 ZapisDotazu.ZRUSENO -> return KonecUlohy.UKONCENO_OBSLUHOU
                 ZapisDotazu.WATCHDOG -> return KonecUlohy.NEPOTVRZENO
                 ZapisDotazu.OK -> Unit
@@ -121,7 +128,8 @@ internal class CekaniNaKonec(private val cas: TimeSource) {
             if (ukoncit()) return if (potvrzeno) KonecUlohy.POTVRZENO else KonecUlohy.UKONCENO_OBSLUHOU
             val uplynulo = zacatek.elapsedNow().inWholeMilliseconds
             if (potvrzeno && uplynulo >= minimumMs) return KonecUlohy.POTVRZENO
-            if (!potvrzeno && uplynulo >= limitMs) return KonecUlohy.NEPOTVRZENO
+            // čte se i po limitu, dokud neuplyne doba tisku: pozdní odpověď se tak ještě naučí
+            if (!potvrzeno && uplynulo >= maxOf(limitMs, minimumMs)) return KonecUlohy.NEPOTVRZENO
             if (!potvrzeno) {
                 val n = prijem.precti(buffer)
                 if (n > 0) {
