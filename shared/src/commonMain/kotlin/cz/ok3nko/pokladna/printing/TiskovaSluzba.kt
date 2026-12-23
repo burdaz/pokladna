@@ -418,14 +418,19 @@ class TiskovaSluzba(
         if (dal) delay(p.dotiskNavicMs.toLong())
         // až po dotisku: do té doby mohou být data v bufferu a konec procesu by je utrhl
         if (p.druh == DruhPripojeni.BLE) uprav(p) { it.copy(mozneRozpracovano = false) }
+        nauc(p, konec)
+        val nepotvrzeny = konec == KonecUlohy.UKONCENO_OBSLUHOU ||
+            (konec == KonecUlohy.NEPOTVRZENO && p.potvrzujeKonec)
+        return naKonci(vysledek, nepotvrzeny)
+    }
+
+    /** Učení `potvrzujeKonec` z každé úlohy; zrušení obsluhou ani transport bez čtení ho nemění. */
+    private suspend fun nauc(p: ProfilTiskarny, konec: KonecUlohy) {
         when (konec) {
             KonecUlohy.POTVRZENO -> if (!p.potvrzujeKonec) uprav(p) { it.copy(potvrzujeKonec = true) }
             KonecUlohy.NEPOTVRZENO -> if (p.potvrzujeKonec) uprav(p) { it.copy(potvrzujeKonec = false) }
             KonecUlohy.UKONCENO_OBSLUHOU, KonecUlohy.BEZ_DOTAZU -> Unit
         }
-        val nepotvrzeny = konec == KonecUlohy.UKONCENO_OBSLUHOU ||
-            (konec == KonecUlohy.NEPOTVRZENO && p.potvrzujeKonec)
-        return naKonci(vysledek, nepotvrzeny)
     }
 
     /** `null` = chyba spojení při čekání (výjimku už zaznamenal [chybySpojeni]). */
