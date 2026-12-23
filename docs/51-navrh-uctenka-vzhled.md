@@ -486,3 +486,4 @@ Odchylky a upřesnění proti kap. 3–13, bez změny schématu DB a formátu z�
 - **Zkouška (9):** `ModulyProstredi` předává `cistVzhled = cistVzhledUctenky(overene)` (vypnuto jen pro `Provoz.ZKUSEBNI`); napojení hlídá zdrojový test `ZapojeniVzhleduZkouskyTest`. Řádek „Účtenka“ v Nastavení se ve zkoušce nezobrazuje a trasa je v `TRASY_BEZ_ZKOUSKY`.
 - **Obnova (10):** hláška „Text na konci účtenky ze zálohy nešel použít…“ je ve výsledku obnovy (`ObnovaObsah`), ne v náhledu.
 - **Služba ve zkoušce (bezpecak, drobné):** `Jadro.vzhledUctenky` nemá obal pro zkušební proces jako `zalohaProUi`; ve zkoušce ho nic nevolá (trasa uzavřená, výtisk `cistVzhled = false`). Ponecháno.
+- **Rozhodnutí autora 23. 12. 2026 (UX editoru):** po uložení editor zůstává otevřený s pruhem „uloženo“; odstavec se maže bez potvrzení; náhled VZOR je vždy rozbalený; zarovnání se volí textem Vlevo | Střed | Vpravo.
