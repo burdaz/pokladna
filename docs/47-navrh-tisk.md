@@ -832,15 +832,16 @@ Kde se kód liší od kap. 4–8, platí toto:
 
 (13.4 patří opravě SPP, `fix/tisk-spp`.)
 
-- **Umístění volby:** obrazovka Účtenka nemá nabídku přetečení. „Vytisknout přes systém…“ je proto vždy sekundární tlačítko pod ostatními, s ověřenou tiskárnou i bez ní. Na iOS se nevykreslí (`rememberSystemovyTisk() = null`).
+- **Umístění volby (autor 23. 12. 2026):** obrazovka Účtenka nemá nabídku přetečení. „Vytisknout přes systém…“ je proto vždy sekundární tlačítko pod ostatními, s ověřenou tiskárnou i bez ní. Na iOS se nevykreslí (`rememberSystemovyTisk() = null`).
 - **Postup:** `vydej(TISK)` → PDF z výsledku (`jeKopie`, `poradi`) → bajty do paměti → `UctenkaUiState.systemovyTisk` → obrazovka je předá `PrintManager.print` → `predano(uspech)`. Vydání se zapíše před předáním a po selhání se nevrací (U23), stejně jako u PDF.
 - **PDF:** systém dostane jen bajty přes deskriptor (`AdapterPdfUctenky.onWrite`). Soubor v `cache/uctenky` smaže úklid po 24 h jako u sdílení. Okamžité smazání by potřebovalo novou výjimku z Z12 (`kontrola-sql`), a proto se nedělá. Nouzové vydání tak nesmaže dříve sdílené PDF stejného jména, jen ho přepíše stejným obsahem.
+- **Výjimka Z12b (autor 23. 12. 2026):** zápis do deskriptoru tiskové fronty je v `SystemovyTisk.android.kt` jen v přesném tvaru `java.io.FileOutputStream(fd)`, bez importu. Je to užší tvar, než autor schválil (`FileOutputStream(destination.fileDescriptor)` s importem). Výjimka je v hlavičce `kontrola-sql.pl`, v `11` a má samotesty. Pravidla Z12/Z12b se nemění.
 - **Předání je synchronní:** od převzetí PDF z ViewModelu po `PrintManager.print` nic nečeká, takže otočení obrazovky úlohu nezdvojí. `bezi` drží od ťuknutí do `predano`. Po úspěšném předání ještě 1,5 s jako po sdílení PDF, aby náhodné ťuknutí nezapsalo další KOPII.
 - **`PrintManager` z Activity:** z jiného kontextu systém tisk odmítne. Volba se nenabízí bez Activity, bez `FEATURE_PRINTING` a při zákazu tisku od správce zařízení (`DISALLOW_PRINTING`), aby zbytečně nespotřebovala originál. Když `print` vrátí `null` nebo vyhodí výjimku, je to chyba „Tisk přes systém se nepodařilo otevřít“ (`ChybaVystupu.SYSTEMOVY_TISK`). Vydání už je zapsané a další výtisk bude KOPIE (ukáže „Bude označeno KOPIE“).
 - **Údaje prodejce** (při chybějícím IČO) jsou během vydání vypnuté. Jinak by se čekající tiskový dialog otevřel až po návratu.
 - **Název úlohy** je název souboru bez přípony (`uctenka[-test]-<číslo>[-kopie-<n>]`). „Uložit jako PDF“ ho nabídne jako název souboru. Do logu nejde.
 - **Rozvržení:** PDF má jednu stranu 80 mm a na atributech (papír, orientace) nezávisí. Obsah se zapíše jen při prvním rozvržení. Měřítko na A4 řeší tisková služba.
-- **Návod „Půjde vaše tiskárna?“** (kap. 12.2) je v `web/navod.html#tiskarna` a vede na něj odkaz dole v Nastavení › Tiskárna (`URL_NAVODU_TISKARNY`). Do nahrání webu s 0.3.0 otevře jen začátek návodu. Po „nic nepomůže“ ukáže obrazovka větu o „Vytisknout přes systém…“.
+- **Návod „Půjde vaše tiskárna?“** (kap. 12.2; autor 23. 12. 2026) je v `web/navod.html#tiskarna` a vede na něj odkaz dole v Nastavení › Tiskárna (`URL_NAVODU_TISKARNY`). Do nahrání webu s 0.3.0 otevře jen začátek návodu. Po „nic nepomůže“ ukáže obrazovka větu o „Vytisknout přes systém…“.
 - **Zkušební režim:** volba je i ve zkoušce, PDF nese zkušební označení jako při sdílení. Tisková služba ho může poslat po síti. Stejně jako sdílení PDF je to akce obsluhy, ne odesílání aplikací (R22).
 - **Vědomě ponecháno:**
   - Když se Activity znovu vytvoří při otevřeném dialogu (tmavý režim, jazyk, velikost písma, rozdělená obrazovka), systém dialog zavře. Vydání zůstane zapsané bez výtisku a další výstup bude KOPIE (U23). Řešit to přes `configChanges` se nebude, ověří se na zařízení.

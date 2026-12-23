@@ -25,6 +25,8 @@
 # PT2a (docs/47 kap. 7.3, autor 22. 12. 2026) – profil tiskárny noBackupFilesDir/tiskarna.cfg, jen přesné tvary:
 #   shared/src/androidMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnySoubor.kt   Z12 jen tmp.renameTo(soubor)
 #                                          a soubor.delete(), Z12b jen FileOutputStream(tmp)
+# PT4 (docs/47 kap. 13.5, autor 23. 12. 2026) – systémový tisk: zápis PDF do deskriptoru tiskové fronty (ne soubor):
+#   shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/SystemovyTisk.android.kt   Z12b jen FileOutputStream(fd)
 # Cesta se porovnává od kořene repa, kotveně ^ (git ls-files dává relativní cesty). Samotest předá
 # KONTROLA_SQL_KOREN = dočasný adresář; z cesty se pak odřízne prefix „<koren>/<číslo vzorku>/“.
 #
@@ -140,6 +142,7 @@ sub relativni {
 # Z12/Z12b: jen .kt; výjimky vázané na přesné cesty (viz hlavička)
 my $BALICEK = 'kotlin/cz/ok3nko/pokladna/core';
 my $PROFIL_TISKARNY = 'shared/src/androidMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnySoubor.kt';
+my $SYSTEMOVY_TISK = 'shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/SystemovyTisk.android.kt';
 sub vyjimka_souboru {
     my ($f) = @_;
     return 1 if $f !~ /\.kt$/;
@@ -213,7 +216,9 @@ my @ZAKAZY = (
           # PR 7a: soubor trezoru zapisuje jen SouborTrezoru.android.kt a jen přes FileOutputStream (.tmp → rename)
           vyjimka_souboru($f)
               || (relativni($f) eq "core/src/androidMain/$BALICEK/platform/SouborTrezoru.android.kt" && $m =~ /^FileOutputStream\s*\(\s*tmp\s*\)$/)
-              || (relativni($f) eq $PROFIL_TISKARNY && $m =~ /^FileOutputStream\s*\(\s*tmp\s*\)$/);
+              || (relativni($f) eq $PROFIL_TISKARNY && $m =~ /^FileOutputStream\s*\(\s*tmp\s*\)$/)
+              # PT4: PrintDocumentAdapter.onWrite zapisuje do deskriptoru, který dal tiskový systém
+              || (relativni($f) eq $SYSTEMOVY_TISK && $m =~ /^FileOutputStream\s*\(\s*fd\s*\)$/);
       } },
     # Z13: typované názvy souborů DB vznikají jen v SouborDb (bz 3, ověření oprav 2b); přesná cesta
     { id => 'Z13', re => qr/\bzeSouboruDb\s*\(|::\s*zeSouboruDb\b/,

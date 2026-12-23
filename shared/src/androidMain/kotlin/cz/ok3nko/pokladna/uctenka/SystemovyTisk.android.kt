@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import cz.ok3nko.pokladna.cas.najdiActivity
-import java.io.FileOutputStream
 import java.io.IOException
 
 /**
@@ -88,8 +87,10 @@ internal class AdapterPdfUctenky(private val data: ByteArray, private val nazevS
             return
         }
         try {
-            // deskriptor patří systému: proud z `FileDescriptor` ho nezavře (není jeho vlastník), zavře ho systém
-            val vystup = FileOutputStream(destination.fileDescriptor)
+            // deskriptor patří systému (roura do tiskové fronty, ne soubor aplikace): proud z `FileDescriptor` ho
+            // nezavře (není jeho vlastník), zavře ho systém. Přesný tvar volání má výjimku Z12b v kontrola-sql.
+            val fd = destination.fileDescriptor
+            val vystup = java.io.FileOutputStream(fd)
             vystup.write(data)
             vystup.flush()
             callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
