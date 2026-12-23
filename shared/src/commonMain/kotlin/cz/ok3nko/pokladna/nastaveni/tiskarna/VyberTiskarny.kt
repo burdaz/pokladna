@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import cz.ok3nko.pokladna.printing.BluetoothStav
 import cz.ok3nko.pokladna.printing.DruhPripojeni
@@ -98,7 +99,7 @@ private fun VOkoli(vyber: VyberUi, bluetooth: BluetoothStav, akce: AkceTiskarny)
         return
     }
     if (vyber.chybaHledani) StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.printer_nearby_error))
-    vyber.okoli.forEach { Kandidat(it, akce.onVybrat) }
+    vyber.okoli.forEach { k -> key(k.adresa) { Kandidat(k, akce.onVybrat) } }
     when {
         vyber.hledani -> StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.printer_nearby_searching))
 

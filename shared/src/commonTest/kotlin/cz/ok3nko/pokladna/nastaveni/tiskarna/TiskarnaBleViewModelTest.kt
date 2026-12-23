@@ -108,7 +108,7 @@ class TiskarnaBleViewModelTest {
     @Test
     fun chybaHledaniSeUkaze() = testVm {
         val s = sestav()
-        s.ble.hledani = flow { throw SecurityException() }
+        s.ble.hledani = flow { throw IllegalStateException("odebráno") }
         s.vm.otevriVyber()
         s.vm.hledej()
         advanceUntilIdle()

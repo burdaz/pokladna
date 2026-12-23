@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -82,22 +81,33 @@ class BleTransport(private val platforma: PlatformaBle, logger: Logger? = null) 
      * známou tiskovou službou. Kandidát se známou službou je „pravděpodobně tiskárna“ (B1).
      */
     override fun kandidati(trvaniMs: Long): Flow<List<KandidatTiskarny>> = callbackFlow {
-        val job = coroutineContext.job
-        hledani.update { it + job }
         val sber = SberKandidatu()
-        launch {
+        // co UI ukazuje; inzeráty jen se signálem (desítky za sekundu) seznam znovu neposílají
+        var poslano: List<Triple<String, String, Boolean>>? = null
+        val sken = launch {
             withTimeoutOrNull(trvaniMs) {
                 platforma.inzeraty().collect { i ->
                     val tiskarna = i.sluzby.any(VyberCharakteristiky::jeZnamaSluzba)
                     val nazev = ocistiNazev(i.nazev.orEmpty())
                     if (nazev.isNotEmpty() || tiskarna || sber.zna(i.adresa)) {
-                        send(sber.pridej(druh, i.adresa, nazev, i.rssi, tiskarna))
+                        val seznam = sber.pridej(druh, i.adresa, nazev, i.rssi, tiskarna)
+                        val otisk = seznam.map { Triple(it.adresa, it.nazev, it.pravdepodobneTiskarna) }
+                        if (otisk != poslano) {
+                            poslano = otisk
+                            send(seznam)
+                        }
                     }
                 }
             }
-            channel.close()
         }
-        awaitClose { hledani.update { it - job } }
+        // zastavení ([zastavHledani]) ruší jen sken: sběratel dostane běžný konec toku, ne zrušení; chyba skenu
+        // dojde jako výjimka
+        sken.invokeOnCompletion { pricina -> channel.close(pricina?.takeUnless { it is CancellationException }) }
+        hledani.update { it + sken }
+        awaitClose {
+            hledani.update { it - sken }
+            sken.cancel()
+        }
     }.conflate()
 
     /** Zastaví hledání v tomto procesu (Android doporučuje nehledat při připojování, docs/47 kap. 5.2). */

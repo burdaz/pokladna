@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * BLE na Androidu přes Kable (docs/47 kap. 5.1, 13.6). Hledá se jen s `BLUETOOTH_SCAN` (`neverForLocation`, poloha
@@ -62,9 +63,19 @@ internal class PlatformaBleAndroid(private val kontext: Context, logger: Logger?
         return PeriferieAndroid(vytvor, logovani)
     }
 
-    /** Krátké hledání podle adresy; `null` = nenalezeno včas. */
-    private suspend fun najdi(adresa: String): PlatformAdvertisement? = withTimeoutOrNull(HLEDANI_ADRESY_MS) {
-        skener(adresa).advertisements.firstOrNull { it.address == adresa }
+    /**
+     * Krátké hledání podle adresy; `null` = nenalezeno včas nebo hledání selhalo (`onScanFailed`, např. po mnoha
+     * hledáních, odebrané oprávnění): tisk pak zkusí `getRemoteDevice`, místo aby skončil chybou.
+     */
+    private suspend fun najdi(adresa: String): PlatformAdvertisement? = try {
+        withTimeoutOrNull(HLEDANI_ADRESY_MS) {
+            skener(adresa).advertisements.firstOrNull { it.address == adresa }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        log?.w { "Tisk: BLE hledání podle adresy (${e::class.simpleName})" }
+        null
     }
 
     /** [adresa] = filtr v systému: cizí inzeráty se do aplikace vůbec nedostanou (při tisku). */

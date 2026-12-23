@@ -28,6 +28,9 @@ import kotlin.test.assertTrue
 /** BLE transport (docs/47 kap. 5.1, 13.6) nad falešnou platformou: MTU, cíl, chyby, hledání, log bez adres. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BleTransportTest {
+    /** Odebrané oprávnění (`SecurityException` je jen na JVM, test běží i na iOS). */
+    private class OdebraneOpravneni : Exception()
+
     private class Zaznam : LogWriter() {
         val zpravy = mutableListOf<String>()
 
@@ -148,8 +151,8 @@ class BleTransportTest {
     fun neplatnaAdresaNekompatibilniAChybaPlatformyJenTyp() = runTest {
         platforma.vratit = { null }
         assertEquals(VysledekPripojeni.Nekompatibilni, transport.pripoj(profil))
-        platforma.vratit = { throw SecurityException("odebráno") }
-        assertEquals(VysledekPripojeni.Chyba("SecurityException"), transport.pripoj(profil))
+        platforma.vratit = { throw OdebraneOpravneni() }
+        assertEquals(VysledekPripojeni.Chyba("OdebraneOpravneni"), transport.pripoj(profil))
     }
 
     @Test
@@ -230,8 +233,8 @@ class BleTransportTest {
 
     @Test
     fun chybaHledaniProbublaDoToku() = runTest {
-        platforma.zdroj = flow { throw SecurityException() }
-        assertFailsWith<SecurityException> { transport.kandidati(8_000).toList() }
+        platforma.zdroj = flow { throw OdebraneOpravneni() }
+        assertFailsWith<OdebraneOpravneni> { transport.kandidati(8_000).toList() }
     }
 
     @Test
@@ -239,9 +242,10 @@ class BleTransportTest {
         val zdroj = MutableSharedFlow<InzeratBle>()
         platforma.zdroj = zdroj
         var skoncilo = false
+        var vysledek: Result<Unit>? = null
         val sber = launch {
             try {
-                transport.kandidati(60_000).collect {}
+                vysledek = runCatching { transport.kandidati(60_000).collect {} }
             } finally {
                 skoncilo = true
             }
@@ -252,6 +256,8 @@ class BleTransportTest {
         advanceUntilIdle()
         assertTrue(skoncilo, "hledání skončilo před připojením")
         assertTrue(sber.isCompleted)
+        // sběratel (ViewModel) dostane běžný konec toku, ne zrušení: UI neukáže „Hledání se nepodařilo“
+        assertTrue(vysledek!!.isSuccess, "$vysledek")
         assertTrue(testScheduler.currentTime < 60_000L)
     }
 
