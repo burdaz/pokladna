@@ -40,6 +40,7 @@
       <li><a href="#bez-signalu">Prodej bez signálu</a></li>
       <li><a href="#storno">Storno a vrácení peněz</a></li>
       <li><a href="#uzaverka">Uzávěrka, export, záloha</a></li>
+      <li><a href="#tiskarna">Půjde vaše tiskárna?</a></li>
       <li><a href="#certifikat">Výměna certifikátu</a></li>
       <li><a href="#telefon">Nový nebo ztracený telefon</a></li>
       <li><a href="#potize">Časté potíže</a></li>
@@ -233,6 +234,34 @@
       <div class="pozor">
         <p><strong>Export ani záloha nejsou chráněné heslem.</strong> Je v nich vaše EIČ a jednotlivé prodeje, v záloze i jméno, adresa a číslo účtu. Ukládejte je mimo telefon (Disk, počítač) a jen tam, kam nemají přístup cizí lidé. Soubor ve Stažených by se ztratil i s telefonem. Do zálohy telefonu na Disk Google se evidence sama neukládá.</p>
       </div>
+    </section>
+
+    <!-- docs/47 kap. 12.2; odkazuje na ni Nastavení › Tiskárna (URL_NAVODU_TISKARNY). Názvy porovnat se strings_tiskarna.xml. -->
+    <section id="tiskarna">
+      <h2>Půjde vaše tiskárna?</h2>
+      <p>Účtenku vytisknete na malé tiskárně účtenek (58 nebo 80 mm) přes Bluetooth. Tiskárnu nastavíte v Nastavení v řádku <span class="ui">Tiskárna</span>. Než nějakou koupíte, zkontrolujte:</p>
+      <ul>
+        <li><strong>Musí umět ESC/POS.</strong> V popisu je „ESC/POS“ nebo „kompatibilní s Epson“. Takzvané „cat printer“ a tiskárny, které tisknou jen přes vlastní aplikaci (PeriPage, Phomemo apod.), nepůjdou.</li>
+        <li><strong>Připojení:</strong> na Androidu klasický Bluetooth, nebo Bluetooth LE (BT 4.0, „dual“). Na iPhonu jen Bluetooth LE, v popisu bývá „iOS“. Tiskárna „jen pro Android“ na iPhonu nepůjde. <span class="stitek">Připravuje se</span> Na iPhonu aplikace zatím netiskne.</li>
+        <li><strong>Šířka:</strong> 58 mm (384 bodů) nebo 80 mm (576 bodů). Jiné šířky jdou nastavit v Pokročilých.</li>
+      </ul>
+      <h3>Self-test tiskárny</h3>
+      <p>Obvykle ho vytisknete tak, že při zapínání podržíte tlačítko FEED. Ukáže, jestli tiskárna umí Bluetooth nebo Bluetooth LE, její PIN, výchozí písmo (12×24 bodů = 32 znaků na 58 mm), kódovou stránku (pro tisk z aplikace nevadí) a někdy i rychlost rozhraní.</p>
+      <h3>Zkouška</h3>
+      <ol>
+        <li>Na Androidu tiskárnu spárujte v Nastavení telefonu › Bluetooth. PIN bývá 0000 nebo 1234.</li>
+        <li>V aplikaci otevřete Nastavení › <span class="ui">Tiskárna</span>, ťukněte na <span class="ui">Vybrat tiskárnu</span> a pak na <span class="ui">Zkušební tisk</span>. Aplikace ukáže, jak dlouho tisk trval.</li>
+        <li>Odpovězte na otázku <span class="ui">Jak zkušební stránka vypadá?</span> Když není v pořádku, aplikace zkusí jiné nastavení a vytiskne ji znovu.</li>
+      </ol>
+      <h3>Tiskne pomalu</h3>
+      <p>Po zkušebním tisku zkuste <span class="ui">Zrychlit tisk</span>, případně <span class="ui">Rychlý tisk bez diakritiky</span>.</p>
+      <h3>Nejde to</h3>
+      <p>Projděte otázky po zkušebním tisku až do konce. Když nic nepomůže, na Androidu zbývají ještě dvě cesty:</p>
+      <ul>
+        <li>Na obrazovce Účtenka ťukněte na <span class="ui">Vytisknout přes systém…</span>. Účtenka se vytiskne přes tiskovou službu Androidu, například Mopria, aplikaci výrobce tiskárny nebo RawBT. Uložit ji tak jde i jako PDF.</li>
+        <li>Ťukněte na <span class="ui">Poslat nebo uložit PDF</span> a PDF pošlete do tiskové aplikace (např. RawBT).</li>
+      </ul>
+      <p>V obou případech už je vydání účtenky zapsané. Další výtisk proto bude označený KOPIE, i když se tisk nepovede.</p>
     </section>
 
     <section id="certifikat">
