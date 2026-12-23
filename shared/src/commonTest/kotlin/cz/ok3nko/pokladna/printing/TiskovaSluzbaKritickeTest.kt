@@ -383,6 +383,25 @@ class TiskovaSluzbaKritickeTest {
         s.overUklid()
     }
 
+    /** Bez odezvy ATT nic nepotvrzuje, že dopsaný pruh a `ESC @` odešly z telefonu: příznak zůstane (13.6). */
+    @Test
+    fun zrusBezOdezvyNechaPriznakADalsiUlohaZacneVyplni() = runTest {
+        val bezOdezvy = TEST_BLE_CIL.copy(sOdezvou = false)
+        val s = S(this, testProfilBle().copy(ble = bezOdezvy))
+        s.transport.zjistenyBle = bezOdezvy
+        s.spojeni.priZapisu = { poradi, _ -> if (poradi == 2) s.sluzba.zrus() }
+        overChybu(tisk(s), ChybaTisku.ZRUSENO, zapsano = true)
+        assertTrue(jeInit(s.spojeni.bloky.last()))
+        assertEquals(true, s.uloziste.profil?.mozneRozpracovano)
+
+        s.spojeni.priZapisu = { _, _ -> }
+        val pred = s.spojeni.bloky.size
+        assertIs<StavTisku.Hotovo>(tisk(s, testZadani(2)))
+        val dalsi = s.spojeni.bloky.drop(pred).fold(ByteArray(0)) { a, b -> a + b }
+        assertTrue(dalsi.take(EscPos.vypln().size).all { it == 0.toByte() }, "začne nulovou výplní")
+        assertEquals(false, s.uloziste.profil?.mozneRozpracovano)
+    }
+
     @Test
     fun zrusSeZtracenymSpojenimNechaPriznak() = runTest {
         val s = S(this)

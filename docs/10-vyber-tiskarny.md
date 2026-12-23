@@ -35,11 +35,11 @@ Stav 11. 12. 2026. Cíl: levná 58mm termotiskárna, která tiskne z **Androidu 
 | `000018F0-…` | `00002AF1-…` | „generic“, Epson-kompatibilní |
 | `0000FFE0-…` / `0000FF00-…` | `FFE1` / `FF02` | HM-10 / Telink UART můstky |
 
-Zdroj: [KevinGong2013/Printer #82](https://github.com/KevinGong2013/Printer/issues/82). `BlePrinter` hledá služby v tomto pořadí a pak první zapisovatelnou charakteristiku mimo standardní služby.
+Zdroj: [KevinGong2013/Printer #82](https://github.com/KevinGong2013/Printer/issues/82). `VyberCharakteristiky` (docs/47 kap. 5.1) hledá služby v tomto pořadí, pak vzor UART a nakonec první zapisovatelnou charakteristiku ve službě se 128bitovým UUID.
 
 ## Důsledky pro kód (provedeno 11. 12. 2026)
 
-- `BlePrinter`: pořadí známých služeb podle tabulky výše (`E7810A71…` → ISSC → `18F0` → `FFE0` → `FF00`).
+- `VyberCharakteristiky` (dříve `BlePrinter`, od PT2b `BleTransport`): pořadí známých služeb podle tabulky výše (`E7810A71…` → ISSC → `18F0` → `FFE0` → `FF00`).
 - Výchozí velikost BLE paketu **20 B** (bezpečná pro všechny; Gprinter s většími pakety tiskne nesmysly). Větší bloky jen jako volitelná optimalizace po ověření konkrétní tiskárny.
 
 - Zápis s odezvou má přednost před zápisem bez odezvy; deny-list služeb DFU/OTA při výběru charakteristiky; propustnost (B/s) se měří při zkušebním tisku (`47`).

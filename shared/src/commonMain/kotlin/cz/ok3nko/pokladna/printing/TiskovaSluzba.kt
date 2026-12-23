@@ -386,7 +386,11 @@ class TiskovaSluzba(
             null -> chyba(u, ChybaTisku.PRERUSENO)
 
             is VysledekOdeslani.Zruseno -> {
-                if (vysledek.dopsano && p.druh == DruhPripojeni.BLE) uprav(p) { it.copy(mozneRozpracovano = false) }
+                // jen zápis s odezvou potvrdil, že dopsaný pruh a ESC @ přijal modul tiskárny; bez odezvy mohou při
+                // zavření zůstat ve frontě telefonu, další úloha proto začne výplní (docs/47 kap. 13.4 O2, 13.6)
+                if (vysledek.dopsano && p.druh == DruhPripojeni.BLE && p.ble?.sOdezvou == true) {
+                    uprav(p) { it.copy(mozneRozpracovano = false) }
+                }
                 chyba(u, ChybaTisku.ZRUSENO)
             }
 
