@@ -207,10 +207,8 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
 
             OdpovedZnacek.RUZNE -> zamitniJednotku(vytisteny)
 
-            OdpovedZnacek.NECITELNE -> {
-                mStav.update { it.copy(tisk = TiskUi.Nic, lzeZrychlit = false) }
-                vrat()
-            }
+            // nepodařené vrácení nechá otázku, odpověď jde zopakovat (zkoušený profil nesmí zůstat bez povšimnutí)
+            OdpovedZnacek.NECITELNE -> if (vrat()) mStav.update { it.copy(tisk = TiskUi.Nic, lzeZrychlit = false) }
         }
     }
 
@@ -257,9 +255,12 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     }
 
     private suspend fun dalsiPokus(vytisteny: ProfilTiskarny, odpoved: OdpovedTisku) {
+        // zrychlení a textový režim se nezkoušejí dál, jen se vrátí; nepodařené vrácení nechá otázku
+        if (navrat != null) {
+            if (vrat()) mStav.update { it.copy(tisk = TiskUi.Nic) }
+            return
+        }
         mStav.update { it.copy(tisk = TiskUi.Nic) }
-        // zrychlení a textový režim se nezkoušejí dál, jen se vrátí
-        if (navrat != null) return vrat()
         val profil = tisk.uloziste.nacti() ?: return
         if (profil.stejnyTisk(vytisteny)) {
             proved(profil, odpoved)
@@ -337,12 +338,16 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         spustTisk(novy)
     }
 
-    private suspend fun vrat() {
-        val puvodni = navrat ?: return
+    /** `false` = zápis se nepodařil: zůstal zkoušený profil a „vráceno“ se neukáže (jen chyba uložení). */
+    private suspend fun vrat(): Boolean {
+        val puvodni = navrat ?: return true
         val ulozeno = vratUlozeny(puvodni, tisteny)
         if (ulozeno) navrat = null
         nactiProfil()
-        mStav.update { it.copy(zprava = ZpravaTiskarny.Vraceno, chybaUlozeni = !ulozeno) }
+        mStav.update {
+            it.copy(zprava = if (ulozeno) ZpravaTiskarny.Vraceno else it.zprava, chybaUlozeni = !ulozeno)
+        }
+        return ulozeno
     }
 
     /** Vrátí předchozí profil, jen když je uložený pořád ten zkoušený. */

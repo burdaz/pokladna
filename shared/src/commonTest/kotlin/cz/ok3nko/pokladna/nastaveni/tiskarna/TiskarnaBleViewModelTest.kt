@@ -326,9 +326,15 @@ class TiskarnaBleViewModelTest {
         assertTrue(p.overeno, "vrátil se ověřený profil před zrychlením")
         assertEquals(TiskUi.Nic, s.stav.tisk)
         assertEquals(ZpravaTiskarny.Vraceno, s.stav.zprava)
-        assertFalse(s.stav.lzeZrychlit)
+        assertFalse(s.stav.chybaUlozeni)
+        assertFalse(s.stav.lzeZrychlit, "stejné zrychlení by se nejspíš rozsypalo znovu")
 
-        // zrychlení jde zkusit znovu a zeptá se na značky znovu
+        // cesta z UI: nový zkušební tisk, „V pořádku“, pak se „Zrychlit tisk“ nabídne a zeptá se na značky znovu
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        advanceUntilIdle()
+        assertTrue(s.stav.lzeZrychlit)
         s.vm.zrychlit()
         advanceUntilIdle()
         assertIs<TiskUi.OtazkaZnacek>(s.stav.tisk)
