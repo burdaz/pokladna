@@ -32,8 +32,7 @@ internal class KreslicRastruAndroid : KreslicRastru {
 
     private fun pismo(rozmery: RozmeryVystupu, styl: StylRadku) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.BLACK
-        // UV1b: vlastní velikost (provizorně MALY* jako NORMAL/TUCNY, VELKY jako NADPIS)
-        typeface = if (styl == StylRadku.NORMAL || styl == StylRadku.MALY) Typeface.DEFAULT else Typeface.DEFAULT_BOLD
+        typeface = if (styl.tucny) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         textSize = rozmery.pismo(styl)
     }
 

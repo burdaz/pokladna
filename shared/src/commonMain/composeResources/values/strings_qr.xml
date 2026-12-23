@@ -94,7 +94,6 @@
     <string name="seller_address">Sídlo nebo místo podnikání</string>
     <string name="seller_ico">IČO</string>
     <string name="seller_premises">Provozovna (nepovinné)</string>
-    <string name="seller_footer">Text na konci účtenky (nepovinné)</string>
     <string name="seller_default_description">Výchozí popis zboží</string>
     <string name="seller_default_description_hint">Použije se u prodeje zadaného jen částkou. Prázdné = Zboží.</string>
     <string name="seller_account">Číslo účtu pro QR (nepovinné)</string>

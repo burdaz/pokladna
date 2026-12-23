@@ -118,6 +118,21 @@ class ProdejceViewModelTest {
         assertTrue(vm.stav.value.hotovo)
     }
 
+    /** Formulář načtený před `ulozTexty` a uložený po něm nevrátí starou patičku (docs/51 kap. 8.4, oponent D2). */
+    @Test
+    fun formularNeprepiseTextPaticka() = testVm {
+        val j = FakeJadro()
+        j.nastaveni.udaje = j.nastaveni.udaje?.copy(textPaticka = "Stará patička")
+        val (vm, _) = sestav(j)
+        // mezitím editor uloží text na konci a vynuluje text_paticka
+        j.nastaveni.predZapisem = { j.nastaveni.udaje = j.nastaveni.udaje?.copy(textPaticka = null) }
+        vm.zmen(PoleFormulare.POPIS, "Med")
+        vm.uloz()
+        assertEquals(listOf(true), j.nastaveni.ponechatPaticku)
+        assertNull(j.nastaveni.udaje?.textPaticka)
+        assertEquals("Med", j.nastaveni.udaje?.vychoziPopis)
+    }
+
     @Test
     fun ulozeniBezPinuAProdejceZustavaOkamzitaPlatbaSePropisuje() = testVm {
         val (vm, j) = sestav()

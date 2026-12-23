@@ -28,7 +28,6 @@ data class FormularProdejce(
     val adresa: String = "",
     val ico: String = "",
     val provozovna: String = "",
-    val textPaticka: String = "",
     val vychoziPopis: String = "",
     val ucet: String = "",
     val qrZprava: String = "",
@@ -38,7 +37,7 @@ data class FormularProdejce(
 }
 
 /** Pole formuláře (včetně těch, která `core` neoznačuje v `PoleProdejce`). */
-enum class PoleFormulare { JMENO, ADRESA, ICO, PROVOZOVNA, PATICKA, POPIS, UCET, QR_ZPRAVA }
+enum class PoleFormulare { JMENO, ADRESA, ICO, PROVOZOVNA, POPIS, UCET, QR_ZPRAVA }
 
 /** Výsledek uložení, který se ukáže kartou (ne chybou pole). */
 enum class VysledekUlozeni {
@@ -133,7 +132,6 @@ class ProdejceViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
             PoleFormulare.ADRESA -> f.copy(adresa = hodnota)
             PoleFormulare.ICO -> f.copy(ico = hodnota.filter(Char::isDigit))
             PoleFormulare.PROVOZOVNA -> f.copy(provozovna = hodnota)
-            PoleFormulare.PATICKA -> f.copy(textPaticka = hodnota)
             PoleFormulare.POPIS -> f.copy(vychoziPopis = hodnota)
             PoleFormulare.UCET -> f.copy(ucet = hodnota)
             PoleFormulare.QR_ZPRAVA -> f.copy(qrZprava = hodnota)
@@ -180,7 +178,8 @@ class ProdejceViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
         _stav.update { it.copy(uklada = true, vysledek = null, chyby = emptyMap(), varovaniUctu = emptySet()) }
         viewModelScope.launch {
             val v = try {
-                j.nastaveni.ulozProdejce(f.naUdaje())
+                // patička už není ve formuláři (docs/51 kap. 8.4): v DB zůstane, co tam je v okamžiku zápisu
+                j.nastaveni.ulozProdejce(f.naUdaje(), ponechatPaticku = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
@@ -247,20 +246,19 @@ private fun UdajeProdejce.naFormular(okamzita: Boolean) = FormularProdejce(
     adresa = adresa,
     ico = ico.orEmpty(),
     provozovna = provozovna.orEmpty(),
-    textPaticka = textPaticka.orEmpty(),
     vychoziPopis = vychoziPopis.orEmpty(),
     ucet = iban.orEmpty(),
     qrZprava = qrZprava.orEmpty(),
     okamzita = okamzita,
 )
 
-/** Úplná náhrada řádku: všechna pole, volitelná prázdná = `null` (smazat). */
+/** Úplná náhrada řádku: všechna pole, volitelná prázdná = `null` (smazat); patičku `core` ponechá (viz volání). */
 private fun FormularProdejce.naUdaje() = UdajeProdejce(
     jmeno = jmeno,
     ico = ico.ifBlank { null },
     adresa = adresa,
     provozovna = provozovna.ifBlank { null },
-    textPaticka = textPaticka.ifBlank { null },
+    textPaticka = null,
     vychoziPopis = vychoziPopis.ifBlank { null },
     iban = ucet.ifBlank { null },
     qrZprava = qrZprava.ifBlank { null },
@@ -271,7 +269,6 @@ internal fun PoleFormulare.naPoleCore(): PoleProdejce? = when (this) {
     PoleFormulare.ADRESA -> PoleProdejce.ADRESA
     PoleFormulare.ICO -> PoleProdejce.ICO
     PoleFormulare.PROVOZOVNA -> PoleProdejce.PROVOZOVNA
-    PoleFormulare.PATICKA -> PoleProdejce.TEXT_PATICKA
     PoleFormulare.POPIS -> PoleProdejce.VYCHOZI_POPIS
     PoleFormulare.UCET -> PoleProdejce.IBAN
     PoleFormulare.QR_ZPRAVA -> null

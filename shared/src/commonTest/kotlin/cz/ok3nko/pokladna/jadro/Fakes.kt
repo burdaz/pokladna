@@ -427,11 +427,20 @@ class FakeNastaveni : NastaveniPokladny {
         return vysledek
     }
 
-    override suspend fun ulozProdejce(udaje: UdajeProdejce): VysledekProdejce {
+    /** Hodnoty `ponechatPaticku` předané `ulozProdejce` (po jednom na volání). */
+    val ponechatPaticku = mutableListOf<Boolean>()
+
+    /** Hodnota hook před zápisem: simuluje `ulozTexty`, které změní patičku mezi načtením formuláře a uložením. */
+    var predZapisem: (() -> Unit)? = null
+
+    override suspend fun ulozProdejce(udaje: UdajeProdejce, ponechatPaticku: Boolean): VysledekProdejce {
         ulozene += udaje
+        this.ponechatPaticku += ponechatPaticku
         ulozVysledek?.let { return it }
-        this.udaje = udaje
-        return VysledekProdejce.Ulozeno(udaje, emptySet())
+        predZapisem?.invoke()
+        val k = if (ponechatPaticku) udaje.copy(textPaticka = this.udaje?.textPaticka) else udaje
+        this.udaje = k
+        return VysledekProdejce.Ulozeno(k, emptySet())
     }
 
     override suspend fun qrOkamzita(): Boolean = okamzita
@@ -765,6 +774,7 @@ class FakeJadro(
     override val mazani: FakeMazani = FakeMazani(),
     override val zaloha: FakeZaloha = FakeZaloha(),
     override val uctenky: FakeUctenky = FakeUctenky(),
+    override val vzhledUctenky: FakeVzhledUctenky = FakeVzhledUctenky(),
 ) : Jadro {
     override var prostredi: EetEnvironment = EetEnvironment.PLAYGROUND
     val casFlow = MutableStateFlow(StavCasu.NEOVERENO)

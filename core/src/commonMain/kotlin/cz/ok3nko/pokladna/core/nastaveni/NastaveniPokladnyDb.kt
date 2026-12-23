@@ -69,18 +69,25 @@ internal class NastaveniPokladnyDb(
     }
 
     @Suppress("ReturnCount") // JEN_OVERENI a neplatné údaje před zápisem
-    override suspend fun ulozProdejce(udaje: UdajeProdejce): VysledekProdejce {
+    override suspend fun ulozProdejce(udaje: UdajeProdejce, ponechatPaticku: Boolean): VysledekProdejce {
         if (rezim == RezimDb.JEN_OVERENI) return VysledekProdejce.JenOvereni
         val v = ValidaceProdejce.over(udaje)
         val u = v.udaje ?: return VysledekProdejce.NeplatneUdaje(v.chyby)
         return try {
             val cas = ted()
-            zapis.zapis {
+            val ulozene = zapis.zapis {
+                // patička se čte v téže transakci jako zápis: souběžné `ulozTexty` ji nesmí formulář vrátit
+                val paticka = if (ponechatPaticku) {
+                    konfiguraceQueries.udajeProdejce().executeAsOneOrNull()?.text_paticka
+                } else {
+                    u.textPaticka
+                }
                 konfiguraceQueries.ulozitProdejce(
-                    u.jmeno, u.ico, u.adresa, u.provozovna, u.textPaticka, u.vychoziPopis, u.iban, u.qrZprava, cas,
+                    u.jmeno, u.ico, u.adresa, u.provozovna, paticka, u.vychoziPopis, u.iban, u.qrZprava, cas,
                 )
+                paticka
             }
-            VysledekProdejce.Ulozeno(u, v.varovani)
+            VysledekProdejce.Ulozeno(if (ponechatPaticku) u.copy(textPaticka = ulozene) else u, v.varovani)
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("SwallowedException") e: DbZavrenaException) {

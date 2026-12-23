@@ -123,6 +123,15 @@ class GrafyProvozuTest {
         }
     }
 
+    /** Zkouška nikdy nečte vlastní logo a texty účtenky z DB (docs/51 kap. 9); ostatní provozy ano. */
+    @Test
+    fun vzhledUctenkySeCtePouzeMimoZkousku() {
+        fun overene(v: VstupyPojistky) = assertIs<StavStartu.Povoleno>(OvereneProstredi.vyhodnot(v)).overene
+        assertFalse(cistVzhledUctenky(overene(zkouska)))
+        assertTrue(cistVzhledUctenky(overene(vyvoj)))
+        assertTrue(cistVzhledUctenky(overene(ostry)))
+    }
+
     @Test
     fun zkusebniGrafOdmitaKazdyImportKlice() = sGrafem(zkouska) { koin ->
         val klice = koin.get<SpravaKlicu>()

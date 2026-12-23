@@ -96,6 +96,7 @@ internal object RozmeryPdf {
     const val MAX_VYSKA = 14_400
     const val PISMO = 9f
     const val PISMO_NADPIS = 12f
+    const val PISMO_MALE = 7.5f
     const val SIRKA_OBSAHU = SIRKA - 2 * OKRAJ
     const val SIRKA_CARY = 0.6f
     private const val ODSAZENI_RADKU = 1.3f
@@ -108,6 +109,7 @@ internal object RozmeryPdf {
         okraj = OKRAJ,
         pismo = PISMO,
         pismoNadpis = PISMO_NADPIS,
+        pismoMaly = PISMO_MALE,
         radkovani = ODSAZENI_RADKU,
         vyskaCary = VYSKA_CARY,
         tloustkaCary = SIRKA_CARY,

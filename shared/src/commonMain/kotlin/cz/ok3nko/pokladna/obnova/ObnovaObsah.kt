@@ -46,6 +46,7 @@ import cz.ok3nko.pokladna.resources.restore_done_next
 import cz.ok3nko.pokladna.resources.restore_done_next_playground
 import cz.ok3nko.pokladna.resources.restore_done_paid_qr
 import cz.ok3nko.pokladna.resources.restore_done_title
+import cz.ok3nko.pokladna.resources.restore_done_vzhled_dropped
 import cz.ok3nko.pokladna.resources.restore_intro
 import cz.ok3nko.pokladna.resources.restore_key_missing
 import cz.ok3nko.pokladna.resources.restore_pick
@@ -312,6 +313,9 @@ private fun Hotovo(s: StavObnovy.Hotovo, akce: ObnovaAkce) {
     if (v.zahozenychKlicu > 0) {
         val text = stringResource(Res.string.restore_done_dropped, v.zahozenychKlicu)
         Text(text, style = MaterialTheme.typography.bodyMedium)
+    }
+    if (v.zahozenyVzhled > 0) {
+        Text(stringResource(Res.string.restore_done_vzhled_dropped), style = MaterialTheme.typography.bodyLarge)
     }
     if (s.produkce) {
         Text(stringResource(Res.string.restore_done_next), style = MaterialTheme.typography.bodyLarge)

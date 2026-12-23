@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nastavení › Účtenka: vlastní text na konci účtenky a náhled VZOR (docs/51 kap. 8.2). -->
+<resources>
+    <string name="receipt_text_row_title">Účtenka</string>
+    <string name="receipt_text_row_hint">Text na konci účtenky a náhled vzoru</string>
+    <string name="receipt_text_title">Účtenka</string>
+
+    <string name="receipt_text_section">Text na konci účtenky</string>
+    <string name="receipt_text_help_register">Sem patří zápis v rejstříku nebo evidenci, např. Zapsán v živnostenském rejstříku · Zapsán v evidenci zemědělského podnikatele · u s. r. o. spisová značka.</string>
+    <string name="receipt_text_help_copies">Změna se projeví i na kopiích dřívějších účtenek.</string>
+    <string name="receipt_text_help_time">Každý řádek textu prodlužuje tisk na pomalé tiskárně o 1–2 s. Rychlý tisk bez diakritiky ho tiskne bez diakritiky a bez formátu (velikost, tučné).</string>
+    <string name="receipt_text_damaged">Uložený text na konci účtenky je poškozený, nastavte ho znovu.</string>
+    <string name="receipt_text_loading">Načítám text účtenky…</string>
+    <string name="receipt_text_load_failed">Text účtenky se nepodařilo načíst. Nic se nezměnilo.</string>
+    <string name="receipt_text_empty">Na konci účtenky zatím není žádný vlastní text.</string>
+
+    <string name="receipt_text_card_title">Odstavec %1$d</string>
+    <string name="receipt_text_field_label">Text odstavce</string>
+    <string name="receipt_text_field_counter">%1$d / %2$d</string>
+    <string name="receipt_text_size_label">Velikost písma</string>
+    <string name="receipt_text_size_s">S</string>
+    <string name="receipt_text_size_m">M</string>
+    <string name="receipt_text_size_l">L</string>
+    <string name="receipt_text_size_s_desc">Malé písmo</string>
+    <string name="receipt_text_size_m_desc">Střední písmo</string>
+    <string name="receipt_text_size_l_desc">Velké písmo</string>
+    <string name="receipt_text_bold">B</string>
+    <string name="receipt_text_bold_desc">Tučné písmo</string>
+    <string name="receipt_text_align_left">Vlevo</string>
+    <string name="receipt_text_align_center">Střed</string>
+    <string name="receipt_text_align_right">Vpravo</string>
+    <string name="receipt_text_delete">Smazat</string>
+    <string name="receipt_text_add">+ Přidat odstavec</string>
+    <string name="receipt_text_add_max">Nejvýš %1$d odstavců.</string>
+
+    <string name="receipt_text_counter">Řádků %1$d / %2$d · znaků %3$d / %4$d</string>
+    <string name="receipt_text_err_char">Znak „%1$s“ na pozici %2$d se na účtenku nedá vytisknout. Nahraďte ho.</string>
+    <string name="receipt_text_err_char_code">Na pozici %2$d je neviditelný nebo řídicí znak %1$s, který se na účtenku nedá vytisknout. Smažte ho.</string>
+    <string name="receipt_text_err_combining">Na pozici %1$d je rozložená diakritika. Napište písmeno s diakritikou přímo.</string>
+    <string name="receipt_text_err_long">Odstavec je delší než %1$d znaků.</string>
+    <string name="receipt_text_err_chars_total">Text má víc než %1$d znaků celkem.</string>
+    <string name="receipt_text_err_lines">Text je na účtence delší než %1$d řádků. Zkraťte ho nebo smažte odstavec.</string>
+
+    <string name="receipt_text_save">Uložit</string>
+    <string name="receipt_text_saving">Ukládám…</string>
+    <string name="receipt_text_res_saved">Text na konci účtenky je uložený.</string>
+    <string name="receipt_text_res_verify_only">Pokladna je v režimu jen pro ověření. Nic se neuložilo.</string>
+    <string name="receipt_text_res_invalid">Text se neuložil. Opravte odstavce označené chybou.</string>
+    <string name="receipt_text_res_db">Databáze teď není dostupná. Text se neuložil, zkuste to za chvíli znovu.</string>
+    <string name="receipt_text_res_error">Text se nepodařilo uložit. Zkuste to znovu.</string>
+
+    <string name="receipt_text_leave_title">Zahodit změny?</string>
+    <string name="receipt_text_leave_text">Text na konci účtenky máte upravený a neuložený. Když odejdete, změny se ztratí.</string>
+    <string name="receipt_text_leave_discard">Zahodit změny</string>
+    <string name="receipt_text_leave_stay">Pokračovat v úpravách</string>
+
+    <string name="receipt_sample_section">Náhled vzoru</string>
+    <string name="receipt_sample_help">Takto bude vypadat účtenka s vaším textem. Vzor není doklad, nic se neukládá ani neodesílá.</string>
+    <string name="receipt_sample_banner">VZOR – NENÍ DOKLAD</string>
+    <string name="receipt_sample_eet">EET: VZOR</string>
+    <string name="receipt_sample_seller_name">Název prodejce</string>
+    <string name="receipt_sample_seller_address">Adresa prodejce</string>
+    <string name="receipt_sample_number">VZOR</string>
+    <string name="receipt_sample_item_1">Ukázková položka A</string>
+    <string name="receipt_sample_item_2">Ukázková položka B</string>
+</resources>
