@@ -547,7 +547,7 @@ class DekoderObrazkuAndroidKritickyTest {
     }
 
     @Test
-    fun zruseniVolajicihoSeSkutecnymDekoderemDrziZamekDoDobehnuti() = runBlocking {
+    fun zruseniVolajicihoSeSkutecnymDekoderemDrziZamekDoDobehnuti(): Unit = runBlocking {
         val p = Sledovany()
         val d = BezpecnyDekoder(p)
         val volajici = launch(Dispatchers.Default) { d.dekoduj(velky) }
@@ -561,7 +561,7 @@ class DekoderObrazkuAndroidKritickyTest {
     }
 
     @Test
-    fun casovyLimitSeSkutecnymDekoderemVratiCasVyprselAZamekPustiPoDobehnuti() = runBlocking {
+    fun casovyLimitSeSkutecnymDekoderemVratiCasVyprselAZamekPustiPoDobehnuti(): Unit = runBlocking {
         val p = Sledovany()
         val d = BezpecnyDekoder(p, limit = 1.milliseconds)
         assertEquals(VysledekDekodovani.CasVyprsel, d.dekoduj(velky))
@@ -574,7 +574,7 @@ class DekoderObrazkuAndroidKritickyTest {
     }
 
     @Test
-    fun soubezneVolaniZViceVlakenNejvysJednoDekoduje() = runBlocking {
+    fun soubezneVolaniZViceVlakenNejvysJednoDekoduje(): Unit = runBlocking {
         val png = Png.seda(1_000, 600) { x, _ -> if (x < 500) 0 else 255 }
         val vysledky = List(8) { async(Dispatchers.Default) { dekoder.dekoduj(png) } }.awaitAll()
         assertTrue(vysledky.all { it is VysledekDekodovani.Ok || it == VysledekDekodovani.Zaneprazdneno }, "$vysledky")
@@ -583,7 +583,7 @@ class DekoderObrazkuAndroidKritickyTest {
     }
 
     @Test
-    fun opakovaneChybyANeplatneVstupyZamekNikdyNeztrati() = runBlocking {
+    fun opakovaneChybyANeplatneVstupyZamekNikdyNeztrati(): Unit = runBlocking {
         val vstupy = listOf(
             maly to VysledekDekodovani.Ok::class,
             maly.copyOf(maly.size / 2) to VysledekDekodovani.Poskozeny::class,

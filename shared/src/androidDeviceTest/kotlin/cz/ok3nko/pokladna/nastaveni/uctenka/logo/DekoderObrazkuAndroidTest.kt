@@ -67,7 +67,7 @@ class DekoderObrazkuAndroidTest {
     }
 
     @Test
-    fun hlavickaVelkaJakoTridsetTisicPrilisVelkeRozmery() = runBlocking {
+    fun hlavickaVelkaJakoTridsetTisicPrilisVelkeRozmery(): Unit = runBlocking {
         assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(pngJenHlavicka(30_000, 30_000)))
         // jedna strana nad 12 000
         assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(pngJenHlavicka(12_001, 10)))
@@ -76,7 +76,7 @@ class DekoderObrazkuAndroidTest {
     }
 
     @Test
-    fun usekntyJpegJePoskozeny() = runBlocking {
+    fun usekntyJpegJePoskozeny(): Unit = runBlocking {
         val b = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
         val pixely = IntArray(400 * 400) { Color.rgb((it * 7) and 0xFF, (it * 13) and 0xFF, (it * 31) and 0xFF) }
         b.setPixels(pixely, 0, 400, 0, 0, 400, 400)
@@ -85,13 +85,13 @@ class DekoderObrazkuAndroidTest {
     }
 
     @Test
-    fun neplatnaDataSPlatnouMagiiJsouPoskozena() = runBlocking {
+    fun neplatnaDataSPlatnouMagiiJsouPoskozena(): Unit = runBlocking {
         val smeti = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 1, 2, 3, 4)
         assertEquals(VysledekDekodovani.Poskozeny, dekoder.dekoduj(smeti))
     }
 
     @Test
-    fun nepovoleneFormatyPodleBajtu() = runBlocking {
+    fun nepovoleneFormatyPodleBajtu(): Unit = runBlocking {
         val gif = "GIF89a".toByteArray() + ByteArray(20)
         val webp = "RIFF".toByteArray() + ByteArray(4) + "WEBPVP8 ".toByteArray() + ByteArray(20)
         val bmp = "BM".toByteArray() + ByteArray(40)
@@ -101,7 +101,7 @@ class DekoderObrazkuAndroidTest {
     }
 
     @Test
-    fun jpegAPngSeDekoduji() = runBlocking {
+    fun jpegAPngSeDekoduji(): Unit = runBlocking {
         val b = bitmapa(300, 100, Color.BLACK)
         for (format in listOf(Bitmap.CompressFormat.PNG, Bitmap.CompressFormat.JPEG)) {
             val ok = assertIs<VysledekDekodovani.Ok>(dekoder.dekoduj(zakoduj(b, format)))
@@ -112,7 +112,7 @@ class DekoderObrazkuAndroidTest {
     }
 
     @Test
-    fun exifOrientaceSestVymeniStrany() = runBlocking {
+    fun exifOrientaceSestVymeniStrany(): Unit = runBlocking {
         val jpeg = zakoduj(bitmapa(200, 100, Color.BLACK), Bitmap.CompressFormat.JPEG)
         val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
         val soubor = File.createTempFile("exif", ".jpg", cache)
@@ -130,7 +130,7 @@ class DekoderObrazkuAndroidTest {
     }
 
     @Test
-    fun pruhlednostSeKresliNaBilou() = runBlocking {
+    fun pruhlednostSeKresliNaBilou(): Unit = runBlocking {
         val ok = assertIs<VysledekDekodovani.Ok>(
             dekoder.dekoduj(zakoduj(bitmapa(100, 100, Color.TRANSPARENT), Bitmap.CompressFormat.PNG)),
         )
@@ -138,7 +138,7 @@ class DekoderObrazkuAndroidTest {
     }
 
     @Test
-    fun souceneDekodovaniDruheJeZaneprazdneno() = runBlocking {
+    fun souceneDekodovaniDruheJeZaneprazdneno(): Unit = runBlocking {
         val brana = CompletableDeferred<Unit>()
         val uvnitr = CompletableDeferred<Unit>()
         val skutecny = DekoderObrazkuAndroid()
