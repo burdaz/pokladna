@@ -10,7 +10,10 @@ import cz.ok3nko.pokladna.printing.FakeUloziste
 import cz.ok3nko.pokladna.printing.FakeVydavatel
 import cz.ok3nko.pokladna.printing.FakeZamek
 import cz.ok3nko.pokladna.printing.KandidatTiskarny
+import cz.ok3nko.pokladna.printing.PosunEscJ
+import cz.ok3nko.pokladna.printing.PrikazRastru
 import cz.ok3nko.pokladna.printing.ProfilTiskarny
+import cz.ok3nko.pokladna.printing.StavBluetoothUi
 import cz.ok3nko.pokladna.printing.StavTisku
 import cz.ok3nko.pokladna.printing.TiskPlatformy
 import cz.ok3nko.pokladna.printing.TiskovaSluzba
@@ -18,6 +21,7 @@ import cz.ok3nko.pokladna.printing.TransportTisku
 import cz.ok3nko.pokladna.printing.UlozisteTiskarny
 import cz.ok3nko.pokladna.printing.VysledekPripojeni
 import cz.ok3nko.pokladna.printing.ZadaniTisku
+import cz.ok3nko.pokladna.printing.sPrijmem
 import cz.ok3nko.pokladna.printing.testProfil
 import cz.ok3nko.pokladna.printing.testTextyStranky
 import cz.ok3nko.pokladna.printing.testZadani
@@ -27,6 +31,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.test.Test
@@ -65,28 +70,35 @@ class TiskarnaViewModelTest {
         val sluzba: TiskovaSluzba,
         val uloziste: Uloziste,
         val transport: FakeTransport,
+        val podminky: FakePodminky,
     ) {
         val stav get() = vm.uiState.value
     }
 
-    private fun TestScope.sestav(profil: ProfilTiskarny? = null): Sestava {
+    /** [odpovida] = tiskárna přes SPP odpovídá na stavový dotaz (`null` = transport nečte, ne/ano = čte). */
+    private fun TestScope.sestav(profil: ProfilTiskarny? = null, odpovida: Boolean? = null): Sestava {
         val scope = CoroutineScope(coroutineContext[ContinuationInterceptor]!! + SupervisorJob())
         val transport = FakeTransport()
+        if (odpovida != null) {
+            val prijem = transport.spojeni.sPrijmem(testScheduler.timeSource)
+            if (!odpovida) prijem.odpoved = null
+        }
         val kandidati = Transport(transport, listOf(TISKARNA, NEZNAME))
         val uloziste = Uloziste(FakeUloziste(profil))
+        val podminky = FakePodminky()
         val sluzba = TiskovaSluzba(
             listOf(kandidati),
             uloziste,
             FakeZamek(),
             FakeKreslic(),
             FakeVydavatel(),
-            FakePodminky(),
+            podminky,
             { testTextyStranky() },
             scope,
             testScheduler.timeSource,
         )
         val vm = TiskarnaViewModel(TiskPlatformy(sluzba, uloziste, listOf(kandidati)), scope)
-        return Sestava(vm, sluzba, uloziste, transport)
+        return Sestava(vm, sluzba, uloziste, transport, podminky)
     }
 
     private fun TestScope.sOtazkou(profil: ProfilTiskarny = testProfil()): Sestava {
@@ -140,6 +152,129 @@ class TiskarnaViewModelTest {
         assertEquals(ZpravaTiskarny.Overeno, s.stav.zprava)
         assertEquals(TiskUi.Nic, s.stav.tisk)
         assertTrue(s.stav.lzeZrychlit)
+    }
+
+    @Test
+    fun nepotvrzenyKonecZkusebniStrankyUkazeVarovaniUOtazky() = testVm {
+        val s = sestav(testProfil(overeno = false).copy(potvrzujeKonec = true), odpovida = false)
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        assertEquals(true, assertIs<TiskUi.Otazka>(s.stav.tisk).nepotvrzenyKonec)
+        // nic se nezměnilo na profilu ani nespustilo samo
+        assertFalse(s.uloziste.profil!!.overeno)
+        assertEquals(1, s.transport.spojeni.pocetDotazu)
+    }
+
+    @Test
+    fun potvrzenyKonecNemaVarovani() = testVm {
+        val s = sestav(testProfil(overeno = false), odpovida = true)
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        assertEquals(false, assertIs<TiskUi.Otazka>(s.stav.tisk).nepotvrzenyKonec)
+        // služba se mezitím naučila potvrzovat konec: „V pořádku“ to nepovažuje za změnu profilu
+        assertTrue(s.uloziste.profil!!.potvrzujeKonec)
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        assertTrue(s.uloziste.profil!!.overeno)
+        assertEquals(ZpravaTiskarny.Overeno, s.stav.zprava)
+    }
+
+    @Test
+    fun zrusitVDotiskuUkonciCekaniNaTiskarnuAUkazeOtazkuSVarovanim() = testVm {
+        val s = sestav(testProfil(overeno = false).copy(potvrzujeKonec = true), odpovida = false)
+        s.vm.zkusebniTisk()
+        advanceTimeBy(500)
+        assertEquals(TiskUi.Dotisk(cekaNaPotvrzeni = true), s.stav.tisk)
+        assertTrue(s.stav.tiskBezi)
+        s.vm.zrusTisk()
+        advanceTimeBy(200)
+        assertEquals(true, assertIs<TiskUi.Otazka>(s.stav.tisk).nepotvrzenyKonec)
+    }
+
+    @Test
+    fun pominulaChybaBluetoothSeZavreAZkusebniTiskSeSamNespusti() = testVm {
+        val s = sestav(testProfil(overeno = false))
+        s.podminky.chyba = ChybaTisku.BT_VYPNUTY
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        assertEquals(TiskUi.Chyba(ChybaTisku.BT_VYPNUTY), s.stav.tisk)
+        s.vm.poZmeneBluetooth(StavBluetoothUi.VYPNUTY)
+        assertEquals(TiskUi.Chyba(ChybaTisku.BT_VYPNUTY), s.stav.tisk, "pořád vypnuté")
+        s.podminky.chyba = null
+        s.vm.poZmeneBluetooth(StavBluetoothUi.ZAPNUTY)
+        advanceUntilIdle()
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+        assertEquals(StavTisku.Necinny, s.sluzba.stav.value)
+        assertTrue(s.transport.spojeni.bloky.isEmpty(), "nic se nevytisklo")
+    }
+
+    @Test
+    fun chybejiciOpravneniSeZavrePoPovoleniAleJinaChybaZustane() = testVm {
+        val s = sestav(testProfil(overeno = false))
+        s.podminky.chyba = ChybaTisku.CHYBI_OPRAVNENI
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        s.vm.poZmeneBluetooth(StavBluetoothUi.CHYBI_OPRAVNENI)
+        assertEquals(TiskUi.Chyba(ChybaTisku.CHYBI_OPRAVNENI), s.stav.tisk)
+        s.vm.poZmeneBluetooth(StavBluetoothUi.VYPNUTY)
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+
+        s.podminky.chyba = ChybaTisku.BT_NEPODPOROVAN
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        s.vm.poZmeneBluetooth(StavBluetoothUi.ZAPNUTY)
+        assertEquals(TiskUi.Chyba(ChybaTisku.BT_NEPODPOROVAN), s.stav.tisk)
+
+        s.podminky.chyba = null
+        s.transport.priPripojeni = { VysledekPripojeni.Nedostupna }
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        s.vm.poZmeneBluetooth(StavBluetoothUi.ZAPNUTY)
+        assertEquals(TiskUi.Chyba(ChybaTisku.NEDOSTUPNA), s.stav.tisk)
+    }
+
+    @Test
+    fun prikazHvezdickaZpomaliPrenosAUkazeVetu() = testVm {
+        val s = sestav(testProfil().copy(paketB = 256, prodlevaMs = 10))
+        advanceUntilIdle()
+        s.vm.prepniPokrocile()
+        s.vm.nastavPrikaz(PrikazRastru.ESC_HVEZDICKA_24)
+        advanceUntilIdle()
+        val p = assertNotNull(s.uloziste.profil)
+        assertEquals(PrikazRastru.ESC_HVEZDICKA_24, p.prikazRastru)
+        assertEquals(20 to 25, p.paketB to p.prodlevaMs)
+        assertFalse(p.overeno)
+        assertEquals(true, s.stav.pokrocile?.pomalyPrenos)
+        // pole blok a prodleva ukazují nové hodnoty hned
+        assertEquals("20", s.stav.pokrocile?.texty?.get(PoleProfilu.BLOK))
+        assertEquals("25", s.stav.pokrocile?.texty?.get(PoleProfilu.PRODLEVA))
+        // další změna věta zhasne
+        s.vm.nastavPreskakovani(true)
+        advanceUntilIdle()
+        assertEquals(false, s.stav.pokrocile?.pomalyPrenos)
+    }
+
+    @Test
+    fun prikazHvezdickaBezZmenyPrenosuVetuNeukaze() = testVm {
+        val s = sestav(testProfil().copy(paketB = 20, prodlevaMs = 50))
+        advanceUntilIdle()
+        s.vm.prepniPokrocile()
+        s.vm.nastavPrikaz(PrikazRastru.ESC_HVEZDICKA_8)
+        advanceUntilIdle()
+        assertEquals(PrikazRastru.ESC_HVEZDICKA_8, s.uloziste.profil?.prikazRastru)
+        assertEquals(20 to 50, s.uloziste.profil?.let { it.paketB to it.prodlevaMs })
+        assertEquals(false, s.stav.pokrocile?.pomalyPrenos)
+    }
+
+    @Test
+    fun navratNaGsPrenosNemeniAVetuNeukaze() = testVm {
+        val s = sestav(testProfil().copy(paketB = 20, prodlevaMs = 25, prikazRastru = PrikazRastru.ESC_HVEZDICKA_24))
+        advanceUntilIdle()
+        s.vm.prepniPokrocile()
+        s.vm.nastavPrikaz(PrikazRastru.GS_V_0)
+        advanceUntilIdle()
+        assertEquals(PrikazRastru.GS_V_0, s.uloziste.profil?.prikazRastru)
+        assertEquals(20 to 25, s.uloziste.profil?.let { it.paketB to it.prodlevaMs })
+        assertEquals(false, s.stav.pokrocile?.pomalyPrenos)
     }
 
     @Test
@@ -236,13 +371,98 @@ class TiskarnaViewModelTest {
         advanceUntilIdle()
         assertTrue(s.uloziste.profil!!.preskakovatPrazdne)
         assertFalse(s.uloziste.profil!!.overeno)
+        assertIs<TiskUi.OtazkaZnacek>(s.stav.tisk)
+        s.vm.odpovezZnacky(true)
+        advanceUntilIdle()
+        assertIs<TiskUi.Otazka>(s.stav.tisk)
 
         s.vm.odpovez(OdpovedTisku.ROZTAZENE)
         advanceUntilIdle()
         assertFalse(s.uloziste.profil!!.preskakovatPrazdne)
         assertTrue(s.uloziste.profil!!.overeno)
+        assertEquals(PosunEscJ.SEDI, s.uloziste.profil!!.posunEscJ, "ověřená jednotka se nevrací")
         assertEquals(ZpravaTiskarny.Vraceno, s.stav.zprava)
         assertEquals(TiskUi.Nic, s.stav.tisk)
+    }
+
+    @Test
+    fun zrychleniNejdrivOveriJednotkuAAnoVedeKBeznemuOveruti() = testVm {
+        val s = sOtazkou(testProfil(overeno = false))
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        assertTrue(s.stav.lzeZrychlit)
+        s.vm.zrychlit()
+        advanceUntilIdle()
+        val znacky = assertIs<TiskUi.OtazkaZnacek>(s.stav.tisk)
+        assertTrue(s.stav.cekaNaObsluhu)
+        // odpověď „Jak vypadá?“ před otázkou na značky se ignoruje
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        assertEquals(znacky, s.stav.tisk)
+
+        s.vm.odpovezZnacky(true)
+        advanceUntilIdle()
+        assertEquals(TiskUi.Otazka(znacky.dobaMs, znacky.nepotvrzenyKonec), s.stav.tisk)
+        assertEquals(PosunEscJ.SEDI, s.uloziste.profil!!.posunEscJ)
+        assertFalse(s.uloziste.profil!!.overeno)
+
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        advanceUntilIdle()
+        val p = s.uloziste.profil!!
+        assertTrue(p.overeno && p.preskakovatPrazdne && p.posunEscJ == PosunEscJ.SEDI)
+        assertEquals(ZpravaTiskarny.Overeno, s.stav.zprava)
+    }
+
+    @Test
+    fun jednotkaNesediVratiProfilAUSppSeZrychleniUzNenabizi() = testVm {
+        val s = sOtazkou(testProfil(overeno = false))
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        s.vm.zrychlit()
+        advanceUntilIdle()
+        assertIs<TiskUi.OtazkaZnacek>(s.stav.tisk)
+        assertTrue(s.uloziste.profil!!.preskakovatPrazdne)
+
+        s.vm.odpovezZnacky(false)
+        advanceUntilIdle()
+        val p = s.uloziste.profil!!
+        assertFalse(p.preskakovatPrazdne)
+        assertTrue(p.overeno, "vrátil se ověřený profil před zrychlením")
+        assertEquals(PosunEscJ.NESEDI, p.posunEscJ)
+        assertEquals(ZpravaTiskarny.JednotkaNesedi, s.stav.zprava)
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+        assertFalse(s.stav.lzeZrychlit)
+
+        // u SPP už není co zrychlit: nic se netiskne ani nemění
+        val bloku = s.transport.spojeni.bloky.size
+        s.vm.zrychlit()
+        advanceUntilIdle()
+        assertEquals(bloku, s.transport.spojeni.bloky.size)
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+        assertEquals(p, s.uloziste.profil)
+    }
+
+    @Test
+    fun jednotkaSeNeptaKdyzUzJeZnamaNeboPreskakovaniZapnulaObsluha() = testVm {
+        val znama = sestav(testProfil(overeno = true).copy(posunEscJ = PosunEscJ.SEDI))
+        znama.vm.zrychlit()
+        advanceUntilIdle()
+        assertIs<TiskUi.Otazka>(znama.stav.tisk)
+
+        val rucne = sestav(testProfil(overeno = true).copy(preskakovatPrazdne = true))
+        rucne.vm.zkusebniTisk()
+        advanceUntilIdle()
+        assertIs<TiskUi.Otazka>(rucne.stav.tisk)
+    }
+
+    @Test
+    fun novyVyberTiskarnyVraciJednotkuNaNeovereno() = testVm {
+        val s = sestav(testProfil().copy(posunEscJ = PosunEscJ.NESEDI, potvrzujeKonec = true))
+        s.vm.otevriVyber()
+        s.vm.nactiSparovane()
+        s.vm.vyber(TISKARNA)
+        advanceUntilIdle()
+        val p = s.uloziste.profil!!
+        assertEquals(TISKARNA.adresa, p.adresa)
+        assertEquals(PosunEscJ.NEOVERENO, p.posunEscJ)
+        assertFalse(p.potvrzujeKonec)
     }
 
     @Test

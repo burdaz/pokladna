@@ -81,6 +81,89 @@ class ProfilTiskarnyTest {
     }
 
     @Test
+    fun novaPoleTamAZpet() {
+        for (potvrzuje in listOf(false, true)) {
+            for (posun in PosunEscJ.entries) {
+                val p = testProfil().copy(potvrzujeKonec = potvrzuje, posunEscJ = posun)
+                assertEquals(p, FormatProfilu.dekoduj(FormatProfilu.zakoduj(p)), "$potvrzuje $posun")
+            }
+        }
+    }
+
+    @Test
+    fun staryProfilBezNovychKlicuMaVychoziHodnoty() {
+        val bez = FormatProfilu.zakoduj(testProfil().copy(potvrzujeKonec = true, posunEscJ = PosunEscJ.SEDI))
+            .decodeToString().lines().filterNot { it.startsWith("potvrzujeKonec=") || it.startsWith("posunEscJ=") }
+        val p = assertNotNull(dekoduj(bez.joinToString("\n")))
+        assertFalse(p.potvrzujeKonec)
+        assertEquals(PosunEscJ.NEOVERENO, p.posunEscJ)
+    }
+
+    /** Budoucí hodnoty nesmí ve starší verzi smazat tiskárnu: výjimka z pravidla „chyba = null“. */
+    @Test
+    fun neznamaHodnotaNovychKlicuDaVychozi() {
+        for (h in listOf("jednotka360", "sedi", "SEDI ", "", "1")) {
+            val p = assertNotNull(upraveny(testProfil(), "posunEscJ", h), "posunEscJ=$h")
+            assertEquals(PosunEscJ.NEOVERENO, p.posunEscJ, "posunEscJ=$h")
+        }
+        for (h in listOf("1", "ano", "TRUE", "True", "", "true ")) {
+            val p = assertNotNull(upraveny(testProfil(), "potvrzujeKonec", h), "potvrzujeKonec=$h")
+            assertFalse(p.potvrzujeKonec, "potvrzujeKonec=$h")
+        }
+        assertEquals(true, upraveny(testProfil(), "potvrzujeKonec", "true")?.potvrzujeKonec)
+        assertEquals(PosunEscJ.NESEDI, upraveny(testProfil(), "posunEscJ", "NESEDI")?.posunEscJ)
+        // ostatní klíče zůstávají přísné
+        assertNull(upraveny(testProfil(), "overeno", "1"))
+    }
+
+    @Test
+    fun duplicitniNovyKlicDaNull() {
+        val text = FormatProfilu.zakoduj(testProfil()).decodeToString()
+        assertNull(dekoduj(text + "potvrzujeKonec=true\n"))
+        assertNull(dekoduj(text + "posunEscJ=SEDI\n"))
+    }
+
+    @Test
+    fun prikazHvezdickaUSppNastaviPomalyPrenos() {
+        val rychly = testProfil().copy(paketB = 256, prodlevaMs = 10)
+        for (hvezdicka in listOf(PrikazRastru.ESC_HVEZDICKA_24, PrikazRastru.ESC_HVEZDICKA_8)) {
+            val p = rychly.sPrikazem(hvezdicka)
+            assertEquals(hvezdicka, p.prikazRastru)
+            assertEquals(20, p.paketB)
+            assertEquals(25, p.prodlevaMs)
+        }
+    }
+
+    @Test
+    fun prikazHvezdickaPomalejsiPrenosNezhorsi() {
+        val pomaly = testProfil().copy(paketB = 20, prodlevaMs = 100)
+        val p = pomaly.sPrikazem(PrikazRastru.ESC_HVEZDICKA_24)
+        assertEquals(20, p.paketB)
+        assertEquals(100, p.prodlevaMs, "pomalejší prodleva zůstane")
+        val mensiBlok = testProfil().copy(paketB = 20, prodlevaMs = 0).sPrikazem(PrikazRastru.ESC_HVEZDICKA_8)
+        assertEquals(20 to 25, mensiBlok.paketB to mensiBlok.prodlevaMs)
+    }
+
+    @Test
+    fun navratNaGsPrenosNemeniAPrechodMeziHvezdickamiTake() {
+        val pomaly = testProfil().copy(paketB = 20, prodlevaMs = 25, prikazRastru = PrikazRastru.ESC_HVEZDICKA_24)
+        val zpet = pomaly.sPrikazem(PrikazRastru.GS_V_0)
+        assertEquals(PrikazRastru.GS_V_0, zpet.prikazRastru)
+        assertEquals(20 to 25, zpet.paketB to zpet.prodlevaMs)
+        // jiná hodnota přenosu (třeba z průvodce) při přechodu mezi dvěma ESC * zůstává
+        val jina = testProfil().copy(paketB = 100, prodlevaMs = 5, prikazRastru = PrikazRastru.ESC_HVEZDICKA_24)
+        val p = jina.sPrikazem(PrikazRastru.ESC_HVEZDICKA_8)
+        assertEquals(100 to 5, p.paketB to p.prodlevaMs)
+    }
+
+    @Test
+    fun prikazUBleSePrenosNemeni() {
+        val p = ble.sPrikazem(PrikazRastru.ESC_HVEZDICKA_24)
+        assertEquals(PrikazRastru.ESC_HVEZDICKA_24, p.prikazRastru)
+        assertEquals(ble.paketB to ble.prodlevaMs, p.paketB to p.prodlevaMs)
+    }
+
+    @Test
     fun ocisteniNazvu() {
         assertEquals("ab c", ocistiNazev("a\u0000b\u202E\u2066 \u200Bc\n"))
         assertEquals("x", ocistiNazev("x\uD800"))

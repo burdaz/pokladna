@@ -84,6 +84,41 @@ class SpojeniSppTest {
 
         private fun cekej() = check(uvolnit.await(CEKANI_S, TimeUnit.SECONDS)) { "nikdo nezavřel" }
 
+        /** Bajty od tiskárny; `available()` je jejich počet. */
+        val prichozi = java.util.concurrent.ConcurrentLinkedQueue<Byte>()
+
+        @Volatile
+        var protistranaOdpojena = false
+
+        @Volatile
+        var securityPriCteni = false
+
+        @Volatile
+        var dostupneVolani = 0
+
+        @Volatile
+        var precteniVolani = 0
+
+        @Volatile
+        var nejvetsiMax = 0
+
+        override fun dostupne(): Int {
+            overOtevreny()
+            if (securityPriCteni) throw SecurityException()
+            dostupneVolani++
+            return if (protistranaOdpojena) 0 else prichozi.size
+        }
+
+        override fun precti(cil: ByteArray, max: Int): Int {
+            overOtevreny()
+            if (securityPriCteni) throw SecurityException()
+            precteniVolani++
+            nejvetsiMax = maxOf(nejvetsiMax, max)
+            var n = 0
+            while (n < max && prichozi.isNotEmpty()) cil[n++] = prichozi.poll()!!
+            return n
+        }
+
         override fun close() {
             zavrenych++
             uvolnit.countDown()
@@ -208,6 +243,51 @@ class SpojeniSppTest {
     fun chybyZapisu() = test {
         assertFailsWith<IOException> { spojeni(Falesny(chybaWrite = IOException())).zapis(byteArrayOf(1)) }
         assertFailsWith<ZapisOdmitnut> { spojeni(Falesny(chybaWrite = SecurityException())).zapis(byteArrayOf(1)) }
+    }
+
+    // --- čtení potvrzení konce (docs/47 kap. 13.4)
+
+    private fun PrijemTisku?.zdroj() = checkNotNull(this) { "SPP spojení musí číst" }
+
+    @Test
+    fun precteniBezDostupnychBajtuNectePrazdnyProudAnineBlokuje() = test {
+        val s = Falesny()
+        assertEquals(0, spojeni(s).prijem.zdroj().precti(ByteArray(64)))
+        assertEquals(1, s.dostupneVolani)
+        assertEquals(0, s.precteniVolani, "read na prázdném proudu by zablokoval")
+    }
+
+    @Test
+    fun precteniCteNejvys64BajtuNaVolaniAVraciJenDostupne() = test {
+        val s = Falesny()
+        repeat(200) { s.prichozi += it.toByte() }
+        val cil = ByteArray(512)
+        assertEquals(64, spojeni(s).prijem.zdroj().precti(cil))
+        assertEquals(64, s.nejvetsiMax)
+        assertEquals(64, spojeni(s).prijem.zdroj().precti(cil))
+        assertEquals(64, spojeni(s).prijem.zdroj().precti(cil))
+        assertEquals(8, spojeni(s).prijem.zdroj().precti(cil))
+        assertEquals(0, spojeni(s).prijem.zdroj().precti(cil))
+        // menší buffer volajícího omezí i čtení
+        repeat(20) { s.prichozi += 1 }
+        assertEquals(5, spojeni(s).prijem.zdroj().precti(ByteArray(5)))
+    }
+
+    @Test
+    fun poOdpojeniProtistranyVraciNulaPoMistnimZavreniVyjimka() = test {
+        val s = Falesny()
+        s.prichozi += 1
+        s.protistranaOdpojena = true
+        assertEquals(0, spojeni(s).prijem.zdroj().precti(ByteArray(64)))
+        s.close()
+        assertFailsWith<IOException> { spojeni(s).prijem.zdroj().precti(ByteArray(64)) }
+    }
+
+    @Test
+    fun cteniMapujeSecurityExceptionJakoZapis() = test {
+        val s = Falesny()
+        s.securityPriCteni = true
+        assertFailsWith<ZapisOdmitnut> { spojeni(s).prijem.zdroj().precti(ByteArray(64)) }
     }
 
     private companion object {

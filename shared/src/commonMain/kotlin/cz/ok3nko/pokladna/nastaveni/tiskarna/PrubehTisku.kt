@@ -34,9 +34,15 @@ import cz.ok3nko.pokladna.resources.printer_err_unreachable
 import cz.ok3nko.pokladna.resources.printer_err_unverified
 import cz.ok3nko.pokladna.resources.printer_finishing
 import cz.ok3nko.pokladna.resources.printer_keep_open
+import cz.ok3nko.pokladna.resources.printer_marks_hint
+import cz.ok3nko.pokladna.resources.printer_marks_no
+import cz.ok3nko.pokladna.resources.printer_marks_question
+import cz.ok3nko.pokladna.resources.printer_marks_yes
 import cz.ok3nko.pokladna.resources.printer_question
 import cz.ok3nko.pokladna.resources.printer_retry
 import cz.ok3nko.pokladna.resources.printer_sending
+import cz.ok3nko.pokladna.resources.printer_unconfirmed_end
+import cz.ok3nko.pokladna.resources.printer_waiting_confirm
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
@@ -60,12 +66,18 @@ internal fun PrubehTisku(tisk: TiskUi, bluetooth: BluetoothStav, akce: AkceTiska
             akce.onZrusitTisk,
         )
 
-        // data už odešla, zrušit nejde
-        TiskUi.Dotisk -> PrubehUkazatel(stringResource(Res.string.printer_finishing), null, null)
+        // data už odešla: zrušit jde jen čekání na potvrzení tiskárny
+        is TiskUi.Dotisk -> if (tisk.cekaNaPotvrzeni) {
+            PrubehUkazatel(stringResource(Res.string.printer_waiting_confirm), null, akce.onZrusitTisk)
+        } else {
+            PrubehUkazatel(stringResource(Res.string.printer_finishing), null, null)
+        }
 
         TiskUi.CiziUloha -> StavovyPruh(UrovenStavu.INFO, MistoZkousky.TISKARNA_TISK_JINY.text())
 
-        is TiskUi.Otazka -> Otazka(tisk.dobaMs, akce.onOdpoved)
+        is TiskUi.Otazka -> Otazka(tisk.dobaMs, tisk.nepotvrzenyKonec, akce.onOdpoved)
+
+        is TiskUi.OtazkaZnacek -> OtazkaZnacek(tisk.nepotvrzenyKonec, akce.onOdpovedZnacky)
 
         is TiskUi.Chyba -> ChybaZkousky(tisk.druh, bluetooth, akce)
     }
@@ -84,8 +96,19 @@ internal fun PrubehUkazatel(text: String, podil: Float?, onZrusit: (() -> Unit)?
     if (onZrusit != null) SekundarniAkce(stringResource(Res.string.common_cancel), onZrusit)
 }
 
+/** Ověření jednotky `ESC J` před zrychlením (docs/47 kap. 13.4, O3). */
 @Composable
-private fun Otazka(dobaMs: Long, onOdpoved: (OdpovedTisku) -> Unit) {
+private fun OtazkaZnacek(nepotvrzenyKonec: Boolean, onOdpoved: (sedi: Boolean) -> Unit) {
+    if (nepotvrzenyKonec) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.printer_unconfirmed_end))
+    Text(stringResource(Res.string.printer_marks_question), style = MaterialTheme.typography.titleLarge)
+    Text(stringResource(Res.string.printer_marks_hint), style = MaterialTheme.typography.bodyMedium)
+    PrimaryActionButton(stringResource(Res.string.printer_marks_yes), { onOdpoved(true) })
+    SekundarniAkce(stringResource(Res.string.printer_marks_no), { onOdpoved(false) })
+}
+
+@Composable
+private fun Otazka(dobaMs: Long, nepotvrzenyKonec: Boolean, onOdpoved: (OdpovedTisku) -> Unit) {
+    if (nepotvrzenyKonec) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.printer_unconfirmed_end))
     Text(stringResource(Res.string.printer_question), style = MaterialTheme.typography.titleLarge)
     Text(
         stringResource(Res.string.printer_duration, (dobaMs / MS_V_S).roundToInt()),

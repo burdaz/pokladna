@@ -6,7 +6,7 @@ import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.printing.PrikazRastru
 import cz.ok3nko.pokladna.printing.ProfilTiskarny
 import cz.ok3nko.pokladna.printing.RezimTisku
-import cz.ok3nko.pokladna.printing.testProfil
+import cz.ok3nko.pokladna.printing.testProfilBle
 import cz.ok3nko.pokladna.printing.textNaPapire
 import cz.ok3nko.pokladna.uctenka.EvidenceVPameti
 import cz.ok3nko.pokladna.uctenka.PrubehUctenky
@@ -34,11 +34,11 @@ class BajtyVytiskuTest {
         .associate { it.groupValues[1] to it.groupValues[2] }
 
     private val profily = listOf(
-        testProfil().copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY),
-        testProfil().copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY, znakuNaRadek = ProfilTiskarny.ZNAKU_80),
-        testProfil(),
-        testProfil().copy(sirkaBodu = ProfilTiskarny.SIRKA_80, preskakovatPrazdne = true),
-        testProfil().copy(prikazRastru = PrikazRastru.ESC_HVEZDICKA_24),
+        testProfilBle().copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY),
+        testProfilBle().copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY, znakuNaRadek = ProfilTiskarny.ZNAKU_80),
+        testProfilBle(),
+        testProfilBle().copy(sirkaBodu = ProfilTiskarny.SIRKA_80, preskakovatPrazdne = true),
+        testProfilBle().copy(prikazRastru = PrikazRastru.ESC_HVEZDICKA_24),
     )
 
     /** Tři výtisky po sobě: originál, nouzová KOPIE bez záznamu a KOPIE; texty po řádcích papíru. */

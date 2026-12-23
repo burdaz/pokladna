@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.nastaveni.tiskarna
 
 import cz.ok3nko.pokladna.printing.DruhPripojeni
+import cz.ok3nko.pokladna.printing.PosunEscJ
 import cz.ok3nko.pokladna.printing.PrikazRastru
 import cz.ok3nko.pokladna.printing.ProfilTiskarny
 import cz.ok3nko.pokladna.printing.RezimTisku
@@ -87,6 +88,8 @@ object PruvodceTisku {
             ble = vychozi.ble ?: p.ble,
             mozneRozpracovano = p.mozneRozpracovano,
             zmerenoBps = p.zmerenoBps,
+            potvrzujeKonec = p.potvrzujeKonec,
+            posunEscJ = p.posunEscJ,
         )
         return KrokPruvodce.NicNepomuze(profil)
     }
@@ -109,7 +112,7 @@ object PruvodceTisku {
         return if (dalsi == null || p.rezim != RezimTisku.RASTR) {
             nicNepomuze(p, h)
         } else {
-            zkus(p.copy(prikazRastru = dalsi), h, ZmenaPruvodce.PRIKAZ_RASTRU)
+            zkus(p.sPrikazem(dalsi), h, ZmenaPruvodce.PRIKAZ_RASTRU)
         }
     }
 
@@ -172,7 +175,7 @@ object PruvodceTisku {
                 zkus(zaklad.copy(preskakovatPrazdne = false), historie, ZmenaPruvodce.PRESKAKOVANI)
 
             rastr && p.prikazRastru == PrikazRastru.GS_V_0 -> zkus(
-                zaklad.copy(prikazRastru = PrikazRastru.ESC_HVEZDICKA_24),
+                zaklad.sPrikazem(PrikazRastru.ESC_HVEZDICKA_24),
                 historie,
                 ZmenaPruvodce.PRIKAZ_RASTRU,
             )
@@ -188,11 +191,15 @@ object PruvodceTisku {
             ProfilTiskarny.SIRKA_58 to ProfilTiskarny.ZNAKU_58
         }
 
-    /** Profil pro „Zrychlit tisk“ (`overeno=false`); `null` = není co zrychlit. */
+    /**
+     * Profil pro „Zrychlit tisk“ (`overeno=false`); `null` = není co zrychlit. U tiskárny, jejíž jednotka `ESC J`
+     * neodpovídá bodu ([PosunEscJ.NESEDI]), se přeskakování nezapíná: u SPP tak není co zrychlit, u BLE zbývá větší
+     * blok.
+     */
     fun zrychli(p: ProfilTiskarny): ProfilTiskarny? {
         if (p.rezim != RezimTisku.RASTR) return null
         val rychly = p.copy(
-            preskakovatPrazdne = true,
+            preskakovatPrazdne = p.preskakovatPrazdne || p.posunEscJ != PosunEscJ.NESEDI,
             paketB = if (p.druh == DruhPripojeni.BLE) maxOf(p.paketB, BLOK_BLE_RYCHLY) else p.paketB,
         )
         return if (rychly == p) null else rychly.copy(overeno = false)

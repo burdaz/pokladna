@@ -87,6 +87,15 @@ internal class SppTransport(private val kontext: Context, logger: Logger? = null
             vystup.flush()
         }
 
+        override fun dostupne(): Int = socket.inputStream?.available() ?: throw IOException()
+
+        override fun precti(cil: ByteArray, max: Int): Int {
+            val vstup = socket.inputStream ?: throw IOException()
+            val n = vstup.read(cil, 0, max)
+            if (n < 0) throw IOException()
+            return n
+        }
+
         override fun close() = socket.close()
     }
 

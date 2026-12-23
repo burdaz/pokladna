@@ -9,6 +9,12 @@ enum class RezimTisku { RASTR, TEXT_BEZ_DIAKRITIKY }
 /** Příkaz rastru: `GS v 0` výchozí, `ESC *` 24 a 8 bodů jsou zálohy (docs/47 kap. 6.2). */
 enum class PrikazRastru { GS_V_0, ESC_HVEZDICKA_24, ESC_HVEZDICKA_8 }
 
+/**
+ * Zda jednotka `ESC J` odpovídá tištěnému bodu (docs/47 kap. 13.4, O3): ověřuje obsluha otázkou na značky po zkušební
+ * stránce s přeskakováním.
+ */
+enum class PosunEscJ { NEOVERENO, SEDI, NESEDI }
+
 /** Zjištěný cíl BLE zápisu. */
 data class BleCil(val sluzba: String, val charakteristika: String, val sOdezvou: Boolean) {
     override fun toString() = "BleCil(sOdezvou=$sOdezvou)"
@@ -45,6 +51,13 @@ data class ProfilTiskarny(
      * dřív než data dojdou do tiskárny.
      */
     val zmerenoBps: Int? = null,
+    /**
+     * Tiskárna na konci úlohy odpověděla na stavový dotaz `DLE EOT 1` (naučeno z poslední úlohy). Jen u transportu,
+     * který umí číst (SPP); jinak se nepoužije. Nový výběr tiskárny začíná na `false`.
+     */
+    val potvrzujeKonec: Boolean = false,
+    /** Jednotka `ESC J`; u [PosunEscJ.NESEDI] se přeskakování nenabízí. */
+    val posunEscJ: PosunEscJ = PosunEscJ.NEOVERENO,
 ) {
     override fun toString() = "ProfilTiskarny(druh=$druh, rezim=$rezim, overeno=$overeno)"
 
@@ -55,6 +68,25 @@ data class ProfilTiskarny(
     fun sCilem(cil: BleCil): ProfilTiskarny {
         val prodleva = if (prodlevaMs == vychoziProdleva(ble)) vychoziProdleva(cil) else prodlevaMs
         return copy(ble = cil, overeno = false, prodlevaMs = prodleva)
+    }
+
+    /**
+     * Profil s jiným příkazem rastru. Přechod z `GS v 0` na `ESC *` u SPP nastaví pomalý přenos (blok nejvýš 20 B,
+     * prodleva aspoň 25 ms): `ESC *` se při výchozím přenosu rozsype. Návrat na `GS v 0` přenos nemění (mohl ho
+     * zpomalit průvodce); BLE se nemění.
+     */
+    fun sPrikazem(novy: PrikazRastru): ProfilTiskarny {
+        val naHvezdicku = druh == DruhPripojeni.SPP && prikazRastru == PrikazRastru.GS_V_0 &&
+            novy != PrikazRastru.GS_V_0
+        return if (naHvezdicku) {
+            copy(
+                prikazRastru = novy,
+                paketB = minOf(paketB, PAKET_HVEZDICKA),
+                prodlevaMs = maxOf(prodlevaMs, PRODLEVA_HVEZDICKA),
+            )
+        } else {
+            copy(prikazRastru = novy)
+        }
     }
 
     /** Zápis s odezvou řídí tok sám, prodleva by ho jen zdržovala. */
@@ -77,6 +109,8 @@ data class ProfilTiskarny(
         const val PRODLEVA_BLE = 25
         const val PRODLEVA_SPP = 10
         const val PRODLEVA_MAX = 300
+        const val PAKET_HVEZDICKA = 20
+        const val PRODLEVA_HVEZDICKA = 25
         const val DOTISK_NAVIC_MAX = 60_000
     }
 }

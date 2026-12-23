@@ -17,9 +17,10 @@ import kotlin.test.assertTrue
 /** Hlavní průchody služby; podrobné (kritické) testy doplní tester (docs/47 kap. 11). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TiskovaSluzbaTest {
-    private class S(scope: TestScope, profil: ProfilTiskarny? = testProfil()) {
+    private class S(scope: TestScope, profil: ProfilTiskarny? = testProfilBle()) {
         val denik = DenikTisku()
         val transport = FakeTransport(profil?.druh ?: DruhPripojeni.SPP, denik)
+            .also { if (profil?.ble == TEST_BLE_CIL) it.zjistenyBle = TEST_BLE_CIL }
         val uloziste = FakeUloziste(profil)
         val zamek = FakeZamek(denik)
         val kreslic = FakeKreslic()
@@ -62,7 +63,7 @@ class TiskovaSluzbaTest {
     @Test
     fun bezProfiluNeboOvereniNicNedela() = runTest {
         assertEquals(ChybaTisku.BEZ_TISKARNY, chyba(tisk(S(this, profil = null))).druh)
-        val neovereno = S(this, testProfil(overeno = false))
+        val neovereno = S(this, testProfilBle(overeno = false))
         assertEquals(ChybaTisku.NEOVERENO, chyba(tisk(neovereno)).druh)
         assertTrue(neovereno.denik.udalosti.isEmpty())
     }
@@ -102,7 +103,7 @@ class TiskovaSluzbaTest {
         s.sluzba.zrus()
         runCurrent()
         assertEquals(ChybaTisku.ZRUSENO, chyba(s.stav).druh)
-        s.transport.priPripojeni = { VysledekPripojeni.Ok(s.transport.spojeni, null, 512, null) }
+        s.transport.priPripojeni = { VysledekPripojeni.Ok(s.transport.spojeni, TEST_BLE_CIL, 512, null) }
         assertIs<StavTisku.Hotovo>(tisk(s))
     }
 
@@ -146,7 +147,7 @@ class TiskovaSluzbaTest {
         val s = S(this)
         s.transport.priPripojeni = { error("tajná adresa 00:11:22:33:44:55") }
         assertEquals(ChybaTisku.JINA, chyba(tisk(s)).druh)
-        s.transport.priPripojeni = { VysledekPripojeni.Ok(s.transport.spojeni, null, 512, null) }
+        s.transport.priPripojeni = { VysledekPripojeni.Ok(s.transport.spojeni, TEST_BLE_CIL, 512, null) }
         assertIs<StavTisku.Hotovo>(tisk(s))
     }
 
@@ -189,7 +190,7 @@ class TiskovaSluzbaTest {
 
     @Test
     fun zkusebniStrankaUlozRychlostANevydava() = runTest {
-        val s = S(this, testProfil(overeno = false).copy(prodlevaMs = 10))
+        val s = S(this, testProfilBle(overeno = false).copy(prodlevaMs = 10))
         assertIs<StavTisku.Hotovo>(tisk(s, ZadaniTisku.ZkusebniStranka))
         assertEquals(0, s.vydavatel.volani)
         assertTrue((s.uloziste.profil?.zmerenoBps ?: 0) > 0)

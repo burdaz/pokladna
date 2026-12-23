@@ -30,6 +30,7 @@ import cz.ok3nko.pokladna.resources.printer_nothing_helps_text
 import cz.ok3nko.pokladna.resources.printer_profile_changed
 import cz.ok3nko.pokladna.resources.printer_reverted
 import cz.ok3nko.pokladna.resources.printer_trying
+import cz.ok3nko.pokladna.resources.printer_unit_mismatch
 import cz.ok3nko.pokladna.resources.printer_unnamed
 import cz.ok3nko.pokladna.resources.printer_verified
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
@@ -57,6 +58,8 @@ internal fun Zprava(zprava: ZpravaTiskarny, profil: ProfilTiskarny?) {
         ZpravaTiskarny.Vraceno -> UrovenStavu.INFO to stringResource(Res.string.printer_reverted)
 
         ZpravaTiskarny.ProfilZmenen -> UrovenStavu.VAROVANI to stringResource(Res.string.printer_profile_changed)
+
+        ZpravaTiskarny.JednotkaNesedi -> UrovenStavu.INFO to stringResource(Res.string.printer_unit_mismatch)
     }
     StavovyPruh(uroven, text)
 }

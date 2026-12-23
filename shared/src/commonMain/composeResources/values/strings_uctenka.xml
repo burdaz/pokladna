@@ -38,6 +38,7 @@
     <string name="receipt_screen_printed">Vytisknuto.</string>
     <string name="receipt_screen_printed_copy">Vytisknuto s označením KOPIE.</string>
     <string name="receipt_screen_print_next_copy">Další výtisk bude označen KOPIE.</string>
+    <string name="receipt_screen_print_unconfirmed">Tiskárna nepotvrdila konec tisku. Pokud výtisk nedojel celý nebo tiskárna nereaguje, vypněte ji a zapněte. Chybí-li konec opakovaně, použijte v Nastavení › Tiskárna „Useknuté, chybí konec“. Další výtisk bude označen KOPIE.</string>
     <string name="receipt_screen_print_busy">Tiskne se jiná účtenka.</string>
     <string name="receipt_screen_print_busy_test_page">Tiskne se zkušební stránka tiskárny.</string>
     <string name="receipt_screen_seller_missing">Chybí údaje prodejce (jméno, IČO a sídlo). Bez nich účtenku nelze vystavit.</string>

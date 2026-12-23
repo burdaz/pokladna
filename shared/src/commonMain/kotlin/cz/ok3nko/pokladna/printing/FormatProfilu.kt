@@ -3,6 +3,11 @@ package cz.ok3nko.pokladna.printing
 /**
  * Formát souboru profilu (docs/47 kap. 7.3): řádky `klic=hodnota` v UTF-8, první `verze=1`. Neznámé klíče se
  * ignorují, jakákoli chyba (duplicitní klíč, rozsah, tvar adresy, neúplné `ble`) znamená `null`.
+ *
+ * **Výjimka:** klíče `potvrzujeKonec` a `posunEscJ` (docs/47 kap. 13.4) jsou nepovinné a neznámá nebo chybějící
+ * hodnota dá výchozí, ne `null` profilu. Budoucí hodnoty (např. jednotky `ESC J`) tak ve starší verzi nesmažou
+ * tiskárnu. `posunEscJ` se porovnává přesně s `name`, `potvrzujeKonec` je `true`, jinak `false`. Duplicitní klíč
+ * dá `null` jako u ostatních.
  */
 object FormatProfilu {
     const val MAX_BAJTU = 4 * 1024
@@ -37,6 +42,8 @@ object FormatProfilu {
         radek("overeno", p.overeno)
         radek("mozneRozpracovano", p.mozneRozpracovano)
         p.zmerenoBps?.let { radek("zmerenoBps", it) }
+        radek("potvrzujeKonec", p.potvrzujeKonec)
+        radek("posunEscJ", p.posunEscJ.name)
     }.encodeToByteArray()
 
     /** Zapsaný profil půjde zase načíst; úložiště to ověří před zápisem. */
@@ -102,6 +109,8 @@ object FormatProfilu {
                 overeno = ano("overeno"),
                 mozneRozpracovano = ano("mozneRozpracovano"),
                 zmerenoBps = pole["zmerenoBps"]?.let { cislo("zmerenoBps", BPS) },
+                potvrzujeKonec = pole["potvrzujeKonec"] == "true",
+                posunEscJ = PosunEscJ.entries.firstOrNull { it.name == pole["posunEscJ"] } ?: PosunEscJ.NEOVERENO,
             )
         }
 

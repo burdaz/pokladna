@@ -21,6 +21,7 @@ import cz.ok3nko.pokladna.printing.StavTisku
 import cz.ok3nko.pokladna.printing.TiskPlatformy
 import cz.ok3nko.pokladna.printing.TiskovaSluzba
 import cz.ok3nko.pokladna.printing.ZadaniTisku
+import cz.ok3nko.pokladna.printing.pominula
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,9 +92,14 @@ data class UctenkaUiState(
     val chybiIco: Boolean = false,
     val systemovyTisk: PdfKTisku? = null,
 ) {
-    /** „Bude označeno KOPIE“: ne během tisku (může vyjíždět originál) a ne podruhé vedle chyby, která to už říká. */
+    /**
+     * „Bude označeno KOPIE“: ne během tisku (může vyjíždět originál) a ne podruhé vedle chyby nebo varování, které to
+     * už říká.
+     */
     val upozornitNaKopii: Boolean
-        get() = dalsiVydaniJeKopie && !tisk.tiskne && (tisk.prubeh as? PrubehUctenky.Chyba)?.vydaniZapsano != true
+        get() = dalsiVydaniJeKopie && !tisk.tiskne &&
+            (tisk.prubeh as? PrubehUctenky.Chyba)?.vydaniZapsano != true &&
+            (tisk.prubeh as? PrubehUctenky.Hotovo)?.nepotvrzenyKonec != true
 
     override fun toString() = "UctenkaUiState(faze=$faze, bezi=$bezi)"
 }

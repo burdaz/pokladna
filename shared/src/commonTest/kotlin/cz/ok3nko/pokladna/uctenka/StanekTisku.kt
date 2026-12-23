@@ -27,6 +27,7 @@ import cz.ok3nko.pokladna.jadro.detail
 import cz.ok3nko.pokladna.jadro.radek
 import cz.ok3nko.pokladna.jadro.testTextyUctenky
 import cz.ok3nko.pokladna.printing.CitelnyKreslic
+import cz.ok3nko.pokladna.printing.DruhPripojeni
 import cz.ok3nko.pokladna.printing.EscPos
 import cz.ok3nko.pokladna.printing.FakePodminky
 import cz.ok3nko.pokladna.printing.FakeSpojeni
@@ -35,11 +36,13 @@ import cz.ok3nko.pokladna.printing.FakeUloziste
 import cz.ok3nko.pokladna.printing.FakeZamek
 import cz.ok3nko.pokladna.printing.ProfilTiskarny
 import cz.ok3nko.pokladna.printing.RezimTisku
+import cz.ok3nko.pokladna.printing.TEST_BLE_CIL
 import cz.ok3nko.pokladna.printing.TiskPlatformy
 import cz.ok3nko.pokladna.printing.TiskovaSluzba
 import cz.ok3nko.pokladna.printing.VydavatelTiskuJadro
 import cz.ok3nko.pokladna.printing.VysledekPripojeni
-import cz.ok3nko.pokladna.printing.testProfil
+import cz.ok3nko.pokladna.printing.jakoBle
+import cz.ok3nko.pokladna.printing.testProfilBle
 import cz.ok3nko.pokladna.printing.testTextyStranky
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -195,7 +198,7 @@ class ZaznamLogu : LogWriter() {
 class StanekTisku(
     test: TestScope,
     val evidence: EvidenceVPameti = EvidenceVPameti(),
-    val profil: ProfilTiskarny = testProfil().copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY),
+    val profil: ProfilTiskarny = testProfilBle().copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY),
     private val texty: suspend () -> TextyUctenky = { testTextyUctenky() },
 ) {
     val log = ZaznamLogu()
@@ -216,12 +219,12 @@ class StanekTisku(
     var priZapisu: suspend (poradi: Int, blok: ByteArray) -> Unit = { _, _ -> }
     var sdilej: suspend (String) -> Unit = {}
 
-    private val transport = FakeTransport().also { t ->
+    private val transport = FakeTransport(DruhPripojeni.BLE).jakoBle().also { t ->
         t.priPripojeni = {
             priPripojeni() ?: FakeSpojeni().let { s ->
                 s.priZapisu = { i, b -> priZapisu(i, b) }
                 spojeni += s
-                VysledekPripojeni.Ok(s, null, 512, zabezpecene = true)
+                VysledekPripojeni.Ok(s, TEST_BLE_CIL, 512, zabezpecene = true)
             }
         }
     }

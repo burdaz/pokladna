@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import cz.ok3nko.pokladna.printing.PosunEscJ
 import cz.ok3nko.pokladna.printing.PrikazRastru
 import cz.ok3nko.pokladna.printing.ProfilTiskarny
 import cz.ok3nko.pokladna.printing.RezimTisku
@@ -41,7 +42,9 @@ import cz.ok3nko.pokladna.resources.printer_raster_24
 import cz.ok3nko.pokladna.resources.printer_raster_8
 import cz.ok3nko.pokladna.resources.printer_raster_gs
 import cz.ok3nko.pokladna.resources.printer_raster_label
+import cz.ok3nko.pokladna.resources.printer_raster_slow_transfer
 import cz.ok3nko.pokladna.resources.printer_skip_blank
+import cz.ok3nko.pokladna.resources.printer_unit_mismatch_advanced
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
@@ -74,17 +77,7 @@ internal fun Pokrocile(stav: PokrocileUi?, profil: ProfilTiskarny, povoleno: Boo
             akce.onRezim(RezimTisku.TEXT_BEZ_DIAKRITIKY)
         }
     }
-    Text(stringResource(Res.string.printer_raster_label), style = MaterialTheme.typography.titleMedium)
-    Volby {
-        PrikazRastru.entries.forEach { prikaz ->
-            val text = when (prikaz) {
-                PrikazRastru.GS_V_0 -> Res.string.printer_raster_gs
-                PrikazRastru.ESC_HVEZDICKA_24 -> Res.string.printer_raster_24
-                PrikazRastru.ESC_HVEZDICKA_8 -> Res.string.printer_raster_8
-            }
-            Volba(text, profil.prikazRastru == prikaz, povoleno) { akce.onPrikaz(prikaz) }
-        }
-    }
+    PrikazRastruVolby(profil, stav.pomalyPrenos, povoleno, akce)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -104,6 +97,35 @@ internal fun Pokrocile(stav: PokrocileUi?, profil: ProfilTiskarny, povoleno: Boo
             modifier = Modifier.weight(1f),
         )
         Switch(checked = profil.preskakovatPrazdne, onCheckedChange = null, enabled = povoleno)
+    }
+    if (profil.posunEscJ == PosunEscJ.NESEDI) {
+        Text(stringResource(Res.string.printer_unit_mismatch_advanced), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** Volba příkazu rastru; [pomalyPrenos] = přepnutí právě zpomalilo přenos (docs/47 kap. 13.4, O4). */
+@Composable
+private fun PrikazRastruVolby(profil: ProfilTiskarny, pomalyPrenos: Boolean, povoleno: Boolean, akce: AkcePokrocile) {
+    Text(stringResource(Res.string.printer_raster_label), style = MaterialTheme.typography.titleMedium)
+    Volby {
+        PrikazRastru.entries.forEach { prikaz ->
+            val text = when (prikaz) {
+                PrikazRastru.GS_V_0 -> Res.string.printer_raster_gs
+                PrikazRastru.ESC_HVEZDICKA_24 -> Res.string.printer_raster_24
+                PrikazRastru.ESC_HVEZDICKA_8 -> Res.string.printer_raster_8
+            }
+            Volba(text, profil.prikazRastru == prikaz, povoleno) { akce.onPrikaz(prikaz) }
+        }
+    }
+    if (pomalyPrenos) {
+        Text(
+            stringResource(
+                Res.string.printer_raster_slow_transfer,
+                profil.paketB,
+                profil.prodlevaMs,
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

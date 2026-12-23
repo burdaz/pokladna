@@ -7,6 +7,8 @@ import cz.ok3nko.pokladna.core.uctenka.VysledekUctenky
 import cz.ok3nko.pokladna.jadro.testUctenka
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** Deník volání fake portů: pořadí kroků úlohy. */
 class DenikTisku {
@@ -24,6 +26,15 @@ class FakeSpojeni(private val denik: DenikTisku = DenikTisku()) : PripojeniTisku
     var vyjimkaZavri: Throwable? = null
     var zavreno = 0
 
+    /** `null` = transport nečte (BLE); [FakePrijem] simuluje tiskárnu přes SPP. */
+    override var prijem: PrijemTisku? = null
+
+    /** Dotaz `DLE EOT 1` už byl zapsán. */
+    val dotazZapsan: Boolean get() = pocetDotazu > 0
+
+    /** Kolikrát byl dotaz zapsán (jednou na úlohu). */
+    val pocetDotazu: Int get() = bloky.count { it.contentEquals(EscPos.dotazStavu()) }
+
     /** Všechny zapsané bajty za sebou. */
     val data: ByteArray get() = bloky.fold(ByteArray(0)) { a, b -> a + b }
 
@@ -38,6 +49,65 @@ class FakeSpojeni(private val denik: DenikTisku = DenikTisku()) : PripojeniTisku
         vyjimkaZavri?.let { throw it }
     }
 }
+
+/**
+ * Tiskárna na druhé straně SPP. Odpověď ([odpoved], výchozí platný stavový bajt) přijde až po zápisu dotazu
+ * `DLE EOT 1` a po [zpozdeniMs] (zpracování v pořadí); `null` = neodpoví nikdy. [samovolne] je k dispozici hned po
+ * připojení (před dotazem), [zahlcovat] vrací pořád cizí bajty. Zaznamenává největší vyžádanou velikost.
+ */
+class FakePrijem(private val spojeni: FakeSpojeni, private val cas: TimeSource) : PrijemTisku {
+    var odpoved: Int? = 0x12
+    var zpozdeniMs = 0L
+    var samovolne = ByteArray(0)
+    var zahlcovat = false
+
+    /** Cizí bajty (neplatné jako odpověď) se začnou sypat až po zápisu dotazu. */
+    var zahlcovatPoDotazu = false
+    var chyba: Exception? = null
+    var volani = 0
+    var nejvetsiCil = 0
+    var prijatoBajtu = 0
+    private var znacka: TimeMark = cas.markNow()
+    private var znackaPro = 0
+    private var odpovedi = 0
+    private var samovolnePredano = false
+
+    override suspend fun precti(cil: ByteArray): Int {
+        chyba?.let { throw it }
+        volani++
+        nejvetsiCil = maxOf(nejvetsiCil, cil.size)
+        val n = vydej(cil)
+        prijatoBajtu += n
+        return n
+    }
+
+    @Suppress("ReturnCount") // zahlcení, samovolné bajty, žádná odpověď a odpověď
+    private fun vydej(cil: ByteArray): Int {
+        if (zahlcovat || (zahlcovatPoDotazu && spojeni.dotazZapsan)) {
+            cil.fill(0x11)
+            return cil.size
+        }
+        if (!samovolnePredano && samovolne.isNotEmpty()) {
+            samovolnePredano = true
+            samovolne.copyInto(cil, endIndex = minOf(samovolne.size, cil.size))
+            return minOf(samovolne.size, cil.size)
+        }
+        val bajt = odpoved
+        val dotazu = spojeni.pocetDotazu
+        if (dotazu == 0 || bajt == null || dotazu <= odpovedi) return 0
+        if (znackaPro != dotazu) {
+            znacka = cas.markNow()
+            znackaPro = dotazu
+        }
+        if (znacka.elapsedNow().inWholeMilliseconds < zpozdeniMs) return 0
+        odpovedi = dotazu
+        cil[0] = bajt.toByte()
+        return 1
+    }
+}
+
+/** Spojení čtoucí od tiskárny jako SPP. */
+fun FakeSpojeni.sPrijmem(cas: TimeSource): FakePrijem = FakePrijem(this, cas).also { prijem = it }
 
 class FakeTransport(
     override val druh: DruhPripojeni = DruhPripojeni.SPP,
@@ -144,6 +214,19 @@ fun testProfil(druh: DruhPripojeni = DruhPripojeni.SPP, overeno: Boolean = true)
     prodlevaMs = 0,
     overeno = overeno,
 )
+
+/** Cíl BLE, který fake transport hlásí jako zjištěný (viz [testProfilBle]). */
+val TEST_BLE_CIL = BleCil("0000ff00-0000-1000-8000-00805f9b34fb", "0000ff02-0000-1000-8000-00805f9b34fb", true)
+
+/**
+ * Profil BLE se shodným cílem: transport nečte a úloha se chová jako před O1/O2 (výplň jen podle příznaku, žádný
+ * dotaz na konec). Pro testy, které s SPP nesouvisejí.
+ */
+fun testProfilBle(overeno: Boolean = true) =
+    testProfil(DruhPripojeni.BLE, overeno).copy(ble = TEST_BLE_CIL, paketB = 256)
+
+/** Fake transport BLE, jehož zjištěný cíl odpovídá [testProfilBle]. */
+fun FakeTransport.jakoBle(): FakeTransport = also { zjistenyBle = TEST_BLE_CIL }
 
 fun testTextyStranky() = TextyZkusebniStranky(
     prvniRadek = "ESC/POS TEXT OK",

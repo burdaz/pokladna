@@ -3,16 +3,20 @@ package cz.ok3nko.pokladna.printing
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import cz.ok3nko.pokladna.cas.najdiActivity
@@ -27,7 +31,30 @@ internal actual fun rememberBluetooth(): BluetoothStav {
     }
     platforma.zadost = { zadost.launch(Manifest.permission.BLUETOOTH_CONNECT) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { bluetooth.obnov() }
+    SledujZmenuBluetooth(kontext, bluetooth)
     return bluetooth
+}
+
+/**
+ * Dokud je obrazovka zobrazená, poslouchá `ACTION_STATE_CHANGED`: po systémovém dotazu „Zapnout Bluetooth“ adaptér
+ * chvíli hlásí `STATE_TURNING_ON` a zapnutí ze stahovací lišty žádný návrat na obrazovku nevyvolá (docs/47
+ * kap. 13.4, O5). Registrace jen uvnitř aplikace (`RECEIVER_NOT_EXPORTED`), příjem nepotřebuje
+ * `BLUETOOTH_CONNECT`; `onReceive` nečte extras, jen znovu přečte stav.
+ */
+@Composable
+private fun SledujZmenuBluetooth(kontext: Context, bluetooth: BluetoothStav) {
+    DisposableEffect(kontext, bluetooth) {
+        val prijimac = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) = bluetooth.obnov()
+        }
+        ContextCompat.registerReceiver(
+            kontext,
+            prijimac,
+            IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        onDispose { kontext.unregisterReceiver(prijimac) }
+    }
 }
 
 private class BluetoothAndroid(private val kontext: Context) : BluetoothPlatformy {

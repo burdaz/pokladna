@@ -13,6 +13,7 @@ import cz.ok3nko.pokladna.jadro.testTextyUctenky
 import cz.ok3nko.pokladna.jadro.testUctenka
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.printing.ChybaTisku
+import cz.ok3nko.pokladna.printing.DruhPripojeni
 import cz.ok3nko.pokladna.printing.FakeKreslic
 import cz.ok3nko.pokladna.printing.FakePodminky
 import cz.ok3nko.pokladna.printing.FakeTransport
@@ -25,12 +26,16 @@ import cz.ok3nko.pokladna.printing.StavTisku
 import cz.ok3nko.pokladna.printing.TiskPlatformy
 import cz.ok3nko.pokladna.printing.TiskovaSluzba
 import cz.ok3nko.pokladna.printing.ZadaniTisku
+import cz.ok3nko.pokladna.printing.jakoBle
+import cz.ok3nko.pokladna.printing.sPrijmem
 import cz.ok3nko.pokladna.printing.testProfil
+import cz.ok3nko.pokladna.printing.testProfilBle
 import cz.ok3nko.pokladna.printing.testTextyStranky
 import cz.ok3nko.pokladna.printing.testZadani
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.testTimeSource
 import kotlin.test.Test
@@ -43,8 +48,11 @@ import kotlin.test.assertTrue
 /** Tisk z obrazovky Účtenka (docs/47 kap. 8) se skutečnou `TiskovaSluzba` nad fake porty. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class UctenkaTiskViewModelTest {
-    private class T(scope: TestScope, profil: ProfilTiskarny?) {
-        val transport = FakeTransport()
+    private class T(
+        scope: TestScope,
+        profil: ProfilTiskarny?,
+        val transport: FakeTransport = FakeTransport(DruhPripojeni.BLE).jakoBle(),
+    ) {
         val uloziste = FakeUloziste(profil)
         val vydavatel = FakeVydavatel()
         val jadro = FakeJadro()
@@ -87,7 +95,7 @@ class UctenkaTiskViewModelTest {
         )
     }
 
-    private fun TestScope.sestav(profil: ProfilTiskarny? = testProfil()) = T(this, profil)
+    private fun TestScope.sestav(profil: ProfilTiskarny? = testProfilBle()) = T(this, profil)
 
     private val UctenkaViewModel.prubeh get() = uiState.value.tisk.prubeh
 
@@ -106,7 +114,7 @@ class UctenkaTiskViewModelTest {
         val t = sestav(profil = null)
         val vm = t.vm()
         assertEquals(DostupnostTisku.BEZ_OVERENE, vm.uiState.value.tisk.dostupnost)
-        t.uloziste.profil = testProfil()
+        t.uloziste.profil = testProfilBle()
         vm.poNavratu()
         assertEquals(DostupnostTisku.OVERENA, vm.uiState.value.tisk.dostupnost)
     }
@@ -319,14 +327,68 @@ class UctenkaTiskViewModelTest {
         assertFalse(poChybe.upozornitNaKopii)
     }
 
+    /** Tiskárna přes SPP, která už odpovídala (`potvrzujeKonec`), ale tentokrát na konec úlohy neodpoví. */
+    private fun TestScope.sestavSppBezOdpovedi(): T {
+        val transport = FakeTransport(DruhPripojeni.SPP)
+        transport.spojeni.sPrijmem(testTimeSource).odpoved = null
+        return T(this, testProfil().copy(potvrzujeKonec = true), transport)
+    }
+
+    @Test
+    fun nepotvrzenyKonecUkazeVarovaniANemeniKopiiAniVydani() = testVm {
+        val t = sestavSppBezOdpovedi()
+        val vm = t.vm()
+        vm.vytiskni()
+        advanceUntilIdle()
+        val hotovo = assertIs<PrubehUctenky.Hotovo>(vm.prubeh)
+        assertTrue(hotovo.nepotvrzenyKonec)
+        assertFalse(hotovo.kopie, "varování nemění, co se vytisklo")
+        assertFalse(hotovo.nouzove)
+        assertEquals(1, t.vydavatel.volani)
+        assertTrue(vm.uiState.value.dalsiVydaniJeKopie)
+        // věta o KOPII je součástí varování, nezobrazí se podruhé
+        assertFalse(vm.uiState.value.upozornitNaKopii)
+        // nic se samo nespustí
+        advanceTimeBy(120_000)
+        assertEquals(1, t.vydavatel.volani)
+    }
+
+    @Test
+    fun zrusitVDotiskuUkonciCekaniAHotovoJeNepotvrzene() = testVm {
+        val t = sestavSppBezOdpovedi()
+        val vm = t.vm()
+        vm.vytiskni()
+        advanceTimeBy(500)
+        assertEquals(PrubehUctenky.Dotisk(cekaNaPotvrzeni = true), vm.prubeh)
+        assertTrue(vm.uiState.value.tisk.tiskne)
+        vm.zrusTisk()
+        advanceTimeBy(200)
+        val hotovo = assertIs<PrubehUctenky.Hotovo>(vm.prubeh)
+        assertTrue(hotovo.nepotvrzenyKonec)
+        assertEquals(1, t.vydavatel.volani)
+    }
+
+    @Test
+    fun uTiskarnyKteraNeodpovidaSeNicNeCekaAZrusitSeNenabizi() = testVm {
+        val transport = FakeTransport(DruhPripojeni.SPP)
+        transport.spojeni.sPrijmem(testTimeSource).odpoved = null
+        val t = T(this, testProfil(), transport)
+        val vm = t.vm()
+        vm.vytiskni()
+        advanceTimeBy(500)
+        assertEquals(PrubehUctenky.Dotisk(cekaNaPotvrzeni = false), vm.prubeh)
+        advanceUntilIdle()
+        assertFalse(assertIs<PrubehUctenky.Hotovo>(vm.prubeh).nepotvrzenyKonec)
+    }
+
     /** Nastavení vrací nepotvrzené zrychlení až po svém zavření. */
     @Test
     fun overeniVraceneTesnePoNavratuSeNacte() = testVm {
-        val t = sestav(profil = testProfil(overeno = false))
+        val t = sestav(profil = testProfilBle(overeno = false))
         val vm = t.vm()
         advanceUntilIdle()
         vm.poNavratu()
-        t.uloziste.profil = testProfil()
+        t.uloziste.profil = testProfilBle()
         assertEquals(DostupnostTisku.BEZ_OVERENE, vm.uiState.value.tisk.dostupnost)
         advanceUntilIdle()
         assertEquals(DostupnostTisku.OVERENA, vm.uiState.value.tisk.dostupnost)

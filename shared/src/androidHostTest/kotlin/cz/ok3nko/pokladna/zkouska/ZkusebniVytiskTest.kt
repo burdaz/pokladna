@@ -16,6 +16,7 @@ import cz.ok3nko.pokladna.core.uctenka.Uctenka
 import cz.ok3nko.pokladna.core.uctenka.VydanaUctenka
 import cz.ok3nko.pokladna.core.uctenka.Vydani
 import cz.ok3nko.pokladna.core.uctenka.VysledekUctenky
+import cz.ok3nko.pokladna.printing.DruhPripojeni
 import cz.ok3nko.pokladna.printing.FakeKreslic
 import cz.ok3nko.pokladna.printing.FakePodminky
 import cz.ok3nko.pokladna.printing.FakeTransport
@@ -28,7 +29,8 @@ import cz.ok3nko.pokladna.printing.RezimTisku
 import cz.ok3nko.pokladna.printing.RozmeryVystupu
 import cz.ok3nko.pokladna.printing.StavTisku
 import cz.ok3nko.pokladna.printing.TiskovaSluzba
-import cz.ok3nko.pokladna.printing.testProfil
+import cz.ok3nko.pokladna.printing.jakoBle
+import cz.ok3nko.pokladna.printing.testProfilBle
 import cz.ok3nko.pokladna.printing.testTextyStranky
 import cz.ok3nko.pokladna.printing.testZadani
 import cz.ok3nko.pokladna.uctenka.nactiTextyUctenky
@@ -160,8 +162,8 @@ class ZkusebniVytiskTest {
     @Test
     fun odeslaneBajtyMajiUpozorneniNahoreIDole() = runTest {
         val vydana = uctenka(zkusebni = true)
-        val profil = testProfil().copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY)
-        val transport = FakeTransport()
+        val profil = testProfilBle().copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY)
+        val transport = FakeTransport(DruhPripojeni.BLE).jakoBle()
         val vydavatel = FakeVydavatel()
         vydavatel.vysledek = { VysledekUctenky.Ok(VydanaUctenka(vydana, 1, zaznamenano = true, jeKopie = false)) }
         val sluzba = TiskovaSluzba(
