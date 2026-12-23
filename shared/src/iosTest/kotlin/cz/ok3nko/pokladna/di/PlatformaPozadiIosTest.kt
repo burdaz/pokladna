@@ -1,11 +1,16 @@
 package cz.ok3nko.pokladna.di
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.Zalozeni
+import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
+import cz.ok3nko.pokladna.pozadi.PlanovacBgTask
+import cz.ok3nko.pokladna.pozadi.Popredi
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
+import cz.ok3nko.pokladna.prostredi.PovolenaDb
 import cz.ok3nko.pokladna.prostredi.VstupyPojistky
 import cz.ok3nko.pokladna.prostredi.modulyGrafu
 import kotlinx.coroutines.test.runTest
@@ -88,6 +93,23 @@ class PlatformaPozadiIosTest {
         } finally {
             app.close()
         }
+    }
+
+    /** E8: plánovač pozadí smí plánovat jen PLNY DB, kterou platforma smí otevřít (PRODUKCE na iOS zatím ne). */
+    @Test
+    fun planovacPozadiPlanujeJenPovolenouDb() {
+        val pg = PovolenaDb(EetEnvironment.PLAYGROUND, RezimDb.PLNY)
+        val prod = PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY)
+        val jenOverit = PovolenaDb(EetEnvironment.PLAYGROUND, RezimDb.JEN_OVERENI)
+        assertEquals(emptySet(), (platformaPozadi().pozadi as PlanovacBgTask).povolene)
+        assertEquals(setOf(EetEnvironment.PLAYGROUND), (platformaPozadi(setOf(pg)).pozadi as PlanovacBgTask).povolene)
+        assertEquals(emptySet(), (platformaPozadi(setOf(prod)).pozadi as PlanovacBgTask).povolene, "release")
+        assertEquals(emptySet(), (platformaPozadi(setOf(jenOverit)).pozadi as PlanovacBgTask).povolene)
+    }
+
+    @Test
+    fun stavPopredinaStartuNeniPopredi() {
+        assertEquals(Popredi(viditelne = false, odemceno = false), platformaPozadi().stavPopredi.stav.value)
     }
 
     /** Sonda chráněných dat je zapojená (ne výchozí `{ null }` Androidu): na simulátoru je čitelná. */

@@ -121,9 +121,11 @@ class StavFrontyTest {
                 // číslo dokladu s časem přidělení = dat_trzby (trigger trzba_shoda_cisla)
                 val n = t.dalsiPoradi()
                 val porad = poradCis(ROK, t.zVychozi, n)
-                t.db.ciselnaRadaQueries.vlozitCislo(
-                    porad, ROK.toLong(), t.zVychozi.toLong(), n, UcelCisla.HOTOVE, StavCisla.POUZITO, dat, dat,
-                )
+                val rok = ROK.toLong()
+                val z = t.zVychozi.toLong()
+                val ucel = UcelCisla.HOTOVE
+                val stav = StavCisla.POUZITO
+                t.db.ciselnaRadaQueries.vlozitCislo(porad, rok, z, n, ucel, stav, dat, dat)
                 t.db.trzbaQueries.vlozit(
                     t.prostredi!!, TypTrzby.PRODEJ, porad, EIC, 1, ID_POKL, dat, 10_000, 10_000, 0,
                     dataXml(porad, 10_000), null, null, null, dat,

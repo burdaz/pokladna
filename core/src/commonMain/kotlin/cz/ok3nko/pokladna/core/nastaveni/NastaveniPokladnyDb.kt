@@ -148,7 +148,9 @@ internal class NastaveniPokladnyDb(
     override suspend fun nastavNezhasinatDisplej(zapnuto: Boolean): ProdejVysledek<Unit> {
         if (rezim == RezimDb.JEN_OVERENI) return ProdejVysledek.JenOvereni
         return try {
-            zapis.zapis { konfiguraceQueries.ulozitNastaveni(NastaveniDispleje.KLIC, NastaveniDispleje.hodnota(zapnuto)) }
+            zapis.zapis {
+                konfiguraceQueries.ulozitNastaveni(NastaveniDispleje.KLIC, NastaveniDispleje.hodnota(zapnuto))
+            }
             ProdejVysledek.Ok(Unit)
         } catch (e: CancellationException) {
             throw e

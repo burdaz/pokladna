@@ -18,6 +18,8 @@ import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
 import cz.ok3nko.pokladna.core.qr.QrPlatba
 import cz.ok3nko.pokladna.jadro.SestavovacQr
 import cz.ok3nko.pokladna.obnova.ObnovaPristup
+import cz.ok3nko.pokladna.pozadi.NezhasinaniDispleje
+import cz.ok3nko.pokladna.pozadi.NezhasinaniNedostupne
 import cz.ok3nko.pokladna.pozadi.PlanovacOdesilaniImpl
 import cz.ok3nko.pokladna.pozadi.PlanovacPopredi
 import cz.ok3nko.pokladna.pozadi.PlanovacPozadi
@@ -25,6 +27,8 @@ import cz.ok3nko.pokladna.pozadi.RelaceDb
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.pozadi.StartovniUklid
 import cz.ok3nko.pokladna.pozadi.StavPopredi
+import cz.ok3nko.pokladna.pozadi.StavPozadiPlatformy
+import cz.ok3nko.pokladna.pozadi.StavPozadiVzdyDostupne
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.Provoz
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
@@ -73,6 +77,10 @@ internal class PlatformaPozadi(
      * `chranenaDataDostupnaIos()`, Android `null` (nepoužije se).
      */
     val chranenaDataDostupna: () -> Boolean? = { null },
+    /** Omezení práce na pozadí pro pruh a kartu (docs/52 kap. 4.3, Q8 A): iOS skutečný stav, jinak vždy `DOSTUPNE`. */
+    val stavPozadi: StavPozadiPlatformy = StavPozadiVzdyDostupne,
+    /** Volba „Nezhasínat displej“ (docs/52 kap. 4.6a): továrna nad relací; mimo iOS volba neexistuje. */
+    val nezhasinani: (RelacePokladny, CoroutineScope) -> NezhasinaniDispleje = { _, _ -> NezhasinaniNedostupne },
 )
 
 /**
@@ -224,6 +232,9 @@ internal fun modulPlatformyPozadi(platforma: PlatformaPozadi): Module = module {
     single<StavPopredi> { platforma.stavPopredi }
     single<PlanovacPozadi> { platforma.pozadi }
     single<PrepinacZkousky> { platforma.prepinacZkousky }
+    single<StavPozadiPlatformy> { platforma.stavPozadi }
+    // RelacePokladny se bere líně (definice je v modulProstredi)
+    single<NezhasinaniDispleje> { platforma.nezhasinani(get<RelacePokladny>(), get(NAZEV_SCOPE_APLIKACE)) }
 }
 
 /** Spustí plánování v popředí po startu grafu (jen při `Povoleno`; volá platformní start). */
