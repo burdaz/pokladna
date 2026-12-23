@@ -80,7 +80,8 @@ class PolozkyKeychainu internal constructor(private val api: KeychainApi) {
     /**
      * Přepíše data položky (jedna položka na účet = „nahradí předchozí“): `SecItemUpdate`, při −25300 `SecItemAdd`
      * (souběžné založení −25299 → znovu `SecItemUpdate`), pak zpětné čtení atributů a případná oprava. Vrací
-     * OSStatus; [CHYBA_ATRIBUTU], když atributy nesedí ani po opravě.
+     * OSStatus; [CHYBA_ATRIBUTU], když atributy nesedí ani po opravě. Při [CHYBA_ATRIBUTU] **už data zapsaná jsou**,
+     * ale trezor hlásí `false` – bezpečný směr: hodnota se jen zvýšila a volající zápis nepovažuje za potvrzený.
      */
     fun zapis(p: EetEnvironment, ucet: Ucet, data: ByteArray): Int = CfObor().use { cf ->
         val hodnota = cf.data(data)
@@ -173,8 +174,11 @@ class PolozkyKeychainu internal constructor(private val api: KeychainApi) {
     }
 
     companion object {
-        /** Vlastní kód adaptéru (mimo OSStatus): atributy položky nesedí ani po opravě. */
-        const val CHYBA_ATRIBUTU: Int = -1
+        /**
+         * Vlastní kód adaptéru: atributy položky nesedí ani po opravě. Mimo kódy Security (−25xxx, −26xxx, −34xxx,
+         * −67xxx) i vlastní kódy trezoru `core` (`KOD_TREZOR_*` −1001 … −1005) a nekoliduje s −1 v logu chyb souborů.
+         */
+        const val CHYBA_ATRIBUTU: Int = -1101
 
         internal const val MAX_KOLIZI = 1000
         private const val PRIPONA_VADNY = ".vadny-"

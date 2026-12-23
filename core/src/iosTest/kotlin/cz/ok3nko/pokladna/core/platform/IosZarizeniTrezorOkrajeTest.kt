@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.platform
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.crypto.PolozkyKeychainu
 import cz.ok3nko.eet.crypto.StavAliasu
 import cz.ok3nko.pokladna.core.platform.KeychainTrezoru.Cteni
 import cz.ok3nko.pokladna.core.platform.KeychainTrezoru.Odlozeni
@@ -187,10 +188,10 @@ class IosZarizeniTrezorOkrajeTest {
         assertContentEquals(ocekavane, k.data[prod to Ucet.STAV])
     }
 
-    /** Adaptér vrátí `CHYBA_ATRIBUTU` (−1, atributy nesedí ani po opravě) → zápis není potvrzený. */
+    /** Adaptér vrátí `CHYBA_ATRIBUTU` (−1101, atributy nesedí ani po opravě) → zápis není potvrzený. */
     @Test
     fun chybaAtributuJeNeuspech() {
-        val k = FakeKeychain().apply { kodZapisu = CHYBA_ATRIBUTU }
+        val k = FakeKeychain().apply { kodZapisu = PolozkyKeychainu.CHYBA_ATRIBUTU }
         val t = trezor(k)
         assertFalse(t.ulozZnackuInstalace(prod, uuid))
         assertFalse(t.ulozStavRady(prod, StavRady(2027, 1, 1)))
@@ -235,8 +236,5 @@ class IosZarizeniTrezorOkrajeTest {
 
     private companion object {
         const val TED = 1_800_000_000L
-
-        /** `PolozkyKeychainu.CHYBA_ATRIBUTU` (eet). */
-        const val CHYBA_ATRIBUTU = -1
     }
 }

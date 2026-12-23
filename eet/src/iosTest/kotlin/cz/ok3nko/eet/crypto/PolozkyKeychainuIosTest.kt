@@ -192,6 +192,8 @@ internal class PolozkyKeychainuIosTest {
         // atributy nesedí ani po úspěšné opravě → CHYBA_ATRIBUTU
         val nesedi = ZaznamKeychain(podvrh = { op, _ -> if (op == ZaznamKeychain.Op.NAJDI) OsStatus.USPECH else null })
         assertEquals(PolozkyKeychainu.CHYBA_ATRIBUTU, PolozkyKeychainu(nesedi).zapis(PLAYGROUND, stav, byteArrayOf(1)))
+        // vlastní kód mimo −1 (log chyb souborů) a mimo kódy trezoru core (−1001 … −1005)
+        assertEquals(-1101, PolozkyKeychainu.CHYBA_ATRIBUTU)
     }
 
     @Test
