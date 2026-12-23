@@ -46,7 +46,7 @@ class VysledekValidaceVzhledu(val odstavce: List<OdstavecTextu>?, val chyby: Lis
  * 58 mm (konzervativní odhad: S 40, M 32, L 22 znaků) stejným algoritmem jako [Rozvrzeni].
  */
 object ValidaceVzhledu {
-    /** Nejvýš tolik chyb znaků v jednom výsledku (další se nehledají). */
+    /** Nejvýš tolik chyb v jednom výsledku, když se k nim přidávají chyby znaků (další znaky se nehledají). */
     const val MAX_CHYB_ZNAKU = 20
     private const val SIRKA_S = 40f
     private const val SIRKA_M = 32f

@@ -32,8 +32,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * konfigurace pokladny; prodejce a rozpad platby jsou aktuální (U2). Řetězec nápravy (docs/26 D1) zatím v DB není,
  * kořenem je proto sama tržba.
  *
- * Vlastní vzhled účtenky (docs/51 kap. 4.3) se čte ve stejném úseku jako prodejce ([nactiVzhled]); vzhled nikdy
- * nezpůsobí chybu vydání.
+ * Vlastní vzhled účtenky (docs/51 kap. 4.3) se čte ve stejném úseku jako prodejce ([nactiVzhled]); neplatná hodnota
+ * vzhledu nikdy nezpůsobí chybu vydání (prázdný konec, `poskozeno`), chyby DB se ale nepolykají (docs/51 kap. 16).
  *
  * @param hakPredZapisem test: běží v transakci po výpočtu pořadí těsně před zápisem (simulace souběžného zápisu)
  * @param cistVzhled `false` = zkouška (docs/45, docs/51 kap. 9): [Vydani.vzhled] je vždy [VzhledUctenky.ZADNY]

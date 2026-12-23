@@ -10,6 +10,8 @@ import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.KOD_TYPU_QR_RESTART
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.prodej.AuditProdeje
+import cz.ok3nko.pokladna.core.uctenka.KodekVzhledu
+import cz.ok3nko.pokladna.core.vydani.VzhledUctenkyDb
 import cz.ok3nko.pokladna.core.zaloha.ZaplacenaQr
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -185,9 +187,18 @@ internal class PripravaObnovy(
             ZnameKliceNastaveni.znamyKlic(it.first) && !ZnameKliceNastaveni.platnaHodnota(it.first, it.second)
         }
         for ((klic, _) in cizi) d.execute(null, "DELETE FROM nastaveni WHERE klic = ?", 1) { bindString(0, klic) }
-        // neplatný vzhled se přepíše na výslovně prázdný (`T1`), ne smaže: chybějící klíč by vrátil starou patičku
+        // neplatný konec se přepíše na výslovně prázdný (`T1`), ne smaže: chybějící klíč by vrátil starou patičku;
+        // jiný neplatný klíč vzhledu (bez záložní hodnoty) se smaže
+        val prazdnyKonec = KodekVzhledu.zakodujText(emptyList())
         for ((klic, _) in neplatne) {
-            d.execute(null, "UPDATE nastaveni SET hodnota = 'T1' WHERE klic = ?", 1) { bindString(0, klic) }
+            if (klic == VzhledUctenkyDb.KLIC_KONEC) {
+                d.execute(null, "UPDATE nastaveni SET hodnota = ? WHERE klic = ?", 2) {
+                    bindString(0, prazdnyKonec)
+                    bindString(1, klic)
+                }
+            } else {
+                d.execute(null, "DELETE FROM nastaveni WHERE klic = ?", 1) { bindString(0, klic) }
+            }
         }
         return cizi.size to neplatne.size
     }
