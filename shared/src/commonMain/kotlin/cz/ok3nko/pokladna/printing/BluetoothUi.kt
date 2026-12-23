@@ -16,6 +16,16 @@ internal enum class StavBluetoothUi {
     ZAPNUTY,
 }
 
+/**
+ * Chyba, kterou obsluha mezitím odstranila povolením oprávnění nebo zapnutím Bluetooth (obrazovky Účtenka i
+ * Tiskárna). Tisk se po tom sám nespouští (docs/47 kap. 13.4, O5).
+ */
+internal fun ChybaTisku.pominula(bluetooth: StavBluetoothUi): Boolean = when (this) {
+    ChybaTisku.CHYBI_OPRAVNENI -> bluetooth != StavBluetoothUi.CHYBI_OPRAVNENI
+    ChybaTisku.BT_VYPNUTY -> bluetooth == StavBluetoothUi.ZAPNUTY
+    else -> false
+}
+
 /** Co umí platforma. */
 internal interface BluetoothPlatformy {
     fun stav(): StavBluetoothUi

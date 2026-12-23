@@ -79,7 +79,10 @@ class TiskovaSluzba(
         return true
     }
 
-    /** Zruší běžící úlohu; po odeslání všech dat (dotisk) už nic neudělá. */
+    /**
+     * Zruší běžící úlohu. Po odeslání všech dat (dotisk) ukončí jen čekání na potvrzení konce u tiskárny, která
+     * konec potvrzuje (UI tam „Zrušit“ nabízí); jinak už nic neudělá.
+     */
     fun zrus() {
         aktivni.value?.zrusit?.value = true
     }
@@ -233,8 +236,8 @@ class TiskovaSluzba(
         val odesilac = Odesilac(ok.spojeni, blok, p.prodlevaMs, cas) { u.zrusit.value }
         priprav(u, p, odesilac)?.let { return it }
         return when (val z = u.zadani) {
-            is ZadaniTisku.Uctenka -> tiskUctenky(u, z, p, odesilac)
-            ZadaniTisku.ZkusebniStranka -> tiskStranky(u, p, odesilac)
+            is ZadaniTisku.Uctenka -> tiskUctenky(u, z, p, odesilac, ok.spojeni)
+            ZadaniTisku.ZkusebniStranka -> tiskStranky(u, p, odesilac, ok.spojeni)
         }
     }
 
@@ -244,11 +247,15 @@ class TiskovaSluzba(
         null -> "neznámo"
     }
 
-    /** Nulová výplň po přerušeném tisku a `ESC @`; bez nich se nezapisuje vydání (D2, K2). `null` = lze pokračovat. */
+    /**
+     * Nulová výplň a `ESC @`; bez nich se nezapisuje vydání (D2, K2). U SPP vždy (docs/47 kap. 13.4, O2: po
+     * useknutém konci nebo po zrušení může tiskárna ležet uprostřed příkazu a příznak se nespoléhá), u BLE podle
+     * příznaku `mozneRozpracovano`. `null` = lze pokračovat.
+     */
     private suspend fun priprav(u: Uloha, p: ProfilTiskarny, odesilac: Odesilac): StavTisku? {
         u.faze = "priprava"
         val davky = sequence {
-            if (p.mozneRozpracovano) yield(EscPos.vypln())
+            if (p.druh == DruhPripojeni.SPP || p.mozneRozpracovano) yield(EscPos.vypln())
             yield(EscPos.init())
         }
         return chybySpojeni(
@@ -283,6 +290,7 @@ class TiskovaSluzba(
         z: ZadaniTisku.Uctenka,
         p: ProfilTiskarny,
         odesilac: Odesilac,
+        spojeni: PripojeniTisku,
     ): StavTisku {
         if (u.zrusit.value) return chyba(u, ChybaTisku.ZRUSENO)
         u.faze = "vydani"
@@ -291,7 +299,9 @@ class TiskovaSluzba(
         currentCoroutineContext().ensureActive()
         if (u.zrusit.value) return chyba(u, ChybaTisku.ZRUSENO)
         val vydana = vysledek.hodnota
-        return odesli(u, p, odesilac, obsah(vydana.uctenka, p)) { hotovo(u, vydana, it.dobaMs) }
+        return odesli(u, p, odesilac, spojeni, obsah(vydana.uctenka, p)) { o, nepotvrzeny ->
+            hotovo(u, vydana, o.dobaMs, nepotvrzeny)
+        }
     }
 
     /** Výjimka zápisu = `null` (ZAPIS_VYDANI). */
@@ -310,8 +320,14 @@ class TiskovaSluzba(
         else -> ChybaTisku.ZAPIS_VYDANI
     }
 
-    private fun hotovo(u: Uloha, v: VydanaUctenka, dobaMs: Long) =
-        StavTisku.Hotovo(u.zadani, kopie = v.jeKopie, nouzove = !v.zaznamenano, dobaMs = dobaMs, vydana = v)
+    private fun hotovo(u: Uloha, v: VydanaUctenka, dobaMs: Long, nepotvrzenyKonec: Boolean) = StavTisku.Hotovo(
+        u.zadani,
+        kopie = v.jeKopie,
+        nouzove = !v.zaznamenano,
+        dobaMs = dobaMs,
+        vydana = v,
+        nepotvrzenyKonec = nepotvrzenyKonec,
+    )
 
     /** Tiskne se vydaná účtenka, ne náhled; proti limitu se už neporovnává. */
     private fun obsah(uctenka: ObsahUctenky, p: ProfilTiskarny): ObsahTisku = when (p.rezim) {
@@ -327,12 +343,23 @@ class TiskovaSluzba(
         }
     }
 
-    private suspend fun tiskStranky(u: Uloha, p: ProfilTiskarny, odesilac: Odesilac): StavTisku {
+    private suspend fun tiskStranky(
+        u: Uloha,
+        p: ProfilTiskarny,
+        odesilac: Odesilac,
+        spojeni: PripojeniTisku,
+    ): StavTisku {
         val obsah = ZkusebniStranka.vytvor(p, textyStranky(), kreslic)
-        return odesli(u, p, odesilac, obsah) { o ->
+        return odesli(u, p, odesilac, spojeni, obsah) { o, nepotvrzeny ->
             val bps = (o.bajtu * MS_V_S / o.dobaMs.coerceAtLeast(1)).coerceIn(1L, BPS_MAX).toInt()
             uprav(p) { it.copy(zmerenoBps = bps) }
-            StavTisku.Hotovo(u.zadani, kopie = false, nouzove = false, dobaMs = o.dobaMs)
+            StavTisku.Hotovo(
+                u.zadani,
+                kopie = false,
+                nouzove = false,
+                dobaMs = o.dobaMs,
+                nepotvrzenyKonec = nepotvrzeny,
+            )
         }
     }
 
@@ -340,12 +367,13 @@ class TiskovaSluzba(
         u: Uloha,
         p: ProfilTiskarny,
         odesilac: Odesilac,
+        spojeni: PripojeniTisku,
         obsah: ObsahTisku,
-        naKonci: suspend (VysledekOdeslani.Odeslano) -> StavTisku,
+        naKonci: suspend (VysledekOdeslani.Odeslano, nepotvrzenyKonec: Boolean) -> StavTisku,
     ): StavTisku {
         u.faze = "odesilani"
-        // zapsáno už před daty: pokryje i zabití procesu uprostřed tisku
-        uprav(p) { it.copy(mozneRozpracovano = true) }
+        // zapsáno už před daty: pokryje i zabití procesu uprostřed tisku; u SPP se příznak nepoužívá (výplň vždy)
+        if (p.druh == DruhPripojeni.BLE) uprav(p) { it.copy(mozneRozpracovano = true) }
         mStav.value = StavTisku.Odesilani(u.zadani, 0, obsah.radku)
         val vysledek = chybySpojeni<VysledekOdeslani?>(priChybe = { null }) {
             odesilac.posli(obsah.davky) { mStav.value = StavTisku.Odesilani(u.zadani, it, obsah.radku) }
@@ -354,21 +382,86 @@ class TiskovaSluzba(
             null -> chyba(u, ChybaTisku.PRERUSENO)
 
             is VysledekOdeslani.Zruseno -> {
-                if (vysledek.dopsano) uprav(p) { it.copy(mozneRozpracovano = false) }
+                if (vysledek.dopsano && p.druh == DruhPripojeni.BLE) uprav(p) { it.copy(mozneRozpracovano = false) }
                 chyba(u, ChybaTisku.ZRUSENO)
             }
 
-            is VysledekOdeslani.Odeslano -> {
-                u.faze = "dotisk"
-                mStav.value = StavTisku.Dotisk(u.zadani)
-                log?.i { "Tisk: odesláno (radku=${obsah.radku}, bajtu=${vysledek.bajtu}, doba=${vysledek.dobaMs} ms)" }
-                delay(dotiskMs(p.rezim, obsah.radku) + p.dotiskNavicMs)
-                // až po dotisku: do té doby mohou být data v bufferu a konec procesu by je utrhl
-                uprav(p) { it.copy(mozneRozpracovano = false) }
-                naKonci(vysledek)
-            }
+            is VysledekOdeslani.Odeslano -> dotisk(u, p, spojeni, obsah, vysledek, naKonci)
         }
     }
+
+    /**
+     * Po odeslání dat: u transportu, který čte (SPP), čeká na potvrzení konce ([CekaniNaKonec]), jinak jen na dobu
+     * tisku. Pak ještě `dotiskNavicMs`, spojení je po celou dobu otevřené.
+     */
+    @Suppress("ReturnCount") // chyba spojení a běžný konec
+    private suspend fun dotisk(
+        u: Uloha,
+        p: ProfilTiskarny,
+        spojeni: PripojeniTisku,
+        obsah: ObsahTisku,
+        vysledek: VysledekOdeslani.Odeslano,
+        naKonci: suspend (VysledekOdeslani.Odeslano, nepotvrzenyKonec: Boolean) -> StavTisku,
+    ): StavTisku {
+        u.faze = "dotisk"
+        val prijem = spojeni.prijem
+        // „Zrušit“ platí jen tam, kde ho UI v dotisku nabízí; pozdní zrušení z odesílání se zahodí (data už odešla)
+        val zrusitelne = prijem != null && p.potvrzujeKonec
+        u.zrusit.value = false
+        mStav.value = StavTisku.Dotisk(u.zadani, cekaNaPotvrzeni = zrusitelne)
+        log?.i { "Tisk: odesláno (radku=${obsah.radku}, bajtu=${vysledek.bajtu}, doba=${vysledek.dobaMs} ms)" }
+        val zruseno = { zrusitelne && u.zrusit.value }
+        val cekani = CekaniNaKonec(cas)
+        val konec = cekejNaKonec(cekani, p, spojeni, prijem, vysledek, dotiskMs(p.rezim, obsah.radku), zruseno)
+            ?: return chyba(u, ChybaTisku.PRERUSENO)
+        val dal = konec != KonecUlohy.UKONCENO_OBSLUHOU && !zruseno() && !cekani.socketZavren
+        if (dal) delay(p.dotiskNavicMs.toLong())
+        // až po dotisku: do té doby mohou být data v bufferu a konec procesu by je utrhl
+        if (p.druh == DruhPripojeni.BLE) uprav(p) { it.copy(mozneRozpracovano = false) }
+        nauc(p, konec)
+        val nepotvrzeny = konec == KonecUlohy.UKONCENO_OBSLUHOU ||
+            (konec == KonecUlohy.NEPOTVRZENO && p.potvrzujeKonec)
+        return naKonci(vysledek, nepotvrzeny)
+    }
+
+    /** Učení `potvrzujeKonec` z každé úlohy; zrušení obsluhou ani transport bez čtení ho nemění. */
+    private suspend fun nauc(p: ProfilTiskarny, konec: KonecUlohy) {
+        when (konec) {
+            KonecUlohy.POTVRZENO -> if (!p.potvrzujeKonec) uprav(p) { it.copy(potvrzujeKonec = true) }
+            KonecUlohy.NEPOTVRZENO -> if (p.potvrzujeKonec) uprav(p) { it.copy(potvrzujeKonec = false) }
+            KonecUlohy.UKONCENO_OBSLUHOU, KonecUlohy.BEZ_DOTAZU -> Unit
+        }
+    }
+
+    /** `null` = chyba spojení při čekání (výjimku už zaznamenal [chybySpojeni]). */
+    @Suppress("LongParameterList")
+    private suspend fun cekejNaKonec(
+        cekani: CekaniNaKonec,
+        p: ProfilTiskarny,
+        spojeni: PripojeniTisku,
+        prijem: PrijemTisku?,
+        vysledek: VysledekOdeslani.Odeslano,
+        dobaTiskuMs: Long,
+        zruseno: () -> Boolean,
+    ): KonecUlohy? = chybySpojeni<KonecUlohy?>(priChybe = { null }) {
+        if (prijem == null) {
+            delay(dobaTiskuMs)
+            return@chybySpojeni KonecUlohy.BEZ_DOTAZU
+        }
+        val limit = if (p.potvrzujeKonec) limitPotvrzeni(vysledek.bajtu) else rezerva(vysledek)
+        // čeká se nejméně dobu tisku (spodní mez), i bez odpovědi; „Zrušit“ ji zkrátí
+        val konec = cekani.over(spojeni, prijem, limit, dobaTiskuMs, zruseno)
+        log?.i { "Tisk: konec $konec (prijato=${cekani.prijato}, cekaniMs=${cekani.cekaniMs})" }
+        konec
+    }
+
+    /** Tiskárna, která už odpověděla: nejvýš `min(20 s, 3 s + bajtů / 2 kB/s)`. */
+    private fun limitPotvrzeni(bajtu: Int): Long =
+        minOf(LIMIT_POTVRZENI_MAX_MS, LIMIT_POTVRZENI_ZAKLAD_MS + bajtu * MS_V_S / LIMIT_POTVRZENI_BPS)
+
+    /** Rezerva podle objemu pro tiskárnu, která neodpovídá: `clamp(bajtů / R_MIN − doba zápisu, 1 s, 10 s)`. */
+    private fun rezerva(v: VysledekOdeslani.Odeslano): Long =
+        (v.bajtu * MS_V_S / R_MIN_BPS - v.dobaMs).coerceIn(REZERVA_MIN_MS, REZERVA_MAX_MS)
 
     /** Doba, než tiskárna dotiskne: výška / 8 bodů na mm / 60 mm/s, nejvýš 5 s. */
     private fun dotiskMs(rezim: RezimTisku, radku: Int): Long {
@@ -404,5 +497,11 @@ class TiskovaSluzba(
         const val DOTISK_MAX_MS = 5_000L
         const val MS_V_S = 1000L
         const val BPS_MAX = 100_000_000L
+        const val LIMIT_POTVRZENI_MAX_MS = 20_000L
+        const val LIMIT_POTVRZENI_ZAKLAD_MS = 3_000L
+        const val LIMIT_POTVRZENI_BPS = 2_000L
+        const val R_MIN_BPS = 4_000L
+        const val REZERVA_MIN_MS = 1_000L
+        const val REZERVA_MAX_MS = 10_000L
     }
 }

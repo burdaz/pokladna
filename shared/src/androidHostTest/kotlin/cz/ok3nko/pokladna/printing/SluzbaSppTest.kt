@@ -102,6 +102,31 @@ class SluzbaSppTest {
                 zasekni(Misto.WRITE, latchVolani)
                 overOtevreny()
             }
+            zapsane += bajty.copyOf()
+            if (odpovida && bajty.contentEquals(EscPos.dotazStavu())) stavovyBajt = true
+        }
+
+        /** Bloky, které `write` přijal (po případném zaseknutí). */
+        val zapsane = CopyOnWriteArrayList<ByteArray>()
+
+        /** Bajty od tiskárny; `odpovida` = po zápisu dotazu `DLE EOT 1` přijde stavový bajt. */
+        @Volatile
+        var odpovida = false
+
+        @Volatile
+        private var stavovyBajt = false
+
+        override fun dostupne(): Int {
+            overOtevreny()
+            return if (stavovyBajt) 1 else 0
+        }
+
+        override fun precti(cil: ByteArray, max: Int): Int {
+            overOtevreny()
+            if (!stavovyBajt) return 0
+            stavovyBajt = false
+            cil[0] = STAV_BAJT.toByte()
+            return 1
         }
 
         override fun close() {
@@ -159,13 +184,39 @@ class SluzbaSppTest {
 
         /** Celý další tisk novým socketem: služba i zámek jsou volné. */
         suspend fun overDalsiTisk(s: Socket) {
+            s.odpovida = true
             spust()
             test.dokud("dotisk") { sluzba.stav.value is StavTisku.Dotisk }
-            test.advanceTimeBy(DOTISK_MS)
-            dokudNeskonci()
-            assertIs<StavTisku.Hotovo>(sluzba.stav.value)
+            test.dokudSCasem("koncový stav") { sluzba.stav.value is StavTisku.Hotovo }
             assertTrue(s.zavren)
             assertEquals(false, uloziste.nacti()?.mozneRozpracovano)
+        }
+    }
+
+    /**
+     * Jako [dokud], ale s postupem virtuálního času: čekání na tiskárnu je smyčka s `delay` a každé čtení je skok na
+     * skutečné vlákno, takže čas i vlákna se musí střídat.
+     */
+    private fun TestScope.dokudSCasem(co: String, podminka: () -> Boolean) {
+        val konec = System.nanoTime() + TimeUnit.SECONDS.toNanos(REALNY_LIMIT_S)
+        while (true) {
+            runCurrent()
+            if (podminka()) return
+            check(System.nanoTime() < konec) { "nenastalo: $co" }
+            advanceTimeBy(KROK_CASU_MS)
+            LockSupport.parkNanos(KROK_NS)
+        }
+    }
+
+    /** Posune virtuální čas o [ms] po malých krocích, mezi kterými stihnou doběhnout skutečná vlákna. */
+    private fun TestScope.postup(ms: Long) {
+        var zbyva = ms
+        while (zbyva > 0) {
+            val krok = minOf(KROK_CASU_MS, zbyva)
+            advanceTimeBy(krok)
+            runCurrent()
+            LockSupport.parkNanos(KROK_NS)
+            zbyva -= krok
         }
     }
 
@@ -193,7 +244,7 @@ class SluzbaSppTest {
 
     @Test
     fun zaseklyZapisDatPrerusiWatchdogADalsiTiskJde() = runTest {
-        val s = Socket(setOf(Misto.WRITE), visiOdZapisu = 2)
+        val s = Socket(setOf(Misto.WRITE), visiOdZapisu = PRVNI_ZAPIS_DAT)
         val dalsi = Socket()
         val p = Prostredi(this, s, dalsi)
         p.spust()
@@ -206,7 +257,8 @@ class SluzbaSppTest {
         p.dokudNeskonci()
         p.overChybu(ChybaTisku.PRERUSENO, zapsano = true)
         dokud("zavřený socket") { s.zavren }
-        assertEquals(true, p.uloziste.nacti()?.mozneRozpracovano)
+        // u SPP se příznak nepoužívá: další úloha začne výplní vždy
+        assertEquals(false, p.uloziste.nacti()?.mozneRozpracovano)
         cekejNaIo()
         p.overDalsiTisk(dalsi)
     }
@@ -229,7 +281,7 @@ class SluzbaSppTest {
     /** `write`, které nepustí ani zavření socketu, zabere jen jedno vlákno, ne službu. */
     @Test
     fun zapisKteryNepustiAniCloseSluzbuNezablokuje() = runTest {
-        val s = Socket(setOf(Misto.WRITE), visiOdZapisu = 2, closeUvolni = false)
+        val s = Socket(setOf(Misto.WRITE), visiOdZapisu = PRVNI_ZAPIS_DAT, closeUvolni = false)
         val dalsi = Socket()
         val p = Prostredi(this, s, dalsi)
         p.spust()
@@ -346,20 +398,71 @@ class SluzbaSppTest {
         dokud("zavřený socket") { s.zavren }
     }
 
+    // --- konec úlohy (docs/47 kap. 13.4)
+
+    @Test
+    fun tiskarnaKteraOdpovidaPotvrdiKonecAUlozeniUceni() = runTest {
+        val s = Socket()
+        s.odpovida = true
+        val p = Prostredi(this, s)
+        p.spust()
+        dokudSCasem("hotovo") { p.sluzba.stav.value is StavTisku.Hotovo }
+        assertFalse(assertIs<StavTisku.Hotovo>(p.sluzba.stav.value).nepotvrzenyKonec)
+        assertTrue(s.zapsane.last().contentEquals(EscPos.dotazStavu()))
+        assertEquals(1, s.zapsane.count { it.contentEquals(EscPos.dotazStavu()) })
+        assertEquals(true, p.uloziste.nacti()?.potvrzujeKonec)
+        assertTrue(s.zavren)
+    }
+
+    @Test
+    fun tiskarnaKteraMlciDostaneJenRezervuABezVarovani() = runTest {
+        val s = Socket()
+        val p = Prostredi(this, s)
+        p.spust()
+        dokudSCasem("hotovo") { p.sluzba.stav.value is StavTisku.Hotovo }
+        assertFalse(assertIs<StavTisku.Hotovo>(p.sluzba.stav.value).nepotvrzenyKonec)
+        // rezerva 1 s, ne dlouhý limit (≈ 4,5 s); virtuální čas běží o něco dál, než stihnou skutečná vlákna
+        assertTrue(testScheduler.currentTime in 1_000..3_000, "${testScheduler.currentTime}")
+        assertEquals(false, p.uloziste.nacti()?.potvrzujeKonec)
+        assertTrue(s.zavren)
+    }
+
+    @Test
+    fun zrusitVDotiskuUSppDaHotovoADalsiUlohaZacneVyplni() = runTest {
+        val s = Socket()
+        val dalsi = Socket()
+        val p = Prostredi(this, s, dalsi)
+        assertTrue(p.uloziste.uloz(testProfil().copy(potvrzujeKonec = true)))
+        p.spust()
+        dokud("dotisk") { p.sluzba.stav.value is StavTisku.Dotisk }
+        assertTrue(assertIs<StavTisku.Dotisk>(p.sluzba.stav.value).cekaNaPotvrzeni)
+        postup(500)
+        p.sluzba.zrus()
+        dokudSCasem("hotovo") { p.sluzba.stav.value is StavTisku.Hotovo }
+        assertTrue(assertIs<StavTisku.Hotovo>(p.sluzba.stav.value).nepotvrzenyKonec)
+        dokud("zavřený socket") { s.zavren }
+        p.overDalsiTisk(dalsi)
+        val vypln = dalsi.zapsane.take(10)
+        assertTrue(vypln.all { b -> b.all { it == 0.toByte() } })
+        assertEquals(EscPos.vypln().bajty.size, vypln.sumOf { it.size })
+        assertTrue(dalsi.zapsane[10].contentEquals(EscPos.init().bajty), "po výplni jde ESC @")
+        assertEquals(2, p.vydavatel.volani)
+    }
+
     // --- zavření
 
     @Test
     fun zaseklyCloseNaKonciZdrziNejvys5Sekund() = runTest {
         val s = Socket(setOf(Misto.CLOSE))
+        s.odpovida = true
         val dalsi = Socket()
         val p = Prostredi(this, s, dalsi)
         p.spust()
         dokud("dotisk") { p.sluzba.stav.value is StavTisku.Dotisk }
-        advanceTimeBy(DOTISK_MS)
-        dokud("close stojí") { s.stoji == Misto.CLOSE }
-        advanceTimeBy(ZAVRENI_MS - DOTISK_MS)
+        dokudSCasem("close stojí") { s.stoji == Misto.CLOSE }
+        postup(ZAVRENI_MS - 2 * KROK_CASU_MS * 10)
         assertIs<StavTisku.Dotisk>(p.sluzba.stav.value)
-        advanceTimeBy(DOTISK_MS + 1)
+        postup(ZAVRENI_MS)
         p.dokudNeskonci()
         assertIs<StavTisku.Hotovo>(p.sluzba.stav.value)
         assertFalse(s.closeBlokujeSluzbu)
@@ -372,7 +475,7 @@ class SluzbaSppTest {
      */
     @Test
     fun zaseklyClosePoWatchdoguNeblokujeSluzbu() = runTest {
-        val s = Socket(setOf(Misto.WRITE, Misto.CLOSE), visiOdZapisu = 2)
+        val s = Socket(setOf(Misto.WRITE, Misto.CLOSE), visiOdZapisu = PRVNI_ZAPIS_DAT)
         val dalsi = Socket()
         val p = Prostredi(this, s, dalsi)
         p.spust()
@@ -408,7 +511,13 @@ class SluzbaSppTest {
         const val PRIPOJENI_MS = 12_000L
         const val ZAVRENI_MS = 5_000L
 
-        /** Víc než dotisk krátké testovací účtenky (60 řádků = 125 ms). */
-        const val DOTISK_MS = 1_000L
+        /** Krok virtuálního času při čekání na skutečná vlákna. */
+        const val KROK_CASU_MS = 10L
+
+        /** Nulová výplň (10 bloků po 256 B) a `ESC @` předcházejí datům: první zápis dat je 12. */
+        const val PRVNI_ZAPIS_DAT = 12
+
+        /** Platný stavový bajt ESC/POS (pevné bity). */
+        const val STAV_BAJT = 0x12
     }
 }

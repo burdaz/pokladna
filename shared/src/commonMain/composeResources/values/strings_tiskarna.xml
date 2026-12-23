@@ -48,6 +48,8 @@
     <string name="printer_connecting">Připojuji se k tiskárně…</string>
     <string name="printer_sending">Tisknu zkušební stránku…</string>
     <string name="printer_finishing">Tiskárna dotiskuje…</string>
+    <string name="printer_waiting_confirm">Čekám na potvrzení tiskárny…</string>
+    <string name="printer_unconfirmed_end">Tiskárna nepotvrdila konec tisku. Pokud výtisk nedojel celý nebo tiskárna nereaguje, vypněte ji a zapněte. Chybí-li konec opakovaně, použijte v Nastavení › Tiskárna „Useknuté, chybí konec“.</string>
     <string name="printer_keep_open">Nechte aplikaci otevřenou, dokud se tiskne.</string>
     <string name="printer_busy_other">Tiskne se účtenka. Zkušební tisk a změny půjdou po dokončení.</string>
 
@@ -59,6 +61,12 @@
     <string name="printer_answer_stretched">Roztažené, posunuté nebo mezery</string>
     <string name="printer_duration">Přenos trval %1$d s.</string>
 
+    <string name="printer_marks_question">Jsou mezery mezi horním a dolním párem čar stejně velké?</string>
+    <string name="printer_marks_hint">Na zkušební stránce jsou dva páry vodorovných čar, každý pár má mezi čarami mezeru. Porovnejte velikost obou mezer.</string>
+    <string name="printer_marks_yes">Ano, jsou stejné</string>
+    <string name="printer_marks_no">Ne, jsou různé</string>
+    <string name="printer_unit_mismatch">Tato tiskárna posouvá papír jinou jednotkou, přeskakování prázdných řádků se proto nepoužije. Tisk bude pomalejší, ale mezery na účtence budou správné.</string>
+    <string name="printer_unit_mismatch_advanced">Tato tiskárna posouvá papír jinou jednotkou, mezery na účtence budou menší.</string>
     <string name="printer_verified">Tiskárna je ověřená.</string>
     <string name="printer_trying">Zkouším: %1$s. Tisknu novou zkušební stránku.</string>
     <string name="printer_change_write_type">jiný způsob zápisu</string>
@@ -120,6 +128,7 @@
     <string name="printer_raster_gs">GS v 0</string>
     <string name="printer_raster_24">ESC * 24</string>
     <string name="printer_raster_8">ESC * 8</string>
+    <string name="printer_raster_slow_transfer">Pro ESC * se nastavil pomalejší přenos (blok %1$d B, prodleva %2$d ms).</string>
     <string name="printer_skip_blank">Přeskakovat prázdné řádky</string>
 
     <string name="printer_forget">Zapomenout tiskárnu</string>
