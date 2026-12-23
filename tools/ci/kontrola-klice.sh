@@ -10,7 +10,11 @@
 #       nebo (čtení) ve funkci `spravneAtributy`; `kSecAttrAccessGroup` nikde; `kSecAttrSynchronizable` jen
 #       s `kCFBooleanFalse` na řádku nebo ve funkci `spravneAtributy`, žádné `kSecAttrSynchronizable…` (Any);
 #       každý soubor se `SecItemAdd`/`SecItemUpdate` volá `zakladniAtributy(` (heuristika); žádný import
-#       s aliasem (`as`); `kSecReturnData` jen ve funkci `ulozenyCertifikat` (veřejný DER z metadat)
+#       s aliasem (`as`); `kSecReturnData` jen ve funkci `ulozenyCertifikat` v `EI/crypto/KlicoveUloziste.ios.kt`
+#       (veřejný DER z metadat) a ve funkci `cti` v `EI/crypto/PolozkyKeychainu.ios.kt` (data trezoru, docs/52
+#       Q19 A, schválil autor); v `PolozkyKeychainu.ios.kt` jen třída `kSecClassGenericPassword` (jiné
+#       `kSecClass[A-Z]…` jako `kSecClassKey`, `kSecClassIdentity`, `kSecClassCertificate` = porušení, i v importu)
+#       a žádné `kSecValueRef` ani `SecKeyCopyExternalRepresentation` (EI = `eet/src/iosMain/kotlin/cz/ok3nko/eet`)
 #   K3  `SecKeyCopyExternalRepresentation` jen ve funkcích `verejnyKlic` a `zapisKlicPresData` (všechny
 #       produkční .kt), import bez aliasu; v `zapisKlicPresData` žádné `toByteArray`
 #   K4  výpisy chyb (`.message`, `"$e"`, `${e}`, `$it`, `$err`, `$chyba`, `${….cause…}`, `e.toString()`,
@@ -70,6 +74,8 @@ K7_INVISIBLE='INVISIBLE_(REFERENCE|MEMBER)'
 # K2 a K3: sledování funkce podle `fun název(` a počtu složených závorek (heuristika; výraz na jednom řádku
 # končí s řádkem). Výstup „soubor:řádek: pravidlo – popis“; exit 1 = porušení.
 read -r -d '' AWK_K23 <<'AWK' || true
+BEGIN { KLICE = "eet/src/iosMain/kotlin/cz/ok3nko/eet/crypto/KlicoveUloziste.ios.kt"
+        POLOZKY = "eet/src/iosMain/kotlin/cz/ok3nko/eet/crypto/PolozkyKeychainu.ios.kt" }
 function hlas(r, text) { printf "%s:%d: %s\n", soubor, r, text; n++ }
 function konec() { if (ios && zapis && !zaklad) hlas(0, "K2 SecItemAdd/SecItemUpdate bez zakladniAtributy(") }
 FNR == 1 { if (NR > 1) konec(); soubor = FILENAME; ios = (FILENAME ~ /(^|\/)src\/iosMain\//)
@@ -91,7 +97,19 @@ FNR == 1 { if (NR > 1) konec(); soubor = FILENAME; ios = (FILENAME ~ /(^|\/)src\
     }
     if (r ~ /kSecAttrSynchronizable[A-Za-z0-9_]/) hlas(FNR, "K2 kSecAttrSynchronizable s příponou")
     if (imp && r ~ /[[:space:]]as[[:space:]]/) hlas(FNR, "K2 import s aliasem (as) v iosMain")
-    if (!imp && r ~ /kSecReturnData/ && f != "ulozenyCertifikat") hlas(FNR, "K2 kSecReturnData mimo ulozenyCertifikat")
+    if (!imp && r ~ /kSecReturnData/ &&
+        !((f == "ulozenyCertifikat" && soubor == KLICE) || (f == "cti" && soubor == POLOZKY)))
+      hlas(FNR, "K2 kSecReturnData mimo ulozenyCertifikat (KlicoveUloziste.ios.kt) a cti (PolozkyKeychainu.ios.kt)")
+    if (soubor == POLOZKY) {
+      t = r
+      while (match(t, /kSecClass[A-Z][A-Za-z0-9_]*/)) {
+        tok = substr(t, RSTART, RLENGTH)
+        if (tok != "kSecClassGenericPassword") hlas(FNR, "K2 jiná třída než kSecClassGenericPassword v trezoru: " tok)
+        t = substr(t, RSTART + RLENGTH)
+      }
+      if (r ~ /kSecValueRef/) hlas(FNR, "K2 kSecValueRef v trezoru (PolozkyKeychainu.ios.kt)")
+      if (r ~ /SecKeyCopyExternalRepresentation/) hlas(FNR, "K2 SecKeyCopyExternalRepresentation v trezoru")
+    }
     if (!imp && r ~ /kSecAttrAccessible([^A-Za-z0-9_]|$)/ && r !~ /kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly/ &&
         f != "spravneAtributy") hlas(FNR, "K2 kSecAttrAccessible bez AfterFirstUnlockThisDeviceOnly")
     if (!imp && r ~ /kSecAttrSynchronizable([^A-Za-z0-9_]|$)/ && r !~ /kCFBooleanFalse/ && f != "spravneAtributy")
@@ -264,6 +282,26 @@ class Metadata {
         bajty(q)
     }
 }'
+  zapis "$EI/PolozkyKeychainu.ios.kt" 'import platform.Security.kSecClass
+import platform.Security.kSecClassGenericPassword
+import platform.Security.kSecReturnData
+class PolozkyKeychainu {
+    fun cti(p: EetEnvironment, ucet: Ucet, maxBajtu: Int): Cteni = CfObor().use { cf ->
+        val q = dotaz(cf, p, ucet)
+        q.nastav(kSecReturnData, kCFBooleanTrue)
+        prevod(api.najdi(q))
+    }
+    fun zapis(p: EetEnvironment, ucet: Ucet, data: ByteArray): Int = CfObor().use { cf ->
+        val a = dotaz(cf, p, ucet)
+        zakladniAtributy(a)
+        api.pridej(a)
+    }
+    private fun dotaz(cf: CfObor, p: EetEnvironment, ucet: Ucet): CFMutableDictionaryRef {
+        val d = cf.slovnik()
+        d.nastav(kSecClass, kSecClassGenericPassword)
+        return d
+    }
+}'
   zapis "$EA/AndroidKlice.kt" '/** Bez `setUserAuthenticationRequired` a `setIsStrongBoxBacked`. */
 val ochrana = KeyProtection.Builder(KeyProperties.PURPOSE_SIGN).setDigests(KeyProperties.DIGEST_SHA256).build()'
   zapis "$CK/SpravaCertifikatuImpl.kt" 'class SpravaCertifikatuImpl {
@@ -360,6 +398,33 @@ pripad 1 "K2 kSecReturnData mimo ulozenyCertifikat" "$NI" 'fun klic(q: CFMutable
 }'
 pripad 1 "K2 kSecReturnData za koncem ulozenyCertifikat" "$EI/KlicoveUloziste.ios.kt" 'val x = q.nastav(kSecReturnData, kCFBooleanTrue)'
 pripad 0 "K2 import kSecReturnData povolen"      "$NI" 'import platform.Security.kSecReturnData'
+# K2 výjimka trezoru (docs/52 Q19 A): kSecReturnData jen v `cti` přesné cesty, v souboru jen GenericPassword
+PK=$EI/PolozkyKeychainu.ios.kt
+pripad 1 "K2 cti v jiném souboru"                "$NI" 'fun cti(q: CFMutableDictionaryRef) {
+    q.nastav(kSecReturnData, kCFBooleanTrue)
+}'
+pripad 1 "K2 cti ve stejně pojmenovaném souboru jinde" core/src/iosMain/kotlin/cz/ok3nko/eet/crypto/PolozkyKeychainu.ios.kt 'fun cti(q: CFMutableDictionaryRef) {
+    q.nastav(kSecReturnData, kCFBooleanTrue)
+}'
+pripad 1 "K2 kSecReturnData v jiné funkci trezoru" "$PK" 'fun ctiVse(q: CFMutableDictionaryRef) {
+    q.nastav(kSecReturnData, kCFBooleanTrue)
+}'
+pripad 1 "K2 kSecReturnData za koncem cti"       "$PK" 'val x = q.nastav(kSecReturnData, kCFBooleanTrue)'
+pripad 1 "K2 ulozenyCertifikat v trezoru"        "$PK" 'fun ulozenyCertifikat(q: CFMutableDictionaryRef) {
+    q.nastav(kSecReturnData, kCFBooleanTrue)
+}'
+pripad 1 "K2 ulozenyCertifikat mimo KlicoveUloziste.ios.kt" "$NI" 'fun ulozenyCertifikat(q: CFMutableDictionaryRef) {
+    q.nastav(kSecReturnData, kCFBooleanTrue)
+}'
+pripad 1 "K2 kSecClassKey v trezoru"             "$PK" 'fun f(d: CFMutableDictionaryRef) = d.nastav(kSecClass, kSecClassKey)'
+pripad 1 "K2 kSecClassIdentity v trezoru"        "$PK" 'fun f(d: CFMutableDictionaryRef) = d.nastav(kSecClass, kSecClassIdentity)'
+pripad 1 "K2 kSecClassCertificate v trezoru"     "$PK" 'fun f(d: CFMutableDictionaryRef) = d.nastav(kSecClass, kSecClassCertificate)'
+pripad 1 "K2 import kSecClassKey v trezoru"      "$PK" 'import platform.Security.kSecClassKey'
+pripad 1 "K2 kSecValueRef v trezoru"             "$PK" 'fun f(d: CFMutableDictionaryRef, k: SecKeyRef) = d.nastav(kSecValueRef, k)'
+pripad 1 "K2 export klíče v trezoru i v povolené funkci" "$PK" 'internal fun verejnyKlic(k: SecKeyRef) = SecKeyCopyExternalRepresentation(k, null)'
+pripad 0 "K2 GenericPassword v jiné funkci trezoru" "$PK" 'fun g(d: CFMutableDictionaryRef) = d.nastav(kSecClass, kSecClassGenericPassword)'
+pripad 0 "K2 kSecClassKey jen v komentáři trezoru" "$PK" '// kSecClassKey se tu nepoužívá'
+pripad 0 "K2 kSecClassKey v KlicoveUloziste povolen" "$EI/KlicoveUloziste.ios.kt" 'fun k(d: CFMutableDictionaryRef) = d.nastav(kSecClass, kSecClassKey)'
 pripad 0 "K2 v iosTest povoleno"                 eet/src/iosTest/kotlin/A.kt 'd.nastav(kSecAttrAccessible, kSecAttrAccessibleAlways)'
 pripad 1 "K2 i v core iosMain"                   core/src/iosMain/kotlin/A.kt 'd.nastav(kSecAttrAccessible, kSecAttrAccessibleAlways)'
 # K3
