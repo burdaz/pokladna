@@ -1,24 +1,33 @@
 package cz.ok3nko.pokladna.uctenka
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import cz.ok3nko.pokladna.core.uctenka.LogoUctenky
 import cz.ok3nko.pokladna.core.uctenka.MeridloTextu
 import cz.ok3nko.pokladna.core.uctenka.RadekVystupu
 import cz.ok3nko.pokladna.core.uctenka.Rozvrzeni
@@ -26,6 +35,7 @@ import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
 import cz.ok3nko.pokladna.core.uctenka.Zarovnani
 import cz.ok3nko.pokladna.printing.tucny
+import androidx.compose.ui.graphics.Canvas as GrafikaCanvas
 
 /**
  * Řádky náhledu: stejné pořadí a obsah jako PDF (docs/34 kap. 8). Řádky `Uctenka.radky` projdou stejným
@@ -100,6 +110,47 @@ private fun DvojiceRadek(vlevo: @Composable () -> Unit, vpravo: @Composable () -
 
 private val MEZERA_DVOJICE = 8.dp
 
+/**
+ * Logo na střed, přesně uložené bity (bez filtrace) a ve stejném poměru k textu jako na PDF: 1 bod loga =
+ * 72/203 b při písmu M 9 b, v náhledu písmo M je `bodyLarge`.
+ */
+@Composable
+internal fun LogoNahled(logo: LogoUctenky, modifier: Modifier = Modifier) {
+    val bitmapa = remember(logo) { bitmapaLoga(logo) }
+    val meritko = RozmeryPdf.MERITKO_LOGA * MaterialTheme.typography.bodyLarge.fontSize.value / RozmeryPdf.PISMO
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Image(
+            bitmap = bitmapa,
+            contentDescription = null,
+            modifier = Modifier.size((logo.sirka * meritko).dp, (logo.vyska * meritko).dp),
+            contentScale = ContentScale.FillBounds,
+            filterQuality = FilterQuality.None,
+        )
+    }
+}
+
+/** Bitmapa z bitů loga (černé body na bílé); kreslí se po vodorovných úsecích černých bodů. */
+internal fun bitmapaLoga(logo: LogoUctenky): ImageBitmap {
+    val bitmapa = ImageBitmap(logo.sirka, logo.vyska)
+    val platno = GrafikaCanvas(bitmapa)
+    val bila = Paint().apply { color = Color.White }
+    val cerna = Paint().apply { color = Color.Black }
+    platno.drawRect(0f, 0f, logo.sirka.toFloat(), logo.vyska.toFloat(), bila)
+    for (y in 0 until logo.vyska) {
+        var x = 0
+        while (x < logo.sirka) {
+            if (!logo.cerny(x, y)) {
+                x++
+                continue
+            }
+            val od = x
+            while (x < logo.sirka && logo.cerny(x, y)) x++
+            platno.drawRect(od.toFloat(), y.toFloat(), x.toFloat(), y + 1f, cerna)
+        }
+    }
+    return bitmapa
+}
+
 @Composable
 private fun RadekNahledu(r: RadekVystupu) {
     when (r) {
@@ -119,6 +170,8 @@ private fun RadekNahledu(r: RadekVystupu) {
             vlevo = { Text(text = r.vlevo, style = styl(r.styl), color = INKOUST) },
             vpravo = { Text(text = r.vpravo, style = styl(r.styl), color = INKOUST, textAlign = TextAlign.End) },
         )
+
+        is RadekVystupu.Obrazek -> LogoNahled(r.logo)
 
         is RadekVystupu.Cara -> Column(
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),

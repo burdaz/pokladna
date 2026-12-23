@@ -6,6 +6,7 @@ import cz.ok3nko.pokladna.core.model.StavEet
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.core.uctenka.DokladUctenky
+import cz.ok3nko.pokladna.core.uctenka.LogoUctenky
 import cz.ok3nko.pokladna.core.uctenka.OdstavecTextu
 import cz.ok3nko.pokladna.core.uctenka.PolozkaUctenky
 import cz.ok3nko.pokladna.core.uctenka.ProdejceUctenky
@@ -20,9 +21,11 @@ import cz.ok3nko.pokladna.core.uctenka.Zarovnani
 import cz.ok3nko.pokladna.printing.PrvekVystupu
 import cz.ok3nko.pokladna.printing.RozmeryVystupu
 import cz.ok3nko.pokladna.printing.tucny
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Charakterizační snapshot prvků PDF účtenky (docs/47 kap. 6.1, D12): sestavení → rozvržení → `RozmeryPdf`.
@@ -122,6 +125,8 @@ class PrvkyPdfSnapshotTest {
                 when (p) {
                     is PrvekVystupu.Text -> add("T ${setiny(p.x)} ${setiny(p.y)} ${p.styl.name} ${p.text}")
                     is PrvekVystupu.Cara -> add("C ${setiny(p.y)} ${p.dvojita}")
+                    is PrvekVystupu.Obrazek ->
+                        add("O ${setiny(p.x)} ${setiny(p.y)} ${setiny(p.sirka)} ${setiny(p.vyska)}")
                 }
             }
         }.joinToString("\n")
@@ -184,6 +189,35 @@ class PrvkyPdfSnapshotTest {
             ),
             vlastni,
         )
+    }
+
+    /** Logo 100 × 50 bodů (35,47 × 17,73 b): na střed, y = horní okraj, zbytek účtenky o výšku loga níž. */
+    @Test
+    fun sLogem() {
+        val data = ByteArray(13 * 50) { if (it % 13 == 12) 0xF0.toByte() else 0xAA.toByte() }
+        val logo = LogoUctenky.z(100, 50, data)!!
+        val sLogem = vydani().copy(vzhled = VzhledUctenky(listOf(OdstavecTextu("Děkujeme")), logo = logo))
+        val bez = snapshot(vydani()).lines()
+        val s = snapshot(sLogem).lines()
+        // vyska 220 → 238 (o 17,73 b výš, nahoru zaokrouhleno)
+        assertEquals("vyska 220", bez[0])
+        assertEquals("vyska 238", s[0])
+        assertEquals("O 9500 800 3547 1773", s[1])
+        // všechno ostatní je beze změny jen posunuté o výšku loga (17,73 b = 1773 setin)
+        assertEquals(bez.size, s.size - 1)
+        for (i in 1 until bez.size) {
+            val a = bez[i].split(' ')
+            val b = s[i + 1].split(' ')
+            assertEquals(a.first(), b.first(), "druh prvku $i")
+            when (a.first()) {
+                "T" -> {
+                    assertEquals(a[1], b[1], "x $i")
+                    assertTrue(abs(a[2].toInt() + 1773 - b[2].toInt()) <= 1, "y $i: ${a[2]} → ${b[2]}")
+                }
+
+                "C" -> assertTrue(abs(a[1].toInt() + 1773 - b[1].toInt()) <= 1, "y čáry $i: ${a[1]} → ${b[1]}")
+            }
+        }
     }
 
     @Test

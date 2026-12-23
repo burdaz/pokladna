@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.jadro
 
+import cz.ok3nko.pokladna.core.uctenka.LogoUctenky
 import cz.ok3nko.pokladna.core.uctenka.OdstavecTextu
 import cz.ok3nko.pokladna.core.uctenka.VysledekVzhledu
 import cz.ok3nko.pokladna.core.uctenka.VzhledUctenky
@@ -31,7 +32,18 @@ class FakeVzhledUctenky : VzhledUctenkyService {
         vyjimka?.let { throw it }
         ulozene += konec
         ulozVysledek?.let { return it }
-        vzhled = VzhledUctenky(konec, poskozeno = false)
+        vzhled = VzhledUctenky(konec, poskozeno = false, logo = vzhled.logo)
+        return VysledekVzhledu.Ok(Unit)
+    }
+
+    /** Uložená loga (`null` = odebráno). */
+    val ulozenaLoga = mutableListOf<LogoUctenky?>()
+
+    override suspend fun ulozLogo(logo: LogoUctenky?): VysledekVzhledu<Unit> {
+        vyjimka?.let { throw it }
+        ulozenaLoga += logo
+        ulozVysledek?.let { return it }
+        vzhled = VzhledUctenky(vzhled.konec, vzhled.poskozeno, logo)
         return VysledekVzhledu.Ok(Unit)
     }
 }

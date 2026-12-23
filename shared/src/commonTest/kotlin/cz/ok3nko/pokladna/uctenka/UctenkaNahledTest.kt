@@ -8,6 +8,7 @@ import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.core.uctenka.DokladUctenky
 import cz.ok3nko.pokladna.core.uctenka.EvidenceUctenek
 import cz.ok3nko.pokladna.core.uctenka.KanalUctenky
+import cz.ok3nko.pokladna.core.uctenka.LogoUctenky
 import cz.ok3nko.pokladna.core.uctenka.PolozkaUctenky
 import cz.ok3nko.pokladna.core.uctenka.ProdejceUctenky
 import cz.ok3nko.pokladna.core.uctenka.RadekVystupu
@@ -18,6 +19,7 @@ import cz.ok3nko.pokladna.core.uctenka.UctenkyService
 import cz.ok3nko.pokladna.core.uctenka.VydanaUctenka
 import cz.ok3nko.pokladna.core.uctenka.Vydani
 import cz.ok3nko.pokladna.core.uctenka.VysledekUctenky
+import cz.ok3nko.pokladna.core.uctenka.VzhledUctenky
 import cz.ok3nko.pokladna.jadro.testTextyUctenky
 import cz.ok3nko.pokladna.jadro.testUctenka
 import kotlinx.coroutines.test.runTest
@@ -72,6 +74,7 @@ class UctenkaNahledTest {
             is RadekVystupu.Text -> listOf(it.text)
             is RadekVystupu.Dvojice -> listOf(it.vlevo, it.vpravo)
             is RadekVystupu.Cara -> emptyList()
+            is RadekVystupu.Obrazek -> emptyList()
         }
     }
 
@@ -123,6 +126,19 @@ class UctenkaNahledTest {
             val caryNahled = radkyNahledu(u).filterIsInstance<RadekVystupu.Cara>().map { it.dvojita }
             assertEquals(caryPdf, caryNahled)
         }
+    }
+
+    @Test
+    fun nahledMaLogoNaZacatkuAStejneJakoPdf() = runTest {
+        val logo = LogoUctenky.z(16, 8, ByteArray(16) { 0x5A })!!
+        val v = vydani().copy(vzhled = VzhledUctenky(emptyList(), logo = logo))
+        val u = vydej(v)
+        val nahled = radkyNahledu(u)
+        assertEquals(logo, assertIs<RadekVystupu.Obrazek>(nahled.first()).logo)
+        assertEquals(1, nahled.count { it is RadekVystupu.Obrazek })
+        val pdf = Rozvrzeni.rozvrhni(u, RozmeryPdf.SIRKA_OBSAHU.toFloat()) { t, _ -> t.length * 4.5f }
+        assertEquals(logo, assertIs<RadekVystupu.Obrazek>(pdf.first()).logo)
+        assertEquals(bezMezer(pdf), bezMezer(nahled))
     }
 
     @Test
