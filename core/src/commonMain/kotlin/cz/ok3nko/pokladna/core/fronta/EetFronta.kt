@@ -123,6 +123,11 @@ data class StavFronty(
     val odmitnutePo48h: Int = 0,
     /** `null` i bez certifikátu a před prvním přepočtem (docs/49). */
     val konecCertifikatu: KonecCertifikatu? = null,
+    /**
+     * Nejstarší `dat_trzby` mezi všemi tržbami `CEKA` (i blokovanými), **bez `ODMITNUTA`** (docs/52 kap. 4.2, K2):
+     * podklad pro oznámení „lhůta končí“ (§ 20 se na odmítnuté nevztahuje). `null` = nic nečeká. Používá jen iOS.
+     */
+    val nejstarsiCeka: Long? = null,
 ) {
     /** Hlavní blokace (nejnižší priorita), nebo `null`. */
     val hlavniBlokace: Blokace? get() = blokace.minByOrNull { it.priorita }

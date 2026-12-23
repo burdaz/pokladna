@@ -8,18 +8,25 @@ import cz.ok3nko.eet.api.EetResult
 import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.db.EIC
+import cz.ok3nko.pokladna.core.db.ID_POKL
+import cz.ok3nko.pokladna.core.db.ROK
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.cekejNa
+import cz.ok3nko.pokladna.core.db.dataXml
 import cz.ok3nko.pokladna.core.db.dotazLong
 import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.ok
 import cz.ok3nko.pokladna.core.db.pol
+import cz.ok3nko.pokladna.core.db.poradCis
 import cz.ok3nko.pokladna.core.db.pripravDb
 import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.realneNeboNull
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.model.Spoustec
+import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.model.TypTrzby
+import cz.ok3nko.pokladna.core.model.UcelCisla
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -101,6 +108,44 @@ class StavFrontyTest {
         assertEquals(1, s.odmitnute)
         assertEquals(1, s.cekajici)
         assertEquals(2, s.po24h)
+    }
+
+    /** docs/52 kap. 4.2 (K2): `nejstarsiCeka` = nejstarší `dat_trzby` mezi `CEKA`, bez `ODMITNUTA`. */
+    @Test
+    fun nejstarsiCekaBezOdmitnutych() = sCore { a ->
+        val f = FrontaTest(a)
+        // id 1: nejstarší (bude odmítnutá), id 2: novější, zůstane CEKA
+        val c = f.otevri(trzeb = 0) { t ->
+            val starsi = t.cas - 1_000
+            for (dat in listOf(starsi, t.cas)) {
+                // číslo dokladu s časem přidělení = dat_trzby (trigger trzba_shoda_cisla)
+                val n = t.dalsiPoradi()
+                val porad = poradCis(ROK, t.zVychozi, n)
+                t.db.ciselnaRadaQueries.vlozitCislo(
+                    porad, ROK.toLong(), t.zVychozi.toLong(), n, UcelCisla.HOTOVE, StavCisla.POUZITO, dat, dat,
+                )
+                t.db.trzbaQueries.vlozit(
+                    t.prostredi!!, TypTrzby.PRODEJ, porad, EIC, 1, ID_POKL, dat, 10_000, 10_000, 0,
+                    dataXml(porad, 10_000), null, null, null, dat,
+                )
+            }
+        }
+        val pred = c.stav()
+        assertEquals(1_800_000_000L - 1_000, pred.nejstarsiCeka)
+        f.odesilac.skript(odmitnuto(3), docasna(-1))
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        val s = c.stav()
+        assertEquals(1, s.odmitnute)
+        assertEquals(1, s.cekajici)
+        // odmítnutá se do `nejstarsiBezPok` počítá, do `nejstarsiCeka` ne
+        assertEquals(1_800_000_000L - 1_000, s.nejstarsiBezPok)
+        assertEquals(1_800_000_000L, s.nejstarsiCeka)
+    }
+
+    @Test
+    fun nejstarsiCekaPrazdnaFronta() = sCore { a ->
+        val c = FrontaTest(a).otevri(trzeb = 0)
+        assertNull(c.stav().nejstarsiCeka)
     }
 
     /** Odmítnutá se počítá do lhůt (R7), ale UI ji musí umět odečíst: sama se neodesílá. */
