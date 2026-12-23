@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import cz.ok3nko.pokladna.printing.DruhPripojeni
 import cz.ok3nko.pokladna.printing.PosunEscJ
 import cz.ok3nko.pokladna.printing.PrikazRastru
 import cz.ok3nko.pokladna.printing.ProfilTiskarny
@@ -45,8 +46,11 @@ import cz.ok3nko.pokladna.resources.printer_raster_label
 import cz.ok3nko.pokladna.resources.printer_raster_slow_transfer
 import cz.ok3nko.pokladna.resources.printer_skip_blank
 import cz.ok3nko.pokladna.resources.printer_unit_mismatch_advanced
+import cz.ok3nko.pokladna.resources.printer_write_response
+import cz.ok3nko.pokladna.resources.printer_write_response_hint
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Sbalené „Pokročilé“; [povoleno] = neběží tisk. */
@@ -78,28 +82,30 @@ internal fun Pokrocile(stav: PokrocileUi?, profil: ProfilTiskarny, povoleno: Boo
         }
     }
     PrikazRastruVolby(profil, stav.pomalyPrenos, povoleno, akce)
+    Prepinac(Res.string.printer_skip_blank, profil.preskakovatPrazdne, povoleno, akce.onPreskakovat)
+    if (profil.posunEscJ == PosunEscJ.NESEDI) {
+        Text(stringResource(Res.string.printer_unit_mismatch_advanced), style = MaterialTheme.typography.bodyMedium)
+    }
+    // typ zápisu jde přepnout až po prvním spojení: cíl zjistí zkušební tisk
+    val cil = profil.ble
+    if (profil.druh == DruhPripojeni.BLE && cil != null) {
+        Prepinac(Res.string.printer_write_response, cil.sOdezvou, povoleno, akce.onSOdezvou)
+        Text(stringResource(Res.string.printer_write_response_hint), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun Prepinac(text: StringResource, zapnuto: Boolean, povoleno: Boolean, onZmena: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
-            .toggleable(
-                value = profil.preskakovatPrazdne,
-                enabled = povoleno,
-                role = Role.Switch,
-                onValueChange = akce.onPreskakovat,
-            ),
+            .toggleable(value = zapnuto, enabled = povoleno, role = Role.Switch, onValueChange = onZmena),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
     ) {
-        Text(
-            stringResource(Res.string.printer_skip_blank),
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
-        Switch(checked = profil.preskakovatPrazdne, onCheckedChange = null, enabled = povoleno)
-    }
-    if (profil.posunEscJ == PosunEscJ.NESEDI) {
-        Text(stringResource(Res.string.printer_unit_mismatch_advanced), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(text), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = zapnuto, onCheckedChange = null, enabled = povoleno)
     }
 }
 
@@ -135,12 +141,7 @@ private fun Volby(obsah: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Volba(
-    text: org.jetbrains.compose.resources.StringResource,
-    vybrano: Boolean,
-    povoleno: Boolean,
-    onClick: () -> Unit,
-) {
+private fun Volba(text: StringResource, vybrano: Boolean, povoleno: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = vybrano,
         onClick = onClick,
