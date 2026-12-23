@@ -45,9 +45,6 @@ internal class IosZarizeniTrezor(
     override val prechodneKody = setOf(ERR_SEC_INTERACTION_NOT_ALLOWED)
     override val produkcni = true
 
-    /** Read-modify-write stavu i odložení pod jedním zámkem instance (jedna instance na proces). */
-    private val zamek = NSRecursiveLock()
-
     // --- značka instalace ---
 
     override fun znackaInstalace(prostredi: EetEnvironment): Trezor<String> = bezpecne("znackaInstalace") {
@@ -191,11 +188,11 @@ internal class IosZarizeniTrezor(
     }
 
     private inline fun <T> drz(blok: () -> T): T {
-        zamek.lock()
+        ZAMEK_PROCESU.lock()
         try {
             return blok()
         } finally {
-            zamek.unlock()
+            ZAMEK_PROCESU.unlock()
         }
     }
 
@@ -216,6 +213,12 @@ internal class IosZarizeniTrezor(
     }
 
     private companion object {
+        /**
+         * Read-modify-write stavu i odložení pod **jedním zámkem procesu** pro všechny instance (jako `ZAMKY` na
+         * Androidu): Keychain je sdílený, dvě instance s vlastními zámky by mohly ztratit zvýšení řady.
+         */
+        val ZAMEK_PROCESU = NSRecursiveLock()
+
         /** UUID má 36 znaků; víc se nečte. */
         const val MAX_ZNACKY = 64
         val UUID_PRISNE = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")

@@ -19,7 +19,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Doplňky k [IosZarizeniTrezorTest] (docs/52 kap. 2.3): souběžný read-modify-write pod zámkem instance (žádná
+ * Doplňky k [IosZarizeniTrezorTest] (docs/52 kap. 2.3): souběžný read-modify-write pod zámkem procesu (žádná
  * ztracená aktualizace, nikdy nesnížit ani při souběhu), odložení jen v prostředí volání a s časem `ted()`,
  * oddělení účtů `znacka`/`stav`, bajty stavu = sdílený formát prostředí, kód chyby atributů adaptéru a meze času.
  */
@@ -96,6 +96,35 @@ class IosZarizeniTrezorOkrajeTest {
             }.awaitAll()
         }
         assertEquals(Trezor.Nalezeno(listOf(StavRady(2027, 1, 60))), t.stavyRady(prod))
+    }
+
+    /**
+     * Čtyři instance nad týmž Keychainem (zámek procesu, ne instance): souběžné zvyšování 3 společných řad a jedné
+     * vlastní řady každé instance – výsledek je maximum pro každé `(rok, Z)` a žádná položka se neztratí (zámek
+     * instance by zvýšení i položky ztrácel).
+     */
+    @Test
+    fun viceInstanciNadTymzKeychainemBezZtraty() {
+        val k = FakeKeychain(zpozdeniUs = 200u)
+        val instance = List(4) { trezor(k) }
+        val spolecne = listOf(2027 to 1, 2027 to 2, 2028 to 1)
+        runBlocking(Dispatchers.Default) {
+            instance.mapIndexed { i, t ->
+                async {
+                    (1L..12L).shuffled(kotlin.random.Random(i)).forEach { h ->
+                        (spolecne + (2028 to 5 + i)).forEach { (r, z) ->
+                            assertTrue(t.ulozStavRady(prod, StavRady(r, z, h * 4 + i)))
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+        val maximum = 12L * 4 + 3
+        val ocekavane = spolecne.map { (r, z) -> StavRady(r, z, maximum) }.toSet() +
+            instance.indices.map { StavRady(2028, 5 + it, 12L * 4 + it) }
+        for (t in instance + trezor(k)) {
+            assertEquals(ocekavane, (t.stavyRady(prod) as Trezor.Nalezeno).hodnota.toSet())
+        }
     }
 
     /** Souběžné zápisy času FS a řady nad jedním účtem `stav`: obojí přežije. */

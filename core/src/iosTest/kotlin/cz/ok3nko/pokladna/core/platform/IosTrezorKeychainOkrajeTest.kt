@@ -2,6 +2,11 @@ package cz.ok3nko.pokladna.core.platform
 
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.crypto.KlicoveUloziste
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
+import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -46,6 +51,28 @@ internal class IosTrezorKeychainOkrajeTest {
         val stavy = (znovu.stavyRady(prod) as Trezor.Nalezeno).hodnota
         assertEquals(v.polozky.map { StavRady(it.rok, it.z, it.posledni) }, stavy)
         assertEquals(Trezor.Nalezeno(1_767_222_000L), znovu.casFs(pg))
+    }
+
+    /**
+     * Tři instance nad skutečným Keychainem souběžně (zámek procesu): společná řada i vlastní řada každé instance
+     * končí maximem, žádné zvýšení ani položka se neztratí.
+     */
+    @Test
+    fun viceInstanciSoubezneBezZtraty() {
+        val instance = List(3) { trezor() }
+        runBlocking(Dispatchers.Default) {
+            instance.mapIndexed { i, t ->
+                async {
+                    (1L..8L).shuffled(Random(i)).forEach { h ->
+                        assertTrue(t.ulozStavRady(prod, StavRady(2027, 1, h * 3 + i)))
+                        assertTrue(t.ulozStavRady(prod, StavRady(2027, 2 + i, h * 3 + i)))
+                    }
+                }
+            }.awaitAll()
+        }
+        val ocekavane = setOf(StavRady(2027, 1, 8L * 3 + 2)) +
+            instance.indices.map { StavRady(2027, 2 + it, 8L * 3 + it) }
+        assertEquals(ocekavane, (trezor().stavyRady(prod) as Trezor.Nalezeno).hodnota.toSet())
     }
 
     /** Zápisy v PG se do služby PRODUKCE nedostanou a naopak; značka i stav každého prostředí zvlášť. */
