@@ -87,6 +87,7 @@ object PruvodceTisku {
             ble = vychozi.ble ?: p.ble,
             mozneRozpracovano = p.mozneRozpracovano,
             zmerenoBps = p.zmerenoBps,
+            potvrzujeKonec = p.potvrzujeKonec,
         )
         return KrokPruvodce.NicNepomuze(profil)
     }
@@ -109,7 +110,7 @@ object PruvodceTisku {
         return if (dalsi == null || p.rezim != RezimTisku.RASTR) {
             nicNepomuze(p, h)
         } else {
-            zkus(p.copy(prikazRastru = dalsi), h, ZmenaPruvodce.PRIKAZ_RASTRU)
+            zkus(p.sPrikazem(dalsi), h, ZmenaPruvodce.PRIKAZ_RASTRU)
         }
     }
 
@@ -172,7 +173,7 @@ object PruvodceTisku {
                 zkus(zaklad.copy(preskakovatPrazdne = false), historie, ZmenaPruvodce.PRESKAKOVANI)
 
             rastr && p.prikazRastru == PrikazRastru.GS_V_0 -> zkus(
-                zaklad.copy(prikazRastru = PrikazRastru.ESC_HVEZDICKA_24),
+                zaklad.sPrikazem(PrikazRastru.ESC_HVEZDICKA_24),
                 historie,
                 ZmenaPruvodce.PRIKAZ_RASTRU,
             )

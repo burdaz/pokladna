@@ -64,9 +64,10 @@ class PruvodceTiskuTest {
         } else {
             pred
         }.copy(overeno = false)
+        // přechod z GS v 0 na ESC * u SPP navíc zpomalí přenos (docs/47 kap. 13.4, O4): `sPrikazem`
         val povolene = when (k.zmena) {
             ZmenaPruvodce.TYP_ZAPISU -> zaklad.copy(ble = po.ble, prodlevaMs = po.prodlevaMs)
-            ZmenaPruvodce.PRIKAZ_RASTRU -> zaklad.copy(prikazRastru = po.prikazRastru)
+            ZmenaPruvodce.PRIKAZ_RASTRU -> zaklad.sPrikazem(po.prikazRastru)
             ZmenaPruvodce.POMALEJSI_PRENOS -> zaklad.copy(paketB = po.paketB, prodlevaMs = po.prodlevaMs)
             ZmenaPruvodce.DELSI_DOTISK -> zaklad.copy(dotiskNavicMs = po.dotiskNavicMs, prodlevaMs = po.prodlevaMs)
             ZmenaPruvodce.MENSI_BLOK -> zaklad.copy(paketB = po.paketB)
@@ -84,6 +85,35 @@ class PruvodceTiskuTest {
             r.kroky.map { it.profil.prikazRastru },
         )
         assertEquals(KrokPruvodce.NicNepomuze(spp.copy(overeno = false)), r.konec)
+    }
+
+    @Test
+    fun prechodNaHvezdickuUSppNastaviPomalyPrenosVNicNevyjelo() {
+        val rychly = spp.copy(paketB = 256, prodlevaMs = 10)
+        val k = zkus(rychly, OdpovedTisku.NIC_NEVYJELO, HistoriePruvodce())
+        assertEquals(PrikazRastru.ESC_HVEZDICKA_24, k.profil.prikazRastru)
+        assertEquals(20 to 25, k.profil.paketB to k.profil.prodlevaMs)
+        // dál mezi ESC * se přenos nemění
+        val dalsi = zkus(k.profil, OdpovedTisku.NIC_NEVYJELO, k.historie)
+        assertEquals(PrikazRastru.ESC_HVEZDICKA_8, dalsi.profil.prikazRastru)
+        assertEquals(20 to 25, dalsi.profil.paketB to dalsi.profil.prodlevaMs)
+    }
+
+    @Test
+    fun prechodNaHvezdickuUSppNastaviPomalyPrenosVRoztazene() {
+        val rychly = spp.copy(paketB = 256, prodlevaMs = 10, preskakovatPrazdne = false)
+        var k = zkus(rychly, OdpovedTisku.ROZTAZENE, HistoriePruvodce())
+        assertEquals(ZmenaPruvodce.SIRKA, k.zmena)
+        k = zkus(k.profil, OdpovedTisku.ROZTAZENE, k.historie)
+        assertEquals(ZmenaPruvodce.PRIKAZ_RASTRU, k.zmena)
+        assertEquals(20 to 25, k.profil.paketB to k.profil.prodlevaMs)
+    }
+
+    @Test
+    fun prechodNaHvezdickuUBleNemeniPrenos() {
+        val k = zkus(ble.copy(paketB = 180), OdpovedTisku.NIC_NEVYJELO, HistoriePruvodce(zapisPrepnut = true))
+        assertEquals(PrikazRastru.ESC_HVEZDICKA_24, k.profil.prikazRastru)
+        assertEquals(180, k.profil.paketB)
     }
 
     @Test

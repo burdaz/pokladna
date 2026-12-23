@@ -10,6 +10,7 @@ import cz.ok3nko.pokladna.printing.FakeUloziste
 import cz.ok3nko.pokladna.printing.FakeVydavatel
 import cz.ok3nko.pokladna.printing.FakeZamek
 import cz.ok3nko.pokladna.printing.KandidatTiskarny
+import cz.ok3nko.pokladna.printing.PrikazRastru
 import cz.ok3nko.pokladna.printing.ProfilTiskarny
 import cz.ok3nko.pokladna.printing.StavTisku
 import cz.ok3nko.pokladna.printing.TiskPlatformy
@@ -183,6 +184,51 @@ class TiskarnaViewModelTest {
         s.vm.zrusTisk()
         advanceTimeBy(200)
         assertEquals(true, assertIs<TiskUi.Otazka>(s.stav.tisk).nepotvrzenyKonec)
+    }
+
+    @Test
+    fun prikazHvezdickaZpomaliPrenosAUkazeVetu() = testVm {
+        val s = sestav(testProfil().copy(paketB = 256, prodlevaMs = 10))
+        advanceUntilIdle()
+        s.vm.prepniPokrocile()
+        s.vm.nastavPrikaz(PrikazRastru.ESC_HVEZDICKA_24)
+        advanceUntilIdle()
+        val p = assertNotNull(s.uloziste.profil)
+        assertEquals(PrikazRastru.ESC_HVEZDICKA_24, p.prikazRastru)
+        assertEquals(20 to 25, p.paketB to p.prodlevaMs)
+        assertFalse(p.overeno)
+        assertEquals(true, s.stav.pokrocile?.pomalyPrenos)
+        // pole blok a prodleva ukazují nové hodnoty hned
+        assertEquals("20", s.stav.pokrocile?.texty?.get(PoleProfilu.BLOK))
+        assertEquals("25", s.stav.pokrocile?.texty?.get(PoleProfilu.PRODLEVA))
+        // další změna věta zhasne
+        s.vm.nastavPreskakovani(true)
+        advanceUntilIdle()
+        assertEquals(false, s.stav.pokrocile?.pomalyPrenos)
+    }
+
+    @Test
+    fun prikazHvezdickaBezZmenyPrenosuVetuNeukaze() = testVm {
+        val s = sestav(testProfil().copy(paketB = 20, prodlevaMs = 50))
+        advanceUntilIdle()
+        s.vm.prepniPokrocile()
+        s.vm.nastavPrikaz(PrikazRastru.ESC_HVEZDICKA_8)
+        advanceUntilIdle()
+        assertEquals(PrikazRastru.ESC_HVEZDICKA_8, s.uloziste.profil?.prikazRastru)
+        assertEquals(20 to 50, s.uloziste.profil?.let { it.paketB to it.prodlevaMs })
+        assertEquals(false, s.stav.pokrocile?.pomalyPrenos)
+    }
+
+    @Test
+    fun navratNaGsPrenosNemeniAVetuNeukaze() = testVm {
+        val s = sestav(testProfil().copy(paketB = 20, prodlevaMs = 25, prikazRastru = PrikazRastru.ESC_HVEZDICKA_24))
+        advanceUntilIdle()
+        s.vm.prepniPokrocile()
+        s.vm.nastavPrikaz(PrikazRastru.GS_V_0)
+        advanceUntilIdle()
+        assertEquals(PrikazRastru.GS_V_0, s.uloziste.profil?.prikazRastru)
+        assertEquals(20 to 25, s.uloziste.profil?.let { it.paketB to it.prodlevaMs })
+        assertEquals(false, s.stav.pokrocile?.pomalyPrenos)
     }
 
     @Test

@@ -344,12 +344,24 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
 
     fun nastavRezim(rezim: RezimTisku) = uprav { it.copy(rezim = rezim) }
 
-    fun nastavPrikaz(prikaz: PrikazRastru) = uprav { it.copy(prikazRastru = prikaz) }
+    /** Přechod na `ESC *` u SPP zpomalí přenos; když se blok nebo prodleva opravdu změnily, ukáže to věta. */
+    fun nastavPrikaz(prikaz: PrikazRastru) = zmena {
+        var pomalyPrenos = false
+        val ulozeno = upravProfil { p ->
+            p.sPrikazem(prikaz).also { pomalyPrenos = it.paketB != p.paketB || it.prodlevaMs != p.prodlevaMs }
+        }
+        if (ulozeno && pomalyPrenos) {
+            mStav.update { s -> s.copy(pokrocile = s.pokrocile?.copy(pomalyPrenos = true)) }
+        }
+    }
 
     fun nastavPreskakovani(zapnuto: Boolean) = uprav { it.copy(preskakovatPrazdne = zapnuto) }
 
     /** Ruční změna: `overeno=false` a průvodce začíná znovu. */
-    private fun uprav(uprava: (ProfilTiskarny) -> ProfilTiskarny) = zmena {
+    private fun uprav(uprava: (ProfilTiskarny) -> ProfilTiskarny) = zmena { upravProfil(uprava) }
+
+    /** `true` = zápis se podařil (nebo nebylo co zapsat). */
+    private suspend fun upravProfil(uprava: (ProfilTiskarny) -> ProfilTiskarny): Boolean {
         var zmeneno = false
         val ulozeno = tisk.uloziste.uprav { aktualni ->
             val novy = uprava(aktualni)
@@ -371,6 +383,7 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
                 lzeZrychlit = s.lzeZrychlit && !zmeneno,
             )
         }
+        return ulozeno
     }
 
     fun chciZapomenout() = mStav.update { it.copy(potvrditZapomenuti = true) }

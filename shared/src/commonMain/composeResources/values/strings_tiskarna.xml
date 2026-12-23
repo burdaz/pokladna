@@ -122,6 +122,7 @@
     <string name="printer_raster_gs">GS v 0</string>
     <string name="printer_raster_24">ESC * 24</string>
     <string name="printer_raster_8">ESC * 8</string>
+    <string name="printer_raster_slow_transfer">Pro ESC * se nastavil pomalejší přenos (blok %1$d B, prodleva %2$d ms).</string>
     <string name="printer_skip_blank">Přeskakovat prázdné řádky</string>
 
     <string name="printer_forget">Zapomenout tiskárnu</string>

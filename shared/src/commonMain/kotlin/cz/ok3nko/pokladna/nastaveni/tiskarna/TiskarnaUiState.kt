@@ -80,4 +80,9 @@ sealed interface ZpravaTiskarny {
 enum class PoleProfilu { SIRKA, ZNAKU, BLOK, PRODLEVA }
 
 /** Rozbalené Pokročilé: rozepsané texty polí; přepínače a volby se ukládají hned. */
-data class PokrocileUi(val texty: Map<PoleProfilu, String>, val chyby: Set<PoleProfilu> = emptySet())
+data class PokrocileUi(
+    val texty: Map<PoleProfilu, String>,
+    val chyby: Set<PoleProfilu> = emptySet(),
+    /** Přepnutí na `ESC *` právě zpomalilo přenos (blok a prodleva se opravdu změnily). */
+    val pomalyPrenos: Boolean = false,
+)
