@@ -1,13 +1,13 @@
 # 52 – Návrh: platforma iOS (fáze „iOS release“)
 
-Stav 24. 12. 2026: **v3 schválena autorem 24. 12. 2026**, rozhodnutí v kap. 0.0 (po 2 kolech review: oponent, bezpecak, kontrolor-eet; vypořádání v kap. 15). Rozsah: fáze „iOS release“ (`12` ř. 144–148) **bez oblasti iOS-B** (import `.p12`, export, PDF, tisk, záloha a obnova; `53`). Produkční kód se tímto dokumentem nemění.
+Stav 23. 12. 2026: **v3 schválena autorem 23. 12. 2026**, rozhodnutí v kap. 0.0 (po 2 kolech review: oponent, bezpecak, kontrolor-eet; vypořádání v kap. 15). Rozsah: fáze „iOS release“ (`12` ř. 144–148) **bez oblasti iOS-B** (import `.p12`, export, PDF, tisk, záloha a obnova; `53`). Produkční kód se tímto dokumentem nemění.
 
 **Vazby:** `16` kap. 3.5, 5.8, 5.12, O4, R15 · `24` kap. 2.2 (smlouva trezoru, K2, K5, K6) · `26` · `04` kap. 7.1 · `27` (P5) · `28` kap. 6.1 (invarianty fronty) · `29` · `31` kap. 4.3 (C2, C7) · `32` kap. 3.4, 3.7, 7, 8.2 · `42` B-D5 · `45` kap. 3.8 · `53` kap. 9 · `09` S8.
 
 **Cesty:** `CI/` = `core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/`, `CC/` = `core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/`, `EI/` = `eet/src/iosMain/kotlin/cz/ok3nko/eet/`, `EC/` = `eet/src/commonMain/kotlin/cz/ok3nko/eet/`, `SI/` = `shared/src/iosMain/kotlin/cz/ok3nko/pokladna/`, `SC/` = `shared/src/commonMain/kotlin/cz/ok3nko/pokladna/`, `SA/` = `shared/src/androidMain/kotlin/cz/ok3nko/pokladna/`, `CA/` = `core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/`, `A/` = `iosApp/`.
 **Značení:** **[neověřeno]** ověřit při realizaci (kap. 13) · **[D]** drobnost · **[ODCHYLKA]** odchylka od schváleného dokumentu · **[MERGE]** podmínka merge · **[v2]**, **[v3]** změna proti předchozí verzi.
 
-## 0.0 Rozhodnutí autora (24. 12. 2026)
+## 0.0 Rozhodnutí autora (23. 12. 2026)
 
 - **Doporučené varianty:**
   - samostatně: Q1 A, Q2 B, Q3 A, Q5 A, Q6 A, Q7 A, Q8 A, Q10 A, Q16 A, Q18 A, Q21 A;
@@ -19,12 +19,12 @@ Stav 24. 12. 2026: **v3 schválena autorem 24. 12. 2026**, rozhodnutí v kap. 0.
   - **Riziko 7denního profilu:** po vypršení profilu aplikace nejde spustit, takže se nedá prodávat ani dosílat (R7, § 20). Zapsat do `27`, do README a do návodu: podpis z Xcode obnovit do 7 dnů.
   - **Riziko změny týmu:** změna Personal Team nebo přechod na placený tým změní prefix App ID. Aplikace tím ztratí přístup ke Keychainu (klíč, trezor) a pomůže jen nový import certifikátu a onboarding (K6). Zapsat do návodu.
   - **Q13 a Q20 zůstávají v PR C.**
-- **Q13, upraveno autorem 24. 12. 2026 (varianta A k rozporu s Q12 B):** bez ADP má `get-task-allow` každá instalace, a proto se při něm PRODUKCE **neblokuje**.
+- **Q13, upraveno autorem 23. 12. 2026 (varianta A k rozporu s Q12 B):** bez ADP má `get-task-allow` každá instalace, a proto se při něm PRODUKCE **neblokuje**.
   - PR C místo blokace přidá trvalý pruh „vývojový podpis: platí do <konec profilu>“ a varování před koncem 7denního profilu.
   - Riziko se zapíše do `27` P5, `SECURITY.md`, README a do návodu: podpis obnovit do 7 dnů a Personal Team neměnit.
   - Blokace PRODUKCE při `get-task-allow` (kap. 6.3, B4, N5) se zapne až s ADP. Build z TestFlightu nebo App Storu tento entitlement nemá.
   - Zbytkové riziko C7 a P5 (debugger ze spárovaného Macu u odemčeného telefonu) je přijaté.
-- **Pořadí PR (autor 24. 12. 2026):** A → B → D → C. D může běžet souběžně s B.
+- **Pořadí PR (autor 23. 12. 2026):** A → B → D → C. D může běžet souběžně s B.
 - Text, který počítá s Q12 A nebo s blokací podle Q13 (kap. 0 bod 6, kap. 2.5, kap. 6.3, PR C v kap. 11), platí s výhradou kap. 0.0. Upraví se při přípravě PR C.
 
 ## 0. Shrnutí

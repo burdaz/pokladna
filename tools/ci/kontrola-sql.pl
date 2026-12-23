@@ -27,7 +27,7 @@
 #                                          a soubor.delete(), Z12b jen FileOutputStream(tmp)
 # PT4 (docs/47 kap. 13.5, autor 23. 12. 2026) – systémový tisk: zápis PDF do deskriptoru tiskové fronty (ne soubor):
 #   shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/SystemovyTisk.android.kt   Z12b jen FileOutputStream(fd)
-# iOS-A (docs/52 kap. 3.4, autor 24. 12. 2026) – sonda chráněných dat Application Support/sonda-ochrany (1 B, mimo
+# iOS-A (docs/52 kap. 3.4, autor 23. 12. 2026) – sonda chráněných dat Application Support/sonda-ochrany (1 B, mimo
 #   adresář DB, NSDataWritingWithoutOverwriting – nikdy přepis):
 #   core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/SondaOchranyIos.kt   Z12b jen token writeToFile (volání
 #                                          i import platform.Foundation.writeToFile); jiné tokeny Z12/Z12b ne
