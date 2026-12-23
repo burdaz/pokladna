@@ -74,7 +74,9 @@ internal object OchranaSouboruIos {
         val problemy = zajistiAdresar(adresar, op).toMutableList()
         val soubory = if (op.existuje(adresar)) op.soubory(adresar) else emptyList()
         for (n in soubory) {
-            if (!tridaOk("$adresar/$n", op)) problemy += Problem.SOUBOR_TRIDA
+            val cesta = "$adresar/$n"
+            // soubor zmizel mezi výpisem a nastavením/čtením (`.tmp` snímku, ObnovaTmp, odklad) = není co chránit
+            if (!tridaOk(cesta, op) && op.existuje(cesta)) problemy += Problem.SOUBOR_TRIDA
         }
         if (Problem.SOUBOR_TRIDA in problemy) neopravitelnaTrida.store(true)
         if (problemy.isEmpty()) {

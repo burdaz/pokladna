@@ -6,6 +6,7 @@ import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import co.touchlab.kermit.TestLogWriter
 import kotlinx.cinterop.ExperimentalForeignApi
+import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication
 import platform.Foundation.NSNumber
 import platform.Foundation.NSURL
@@ -114,6 +115,41 @@ class OchranaSouboruOkrajeIosTest {
         assertEquals(List(2) { Problem.SOUBOR_TRIDA }, OchranaSouboruIos.zajistiSoubory(a, dva))
         assertTrue(OchranaSouboruIos.tridaNeopravitelna)
         assertEquals(setOf(a.substringAfterLast('/'), "x.db", "x.db-wal", "x.db-shm"), dva.nastavene.toSet())
+    }
+
+    /**
+     * Soubor zmizí mezi výpisem a nastavením třídy (`.tmp` snímku, ObnovaTmp, odklad) nebo mezi nastavením
+     * a zpětným čtením: není co chránit – bez `SOUBOR_TRIDA` a bez příznaku sondy. Soubor, který dál existuje
+     * a třídu nemá, se hlásí dál.
+     */
+    @Test
+    fun souborZmizelyBehemZajisteniNeniProblem() = sCore { a ->
+        listOf("x.db", "snimek.tmp", "odklad.tmp").forEach { platforma.zapis("$a/$it", byteArrayOf(1)) }
+        val s = OchranaSouboruIos.SystemoveOperace
+        val op = object : OperaceOchrany by s {
+            override fun nastavTridu(cesta: String): Boolean {
+                if (!cesta.endsWith("snimek.tmp")) return s.nastavTridu(cesta)
+                NSFileManager.defaultManager.removeItemAtPath(cesta, error = null)
+                return false
+            }
+
+            override fun trida(cesta: String): Any? {
+                if (!cesta.endsWith("odklad.tmp")) return NSFileProtectionCompleteUntilFirstUserAuthentication
+                NSFileManager.defaultManager.removeItemAtPath(cesta, error = null)
+                return "jina"
+            }
+        }
+        assertEquals(listOf("odklad.tmp", "snimek.tmp", "x.db"), s.soubory(a).sorted(), "výchozí stav testu")
+        assertEquals(emptyList(), OchranaSouboruIos.zajistiSoubory(a, op))
+        assertFalse(OchranaSouboruIos.tridaNeopravitelna)
+        assertEquals(listOf("x.db"), s.soubory(a))
+        // kontrola: existující soubor bez třídy je pořád problém
+        val trvale = object : OperaceOchrany by s {
+            override fun nastavTridu(cesta: String) = !cesta.endsWith("x.db") && s.nastavTridu(cesta)
+            override fun trida(cesta: String): Any? = NSFileProtectionCompleteUntilFirstUserAuthentication
+        }
+        assertEquals(listOf(Problem.SOUBOR_TRIDA), OchranaSouboruIos.zajistiSoubory(a, trvale))
+        assertTrue(OchranaSouboruIos.tridaNeopravitelna)
     }
 
     /** Vyloučení ze zálohy: nastavení selže, nebo zpětné čtení nevrátí `true` (`false`/`null`) → `ADRESAR_ZALOHA`. */
