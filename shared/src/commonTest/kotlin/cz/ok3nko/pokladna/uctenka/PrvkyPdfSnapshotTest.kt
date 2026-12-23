@@ -13,9 +13,13 @@ import cz.ok3nko.pokladna.core.uctenka.Rozvrzeni
 import cz.ok3nko.pokladna.core.uctenka.SestaveniUctenky
 import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.TextyUctenky
+import cz.ok3nko.pokladna.core.uctenka.VelikostTextu
 import cz.ok3nko.pokladna.core.uctenka.Vydani
 import cz.ok3nko.pokladna.core.uctenka.VzhledUctenky
+import cz.ok3nko.pokladna.core.uctenka.Zarovnani
 import cz.ok3nko.pokladna.printing.PrvekVystupu
+import cz.ok3nko.pokladna.printing.RozmeryVystupu
+import cz.ok3nko.pokladna.printing.tucny
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,12 +32,12 @@ import kotlin.test.assertEquals
 class PrvkyPdfSnapshotTest {
     private val meridlo = { t: String, s: StylRadku ->
         t.length * when (s) {
-            // UV1b: vlastní velikost (provizorně MALY* jako NORMAL/TUCNY, VELKY jako NADPIS)
-            StylRadku.NORMAL, StylRadku.MALY -> 4.5f
-
-            StylRadku.TUCNY, StylRadku.MALY_TUCNY -> 5.0f
-
-            StylRadku.NADPIS, StylRadku.VELKY -> 6.0f
+            StylRadku.NORMAL -> 4.5f
+            StylRadku.TUCNY -> 5.0f
+            StylRadku.NADPIS -> 6.0f
+            StylRadku.MALY -> 3.75f
+            StylRadku.MALY_TUCNY -> 4.2f
+            StylRadku.VELKY -> 5.5f
         }
     }
 
@@ -124,6 +128,63 @@ class PrvkyPdfSnapshotTest {
     }
 
     private fun over(ocekavano: String, skutecne: String) = assertEquals(ocekavano.trimIndent(), skutecne)
+
+    @Test
+    fun velikostiPismaVPdf() {
+        assertEquals(7.5f, RozmeryPdf.pismo(StylRadku.MALY))
+        assertEquals(7.5f, RozmeryPdf.pismo(StylRadku.MALY_TUCNY))
+        assertEquals(9f, RozmeryPdf.pismo(StylRadku.NORMAL))
+        assertEquals(9f, RozmeryPdf.pismo(StylRadku.TUCNY))
+        assertEquals(12f, RozmeryPdf.pismo(StylRadku.VELKY))
+        assertEquals(12f, RozmeryPdf.pismo(StylRadku.NADPIS))
+    }
+
+    @Test
+    fun velikostiPismaVRastru() {
+        for (sirka in listOf(384, 576)) {
+            val r = RozmeryVystupu.rastr(sirka)
+            assertEquals(18f, r.pismo(StylRadku.MALY))
+            assertEquals(18f, r.pismo(StylRadku.MALY_TUCNY))
+            assertEquals(22f, r.pismo(StylRadku.NORMAL))
+            assertEquals(22f, r.pismo(StylRadku.TUCNY))
+            assertEquals(30f, r.pismo(StylRadku.VELKY))
+            assertEquals(30f, r.pismo(StylRadku.NADPIS))
+        }
+    }
+
+    @Test
+    fun tucneStyly() {
+        val tucne = StylRadku.entries.filter { it.tucny }.toSet()
+        assertEquals(setOf(StylRadku.MALY_TUCNY, StylRadku.TUCNY, StylRadku.NADPIS), tucne)
+    }
+
+    @Test
+    fun vlastniTextVelikostiTucneZarovnani() {
+        val odstavce = listOf(
+            OdstavecTextu("SSSS", VelikostTextu.S, false, Zarovnani.VLEVO),
+            OdstavecTextu("MMMM", VelikostTextu.M, true, Zarovnani.STRED),
+            OdstavecTextu("LLLL", VelikostTextu.L, false, Zarovnani.VPRAVO),
+            OdstavecTextu("BBBB", VelikostTextu.L, true, Zarovnani.STRED),
+            OdstavecTextu("TTTT", VelikostTextu.S, true, Zarovnani.VPRAVO),
+        )
+        val v = vydani().copy(vzhled = VzhledUctenky(odstavce))
+        val u = SestaveniUctenky.sestav(v, texty)
+        val radky = Rozvrzeni.rozvrhni(u, RozmeryPdf.SIRKA_OBSAHU.toFloat()) { a, b -> meridlo(a, b) }
+        val s = RozmeryPdf.sestav(radky, meridlo)
+        val vlastni = s.prvky.filterIsInstance<PrvekVystupu.Text>()
+            .filter { it.text.length == 4 && it.text.all { c -> c in "SMLBT" } }
+            .associate { it.text to (it.styl to (it.x * 100).roundToInt()) }
+        assertEquals(
+            mapOf(
+                "SSSS" to (StylRadku.MALY to 800),
+                "MMMM" to (StylRadku.TUCNY to 10350),
+                "LLLL" to (StylRadku.VELKY to 19700),
+                "BBBB" to (StylRadku.NADPIS to 10150),
+                "TTTT" to (StylRadku.MALY_TUCNY to 20220),
+            ),
+            vlastni,
+        )
+    }
 
     @Test
     fun original() = over(

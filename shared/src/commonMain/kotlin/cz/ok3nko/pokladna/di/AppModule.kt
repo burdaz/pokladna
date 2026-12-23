@@ -13,6 +13,8 @@ import cz.ok3nko.pokladna.log.SdileniLoguViewModel
 import cz.ok3nko.pokladna.log.sdilejLog
 import cz.ok3nko.pokladna.nastaveni.NastaveniViewModel
 import cz.ok3nko.pokladna.nastaveni.tiskarna.TiskarnaViewModel
+import cz.ok3nko.pokladna.nastaveni.uctenka.UctenkaTextyViewModel
+import cz.ok3nko.pokladna.nastaveni.uctenka.nactiTextyVzoru
 import cz.ok3nko.pokladna.onboarding.OnboardingViewModel
 import cz.ok3nko.pokladna.overeni.TestSpojeniViewModel
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniViewModel
@@ -100,6 +102,11 @@ internal val appModule = module {
         )
     }
     viewModel { VstupZkouskyViewModel(get(), get(), get()) }
+    // Nastavení › Účtenka: texty vzoru z resources, čas fiktivní tržby ze systémových hodin
+    viewModel {
+        val zdrojTextu = get<ZdrojTextuUctenky>()
+        UctenkaTextyViewModel(get(), { nactiTextyVzoru(zdrojTextu.nacti()) { getString(it) } })
+    }
     viewModel { VratkaViewModel(get(), get(), get(), get(), getOrNull(), getOrNull()) }
     viewModel { params -> StornoViewModel(params.get(), get(), get(), get(), getOrNull(), getOrNull()) }
     viewModel { StavEetViewModel(get(), get(), get(), getOrNull(), get()) }

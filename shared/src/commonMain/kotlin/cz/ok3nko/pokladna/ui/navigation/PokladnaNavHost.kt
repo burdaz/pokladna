@@ -26,6 +26,7 @@ import cz.ok3nko.pokladna.historie.HistorieRoute
 import cz.ok3nko.pokladna.mazani.MazaniRoute
 import cz.ok3nko.pokladna.nastaveni.NastaveniRoute
 import cz.ok3nko.pokladna.nastaveni.tiskarna.TiskarnaRoute
+import cz.ok3nko.pokladna.nastaveni.uctenka.UctenkaTextyRoute
 import cz.ok3nko.pokladna.oaplikaci.DokumentRoute
 import cz.ok3nko.pokladna.oaplikaci.OAplikaciRoute
 import cz.ok3nko.pokladna.obnova.HlidacVstupuObnovy
@@ -438,6 +439,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onZpet = { navController.popBackStack() },
                 onPredvolby = { navController.navigate(Predvolby) { launchSingleTop = true } },
                 onProdejce = naProdejce,
+                onUctenka = { navController.naTrasu(NastaveniUctenky, zkusebni) },
                 onUdajePokladny = { if (!zkusebni) navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },
                 onCertifikat = naCertifikat,
                 onZkouska = naZkousku,
@@ -517,6 +519,9 @@ private fun PokladnaGraf(navController: NavHostController) {
         trasa<Prodejce>(zkusebni) {
             val zpet = { navController.popBackStack() }
             ProdejceRoute(onboarding = false, onZpet = { zpet() }, onHotovo = { zpet() })
+        }
+        trasa<NastaveniUctenky>(zkusebni) {
+            UctenkaTextyRoute(onZpet = { navController.popBackStack() })
         }
         trasa<Certifikat>(zkusebni) {
             CertifikatRoute(

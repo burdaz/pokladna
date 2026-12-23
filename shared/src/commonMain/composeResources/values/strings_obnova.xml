@@ -76,6 +76,7 @@
     <string name="restore_done_body">Záloha je v telefonu. Čekajících tržeb k odeslání: %1$d, přerušených pokusů o odeslání: %2$d, propadlých QR plateb: %3$d.</string>
     <string name="restore_done_paid_qr">Zaplacených QR plateb k vyřízení: %1$d. Najdete je na obrazovce prodeje.</string>
     <string name="restore_done_dropped">Neznámých nastavení z cizí zálohy zahozeno: %1$d.</string>
+    <string name="restore_done_vzhled_dropped">Text na konci účtenky ze zálohy nešel použít. Po obnově ho nastavte znovu v Nastavení › Účtenka.</string>
     <string name="restore_done_next">Dále zvolíte číslo zařízení, které letos nepoužíval žádný jiný telefon. Dokud ho nezvolíte, prodej stojí.</string>
     <string name="restore_done_choose">Zvolit číslo zařízení</string>
     <string name="restore_done_continue">Pokračovat</string>

@@ -52,8 +52,6 @@ import cz.ok3nko.pokladna.resources.seller_err_format_ico
 import cz.ok3nko.pokladna.resources.seller_err_ico_checksum
 import cz.ok3nko.pokladna.resources.seller_err_length
 import cz.ok3nko.pokladna.resources.seller_err_required
-import cz.ok3nko.pokladna.resources.seller_footer
-import cz.ok3nko.pokladna.resources.seller_footer_hint
 import cz.ok3nko.pokladna.resources.seller_ico
 import cz.ok3nko.pokladna.resources.seller_instant
 import cz.ok3nko.pokladna.resources.seller_instant_hint
@@ -194,14 +192,6 @@ private fun PoleUctenky(stav: ProdejceUiState, akce: ProdejceAkce) {
         klavesnice = KeyboardType.Number,
     )
     Pole(Res.string.seller_premises, f.provozovna, PoleFormulare.PROVOZOVNA, stav, akce)
-    Pole(
-        Res.string.seller_footer,
-        f.textPaticka,
-        PoleFormulare.PATICKA,
-        stav,
-        akce,
-        napoveda = Res.string.seller_footer_hint,
-    )
 }
 
 @Composable

@@ -26,6 +26,7 @@ import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.pozadi.StartovniUklid
 import cz.ok3nko.pokladna.pozadi.StavPopredi
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
+import cz.ok3nko.pokladna.prostredi.Provoz
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
@@ -68,6 +69,12 @@ internal class PlatformaPozadi(
     /** Vstup do zkoušky a návrat; mimo ostrý provoz na Androidu [cz.ok3nko.pokladna.zkouska.PrepinacNedostupny]. */
     val prepinacZkousky: PrepinacZkousky,
 )
+
+/**
+ * Smí účtenka číst vlastní logo a texty z DB? Zkouška (docs/45, docs/51 kap. 9) je nečte nikdy: výtisk ze zkušebního
+ * procesu nenese nic, co obsluha uložila v nastavení.
+ */
+internal fun cistVzhledUctenky(overene: OvereneProstredi): Boolean = overene.provoz != Provoz.ZKUSEBNI
 
 /**
  * Koin modul relace a plánování. Jen v grafu Povoleno (`modulyGrafu`), nikdy v Zablokovano. Platformní služby
@@ -120,6 +127,7 @@ internal fun modulProstredi(overene: OvereneProstredi): Module = module {
                     zalozeni = zalozeni,
                     eet = eet,
                     logger = getOrNull<Logger>(),
+                    cistVzhled = cistVzhledUctenky(overene),
                 ),
             )
             // zkouška: ukázková data uvnitř otevření, ještě před vrácením `Ok` (docs/45 kap. 3.5)
