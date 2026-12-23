@@ -1,11 +1,26 @@
 # 52 – Návrh: platforma iOS (fáze „iOS release“)
 
-Stav 23. 12. 2026: **v3 – finální verze ke schválení autorem** (po 2 kolech review: oponent, bezpecak, kontrolor-eet; vypořádání v kap. 15). Rozsah: fáze „iOS release“ (`12` ř. 144–148) **bez oblasti iOS-B** (import `.p12`, export, PDF, tisk, záloha a obnova; `53`). Produkční kód se tímto dokumentem nemění.
+Stav 24. 12. 2026: **v3 schválena autorem 24. 12. 2026**, rozhodnutí v kap. 0.0 (po 2 kolech review: oponent, bezpecak, kontrolor-eet; vypořádání v kap. 15). Rozsah: fáze „iOS release“ (`12` ř. 144–148) **bez oblasti iOS-B** (import `.p12`, export, PDF, tisk, záloha a obnova; `53`). Produkční kód se tímto dokumentem nemění.
 
 **Vazby:** `16` kap. 3.5, 5.8, 5.12, O4, R15 · `24` kap. 2.2 (smlouva trezoru, K2, K5, K6) · `26` · `04` kap. 7.1 · `27` (P5) · `28` kap. 6.1 (invarianty fronty) · `29` · `31` kap. 4.3 (C2, C7) · `32` kap. 3.4, 3.7, 7, 8.2 · `42` B-D5 · `45` kap. 3.8 · `53` kap. 9 · `09` S8.
 
 **Cesty:** `CI/` = `core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/`, `CC/` = `core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/`, `EI/` = `eet/src/iosMain/kotlin/cz/ok3nko/eet/`, `EC/` = `eet/src/commonMain/kotlin/cz/ok3nko/eet/`, `SI/` = `shared/src/iosMain/kotlin/cz/ok3nko/pokladna/`, `SC/` = `shared/src/commonMain/kotlin/cz/ok3nko/pokladna/`, `SA/` = `shared/src/androidMain/kotlin/cz/ok3nko/pokladna/`, `CA/` = `core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/`, `A/` = `iosApp/`.
 **Značení:** **[neověřeno]** ověřit při realizaci (kap. 13) · **[D]** drobnost · **[ODCHYLKA]** odchylka od schváleného dokumentu · **[MERGE]** podmínka merge · **[v2]**, **[v3]** změna proti předchozí verzi.
+
+## 0.0 Rozhodnutí autora (24. 12. 2026)
+
+- **Doporučené varianty:**
+  - samostatně: Q1 A, Q2 B, Q3 A, Q5 A, Q6 A, Q7 A, Q8 A, Q10 A, Q16 A, Q18 A, Q21 A;
+  - hromadně [D]: Q4 A, Q9 A, Q11 A, Q13 A, Q14 A, Q15 A, Q17 A.
+- **Q19 A:** úzká výjimka K2 v `tools/ci/kontrola-klice.sh` se samotestem podle kap. 10.2, schválená autorem.
+- **Q20 B:** kontrakt trezoru na iPhonu je podmínkou PR C.
+- **Q22 A:** přijmout se zmírněním, včetně volitelného přepínače „Nezhasínat displej“ (kap. 4.6a).
+- **Q12 B, odchylka od doporučené A:** PRODUKCE na iOS bude už s bezplatným podpisem z Xcode (Personal Team). Nečeká se na ADP ani na TestFlight, takže PR C na ADP nezávisí.
+  - **Riziko 7denního profilu:** po vypršení profilu aplikace nejde spustit, takže se nedá prodávat ani dosílat (R7, § 20). Zapsat do `27`, do README a do návodu: podpis z Xcode obnovit do 7 dnů.
+  - **Riziko změny týmu:** změna Personal Team nebo přechod na placený tým změní prefix App ID. Aplikace tím ztratí přístup ke Keychainu (klíč, trezor) a pomůže jen nový import certifikátu a onboarding (K6). Zapsat do návodu.
+  - **Q13 a Q20 zůstávají v PR C.** Bez ADP má `get-task-allow` každá instalace, takže blokace podle Q13 by PRODUKCI na iOS vyloučila. Jak Q13 sladit s Q12 B, rozhodne autor. Do té doby se kap. 6.3 ani checklist PR C nemění.
+  - **Pořadí PR:** zůstává A → B → D → C (Q18 A). D může běžet souběžně s B a dodá verzi a zápis pádu, které PRODUKCE potřebuje. Pořadí C a D upřesní řídicí session.
+- Text, který počítá s Q12 A (kap. 0 bod 6, kap. 2.5, kap. 6.3, PR C v kap. 11), platí s výhradou tohoto bodu. Upraví se při přípravě PR C.
 
 ## 0. Shrnutí
 
