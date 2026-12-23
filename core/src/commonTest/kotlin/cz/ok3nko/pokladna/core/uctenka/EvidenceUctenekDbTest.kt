@@ -112,6 +112,41 @@ class EvidenceUctenekDbTest : EvidenceUctenekKontrakt() {
     }
 
     @Test
+    fun zkouskaBezVlastnihoVzhleduIKdyzJeVDb() = runTest {
+        val p = db()
+        val t = p.trzba()
+        p.nastavPaticku("Stará patička")
+        p.nastavKonec(listOf(OdstavecTextu("Vlastní text")))
+        val zkouska = EvidenceUctenekDb(p.zapis, p.t.db, p.brana, cistVzhled = false)
+        val zapis = assertIs<VysledekUctenky.Ok<Vydani>>(zkouska.zaznamenejVydani(t, KanalUctenky.PDF, CAS, null))
+        assertEquals(VzhledUctenky.ZADNY, zapis.hodnota.vzhled)
+        assertEquals(VzhledUctenky.ZADNY, assertIs<VysledekUctenky.Ok<Vydani>>(zkouska.nacti(t)).hodnota.vzhled)
+        // běžná evidence tytéž údaje čte
+        assertEquals(listOf(OdstavecTextu("Vlastní text")), p.vydano(t).vzhled.konec)
+    }
+
+    @Test
+    fun vzhledJeVNactenemVydaniAVZaznamenanem() = runTest {
+        val p = db()
+        val t = p.trzba()
+        p.nastavKonec(listOf(OdstavecTextu("Dobrou chuť", VelikostTextu.S, true, Zarovnani.VPRAVO)))
+        val nacteno = assertIs<VysledekUctenky.Ok<Vydani>>(p.evidence.nacti(t)).hodnota
+        val zapsano = p.vydano(t)
+        assertEquals(nacteno.vzhled, zapsano.vzhled)
+        assertEquals(1, zapsano.vzhled.konec.size)
+    }
+
+    @Test
+    fun vzhledSeNezapisujeDoVydaniAZmenaSeProjevi() = runTest {
+        val p = db()
+        val t = p.trzba()
+        p.nastavKonec(listOf(OdstavecTextu("První")))
+        assertEquals("První", p.vydano(t).vzhled.konec.single().text)
+        p.nastavKonec(listOf(OdstavecTextu("Druhý")))
+        assertEquals("Druhý", p.vydano(t).vzhled.konec.single().text, "kopie ukáže aktuální vzhled (docs/51 kap. 8.2)")
+    }
+
+    @Test
     fun klasifikacePoruseni() {
         val kk = KlasifikaceVydani
         val trigger = 1811

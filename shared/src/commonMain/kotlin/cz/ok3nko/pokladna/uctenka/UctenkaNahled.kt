@@ -60,9 +60,12 @@ private val INKOUST = Color.Black
 
 @Composable
 private fun styl(s: StylRadku): TextStyle = when (s) {
-    StylRadku.NADPIS -> MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-    StylRadku.TUCNY -> MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
-    StylRadku.NORMAL -> MaterialTheme.typography.bodyLarge
+    // UV1b: vlastní velikost (provizorně MALY* jako NORMAL/TUCNY, VELKY jako NADPIS)
+    StylRadku.NADPIS, StylRadku.VELKY -> MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+
+    StylRadku.TUCNY, StylRadku.MALY_TUCNY -> MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+
+    StylRadku.NORMAL, StylRadku.MALY -> MaterialTheme.typography.bodyLarge
 }
 
 /**

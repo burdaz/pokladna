@@ -70,6 +70,8 @@ data class Vydani(
     val polozky: List<PolozkaUctenky>,
     val prodejce: ProdejceUctenky,
     val popisSortimentu: String?,
+    /** Vlastní texty účtenky (docs/51); [VzhledUctenky.ZADNY] = žádné (zkouška, starší volající). */
+    val vzhled: VzhledUctenky = VzhledUctenky.ZADNY,
 ) {
     override fun toString() = "Vydani(trzba=${doklad.trzbaId.hodnota}, poradi=$poradi, kopie=$jeKopie)"
 }
@@ -88,7 +90,12 @@ sealed interface Radek {
         override fun toString() = "Radek.Nadpis"
     }
 
-    class Text(val text: String, val zarovnani: Zarovnani = Zarovnani.VLEVO, val tucne: Boolean = false) : Radek {
+    class Text(
+        val text: String,
+        val zarovnani: Zarovnani = Zarovnani.VLEVO,
+        val tucne: Boolean = false,
+        val velikost: VelikostTextu = VelikostTextu.M,
+    ) : Radek {
         override fun toString() = "Radek.Text"
     }
 
@@ -112,4 +119,42 @@ sealed interface Radek {
     }
 
     data object Oddelovac : Radek
+}
+
+/** Velikost vlastního textu účtenky (docs/51 kap. 3); `M` je dnešní běžné písmo. */
+enum class VelikostTextu { S, M, L }
+
+/**
+ * Odstavec vlastního textu: [text] 1–200 znaků z [ZnakyUctenky], LF = tvrdé zalomení. `toString` neobsahuje text
+ * (může nést kontaktní údaje, U16).
+ */
+data class OdstavecTextu(
+    val text: String,
+    val velikost: VelikostTextu = VelikostTextu.M,
+    val tucne: Boolean = false,
+    val zarovnani: Zarovnani = Zarovnani.STRED,
+) {
+    override fun toString() = "OdstavecTextu(znaku=${text.length}, $velikost, tucne=$tucne, $zarovnani)"
+}
+
+/**
+ * Vlastní vzhled účtenky: texty na konci ([konec]) a příznak [poskozeno] (uložená hodnota se nedala přečíst, konec je
+ * prázdný, bez záložní hodnoty, docs/51 kap. 4.3). Běžná třída se strukturním `equals`; rozšiřitelná o další
+ * pole (logo v UV2). `toString` bez textů.
+ */
+class VzhledUctenky(konec: List<OdstavecTextu>, val poskozeno: Boolean = false) {
+    /** Obranná kopie: seznam se nedá změnit zvenčí. */
+    val konec: List<OdstavecTextu> = konec.toList()
+
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is VzhledUctenky && konec == other.konec && poskozeno == other.poskozeno)
+
+    override fun hashCode(): Int = 31 * konec.hashCode() + poskozeno.hashCode()
+
+    override fun toString() = "VzhledUctenky(odstavcu=${konec.size}, poskozeno=$poskozeno)"
+
+    companion object {
+        /** Žádné vlastní texty, nic poškozeno. */
+        val ZADNY = VzhledUctenky(emptyList(), false)
+    }
 }

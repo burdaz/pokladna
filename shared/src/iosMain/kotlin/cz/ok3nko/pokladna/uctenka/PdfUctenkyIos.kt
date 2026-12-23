@@ -61,7 +61,8 @@ class PdfUctenkyIos(
 ) : PdfUctenky {
     private fun font(styl: StylRadku): UIFont {
         val velikost = RozmeryPdf.pismo(styl).toDouble()
-        return if (styl == StylRadku.NORMAL) {
+        // UV1b: vlastní velikost (provizorně MALY* jako NORMAL/TUCNY, VELKY jako NADPIS)
+        return if (styl == StylRadku.NORMAL || styl == StylRadku.MALY) {
             UIFont.systemFontOfSize(velikost)
         } else {
             UIFont.boldSystemFontOfSize(velikost)

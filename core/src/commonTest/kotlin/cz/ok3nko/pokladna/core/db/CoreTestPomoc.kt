@@ -52,6 +52,8 @@ internal class Otevirac(
     var branaProdejeOtevrena: Boolean = true,
     /** Obal čtení jen pro čtení (porucha kontroly po příznaku). */
     var cteni: ((NazevSouboru) -> CteciSpojeni) -> (NazevSouboru) -> CteciSpojeni = { it },
+    /** `false` = zkouška (účtenky bez vlastního vzhledu, docs/51 kap. 9). */
+    var cistVzhled: Boolean = true,
 ) {
     /** Počet zpevněných otevření odložených DB (docs/24 kap. 5.3; `otevri` je nesmí otevřít). */
     var neduveryhodnych = 0
@@ -87,7 +89,10 @@ internal class Otevirac(
         haky: HakyOtevreni = HakyOtevreni(),
         chranena: Boolean? = true,
     ): OtevreniVysledek = PokladnaCore.otevri(
-        OtevreniParametry(prostredi, rezim, uloziste(), trezor, hodiny, zalozeni, eet, kontrola, { chranena }, logger),
+        OtevreniParametry(
+            prostredi, rezim, uloziste(), trezor, hodiny, zalozeni, eet, kontrola, { chranena }, logger,
+            cistVzhled = cistVzhled,
+        ),
         // kopie háků: cizí instanci neměníme; výslovné `prodejBezBranyB2` v hácích má přednost (test brány B-2);
         // `branaProdejeOtevrena = false` = produkční chování; vypínač QR má vlastní háček `haky.qrVProdukci`
         HakyOtevreni(

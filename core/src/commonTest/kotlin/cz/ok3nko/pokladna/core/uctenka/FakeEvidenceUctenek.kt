@@ -114,14 +114,43 @@ internal class FakeEvidenceUctenek :
             puvodniPoradCis = koren.puvodniPoradCis,
             vsPlatby = koren.vsPlatby,
         )
+        val prodejce = checkNotNull(prodejce)
         return Vydani(
             poradi = seznam.size + 1,
             jeKopie = seznam.any { it.kanal.zakladaKopii },
             doklad = doklad,
             polozky = koren.polozky,
-            prodejce = checkNotNull(prodejce),
+            prodejce = prodejce,
             popisSortimentu = popis,
+            vzhled = vzhled(prodejce.paticka),
         )
+    }
+
+    /** Pravidla docs/51 kap. 4.3: uložený konec, jinak stará patička, poškozený = prázdný bez záložní hodnoty. */
+    private fun vzhled(paticka: String?): VzhledUctenky {
+        val k = konec
+        return when {
+            konecPoskozen -> VzhledUctenky(emptyList(), poskozeno = true)
+            k != null -> VzhledUctenky(k)
+            paticka != null -> VzhledUctenky(listOf(OdstavecTextu(paticka)))
+            else -> VzhledUctenky.ZADNY
+        }
+    }
+
+    private var konec: List<OdstavecTextu>? = null
+    private var konecPoskozen = false
+
+    override suspend fun nastavKonec(odstavce: List<OdstavecTextu>?) {
+        konec = odstavce
+        konecPoskozen = false
+    }
+
+    override suspend fun nastavPaticku(text: String?) {
+        prodejce = prodejce?.copy(paticka = text)
+    }
+
+    override suspend fun poskodKonec() {
+        konecPoskozen = true
     }
 
     // ---- příprava kontraktu

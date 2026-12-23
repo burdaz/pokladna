@@ -10,6 +10,8 @@ import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.KOD_TYPU_QR_RESTART
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.prodej.AuditProdeje
+import cz.ok3nko.pokladna.core.uctenka.KodekVzhledu
+import cz.ok3nko.pokladna.core.vydani.VzhledUctenkyDb
 import cz.ok3nko.pokladna.core.zaloha.ZaplacenaQr
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -37,6 +39,8 @@ internal class VysledekPripravy(
     val propadlychQr: Int,
     val zahozenychKlicu: Int,
     val zaplaceneQr: List<ZaplacenaQr> = emptyList(),
+    /** Známý klíč vzhledu s neplatnou hodnotou: přepsán na `T1`, počítá se zvlášť od [zahozenychKlicu] (docs/51). */
+    val zahozenyVzhled: Int = 0,
 )
 
 /**
@@ -103,7 +107,7 @@ internal class PripravaObnovy(
         )
         // 1 vyčistit nastavení: stav obnovy a poslední záloha patří starému telefonu
         d.execute(null, "DELETE FROM nastaveni WHERE klic LIKE 'obnova.%' OR klic = 'zaloha.posledni'", 0)
-        val zahozenych = zahodNezname(d)
+        val (zahozenych, zahozenyVzhled) = zahodNezname(d)
         // statistiky plánovače z cizího souboru se nepřebírají (přepočítají se podle skutečných dat)
         for (t in listOf("sqlite_stat1", "sqlite_stat4")) {
             if ((d.dotazLong("SELECT count(*) FROM sqlite_master WHERE name = '$t'") ?: 0L) > 0L) {
@@ -152,7 +156,7 @@ internal class PripravaObnovy(
         )
         // 8 nová instalace: telefon po obnově není pokračováním původního
         d.execute(null, "UPDATE db_info SET instalace = ? WHERE id = 1", 1) { bindString(0, v.instalaceUuid) }
-        return VysledekPripravy(prerusenych, umelych, propadlych, zahozenych, zaplacene)
+        return VysledekPripravy(prerusenych, umelych, propadlych, zahozenych, zaplacene, zahozenyVzhled)
     }
 
     private fun SqlDriver.dotazRetezec(sql: String): String? = executeQuery(
@@ -162,8 +166,12 @@ internal class PripravaObnovy(
         0,
     ).value
 
-    /** Klíče `nastaveni`, které `core` nezná ([ZnameKliceNastaveni]), se zahodí; vrací jejich počet (kap. 2.4). */
-    private fun zahodNezname(d: SqlDriver): Int {
+    /**
+     * Klíče `nastaveni`, které `core` nezná ([ZnameKliceNastaveni]), se zahodí; známý klíč vzhledu účtenky s neplatnou
+     * hodnotou se přepíše na výslovně prázdnou `T1` (ne smaže), ale počítá se zvlášť (docs/51). Vrací počty
+     * (neznámé, vzhled).
+     */
+    private fun zahodNezname(d: SqlDriver): Pair<Int, Int> {
         val radky = d.executeQuery(
             null,
             "SELECT klic, hodnota FROM nastaveni",
@@ -174,9 +182,25 @@ internal class PripravaObnovy(
             },
             0,
         ).value
-        val cizi = radky.filter { !ZnameKliceNastaveni.znamy(it.first, it.second) }
+        val cizi = radky.filter { !ZnameKliceNastaveni.znamyKlic(it.first) }
+        val neplatne = radky.filter {
+            ZnameKliceNastaveni.znamyKlic(it.first) && !ZnameKliceNastaveni.platnaHodnota(it.first, it.second)
+        }
         for ((klic, _) in cizi) d.execute(null, "DELETE FROM nastaveni WHERE klic = ?", 1) { bindString(0, klic) }
-        return cizi.size
+        // neplatný konec se přepíše na výslovně prázdný (`T1`), ne smaže: chybějící klíč by vrátil starou patičku;
+        // jiný neplatný klíč vzhledu (bez záložní hodnoty) se smaže
+        val prazdnyKonec = KodekVzhledu.zakodujText(emptyList())
+        for ((klic, _) in neplatne) {
+            if (klic == VzhledUctenkyDb.KLIC_KONEC) {
+                d.execute(null, "UPDATE nastaveni SET hodnota = ? WHERE klic = ?", 2) {
+                    bindString(0, prazdnyKonec)
+                    bindString(1, klic)
+                }
+            } else {
+                d.execute(null, "DELETE FROM nastaveni WHERE klic = ?", 1) { bindString(0, klic) }
+            }
+        }
+        return cizi.size to neplatne.size
     }
 
     /** 3 pokus `PROBIHA` → `PRERUSENO` s auditem (`zdroj=OBNOVA`). */

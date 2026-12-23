@@ -22,16 +22,75 @@ import kotlin.test.assertTrue
 class ObnovaKliceTest {
     @Test
     fun znamyKlicAPrefixyDoslani() {
-        assertTrue(ZnameKliceNastaveni.znamy("qr.okamzita", "0"))
-        assertTrue(ZnameKliceNastaveni.znamy("vratka.limit_bez_dokladu", "100000"))
-        assertTrue(ZnameKliceNastaveni.znamy("kontrola_po_migraci", "0"))
-        assertTrue(ZnameKliceNastaveni.znamy("pripominka_exportu.2027", "1"))
+        assertTrue(ZnameKliceNastaveni.znamyKlic("qr.okamzita"))
+        assertTrue(ZnameKliceNastaveni.znamyKlic("vratka.limit_bez_dokladu"))
+        assertTrue(ZnameKliceNastaveni.znamyKlic("kontrola_po_migraci"))
+        assertTrue(ZnameKliceNastaveni.znamyKlic("pripominka_exportu.2027"))
+        assertTrue(ZnameKliceNastaveni.znamyKlic("uctenka.text.konec"))
         // `doslani.*` ze zálohy se zahodí úplně, dokud ho Z2 neumí ověřit (i platný tvar)
-        assertFalse(ZnameKliceNastaveni.znamy("doslani.d.0123456789abcdef", "1;PRODUKCE;x"))
-        assertFalse(ZnameKliceNastaveni.znamy("doslani.d.zz", "1;x"))
-        assertFalse(ZnameKliceNastaveni.znamy("cizi.klic", "1"))
+        assertFalse(ZnameKliceNastaveni.znamyKlic("doslani.d.0123456789abcdef"))
+        assertFalse(ZnameKliceNastaveni.znamyKlic("doslani.d.zz"))
+        assertFalse(ZnameKliceNastaveni.znamyKlic("cizi.klic"))
         // zrušená volba (EIČ se na účtenku nikdy netiskne, docs/34 kap. 9.3)
-        assertFalse(ZnameKliceNastaveni.znamy("uctenka.eic", "1"))
+        assertFalse(ZnameKliceNastaveni.znamyKlic("uctenka.eic"))
+        // vzhled účtenky: hodnota se ověřuje, ostatní známé klíče ne
+        assertTrue(ZnameKliceNastaveni.platnaHodnota("uctenka.text.konec", "T1"))
+        assertTrue(ZnameKliceNastaveni.platnaHodnota("uctenka.text.konec", "T1;M0C5:Ahoj."))
+        assertFalse(ZnameKliceNastaveni.platnaHodnota("uctenka.text.konec", "T2"))
+        assertFalse(ZnameKliceNastaveni.platnaHodnota("uctenka.text.konec", "1;x"))
+        assertTrue(ZnameKliceNastaveni.platnaHodnota("qr.okamzita", "1;x"))
+    }
+
+    @Test
+    fun poObnoveNeplatnyVzhledSeSmazeAPocitaSeZvlast() = sCore { a ->
+        pripravDb(a) { t ->
+            naplnVsechnyTabulky(t)
+            t.sql("INSERT INTO nastaveni (klic, hodnota) VALUES ('uctenka.text.konec', 'T1;X0Z9:tohle neni platne')")
+            t.sql("INSERT INTO nastaveni (klic, hodnota) VALUES ('cizi.klic', 'x')")
+        }
+        if (!platforma.uloziste(a).baleni.podporovano) return@sCore
+        val zip = zabalDb(a)
+        val novy = platforma.novyAdresar()
+        try {
+            val hodiny = FakeHodiny(CAS_ZALOHY)
+            assertIs<OtevreniVysledek.Ok>(Otevirac(novy, hodiny).otevri()).core.zavri()
+            val ob = ObnovaZalohyDb(platforma.uloziste(novy), EetEnvironment.PLAYGROUND, hodiny, 0, null)
+            val n = assertIs<ObnovaVysledek.Ok<NahledObnovy>>(ob.nacti(zip)).hodnota
+            val v = assertIs<ObnovaVysledek.Ok<VysledekObnovy>>(ob.obnov(n.token)).hodnota
+            assertEquals(1, v.zahozenychKlicu, "jen cizí klíč")
+            assertEquals(1, v.zahozenyVzhled, "neplatný vzhled se počítá zvlášť")
+            val c = assertIs<OtevreniVysledek.Ok>(Otevirac(novy, hodiny).otevri()).core
+            try {
+                assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM nastaveni WHERE klic = 'cizi.klic'"))
+                val sql = "SELECT count(*) FROM nastaveni WHERE klic = 'uctenka.text.konec' AND hodnota = 'T1'"
+                assertEquals(1L, c.driver.dotazLong(sql), "neplatný vzhled je přepsán na výslovně prázdný")
+            } finally {
+                c.zavri()
+            }
+        } finally {
+            platforma.smaz(novy)
+        }
+    }
+
+    @Test
+    fun poObnovePlatnyVzhledZustane() = sCore { a ->
+        pripravDb(a) { t ->
+            naplnVsechnyTabulky(t)
+            t.sql("INSERT INTO nastaveni (klic, hodnota) VALUES ('uctenka.text.konec', 'T1;L1C5:Ahoj!;M0L5:Vlevo')")
+        }
+        if (!platforma.uloziste(a).baleni.podporovano) return@sCore
+        val zip = zabalDb(a)
+        val novy = platforma.novyAdresar()
+        try {
+            val hodiny = FakeHodiny(CAS_ZALOHY)
+            assertIs<OtevreniVysledek.Ok>(Otevirac(novy, hodiny).otevri()).core.zavri()
+            val ob = ObnovaZalohyDb(platforma.uloziste(novy), EetEnvironment.PLAYGROUND, hodiny, 0, null)
+            val n = assertIs<ObnovaVysledek.Ok<NahledObnovy>>(ob.nacti(zip)).hodnota
+            val v = assertIs<ObnovaVysledek.Ok<VysledekObnovy>>(ob.obnov(n.token)).hodnota
+            assertEquals(0, v.zahozenyVzhled)
+        } finally {
+            platforma.smaz(novy)
+        }
     }
 
     @Test

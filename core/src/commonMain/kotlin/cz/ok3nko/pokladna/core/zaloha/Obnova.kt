@@ -112,6 +112,11 @@ class VysledekObnovy(
     val zahozenychKlicu: Int = 0,
     /** QR s už zapsaným stiskem „Zaplaceno“; vyřídí je `ProdejService.zaevidujQrPoObnove`, nebo `odmitniQrPoObnove`. */
     val zaplaceneQr: List<ZaplacenaQr> = emptyList(),
+    /**
+     * Počet klíčů vzhledu účtenky s neplatnou hodnotou, které obnova smazala (docs/51 kap. 10); nepatří mezi
+     * [zahozenychKlicu]. UI ukáže „Vzhled účtenky ze zálohy nejde použít, po obnově ho nastavte znovu“.
+     */
+    val zahozenyVzhled: Int = 0,
 ) {
     /** Po úspěšné obnově je instance `PokladnaCore` vždy zavřená (volající ji znovu otevře). */
     val instanceZavrena: Boolean get() = true
