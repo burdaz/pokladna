@@ -77,7 +77,7 @@ class PdfUctenkyIos(
 ) : PdfUctenky {
     private companion object {
         const val BILA: Byte = -1 // 0xFF
-        val BITU_NA_SLOZKU: ULong = 8u
+        const val BITU_NA_SLOZKU: ULong = 8u
     }
 
     private fun font(styl: StylRadku): UIFont {

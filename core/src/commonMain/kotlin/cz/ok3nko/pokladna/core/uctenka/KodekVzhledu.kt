@@ -78,8 +78,8 @@ object KodekVzhledu {
 
     /** 1–3 číslice bez znaménka a bez úvodní nuly. */
     private fun cislo(s: String): Int? {
-        if (s.isEmpty() || s.length > DELKA_CISLA || s[0] == '0' || !s.all { it in '0'..'9' }) return null
-        return s.toInt()
+        val tvar = s.length in 1..DELKA_CISLA && s.all { it in '0'..'9' }
+        return if (tvar && s[0] != '0') s.toInt() else null
     }
 
     /** Odstavce z uložené hodnoty, nebo `null` (neplatná, příliš dlouhá, neznámá verze, mimo limity [misto]). */

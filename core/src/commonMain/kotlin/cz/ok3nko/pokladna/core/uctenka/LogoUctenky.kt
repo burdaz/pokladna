@@ -19,9 +19,10 @@ class LogoUctenky private constructor(val sirka: Int, val vyska: Int, private va
         return (b shr (BITU - 1 - x % BITU)) and 1 == 1
     }
 
-    override fun equals(other: Any?): Boolean =
-        this === other || (other is LogoUctenky && sirka == other.sirka && vyska == other.vyska &&
-            bity.contentEquals(other.bity))
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        return other is LogoUctenky && sirka == other.sirka && vyska == other.vyska && bity.contentEquals(other.bity)
+    }
 
     override fun hashCode(): Int = 31 * (31 * sirka + vyska) + bity.contentHashCode()
 
@@ -41,17 +42,17 @@ class LogoUctenky private constructor(val sirka: Int, val vyska: Int, private va
          * nebo nenulový výplňový bit. Data se zkopírují.
          */
         fun z(sirka: Int, vyska: Int, data: ByteArray): LogoUctenky? {
-            if (sirka !in MIN..MAX_SIRKA || vyska !in MIN..MAX_VYSKA) return null
             val naRadek = bajtuNaRadek(sirka)
-            if (data.size != naRadek * vyska) return null
-            val volnych = naRadek * BITU - sirka
-            if (volnych > 0) {
-                val maska = (1 shl volnych) - 1
-                for (y in 0 until vyska) {
-                    if (data[y * naRadek + naRadek - 1].toInt() and maska != 0) return null
-                }
-            }
-            return LogoUctenky(sirka, vyska, data.copyOf())
+            val platne = sirka in MIN..MAX_SIRKA && vyska in MIN..MAX_VYSKA && data.size == naRadek * vyska &&
+                vyplnJeNulova(sirka, vyska, data)
+            return if (platne) LogoUctenky(sirka, vyska, data.copyOf()) else null
+        }
+
+        /** Výplňové bity (za posledním bodem řádku) jsou ve všech řádcích 0. */
+        private fun vyplnJeNulova(sirka: Int, vyska: Int, data: ByteArray): Boolean {
+            val naRadek = bajtuNaRadek(sirka)
+            val maska = (1 shl (naRadek * BITU - sirka)) - 1
+            return (0 until vyska).all { y -> data[y * naRadek + naRadek - 1].toInt() and maska == 0 }
         }
     }
 }

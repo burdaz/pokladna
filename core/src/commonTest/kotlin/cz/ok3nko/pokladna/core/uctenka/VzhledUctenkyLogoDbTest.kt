@@ -107,7 +107,15 @@ class VzhledUctenkyLogoDbTest {
         val p = db()
         val s = sluzba(p)
         s.ulozTexty(listOf(konec))
-        for (h in listOf("L2;8;8;Dw8PDw8PDw8=", "", "L1;8;8;", "nesmysl", "L1;8;8;Dw8PDw8PDw8", "L1;08;8;Dw8PDw8PDw8=")) {
+        val neplatne = listOf(
+            "L2;8;8;Dw8PDw8PDw8=",
+            "",
+            "L1;8;8;",
+            "nesmysl",
+            "L1;8;8;Dw8PDw8PDw8",
+            "L1;08;8;Dw8PDw8PDw8=",
+        )
+        for (h in neplatne) {
             ulozSurove(p, h)
             val v = s.nactiOk()
             assertNull(v.logo, h)

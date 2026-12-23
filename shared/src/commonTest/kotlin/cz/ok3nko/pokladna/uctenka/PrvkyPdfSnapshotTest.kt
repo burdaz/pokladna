@@ -124,7 +124,9 @@ class PrvkyPdfSnapshotTest {
             for (p in s.prvky) {
                 when (p) {
                     is PrvekVystupu.Text -> add("T ${setiny(p.x)} ${setiny(p.y)} ${p.styl.name} ${p.text}")
+
                     is PrvekVystupu.Cara -> add("C ${setiny(p.y)} ${p.dvojita}")
+
                     is PrvekVystupu.Obrazek ->
                         add("O ${setiny(p.x)} ${setiny(p.y)} ${setiny(p.sirka)} ${setiny(p.vyska)}")
                 }

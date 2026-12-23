@@ -6,7 +6,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Převod jasu na 1bitové logo: Otsu, posun tmavosti, poměr stran, prázdné a černé logo, výplňové bity (docs/51 7.3). */
+/** Převod jasu na 1bitové logo: Otsu, posun tmavosti, poměr stran, prázdné a černé logo, výplň (docs/51 7.3). */
 class PrevodLogaTest {
     private fun jas(sirka: Int, vyska: Int, f: (Int, Int) -> Int) =
         ByteArray(sirka * vyska) { f(it % sirka, it / sirka).toByte() }

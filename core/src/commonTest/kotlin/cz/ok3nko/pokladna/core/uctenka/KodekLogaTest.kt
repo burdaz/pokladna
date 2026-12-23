@@ -135,7 +135,7 @@ class KodekLogaTest {
                 when (nahoda.nextInt(3)) {
                     0 -> m.insert(i, abeceda[nahoda.nextInt(abeceda.length)])
                     1 -> if (i < m.length) m.deleteAt(i)
-                    else -> if (i < m.length) m.setCharAt(i, abeceda[nahoda.nextInt(abeceda.length)])
+                    else -> if (i < m.length) m[i] = abeceda[nahoda.nextInt(abeceda.length)]
                 }
             }
             val s = m.toString()

@@ -117,12 +117,18 @@ internal fun PokladnaDb.nactiVzhled(log: Logger?, textPaticka: String? = textPat
         else -> KodekVzhledu.dekodujText(hodnota, MistoTextu.KONEC)?.let { VzhledUctenky(it) }
             ?: poskozenyVzhled(log, VzhledUctenkyDb.KLIC_KONEC)
     }
-    val hodnotaLoga = konfiguraceQueries.nastaveni(VzhledUctenkyDb.KLIC_LOGO).executeAsOneOrNull() ?: return konec
-    val logo = KodekVzhledu.dekodujLogo(hodnotaLoga)
-        ?: return VzhledUctenky(konec.konec, poskozeno = true).also {
-            log?.w { "Vzhled účtenky: neplatná hodnota klíče ${VzhledUctenkyDb.KLIC_LOGO}" }
-        }
-    return VzhledUctenky(konec.konec, konec.poskozeno, logo)
+    return sLogem(konec, log)
+}
+
+/**
+ * Přidá k [konec] logo z klíče [VzhledUctenkyDb.KLIC_LOGO]: chybí → beze změny; neplatná hodnota → bez loga a
+ * `poskozeno = true` (konec zůstane).
+ */
+private fun PokladnaDb.sLogem(konec: VzhledUctenky, log: Logger?): VzhledUctenky {
+    val hodnota = konfiguraceQueries.nastaveni(VzhledUctenkyDb.KLIC_LOGO).executeAsOneOrNull() ?: return konec
+    val logo = KodekVzhledu.dekodujLogo(hodnota)
+    if (logo == null) log?.w { "Vzhled účtenky: neplatná hodnota klíče ${VzhledUctenkyDb.KLIC_LOGO}" }
+    return VzhledUctenky(konec.konec, konec.poskozeno || logo == null, logo)
 }
 
 private fun zalozniPaticka(text: String?): VzhledUctenky = when {

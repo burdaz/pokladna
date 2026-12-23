@@ -12,6 +12,7 @@ object PrevodLoga {
     /** Podíl černých bodů, nad nímž editor varuje „logo je téměř celé černé“ (uložit ale jde). */
     const val PRAH_PRILIS_CERNE = 0.9
 
+    private const val BAJT = 0xFF
     private const val UROVNI = 256
     private const val STRED_JASU = 128
     private const val POLOVINA = 2
@@ -58,7 +59,7 @@ object PrevodLoga {
         val bity = ByteArray(naRadek * vyska)
         for (y in 0 until vyska) {
             for (x in 0 until sirka) {
-                if ((jas[y * sirka + x].toInt() and 0xFF) <= prah) {
+                if ((jas[y * sirka + x].toInt() and BAJT) <= prah) {
                     val i = y * naRadek + x / BITU
                     bity[i] = (bity[i].toInt() or (1 shl (BITU - 1 - x % BITU))).toByte()
                 }
@@ -69,7 +70,7 @@ object PrevodLoga {
 
     /** Podíl černých bodů 0.0–1.0. */
     fun podilCerne(logo: LogoUctenky): Double {
-        val cerne = logo.data().sumOf { (it.toInt() and 0xFF).countOneBits() }
+        val cerne = logo.data().sumOf { (it.toInt() and BAJT).countOneBits() }
         return cerne.toDouble() / (logo.sirka.toLong() * logo.vyska)
     }
 
@@ -82,7 +83,7 @@ object PrevodLoga {
     /** Největší jas, který se ještě kreslí černě. Může být mimo 0–255 (nic, resp. vše černé). */
     private fun prah(jas: ByteArray, tmavost: Int): Int {
         val histogram = LongArray(UROVNI)
-        for (b in jas) histogram[b.toInt() and 0xFF]++
+        for (b in jas) histogram[b.toInt() and BAJT]++
         val pouzite = histogram.count { it > 0 }
         if (pouzite == 1) {
             // jednobarevný: Otsu nemá z čeho rozhodnout, posun by z prázdného udělal černé
