@@ -21,10 +21,8 @@ class OchranaSouboruIosTest {
     private val sys = OchranaSouboruIos.SystemoveOperace
 
     /** Záznam volání nad skutečným systémem; [trida] a [zaloha] jdou podvrhnout. */
-    private class Zaznam(
-        val trida: (String) -> Any? = { sys().trida(it) },
-        val zaloha: Boolean = true,
-    ) : OperaceOchrany {
+    private class Zaznam(val trida: (String) -> Any? = { sys().trida(it) }, val zaloha: Boolean = true) :
+        OperaceOchrany {
         val nastavene = mutableListOf<String>()
 
         override fun soubory(adresar: String) = sys().soubory(adresar)
@@ -33,8 +31,8 @@ class OchranaSouboruIosTest {
             return sys().nastavTridu(cesta)
         }
         override fun trida(cesta: String): Any? = trida.invoke(cesta)
-        override fun vylucZeZalohy(adresar: String) = zaloha && sys().vylucZeZalohy(adresar)
-        override fun vyloucenoZeZalohy(adresar: String) = if (zaloha) sys().vyloucenoZeZalohy(adresar) else false
+        override fun vylucZalohu(adresar: String) = zaloha && sys().vylucZalohu(adresar)
+        override fun zalohaVyloucena(adresar: String) = if (zaloha) sys().zalohaVyloucena(adresar) else false
         override fun existuje(cesta: String) = sys().existuje(cesta)
 
         private companion object {
@@ -45,12 +43,12 @@ class OchranaSouboruIosTest {
     private fun tridaOk(t: Any?) = t == null || t == NSFileProtectionCompleteUntilFirstUserAuthentication
 
     @Test
-    fun novyAdresarJePoPrvnimOtevreniVyloucenZeZalohy() = sCore { a ->
+    fun novyAdresarJePoPrvnimOtevreniMimoZalohu() = sCore { a ->
         val adresar = "$a/pokladna"
         assertFalse(platforma.existuje(adresar), "adresář ještě neexistuje (založí ho krok 1b)")
         val core = Otevirac(adresar).ok()
         try {
-            assertEquals(true, sys.vyloucenoZeZalohy(adresar), "vyloučeno hned po prvním otevření")
+            assertEquals(true, sys.zalohaVyloucena(adresar), "vyloučeno hned po prvním otevření")
             assertTrue(tridaOk(sys.trida(adresar)))
             val soubory = sys.soubory(adresar)
             assertTrue(soubory.any { it.endsWith(".db") }, "$soubory")
@@ -64,8 +62,8 @@ class OchranaSouboruIosTest {
 
     @Test
     fun vsechnySouboryDbDostanouTriduAOdkazyNe() = sCore { a ->
-        val nazvy = listOf("pokladna-playground.db", "pokladna-playground.db-wal", "pokladna-playground.db-shm",
-            "pokladna-playground.db-journal", "odkladani.priznak", "snimek.tmp")
+        val db = "pokladna-playground.db"
+        val nazvy = listOf(db, "$db-wal", "$db-shm", "$db-journal", "odkladani.priznak", "snimek.tmp")
         nazvy.forEach { platforma.zapis("$a/$it", byteArrayOf(1)) }
         platforma.mkdir("$a/podadresar")
         platforma.symlink("$a/odkaz", "$a/${nazvy[0]}")
@@ -74,7 +72,7 @@ class OchranaSouboruIosTest {
         assertEquals((listOf(a.substringAfterLast('/')) + nazvy).toSet(), z.nastavene.toSet(), "adresář + soubory")
         assertFalse("podadresar" in z.nastavene)
         assertFalse("odkaz" in z.nastavene)
-        assertEquals(true, sys.vyloucenoZeZalohy(a))
+        assertEquals(true, sys.zalohaVyloucena(a))
     }
 
     @Test

@@ -70,7 +70,9 @@ class PolozkyKeychainu internal constructor(private val api: KeychainApi) {
         when (n.status) {
             OsStatus.USPECH -> jakoData(n.hodnota)?.let { Cteni.Data(nejvys(it, maxBajtu)) }
                 ?: Cteni.Chyba(OsStatus.DEKODOVANI)
+
             OsStatus.NENALEZENO -> Cteni.Chybi
+
             else -> Cteni.Chyba(n.status)
         }
     }
@@ -111,7 +113,9 @@ class PolozkyKeychainu internal constructor(private val api: KeychainApi) {
                     cil = jmeno
                     break
                 }
+
                 OsStatus.USPECH -> Unit
+
                 else -> return Odlozeni.Chyba(s)
             }
         }

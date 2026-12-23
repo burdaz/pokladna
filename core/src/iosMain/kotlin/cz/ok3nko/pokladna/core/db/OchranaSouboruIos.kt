@@ -37,8 +37,8 @@ internal interface OperaceOchrany {
     fun soubory(adresar: String): List<String>
     fun nastavTridu(cesta: String): Boolean
     fun trida(cesta: String): Any?
-    fun vylucZeZalohy(adresar: String): Boolean
-    fun vyloucenoZeZalohy(adresar: String): Boolean?
+    fun vylucZalohu(adresar: String): Boolean
+    fun zalohaVyloucena(adresar: String): Boolean?
     fun existuje(cesta: String): Boolean
 }
 
@@ -64,7 +64,7 @@ internal object OchranaSouboruIos {
     fun zajistiAdresar(adresar: String, op: OperaceOchrany = SystemoveOperace): List<Problem> {
         if (!op.existuje(adresar)) return emptyList()
         val problemy = mutableListOf<Problem>()
-        if (!(op.vylucZeZalohy(adresar) && op.vyloucenoZeZalohy(adresar) == true)) problemy += Problem.ADRESAR_ZALOHA
+        if (!(op.vylucZalohu(adresar) && op.zalohaVyloucena(adresar) == true)) problemy += Problem.ADRESAR_ZALOHA
         if (!tridaOk(adresar, op)) problemy += Problem.ADRESAR_TRIDA
         return problemy
     }
@@ -127,14 +127,15 @@ internal object OchranaSouboruIos {
             fm.setAttributes(CUFUA, ofItemAtPath = cesta, error = null)
         }
 
-        override fun trida(cesta: String): Any? = fm.attributesOfItemAtPath(cesta, error = null)?.get(NSFileProtectionKey)
+        override fun trida(cesta: String): Any? =
+            fm.attributesOfItemAtPath(cesta, error = null)?.get(NSFileProtectionKey)
 
-        override fun vylucZeZalohy(adresar: String): Boolean = bezVyjimky {
+        override fun vylucZalohu(adresar: String): Boolean = bezVyjimky {
             NSURL.fileURLWithPath(adresar, isDirectory = true)
                 .setResourceValue(NSNumber(bool = true), forKey = NSURLIsExcludedFromBackupKey, error = null)
         }
 
-        override fun vyloucenoZeZalohy(adresar: String): Boolean? = memScoped {
+        override fun zalohaVyloucena(adresar: String): Boolean? = memScoped {
             // nová instance NSURL: hodnota se nečte z mezipaměti URL, na které se nastavovala
             val hodnota = alloc<ObjCObjectVar<Any?>>()
             val url = NSURL.fileURLWithPath(adresar, isDirectory = true)

@@ -59,8 +59,10 @@ internal class PolozkyKeychainuIosTest {
     @Test
     fun zapisACteniOddelenePodleProstrediAUctu() {
         val k = PolozkyKeychainu.systemove()
-        for (p in EetEnvironment.entries) for (u in PolozkyKeychainu.Ucet.entries) {
-            assertEquals(PolozkyKeychainu.Cteni.Chybi, k.cti(p, u, 100), "$p $u")
+        for (p in EetEnvironment.entries) {
+            for (u in PolozkyKeychainu.Ucet.entries) {
+                assertEquals(PolozkyKeychainu.Cteni.Chybi, k.cti(p, u, 100), "$p $u")
+            }
         }
         assertEquals(OsStatus.USPECH, k.zapis(PRODUKCE, znacka, "a".encodeToByteArray()))
         assertEquals(OsStatus.USPECH, k.zapis(PRODUKCE, znacka, "b".encodeToByteArray()), "přepis")
@@ -158,10 +160,7 @@ internal class PolozkyKeychainuIosTest {
     fun castecnyZapis() {
         var pridani = 0
         val soubeh = ZaznamKeychain(podvrh = { op, _ ->
-            when {
-                op == ZaznamKeychain.Op.PRIDEJ -> OsStatus.DUPLICITA.also { pridani++ }
-                else -> null
-            }
+            if (op == ZaznamKeychain.Op.PRIDEJ) OsStatus.DUPLICITA.also { pridani++ } else null
         })
         val k = PolozkyKeychainu(soubeh)
         // Update na neexistující → −25300 → Add (podvržené −25299) → Update znovu −25300 se vrátí
@@ -174,14 +173,18 @@ internal class PolozkyKeychainuIosTest {
         val bezEntitlementu = ZaznamKeychain(podvrh = { op, _ ->
             if (op == ZaznamKeychain.Op.PRIDEJ) OsStatus.CHYBI_ENTITLEMENT else null
         })
-        assertEquals(OsStatus.CHYBI_ENTITLEMENT, PolozkyKeychainu(bezEntitlementu).zapis(PLAYGROUND, stav, byteArrayOf(1)))
+        val vysledek = PolozkyKeychainu(bezEntitlementu).zapis(PLAYGROUND, stav, byteArrayOf(1))
+        assertEquals(OsStatus.CHYBI_ENTITLEMENT, vysledek)
         assertEquals(PolozkyKeychainu.Cteni.Chybi, PolozkyKeychainu.systemove().cti(PLAYGROUND, stav, 10))
         // atributy nejdou opravit (Update opravy −25308) → kód opravy
         var uprav = 0
         val oprava = ZaznamKeychain(podvrh = { op, _ ->
             when (op) {
                 ZaznamKeychain.Op.UPRAV -> if (uprav++ == 0) null else OsStatus.NEDOSTUPNE
-                ZaznamKeychain.Op.NAJDI -> OsStatus.USPECH // bez položek → atributy „nesedí“
+
+                // bez položek → atributy „nesedí“
+                ZaznamKeychain.Op.NAJDI -> OsStatus.USPECH
+
                 else -> null
             }
         })
@@ -238,9 +241,7 @@ internal class PolozkyKeychainuIosTest {
     }
 
     /** Skutečný Keychain se záznamem volání; [podvrh] vrátí vlastní stav místo volání (`null` = skutečné volání). */
-    private class ZaznamKeychain(
-        private val podvrh: (Op, CFDictionaryRef) -> Int? = { _, _ -> null },
-    ) : KeychainApi {
+    private class ZaznamKeychain(private val podvrh: (Op, CFDictionaryRef) -> Int? = { _, _ -> null }) : KeychainApi {
         enum class Op { PRIDEJ, NAJDI, UPRAV }
 
         val operace = mutableListOf<Op>()

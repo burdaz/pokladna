@@ -55,14 +55,12 @@ fun chranenaDataDostupnaIos(): Boolean? = try {
 private const val NAZEV_SONDY = "sonda-ochrany"
 
 /** Sonda nad souborem [cesta] (testy: libovolná cesta). Chybějící soubor se založí (i nadřazený adresář). */
-internal fun sonda(cesta: String): Boolean? {
-    try {
-        if (atributy(cesta) == null) zaloz(cesta)
-        ctiRegularni(cesta, 1) ?: return null
-        return true
-    } catch (e: ChybaSouboruException) {
-        return if (e.pristup) false else null
-    }
+internal fun sonda(cesta: String): Boolean? = try {
+    if (atributy(cesta) == null) zaloz(cesta)
+    // null = soubor mezitím zmizel (jiná chyba)
+    ctiRegularni(cesta, 1)?.let { true }
+} catch (e: ChybaSouboruException) {
+    if (e.pristup) false else null
 }
 
 private fun zaloz(cesta: String) = memScoped {

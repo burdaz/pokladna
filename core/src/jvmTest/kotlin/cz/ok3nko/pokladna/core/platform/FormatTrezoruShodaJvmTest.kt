@@ -77,11 +77,14 @@ class FormatTrezoruShodaJvmTest {
         if (m.isEmpty()) return m
         return when (rnd.nextInt(4)) {
             0 -> m.also { it[rnd.nextInt(it.size)] = ZNAKY[rnd.nextInt(ZNAKY.size)] }
+
             1 -> m.copyOf(rnd.nextInt(m.size))
+
             2 -> {
                 val i = rnd.nextInt(m.size)
                 m.copyOfRange(0, i) + ZNAKY[rnd.nextInt(ZNAKY.size)] + m.copyOfRange(i, m.size)
             }
+
             else -> m
         }
     }

@@ -20,7 +20,7 @@ class SondaOchranyIosTest {
         assertEquals(true, sonda(cesta))
         assertTrue(platforma.jeSoubor(cesta))
         assertEquals(1, platforma.cti(cesta).size)
-        assertEquals(true, OchranaSouboruIos.SystemoveOperace.vyloucenoZeZalohy(cesta), "vyloučená ze zálohy")
+        assertEquals(true, OchranaSouboruIos.SystemoveOperace.zalohaVyloucena(cesta), "vyloučená ze zálohy")
         assertEquals(true, sonda(cesta), "opakované volání")
     }
 

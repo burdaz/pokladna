@@ -39,9 +39,12 @@ class IosZarizeniTrezorTest {
 
         override fun cti(p: EetEnvironment, ucet: Ucet, maxBajtu: Int): Cteni {
             vyjimka?.let { throw it }
-            chybaCteni?.let { return Cteni.Chyba(it) }
-            val b = data[p to ucet] ?: return Cteni.Chybi
-            return Cteni.Data(if (b.size > maxBajtu) b.copyOf(maxBajtu + 1) else b)
+            val b = data[p to ucet]
+            return when {
+                chybaCteni != null -> Cteni.Chyba(checkNotNull(chybaCteni))
+                b == null -> Cteni.Chybi
+                else -> Cteni.Data(if (b.size > maxBajtu) b.copyOf(maxBajtu + 1) else b)
+            }
         }
 
         override fun zapis(p: EetEnvironment, ucet: Ucet, data: ByteArray): Int {
@@ -55,9 +58,9 @@ class IosZarizeniTrezorTest {
         override fun odlozStav(p: EetEnvironment, epochS: Long): Odlozeni {
             odlozeniVolani++
             odlozeni?.let { return it }
-            val b = data.remove(p to Ucet.STAV) ?: return Odlozeni.Chyba(-25300)
-            odlozene += p to b
-            return Odlozeni.Ok
+            val b = data.remove(p to Ucet.STAV)
+            if (b != null) odlozene += p to b
+            return if (b != null) Odlozeni.Ok else Odlozeni.Chyba(-25300)
         }
     }
 

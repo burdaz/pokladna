@@ -55,7 +55,9 @@ internal class IosZarizeniTrezor(
             // neplatná značka = Chybi (jako filtr aliasů na Androidu; směr „nové Z“ je bezpečný)
             is Cteni.Data -> c.bajty.decodeToString().takeIf { UUID_PRISNE.matches(it) }
                 ?.let { Trezor.Nalezeno(it) } ?: Trezor.Chybi
+
             Cteni.Chybi -> Trezor.Chybi
+
             is Cteni.Chyba -> nedostupny("znackaInstalace", c.osStatus)
         }
     }
@@ -102,10 +104,12 @@ internal class IosZarizeniTrezor(
             if (stav(prostredi) != Stav.Vadny) return@drz false
             when (val o = keychain.odlozStav(prostredi, ted())) {
                 KeychainTrezoru.Odlozeni.Ok -> true
+
                 KeychainTrezoru.Odlozeni.VsechnaJmenaObsazena -> {
                     log.w { "Trezor odlozVadnyStav: všechna jména obsazena" }
                     false
                 }
+
                 is KeychainTrezoru.Odlozeni.Chyba -> {
                     log.w { "Trezor odlozVadnyStav: OSStatus ${o.osStatus}" }
                     false
@@ -147,7 +151,9 @@ internal class IosZarizeniTrezor(
         } else {
             FormatTrezoru.rozloz(c.bajty, p)?.let { Stav.Ok(it) } ?: Stav.Vadny
         }
+
         Cteni.Chybi -> Stav.Chybi
+
         is Cteni.Chyba -> Stav.Chyba(c.osStatus)
     }
 
@@ -156,11 +162,14 @@ internal class IosZarizeniTrezor(
         drz {
             val obsah = when (val s = stav(p)) {
                 is Stav.Ok -> s.obsah
+
                 Stav.Chybi -> FormatTrezoru.Obsah.PRAZDNY
+
                 Stav.Vadny -> {
                     log.w { "Trezor $op: stav vadný, kód $KOD_TREZOR_VADNY" }
                     return@drz false
                 }
+
                 is Stav.Chyba -> {
                     log.w { "Trezor $op: OSStatus ${s.osStatus}" }
                     return@drz false
