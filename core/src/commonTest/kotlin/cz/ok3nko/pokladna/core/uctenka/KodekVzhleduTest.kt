@@ -123,7 +123,7 @@ class KodekVzhleduTest {
             val s = StringBuilder(zaklad[r.nextInt(zaklad.size)])
             repeat(r.nextInt(1, 4)) {
                 when (r.nextInt(4)) {
-                    0 -> if (s.isNotEmpty()) s.setCharAt(r.nextInt(s.length), abeceda[r.nextInt(abeceda.size)])
+                    0 -> if (s.isNotEmpty()) s[r.nextInt(s.length)] = abeceda[r.nextInt(abeceda.size)]
                     1 -> s.insert(r.nextInt(s.length + 1), abeceda[r.nextInt(abeceda.size)])
                     2 -> if (s.isNotEmpty()) s.deleteAt(r.nextInt(s.length))
                     else -> if (s.isNotEmpty()) s.setLength(r.nextInt(s.length))

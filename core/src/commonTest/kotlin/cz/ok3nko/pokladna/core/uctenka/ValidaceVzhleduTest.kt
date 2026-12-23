@@ -13,7 +13,7 @@ class ValidaceVzhleduTest {
     private fun over(vararg odstavce: OdstavecTextu) = ValidaceVzhledu.odstavce(odstavce.toList())
 
     /** Text přesně [n] znaků ze slov po 8 písmenech (nikdy nekončí mezerou). */
-    private fun slova(n: Int) = String(CharArray(n) { if (it % 9 == 8 && it != n - 1) ' ' else 'a' })
+    private fun slova(n: Int) = CharArray(n) { if (it % 9 == 8 && it != n - 1) ' ' else 'a' }.concatToString()
 
     @Test
     fun orezOkrajuAMezerNaKonciRadkuCrlfAPrazdneOdstavce() {
