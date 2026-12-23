@@ -1,9 +1,12 @@
 package cz.ok3nko.pokladna.zkouska
 
+import cz.ok3nko.pokladna.ui.navigation.NastaveniUctenky
 import cz.ok3nko.pokladna.ui.navigation.TRASY_BEZ_ZKOUSKY
+import cz.ok3nko.pokladna.ui.navigation.trasaDostupna
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -30,6 +33,15 @@ class TrasyZkouskyTest {
         val bloky = dostupneBloky()
         assertTrue(bloky.keys.containsAll(listOf("Start", "Prodej", "Export", "Nastaveni", "Uctenka")), "${bloky.keys}")
         assertEquals(emptySet(), bloky.keys intersect vypnute.toSet())
+    }
+
+    /** Zkušební DB vlastní text účtenky nemá a výtisk má vždy `ZADNY` (docs/51 kap. 9): trasa ve zkoušce není. */
+    @Test
+    fun nastaveniUctenkyJeMeziTrasamiBezZkousky() {
+        assertTrue(NastaveniUctenky::class in TRASY_BEZ_ZKOUSKY)
+        assertFalse(trasaDostupna(NastaveniUctenky::class, zkusebni = true))
+        assertTrue(trasaDostupna(NastaveniUctenky::class, zkusebni = false))
+        assertTrue("trasa<NastaveniUctenky>(zkusebni)" in zdroj, "v grafu jen přes trasa<…>(zkusebni)")
     }
 
     @Test
