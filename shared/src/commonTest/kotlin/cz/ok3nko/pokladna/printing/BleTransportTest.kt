@@ -7,6 +7,7 @@ import co.touchlab.kermit.loggerConfigInit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
@@ -44,6 +45,7 @@ class BleTransportTest {
         var vyzadanoMtu: Int? = -1
         var priorita = 0
         var zavreno = 0
+        var priZavreni: suspend () -> Unit = {}
         val zapsano = mutableListOf<Pair<BleCil, ByteArray>>()
         override val mtu: Int? = 23
 
@@ -68,6 +70,7 @@ class BleTransportTest {
 
         override suspend fun zavri() {
             zavreno++
+            priZavreni()
         }
     }
 
@@ -260,6 +263,151 @@ class BleTransportTest {
         advanceTimeBy(1)
         assertTrue(log.zpravy.any { "mtu=23" in it && "vyzadano=183" in it && "priorita=HIGH" in it }, "${log.zpravy}")
         assertTrue(log.zpravy.none { ADRESA in it || "Moje PTP" in it || ZNAMA_SLUZBA in it })
+    }
+
+    @Test
+    fun zastavHledaniBezBezicihoHledaniSeVratiAHledaniPakJede() = runTest {
+        transport.zastavHledani()
+        assertEquals(0, platforma.sken)
+        platforma.zdroj = flow { emit(InzeratBle("AA:BB:CC:DD:EE:01", "Tisk", -50, emptyList())) }
+        assertEquals(1, transport.kandidati(1_000).toList().last().size)
+    }
+
+    @Test
+    fun dveSoubezneHledaniZastaviJedenZastavHledani() = runTest {
+        platforma.zdroj = MutableSharedFlow()
+        val skoncila = mutableListOf<Int>()
+        val a = launch {
+            try {
+                transport.kandidati(60_000).collect {}
+            } finally {
+                skoncila += 1
+            }
+        }
+        val b = launch {
+            try {
+                transport.kandidati(60_000).collect {}
+            } finally {
+                skoncila += 2
+            }
+        }
+        runCurrent()
+        assertEquals(2, platforma.sken)
+        transport.zastavHledani()
+        runCurrent()
+        assertEquals(listOf(1, 2), skoncila.sorted())
+        assertTrue(a.isCompleted && b.isCompleted)
+        assertTrue(testScheduler.currentTime < 60_000L)
+    }
+
+    @Test
+    fun zastavHledaniPoDobehnutiHledaniNicNedelaAHledaniJdeZnovu() = runTest {
+        platforma.zdroj = flow { emit(InzeratBle("AA:BB:CC:DD:EE:01", "Tisk", -50, emptyList())) }
+        transport.kandidati(1_000).toList()
+        transport.zastavHledani()
+        assertEquals(1, transport.kandidati(1_000).toList().last().size)
+    }
+
+    @Test
+    fun hledaniBezInzeratuSkonciPoZadaneDobe() = runTest {
+        assertTrue(transport.kandidati(3_000).toList().isEmpty())
+        assertEquals(3_000L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun zavreniPeriferiePoChybePripojeniKteraVisiNezdrziVysledekDel5s() = runTest {
+        platforma.periferie.priPripojeni = { throw IllegalStateException() }
+        platforma.periferie.priZavreni = { awaitCancellation() }
+        assertEquals(VysledekPripojeni.Nedostupna, transport.pripoj(profil))
+        assertEquals(1, platforma.periferie.zavreno)
+        assertEquals(5_000L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun zavreniKtereSelzeNezmeniVysledekPripojeni() = runTest {
+        platforma.periferie.priZavreni = { throw IllegalStateException("GATT $ADRESA") }
+        platforma.periferie.priPripojeni = { throw IllegalStateException() }
+        assertEquals(VysledekPripojeni.Nedostupna, transport.pripoj(profil))
+        platforma.periferie.priPripojeni = {}
+        platforma.periferie.charakteristik = emptyList()
+        assertEquals(VysledekPripojeni.Nekompatibilni, transport.pripoj(profil))
+        assertEquals(2, platforma.periferie.zavreno)
+        assertTrue(log.zpravy.none { ADRESA in it })
+    }
+
+    @Test
+    fun zruseniKdyzZavreniVisiSkonciNejpozdejiPo5s() = runTest {
+        val vstup = CompletableDeferred<Unit>()
+        platforma.periferie.priPripojeni = {
+            vstup.complete(Unit)
+            awaitCancellation()
+        }
+        platforma.periferie.priZavreni = { awaitCancellation() }
+        val uloha = launch { transport.pripoj(profil) }
+        vstup.await()
+        uloha.cancel()
+        uloha.join()
+        assertTrue(uloha.isCancelled)
+        assertEquals(1, platforma.periferie.zavreno)
+        assertEquals(5_000L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun uspesnyVysledekOkSeNezavreDokudHoNezavreSpojeni() = runTest {
+        val ok = assertIs<VysledekPripojeni.Ok>(transport.pripoj(profil))
+        advanceUntilIdle()
+        assertEquals(0, platforma.periferie.zavreno)
+        assertEquals(0L, testScheduler.currentTime)
+        ok.spojeni.zavri()
+        assertEquals(1, platforma.periferie.zavreno)
+    }
+
+    @Test
+    fun zavreniSpojeniKtereSelzeJeChybaSpojeni() = runTest {
+        val ok = assertIs<VysledekPripojeni.Ok>(transport.pripoj(profil))
+        platforma.periferie.priZavreni = { throw IllegalStateException() }
+        assertFailsWith<ChybaSpojeniBle> { ok.spojeni.zavri() }
+    }
+
+    @Test
+    fun zapisKterySeVratiTesnePred5sNeniChyba() = runTest {
+        val ok = assertIs<VysledekPripojeni.Ok>(transport.pripoj(profil))
+        platforma.periferie.priZapisu = { delay(4_999) }
+        ok.spojeni.zapis(ByteArray(20))
+        assertEquals(1, platforma.periferie.zapsano.size)
+        assertEquals(4_999L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun chybaPlatformyNeboNeplatnaAdresaNezavirajiNicCoNevzniklo() = runTest {
+        platforma.vratit = { throw IllegalStateException() }
+        assertEquals(VysledekPripojeni.Chyba("IllegalStateException"), transport.pripoj(profil))
+        platforma.vratit = { null }
+        assertEquals(VysledekPripojeni.Nekompatibilni, transport.pripoj(profil))
+        assertEquals(0, platforma.periferie.zavreno)
+    }
+
+    @Test
+    fun hledaniSkonciDrivNezPlatformaVytvoriPeriferii() = runTest {
+        var sken = false
+        platforma.zdroj = flow {
+            try {
+                sken = true
+                awaitCancellation()
+            } finally {
+                sken = false
+            }
+        }
+        launch { transport.kandidati(60_000).collect {} }
+        runCurrent()
+        assertTrue(sken)
+        var skenPriVytvoreni: Boolean? = null
+        platforma.vratit = {
+            skenPriVytvoreni = sken
+            null
+        }
+        transport.pripoj(profil)
+        assertEquals(false, skenPriVytvoreni, "sken skončil dřív, než platforma vytváří periferii")
     }
 
     private companion object {

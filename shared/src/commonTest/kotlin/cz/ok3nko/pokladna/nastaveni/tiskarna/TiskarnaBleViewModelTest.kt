@@ -17,6 +17,7 @@ import cz.ok3nko.pokladna.printing.TiskPlatformy
 import cz.ok3nko.pokladna.printing.TiskovaSluzba
 import cz.ok3nko.pokladna.printing.TransportTisku
 import cz.ok3nko.pokladna.printing.jakoBle
+import cz.ok3nko.pokladna.printing.testProfil
 import cz.ok3nko.pokladna.printing.testProfilBle
 import cz.ok3nko.pokladna.printing.testTextyStranky
 import kotlinx.coroutines.CoroutineScope
@@ -41,7 +42,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class TiskarnaBleViewModelTest {
     /** BLE transport s řízeným hledáním; deník zaznamená konec hledání a připojení. */
-    private class Ble(private val zaklad: FakeTransport, private val denik: DenikTisku) : TransportTisku by zaklad {
+    private class Ble(val zaklad: FakeTransport, private val denik: DenikTisku) : TransportTisku by zaklad {
         var hledani: Flow<List<KandidatTiskarny>> = flowOf(listOf(BLE_TISKARNA, BLE_JINE))
 
         override fun kandidati(trvaniMs: Long): Flow<List<KandidatTiskarny>> = flow {
@@ -201,6 +202,109 @@ class TiskarnaBleViewModelTest {
         assertTrue(s.uloziste.profil!!.overeno)
         assertEquals(180, s.uloziste.profil!!.paketB)
         assertFalse(s.stav.lzeZrychlit)
+    }
+
+    @Test
+    fun zavriVyberBehemHledaniUkonciHledaniAVyberZustanePrazdny() = testVm {
+        val s = sestav()
+        s.ble.hledani = flow {
+            emit(listOf(BLE_TISKARNA))
+            awaitCancellation()
+        }
+        s.vm.otevriVyber()
+        s.vm.hledej()
+        advanceTimeBy(100)
+        assertTrue(s.stav.vyber.hledani)
+        assertEquals(listOf(BLE_TISKARNA), s.stav.vyber.okoli)
+
+        s.vm.zavriVyber()
+        advanceUntilIdle()
+        assertTrue("konec hledani" in s.denik.udalosti, "tok hledání byl zrušen")
+        assertEquals(VyberUi(), s.stav.vyber, "ani hledani, ani prohledano, ani okoli")
+        assertFalse(s.stav.vyber.prohledano)
+    }
+
+    @Test
+    fun hledejBehemBezicihoTiskuSeIgnoruje() = testVm {
+        val s = sestav(testProfilBle())
+        advanceUntilIdle()
+        s.ble.zaklad.priPripojeni = { awaitCancellation() }
+        s.vm.zkusebniTisk()
+        advanceTimeBy(100)
+        assertTrue(s.stav.tiskBezi)
+        s.vm.otevriVyber()
+        s.vm.hledej()
+        advanceTimeBy(100)
+        assertFalse(s.stav.vyber.hledani)
+        assertFalse(s.stav.vyber.prohledano)
+        assertTrue(s.stav.vyber.okoli.isEmpty())
+        assertFalse("konec hledani" in s.denik.udalosti, "hledání se vůbec nespustilo")
+        s.vm.zrusTisk()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun opakovaneHledejNahradiPredchoziAVynulujeSeznam() = testVm {
+        val s = sestav()
+        s.ble.hledani = flow {
+            emit(listOf(BLE_JINE))
+            awaitCancellation()
+        }
+        s.vm.otevriVyber()
+        s.vm.hledej()
+        advanceTimeBy(100)
+        assertEquals(listOf(BLE_JINE), s.stav.vyber.okoli)
+        s.ble.hledani = flow {
+            emit(listOf(BLE_TISKARNA))
+            awaitCancellation()
+        }
+        s.vm.hledej()
+        advanceTimeBy(100)
+        assertEquals(listOf(BLE_TISKARNA), s.stav.vyber.okoli)
+        assertTrue(s.stav.vyber.hledani, "druhé hledání běží")
+        // `finally` zrušeného prvního hledání nesmí přepsat stav běžícího druhého
+        assertFalse(s.stav.vyber.prohledano, "zrušené první hledání nesmí označit výběr za prohledaný")
+    }
+
+    @Test
+    fun nastavZapisSOdezvouUSppNicNemeni() = testVm {
+        val spp = testProfil(DruhPripojeni.SPP, overeno = true)
+        val s = sestav(spp)
+        advanceUntilIdle()
+        s.vm.nastavZapisSOdezvou(false)
+        advanceUntilIdle()
+        assertEquals(spp, s.uloziste.profil)
+        assertTrue(s.uloziste.profil!!.overeno)
+        assertTrue(s.uloziste.ulozene.isEmpty())
+    }
+
+    @Test
+    fun nastavZapisSOdezvouUBleBezCileNicNemeni() = testVm {
+        val bezCile = testProfil(DruhPripojeni.BLE, overeno = true)
+        assertNull(bezCile.ble)
+        val s = sestav(bezCile)
+        advanceUntilIdle()
+        s.vm.nastavZapisSOdezvou(false)
+        advanceUntilIdle()
+        assertEquals(bezCile, s.uloziste.profil)
+        assertNull(s.uloziste.profil!!.ble)
+        assertTrue(s.uloziste.profil!!.overeno)
+        assertTrue(s.uloziste.ulozene.isEmpty())
+    }
+
+    @Test
+    fun nastavZapisSOdezvouNaStejnouHodnotuNicNemeniAOvereniZustane() = testVm {
+        val p = testProfilBle()
+        assertTrue(p.ble!!.sOdezvou)
+        val s = sestav(p)
+        advanceUntilIdle()
+        s.vm.nastavZapisSOdezvou(true)
+        advanceUntilIdle()
+        assertTrue(
+            s.uloziste.profil!!.overeno,
+            "stejná hodnota nemá rušit ověření",
+        )
+        assertEquals(p, s.uloziste.profil)
     }
 
     private companion object {

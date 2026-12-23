@@ -398,7 +398,7 @@ class TiskovaSluzbaKritickeTest {
         val pred = s.spojeni.bloky.size
         assertIs<StavTisku.Hotovo>(tisk(s, testZadani(2)))
         val dalsi = s.spojeni.bloky.drop(pred).fold(ByteArray(0)) { a, b -> a + b }
-        assertTrue(dalsi.take(EscPos.vypln().size).all { it == 0.toByte() }, "začne nulovou výplní")
+        assertTrue(dalsi.take(EscPos.vypln().bajty.size).all { it == 0.toByte() }, "začne nulovou výplní")
         assertEquals(false, s.uloziste.profil?.mozneRozpracovano)
     }
 

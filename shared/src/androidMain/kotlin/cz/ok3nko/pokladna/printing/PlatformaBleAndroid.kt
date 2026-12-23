@@ -64,12 +64,14 @@ internal class PlatformaBleAndroid(private val kontext: Context, logger: Logger?
 
     /** Krátké hledání podle adresy; `null` = nenalezeno včas. */
     private suspend fun najdi(adresa: String): PlatformAdvertisement? = withTimeoutOrNull(HLEDANI_ADRESY_MS) {
-        skener().advertisements.firstOrNull { it.address == adresa }
+        skener(adresa).advertisements.firstOrNull { it.address == adresa }
     }
 
-    private fun skener() = Scanner {
+    /** [adresa] = filtr v systému: cizí inzeráty se do aplikace vůbec nedostanou (při tisku). */
+    private fun skener(adresa: String? = null) = Scanner {
         logging(logovani)
         scanSettings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+        if (adresa != null) filters { match { address = adresa } }
     }
 
     private fun smiHledat(): Boolean =

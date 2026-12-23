@@ -52,6 +52,9 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     /** Hledání v okolí (BLE); připojení ho vždy nejdřív ukončí. */
     private var sken: Job? = null
 
+    /** Pořadí posledního hledání: konec zrušeného staršího se nepromítne. */
+    private var kolaHledani = 0
+
     init {
         viewModelScope.launch {
             nactiProfil()
@@ -71,6 +74,7 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
 
     fun zavriVyber() {
         sber?.cancel()
+        kolaHledani++ // konec zrušeného hledání se neukáže ani v znovu otevřeném výběru
         sken?.cancel()
         mStav.update { it.copy(vyber = VyberUi(), potvrditKandidata = null) }
     }
@@ -82,6 +86,8 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     fun hledej() {
         if (mStav.value.tiskBezi || !mStav.value.vyber.otevreny) return
         val transport = tisk.transporty.firstOrNull { it.druh == DruhPripojeni.BLE } ?: return
+        // nové kolo dřív, než zrušení doběhne (`finally` staršího hledání může proběhnout hned)
+        val kolo = ++kolaHledani
         sken?.cancel()
         mStav.update { it.copy(vyber = it.vyber.copy(hledani = true, chybaHledani = false, okoli = emptyList())) }
         sken = viewModelScope.launch {
@@ -90,9 +96,13 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
                     .catch { mStav.update { s -> s.copy(vyber = s.vyber.copy(chybaHledani = true)) } }
                     .collect { seznam -> mStav.update { it.copy(vyber = it.vyber.copy(okoli = seznam)) } }
             } finally {
-                // zavřený výběr (nový `VyberUi`) zůstane prázdný
+                // zrušené starší hledání nepřepíše běžící; zavřený výběr (nový `VyberUi`) zůstane prázdný
                 mStav.update {
-                    if (it.vyber.otevreny) it.copy(vyber = it.vyber.copy(hledani = false, prohledano = true)) else it
+                    if (kolo == kolaHledani && it.vyber.otevreny) {
+                        it.copy(vyber = it.vyber.copy(hledani = false, prohledano = true))
+                    } else {
+                        it
+                    }
                 }
             }
         }
@@ -467,7 +477,12 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     /** BLE: typ zápisu ke zjištěnému cíli; nenabízí-li ho tiskárna, vybere se při tisku znovu (docs/47 kap. 5.1). */
     fun nastavZapisSOdezvou(sOdezvou: Boolean) = uprav { p ->
         val cil = p.ble
-        if (p.druh == DruhPripojeni.BLE && cil != null) p.sCilem(cil.copy(sOdezvou = sOdezvou)) else p
+        // stejná hodnota nic nemění (ani ověření)
+        if (p.druh == DruhPripojeni.BLE && cil != null && cil.sOdezvou != sOdezvou) {
+            p.sCilem(cil.copy(sOdezvou = sOdezvou))
+        } else {
+            p
+        }
     }
 
     /** Ruční změna: `overeno=false` a průvodce začíná znovu. */

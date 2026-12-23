@@ -139,7 +139,7 @@ private fun TiskarnaPotvrzeniPreview() = Nahled(
 )
 
 private val OKOLI = listOf(
-    KandidatTiskarny(DruhPripojeni.BLE, "D", "PTP-II", "…:3C:9A", -55, pravdepodobneTiskarna = true),
+    KandidatTiskarny(DruhPripojeni.BLE, "D", "PTP-II", "…:0D:1E", -55, pravdepodobneTiskarna = true),
     KandidatTiskarny(DruhPripojeni.BLE, "E", "Hodinky", "…:51:E0", -70, pravdepodobneTiskarna = false),
 )
 
