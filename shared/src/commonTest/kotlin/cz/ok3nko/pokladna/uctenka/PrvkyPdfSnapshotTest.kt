@@ -26,9 +26,10 @@ import kotlin.test.assertEquals
 class PrvkyPdfSnapshotTest {
     private val meridlo = { t: String, s: StylRadku ->
         t.length * when (s) {
-            StylRadku.NORMAL -> 4.5f
-            StylRadku.TUCNY -> 5.0f
-            StylRadku.NADPIS -> 6.0f
+            // UV1b: vlastní velikost (provizorně MALY* jako NORMAL/TUCNY, VELKY jako NADPIS)
+            StylRadku.NORMAL, StylRadku.MALY -> 4.5f
+            StylRadku.TUCNY, StylRadku.MALY_TUCNY -> 5.0f
+            StylRadku.NADPIS, StylRadku.VELKY -> 6.0f
         }
     }
 
