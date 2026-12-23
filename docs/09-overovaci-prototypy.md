@@ -304,7 +304,7 @@ Motorola, autor, postup `47` kap. 12.1. **Build před opravou #159**, takže chy
 | 1 nRF Connect | ✅ duální (Classic i LE), BLE adresa shodná s klasickou; služba a charakteristika v `10` |
 | 2 SPP | ✅ spárovaná tiskárna bez dotazu B1; zkušební stránka čitelná, čeština, měřítko, šachovnice i diagonála v pořádku; ≈ 4,5 s od ťuknutí po dotištění včetně spojení |
 | 3 BLE | ☐ **čeká** (PT2b #160) |
-| 4 zálohy a režimy (SPP) | `GS v 0` ✅; `ESC * 24` i `8` při výchozím přenosu rozsypané, s pomalým (20 B / 25 ms) ✅; rychlý tisk bez diakritiky ✅ (≈ 1,5 s); „Zrušit“ uprostřed ✅ a další tisk čistý |
+| 4 zálohy a režimy (SPP) | `GS v 0` rastr v pořádku, jednou useknutý konec (níže; oprava #159 na tiskárně neověřena); `ESC * 24` i `8` při výchozím přenosu rozsypané, s pomalým (20 B / 25 ms) ✅; rychlý tisk bez diakritiky ✅ (≈ 1,5 s); „Zrušit“ uprostřed ✅ a další tisk čistý |
 | 5 pomalý přenos (D6) | nebylo potřeba (výchozí rastr se nerozpadl) |
 | 6 přerušení účtenky, zrušení, vypnutá tiskárna nebo Bluetooth → zůstává originál | ✅ |
 | 7 chyby | vypnutý Bluetooth ✅ hláška hned; vypnutá tiskárna a vypnutí uprostřed ✅, po zapnutí „Zkusit znovu“ vytiskne čistě |
@@ -317,6 +317,7 @@ Motorola, autor, postup `47` kap. 12.1. **Build před opravou #159**, takže chy
 - useknutý konec zkušební stránky u výchozího profilu a tiskárna uvízlá uprostřed `GS v 0` (pravděpodobně zavření spojení dřív, než data odešla) → potvrzení konce `DLE EOT 1` a výplň před každou úlohou SPP;
 - „Zrychlit tisk“ zúžil mezery (jednotka `ESC J`, `10`) → otázka na značky;
 - `ESC *` potřebuje pomalý přenos → při přepnutí se u SPP nastaví sám;
+- v prvním tisku slabší tah („ďábelskć“ místo „ďábelské“) a jedna bílá čára přes řádek; v dalším se neopakovaly, sledovat;
 - po zapnutí Bluetooth ze systémového dotazu zůstala chyba „Bluetooth je vypnutý“ → chyba po zapnutí pomine.
 
 **Čeká:**

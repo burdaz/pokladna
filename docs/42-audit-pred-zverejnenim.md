@@ -2,7 +2,7 @@
 
 **Stav k 19. 12. 2026**, `main` na #116. Jen čtení kódu, konfigurace a webu; nic se neopravovalo ani nespouštělo na zařízení.
 
-Audit počítá jako s hotovým: QR v PRODUKCI (#117), uzávěrka a export CSV (`40`), vytvoření zálohy (návrh `41`). Obnova ze zálohy hotová není.
+Audit počítá jako s hotovým: QR v PRODUKCI (#117), uzávěrka a export CSV (`40`), vytvoření zálohy (návrh `41`). Obnova ze zálohy k datu auditu hotová nebyla, v `main` je od 20. 12. 2026 (#133, #137, #138).
 
 ## 1. Verdikt
 
@@ -34,7 +34,7 @@ Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
 | Aktualizace s daty | Před migrací vzniká snímek DB, migrace se ověřují v CI. Schéma v1 je od #116 vydané, **skutečná migrace ale ještě žádná neproběhla** | A1; první migrace s B-D2 |
 | Ztracený telefon | Potvrzené tržby má FS. **Neodeslané jsou ztracené**, dokud nejde obnovit záloha. Ztrátu je třeba bez zbytečného odkladu **oznámit správci daně a zneplatnit certifikát** v DIS+ (`06` kap. 5.7). Na novém telefonu: nové založení, nové číslo zařízení Z, nový certifikát | A6; tržby od poslední zálohy chrání jen včasné odeslání |
 | Výměna telefonu | Odeslat frontu, exportovat CSV, na novém telefonu založit znovu. Historie a předvolby se nepřenesou | vyřeší A6, popsat v návodu (B6) |
-| Certifikát vypršel | Prodej běží dál, tržby čekají a po importu nového certifikátu se odešlou. Předem aplikace neupozorní a v Nastavení není výměna (kap. 4, B-D3). Od `49` (22. 12. 2026, #145) upozorní 30 a 7 dní předem | výměna probíhá (kap. 1a bod 6); u autora až v prosinci 2027 |
+| Certifikát vypršel | Prodej běží dál, tržby čekají a po importu nového certifikátu se odešlou. Předem aplikace neupozorní a v Nastavení není výměna (kap. 4, B-D3). Od `49` (22. 12. 2026, #145) upozorní 30 a 7 dní předem | výměna v Nastavení hotová (#123); u autora až v prosinci 2027 |
 | FS tržbu odmítne (kódy 2, 3, 6, 7) | Výrazné upozornění a „Zařadit znovu“ se stejnými daty. Oprava dat **neexistuje** (`26` D1) | A4, B5 |
 | Plné úložiště | Uložené tržby zůstanou, nový prodej skončí chybou, že tržba nevznikla. U QR mohl zákazník už zaplatit: uvolnit místo a stisknout „Zaplaceno“ znovu. Hláška neříká, že došlo místo | stačí návod (B6) |
 | FS vymění certifikát, kterým podepisuje odpovědi (dnešní končí 8. 6. 2027) | **Od stejné vydávající CA: nic se nestane**, aplikace věří CA a údajům GFŘ, ne konkrétnímu certifikátu (`KontrolaCertifikatuFs.kt`). **Od jiné vydávající CA:** aplikace zná jen `I.CA Public CA/RSA 06/2022` (`KotvyFs.kt:39`), takže tržby u FS evidované budou, ale povede je jako čekající až do aktualizace (`37` kap. 6.6) | riziko nízké: dnešní CA platí do 17. 6. 2032 a I.CA k 19. 12. 2026 [žádnou novější toho druhu](https://www.ica.cz/korenove-certifikaty) neuvádí; hlídat jen změnu CA (kap. 3 DOBRÉ, B10) |
@@ -93,7 +93,7 @@ Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
 |---|---|---|---|
 | B-D1 | **Obnova ze zálohy** | Vznikne už kvůli A6; jestli je podmínkou i pro B, je otázka 4 | viz A6 |
 | B-D2 | **Oprava odmítnuté tržby přímo v aplikaci** podle `26` D1 | Rozhodnuto: stejné číslo, opravená data, hned po obnově. Nahradí ruční postup. Schéma v1 je vydané, takže půjde o první skutečnou migraci: ověřit ji nad kopií reálných dat | L |
-| B-D3 | Upozornění na **blížící se konec certifikátu** a výměna v Nastavení | Dnes jde nový certifikát nahrát až po vypršení, kdy už tržby čekají. Výměna kdykoli **probíhá** (kap. 1a bod 6), upozornění předem nejpozději do podzimu 2027. **Upozornění hotové v #145, `feat/upozorneni-obsluze` (22. 12. 2026, `49`)** | S–M |
+| B-D3 | Upozornění na **blížící se konec certifikátu** a výměna v Nastavení | Dnes jde nový certifikát nahrát až po vypršení, kdy už tržby čekají. Výměna kdykoli **hotová** (#123), upozornění předem nejpozději do podzimu 2027. **Upozornění hotové v #145, `feat/upozorneni-obsluze` (22. 12. 2026, `49`)** | S–M |
 | B-D4 | Návod k úsporám baterie podle výrobce, upozornění po vynuceném ukončení | Agresivní správa baterie zastaví dosílání; slíbeno v `32` Q8 | S |
 | B-D5 | **Zápis pádu do lokálního logu** – **hotovo v kódu 19. 12. 2026 pro Android** (`shared/…/log/ZachytPadu.kt`: čas, verze, druhy výjimek a místa v kódu, nikdy text výjimky; nezachytí nativní pád ani zamrznutí) | Dřív se pád nikam nezapsal (v kódu nebyl žádný záchyt). Google ukáže pády jen u instalací z Play a jen od uživatelů, kteří sdílejí diagnostiku ([9859174](https://support.google.com/googleplay/android-developer/answer/9859174)). U APK z GitHubu se autor nedozví nic | S |
 | B-D6 | Odebrat z vydané verze **oprávnění Bluetooth** | Tisk je odložený, oprávnění nemá využití a vyvolává otázky. **Hotovo v kódu 19. 12. 2026** (i z ladicí verze; kontrola M8 ho odmítne). **Vráceno s tiskem 22. 12. 2026** (`47`, PT2a; kontrola M8/M8b/M8c) | S |
