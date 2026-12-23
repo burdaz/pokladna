@@ -1,8 +1,8 @@
 # Zásady ochrany osobních údajů – Stánková pokladna
 
-*Platné od verze 0.2, poslední změna 22. 12. 2026.*
+*Platné od verze 0.2, poslední změna 23. 12. 2026.*
 
-Aplikace **neposílá žádná data autorovi ani třetím stranám** a nemá žádný server. S údaji, které do ní zadáte, pracuje jen ve vašem telefonu. Sama odesílá ven jen tržby, protože to ukládá zákon, a zprávy testu spojení, obojí Finanční správě, a účtenky, když o tisk požádáte, na tiskárnu, kterou si vyberete. Export, zálohu, záznam pro hledání chyb a PDF účtenky uložíte nebo pošlete z telefonu jen vy. Autorem aplikace je OK3NKO (ok3nko.cz).
+Aplikace **neposílá žádná data autorovi ani třetím stranám** a nemá žádný server. S údaji, které do ní zadáte, pracuje jen ve vašem telefonu. Sama odesílá ven jen tržby, protože to ukládá zákon, a zprávy testu spojení, obojí Finanční správě, a účtenky, když o tisk požádáte, na tiskárnu, kterou si vyberete. Export, zálohu, záznam pro hledání chyb a PDF účtenky uložíte, pošlete z telefonu nebo předáte k tisku jiné aplikaci jen vy. Autorem aplikace je OK3NKO (ok3nko.cz).
 
 ## Co aplikace ukládá a kam
 
@@ -38,11 +38,13 @@ Zálohu můžete v novém telefonu obnovit. Aplikace si soubor zkopíruje a zkon
 
 Při sdílení vznikne v úložišti aplikace kopie. Je-li starší než 24 hodin, aplikace ji smaže při příštím spuštění, při otevření obrazovky Export a záloha nebo při dalším sdílení. Soubory, které jste uložili nebo poslali, aplikace smazat neumí; kam je uložíte a kdo se k nim dostane, záleží na vás a na zvolené službě.
 
-Účtenka v PDF vznikne, jen když ji chcete poslat nebo uložit. Kopii v úložišti aplikace starší než 24 hodin aplikace smaže při příštím spuštění nebo při vytvoření další účtenky.
+Účtenka v PDF vznikne, jen když ji chcete poslat, uložit nebo vytisknout přes systém. PDF pro tisk přes systém aplikace smaže hned po předání tiskové službě. Kopii v úložišti aplikace starší než 24 hodin aplikace smaže při příštím spuštění nebo při vytvoření další účtenky.
 
 ## Tiskárna
 
 Vyberete-li v Nastavení tiskárnu, aplikace si v telefonu uloží její Bluetooth adresu, název a nastavení tisku. Tyto údaje nepatří do zálohy telefonu ani do zálohy z aplikace. Seznam spárovaných a okolních zařízení Bluetooth aplikace jen zobrazí k výběru a neukládá ho. Oprávnění „Zařízení v okolí“ používá jen k nalezení tiskárny a připojení k ní, nikdy k určení polohy. Při tisku pošle tiskárně obsah účtenky: údaje prodávajícího, položky, částky, číslo dokladu a stav evidence s POK. Přenos přes Bluetooth nemusí být šifrovaný. Tiskárnu sdílí pokladna i zkušební režim: konec zkoušky ji nesmaže, „Zapomenout tiskárnu“ ji smaže pro obojí.
+
+**Tisk přes systém:** zvolíte-li v Androidu „Vytisknout přes systém…“, předá aplikace PDF účtenky tiskové službě, kterou vyberete v Androidu. Ta ho může poslat tiskárně po místní síti nebo přes internet a zpracovává ho podle vlastních zásad.
 
 ## Zkušební režim
 
@@ -80,7 +82,7 @@ Sales, closures, an event log, seller details (name, address, company ID, bank a
 
 Exports and backups are created only when you ask for them and leave the phone only when you save or share them. They are **not encrypted**. A CSV export contains your tax ID, business unit number and cash register ID, sales and refunds with items, amounts, times and receipt numbers, cancelled QR payments, sending status and message identifiers including confirmation codes. A CSV export of closures contains the time, sales totals and counts, and sending status of each closure, and the cash in the till including any difference, if you entered it. A backup (ZIP) is a full copy of the database, including your name, address, company ID, bank account, settings, event log and the public part of the certificate, but not its private key or the `.p12` password. A copy made for sharing that is older than 24 hours is deleted when the app next starts, when you open the export and backup screen, or when you share again. The app cannot delete files you saved or sent.
 
-**Printer.** If you select a printer, the app stores its Bluetooth address, name and print settings on the phone; they are excluded from phone and app backups. Paired and nearby Bluetooth devices are only listed for selection and are not stored; the "Nearby devices" permission is never used to determine your location. When you print, the receipt content (seller details, items, amounts, receipt number, registration status and confirmation code) is sent to the printer over Bluetooth, which may be unencrypted. The printer is shared by the register and trial mode; ending a trial does not remove it, "Forget printer" removes it for both.
+**Printer.** If you select a printer, the app stores its Bluetooth address, name and print settings on the phone; they are excluded from phone and app backups. Paired and nearby Bluetooth devices are only listed for selection and are not stored; the "Nearby devices" permission is never used to determine your location. When you print, the receipt content (seller details, items, amounts, receipt number, registration status and confirmation code) is sent to the printer over Bluetooth, which may be unencrypted. The printer is shared by the register and trial mode; ending a trial does not remove it, "Forget printer" removes it for both. **Print via system:** on Android, "Print via system…" hands the receipt PDF to the Android print service you choose, which may send it to a printer over the local network or the internet under its own policy; the app deletes its copy of that PDF as soon as it is handed over.
 
 Trial mode ("Just try it") sends nothing, not even to the Financial Administration. Trial sales, presets and item names stay on the phone until the next trial starts and deletes them; the local log and files you saved or shared (export, PDF printout) and the selected printer are not deleted when a trial ends. Do not enter real data in a trial.
 

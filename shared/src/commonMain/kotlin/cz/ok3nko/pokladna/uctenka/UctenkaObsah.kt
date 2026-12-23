@@ -24,6 +24,7 @@ import cz.ok3nko.pokladna.resources.receipt_screen_description_invalid
 import cz.ok3nko.pokladna.resources.receipt_screen_description_label
 import cz.ok3nko.pokladna.resources.receipt_screen_error_pdf
 import cz.ok3nko.pokladna.resources.receipt_screen_error_share
+import cz.ok3nko.pokladna.resources.receipt_screen_error_system_print
 import cz.ok3nko.pokladna.resources.receipt_screen_ico_missing
 import cz.ok3nko.pokladna.resources.receipt_screen_next_copy
 import cz.ok3nko.pokladna.resources.receipt_screen_not_found
@@ -51,6 +52,8 @@ class UctenkaAkce(
     val onVytisknout: () -> Unit = {},
     val onZrusitTisk: () -> Unit = {},
     val onTiskarna: () -> Unit = {},
+    val onSystemovyTisk: () -> Unit = {},
+    val onPredanoSystemu: (Boolean) -> Unit = {},
 ) {
     companion object {
         val Zadne = UctenkaAkce({}, {}, {}, {}, {}, {})
@@ -152,6 +155,7 @@ private fun ColumnScope.Hotovo(uiState: UctenkaUiState, akce: UctenkaAkce, bluet
         Text(stringResource(Res.string.receipt_screen_next_copy), style = MaterialTheme.typography.bodyMedium)
     }
     TlacitkaVystupu(uiState, akce)
+    SystemovyTiskUctenky(uiState, akce.onSystemovyTisk, akce.onPredanoSystemu)
 }
 
 private fun textChyby(c: ChybaVystupu, zkusebni: Boolean) = when (c) {
@@ -160,4 +164,5 @@ private fun textChyby(c: ChybaVystupu, zkusebni: Boolean) = when (c) {
     ChybaVystupu.PRILIS_DLOUHA -> MistoZkousky.UCTENKA_CHYBA_DLOUHA.klic(zkusebni)
     ChybaVystupu.PDF -> Res.string.receipt_screen_error_pdf
     ChybaVystupu.SDILENI -> Res.string.receipt_screen_error_share
+    ChybaVystupu.SYSTEMOVY_TISK -> Res.string.receipt_screen_error_system_print
 }

@@ -34,6 +34,7 @@ import cz.ok3nko.pokladna.staveet.StavEetViewModel
 import cz.ok3nko.pokladna.storno.StornoViewModel
 import cz.ok3nko.pokladna.uctenka.UctenkaViewModel
 import cz.ok3nko.pokladna.uctenka.ZdrojTextuUctenky
+import cz.ok3nko.pokladna.uctenka.nactiUctenkuKTisku
 import cz.ok3nko.pokladna.uctenka.sdilejUctenku
 import cz.ok3nko.pokladna.vratka.VratkaViewModel
 import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniViewModel
@@ -87,7 +88,16 @@ internal val appModule = module {
     viewModel { params ->
         val texty = get<ZdrojTextuUctenky>()
         val sdilej: suspend (String) -> Unit = { sdilejUctenku(it) }
-        UctenkaViewModel(params.get(), get(), get(), { texty.nacti() }, sdilej, getOrNull(), getOrNull())
+        UctenkaViewModel(
+            params.get(),
+            get(),
+            get(),
+            { texty.nacti() },
+            sdilej,
+            getOrNull(),
+            getOrNull(),
+            nactiPdf = { nactiUctenkuKTisku(it) },
+        )
     }
     viewModel { VstupZkouskyViewModel(get(), get(), get()) }
     viewModel { VratkaViewModel(get(), get(), get(), get(), getOrNull(), getOrNull()) }

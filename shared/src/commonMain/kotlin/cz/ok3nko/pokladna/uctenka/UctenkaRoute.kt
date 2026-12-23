@@ -46,6 +46,8 @@ fun UctenkaRoute(
             onVytisknout = viewModel::vytiskni,
             onZrusitTisk = viewModel::zrusTisk,
             onTiskarna = onTiskarna,
+            onSystemovyTisk = viewModel::vytiskniPresSystem,
+            onPredanoSystemu = viewModel::predano,
         )
     }
     UctenkaObsah(uiState, akce, bluetooth = bluetooth)

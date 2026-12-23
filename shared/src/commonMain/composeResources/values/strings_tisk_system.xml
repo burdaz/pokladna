@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Systémový tisk Androidu (docs/47 kap. 5.4, PT4) a návod „Půjde vaše tiskárna?“ (kap. 12.2) -->
+    <string name="receipt_screen_system_print">Vytisknout přes systém…</string>
+    <string name="receipt_screen_error_system_print">PDF je hotové, ale tisk přes systém se nepodařilo otevřít. Zkuste to znovu.</string>
+    <string name="printer_guide">Půjde vaše tiskárna?</string>
+    <string name="printer_system_print_hint">Účtenku můžete vytisknout i přes systém Androidu: na obrazovce Účtenka zvolte „Vytisknout přes systém…“. Hodí se pro tiskárny s tiskovou službou (Mopria, aplikace výrobce, RawBT).</string>
+</resources>
