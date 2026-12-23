@@ -195,11 +195,23 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         vytisteny.rezim == RezimTisku.RASTR && vytisteny.preskakovatPrazdne &&
         vytisteny.posunEscJ == PosunEscJ.NEOVERENO
 
-    /** Odpověď na „Jsou mezery stejně velké?“: Ano = jednotka sedí, Ne = přeskakování se vrací a nenabízí. */
-    fun odpovezZnacky(sedi: Boolean) = zmena {
+    /**
+     * Odpověď na „Jsou mezery stejně velké?“: stejné = jednotka sedí, různé = přeskakování se vrací a nenabízí,
+     * nečitelná stránka = vrátí se předchozí profil a jednotka zůstane neověřená (docs/47 kap. 13.6).
+     */
+    fun odpovezZnacky(odpoved: OdpovedZnacek) = zmena {
         val otazka = mStav.value.tisk as? TiskUi.OtazkaZnacek ?: return@zmena
         val vytisteny = tisteny ?: return@zmena
-        if (sedi) potvrdJednotku(vytisteny, otazka) else zamitniJednotku(vytisteny)
+        when (odpoved) {
+            OdpovedZnacek.STEJNE -> potvrdJednotku(vytisteny, otazka)
+
+            OdpovedZnacek.RUZNE -> zamitniJednotku(vytisteny)
+
+            OdpovedZnacek.NECITELNE -> {
+                mStav.update { it.copy(tisk = TiskUi.Nic, lzeZrychlit = false) }
+                vrat()
+            }
+        }
     }
 
     private suspend fun potvrdJednotku(vytisteny: ProfilTiskarny, otazka: TiskUi.OtazkaZnacek) {

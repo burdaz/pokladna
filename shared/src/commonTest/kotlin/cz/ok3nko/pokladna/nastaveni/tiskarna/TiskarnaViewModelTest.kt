@@ -372,7 +372,7 @@ class TiskarnaViewModelTest {
         assertTrue(s.uloziste.profil!!.preskakovatPrazdne)
         assertFalse(s.uloziste.profil!!.overeno)
         assertIs<TiskUi.OtazkaZnacek>(s.stav.tisk)
-        s.vm.odpovezZnacky(true)
+        s.vm.odpovezZnacky(OdpovedZnacek.STEJNE)
         advanceUntilIdle()
         assertIs<TiskUi.Otazka>(s.stav.tisk)
 
@@ -398,7 +398,7 @@ class TiskarnaViewModelTest {
         s.vm.odpovez(OdpovedTisku.V_PORADKU)
         assertEquals(znacky, s.stav.tisk)
 
-        s.vm.odpovezZnacky(true)
+        s.vm.odpovezZnacky(OdpovedZnacek.STEJNE)
         advanceUntilIdle()
         assertEquals(TiskUi.Otazka(znacky.dobaMs, znacky.nepotvrzenyKonec), s.stav.tisk)
         assertEquals(PosunEscJ.SEDI, s.uloziste.profil!!.posunEscJ)
@@ -420,7 +420,7 @@ class TiskarnaViewModelTest {
         assertIs<TiskUi.OtazkaZnacek>(s.stav.tisk)
         assertTrue(s.uloziste.profil!!.preskakovatPrazdne)
 
-        s.vm.odpovezZnacky(false)
+        s.vm.odpovezZnacky(OdpovedZnacek.RUZNE)
         advanceUntilIdle()
         val p = s.uloziste.profil!!
         assertFalse(p.preskakovatPrazdne)

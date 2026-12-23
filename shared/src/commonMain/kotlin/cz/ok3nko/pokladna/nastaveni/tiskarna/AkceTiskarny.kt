@@ -16,7 +16,7 @@ internal class AkceTiskarny(
     val onZkusebniTisk: () -> Unit = {},
     val onZrusitTisk: () -> Unit = {},
     val onOdpoved: (OdpovedTisku) -> Unit = {},
-    val onOdpovedZnacky: (sedi: Boolean) -> Unit = {},
+    val onOdpovedZnacky: (OdpovedZnacek) -> Unit = {},
     val onZrychlit: () -> Unit = {},
     val onRychlyText: () -> Unit = {},
     val onSDiakritikou: () -> Unit = {},

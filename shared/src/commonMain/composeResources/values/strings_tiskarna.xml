@@ -76,6 +76,7 @@
     <string name="printer_marks_hint">Na zkušební stránce jsou dva páry vodorovných čar, každý pár má mezi čarami mezeru. Porovnejte velikost obou mezer.</string>
     <string name="printer_marks_yes">Ano, jsou stejné</string>
     <string name="printer_marks_no">Ne, jsou různé</string>
+    <string name="printer_marks_unreadable">Stránka je nečitelná</string>
     <string name="printer_unit_mismatch">Tato tiskárna posouvá papír jinou jednotkou, přeskakování prázdných řádků se proto nepoužije. Tisk bude pomalejší, ale mezery na účtence budou správné.</string>
     <string name="printer_unit_mismatch_advanced">Tato tiskárna posouvá papír jinou jednotkou, mezery na účtence budou menší.</string>
     <string name="printer_verified">Tiskárna je ověřená.</string>

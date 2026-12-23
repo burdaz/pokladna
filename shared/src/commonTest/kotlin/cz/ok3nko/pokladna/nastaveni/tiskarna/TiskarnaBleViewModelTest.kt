@@ -184,7 +184,7 @@ class TiskarnaBleViewModelTest {
         assertEquals(180, s.uloziste.profil!!.paketB)
         assertTrue(s.uloziste.profil!!.preskakovatPrazdne)
 
-        s.vm.odpovezZnacky(false)
+        s.vm.odpovezZnacky(OdpovedZnacek.RUZNE)
         advanceUntilIdle()
         val vraceny = s.uloziste.profil!!
         assertEquals(ProfilTiskarny.PAKET_BLE, vraceny.paketB)
@@ -305,6 +305,33 @@ class TiskarnaBleViewModelTest {
             "stejná hodnota nemá rušit ověření",
         )
         assertEquals(p, s.uloziste.profil)
+    }
+
+    /** Rozsypaná stránka po zrychlení (větší blok): jednotka se nedá posoudit, vrátí se ověřený profil (13.6). */
+    @Test
+    fun necitelnaStrankaPoZrychleniVratiProfilAJednotkuNemeni() = testVm {
+        val vychozi = testProfilBle().copy(paketB = ProfilTiskarny.PAKET_BLE)
+        val s = sestav(vychozi)
+        advanceUntilIdle()
+        s.vm.zrychlit()
+        advanceUntilIdle()
+        assertIs<TiskUi.OtazkaZnacek>(s.stav.tisk)
+
+        s.vm.odpovezZnacky(OdpovedZnacek.NECITELNE)
+        advanceUntilIdle()
+        val p = s.uloziste.profil!!
+        assertEquals(ProfilTiskarny.PAKET_BLE, p.paketB)
+        assertFalse(p.preskakovatPrazdne)
+        assertEquals(PosunEscJ.NEOVERENO, p.posunEscJ, "jednotka zůstává neověřená")
+        assertTrue(p.overeno, "vrátil se ověřený profil před zrychlením")
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+        assertEquals(ZpravaTiskarny.Vraceno, s.stav.zprava)
+        assertFalse(s.stav.lzeZrychlit)
+
+        // zrychlení jde zkusit znovu a zeptá se na značky znovu
+        s.vm.zrychlit()
+        advanceUntilIdle()
+        assertIs<TiskUi.OtazkaZnacek>(s.stav.tisk)
     }
 
     private companion object {
