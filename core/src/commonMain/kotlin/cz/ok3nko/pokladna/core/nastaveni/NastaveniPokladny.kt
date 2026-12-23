@@ -24,8 +24,12 @@ interface NastaveniPokladny {
      * Ověří, normalizuje a uloží údaje prodejce jako **úplnou náhradu** (upsert celého řádku): volitelné pole `null`
      * nebo prázdné = smazat (prázdný [UdajeProdejce.iban] zruší účet pro QR). UI proto posílá vždy všechna pole
      * načtená z [prodejce]. Neplatné údaje se nezapíšou, chyby jsou po polích.
+     *
+     * [ponechatPaticku] = `true`: [UdajeProdejce.textPaticka] se ignoruje a zachová se hodnota `text_paticka`, která je
+     * v DB v okamžiku zápisu (čtení i zápis v jedné transakci). Formulář prodejce nemá pole patičky; patička je od
+     * docs/51 text na konci účtenky (`VzhledUctenkyService.ulozTexty`) a starý formulář by ji jinak mohl vrátit.
      */
-    suspend fun ulozProdejce(udaje: UdajeProdejce): VysledekProdejce
+    suspend fun ulozProdejce(udaje: UdajeProdejce, ponechatPaticku: Boolean = false): VysledekProdejce
 
     /** Okamžitá platba v QR (`PT:IP`); výchozí `true`, i při chybě čtení. */
     suspend fun qrOkamzita(): Boolean

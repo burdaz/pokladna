@@ -2,7 +2,6 @@
 <!-- Povinné údaje o prodejci (docs/51 kap. 2, 8.3): formulář a upozornění na obrazovce Účtenka. -->
 <resources>
     <string name="seller_name_hint">Jméno nebo název, jak je uvedeno v rejstříku. Značka stánku patří do textu na konci účtenky.</string>
-    <string name="seller_footer_hint">Např. Zapsán v živnostenském rejstříku · Zapsán v evidenci zemědělského podnikatele · u s. r. o. spisová značka.</string>
     <string name="seller_err_ico_checksum">IČO neprojde kontrolou. Zkontrolujte překlepy.</string>
     <string name="seller_res_ico_missing">Doplňte IČO. Je povinné na účtence (zákon o ochraně spotřebitele § 16), bez něj nejde údaje uložit.</string>
     <string name="seller_res_invalid">Údaje se neuložily. Opravte pole označená chybou.</string>
