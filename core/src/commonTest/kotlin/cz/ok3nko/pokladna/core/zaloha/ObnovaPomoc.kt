@@ -86,7 +86,7 @@ internal suspend fun obnovOk(
     val o = obnovaNad(platforma.uloziste(adresar), cas, prostredi)
     val n = o.nahled(zip)
     val v = o.obnov(n.token)
-    assertIs<ObnovaVysledek.Ok<VysledekObnovy>>(v, "obnova: ${kodVysledku(v)}")
+    assertIs<ObnovaVysledek.Ok<VysledekObnovy>>(v, "obnova: ${kodVysledku(v)} ${(v as? ObnovaVysledek.Chyba)?.typ}")
     return n
 }
 

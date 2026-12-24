@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 
 /**
  * Záloha je úplná a funkční DB (docs/41 kap. 4.1). **Společný test** (JVM, Android zařízení API 31 a aktuální;
- * `commonTest` běží jako instrumentační – `core/build.gradle.kts`, S7). Na iOS (balení zatím stub) se přeskočí.
+ * `commonTest` běží jako instrumentační – `core/build.gradle.kts`, S7) i na iOS simulátoru.
  * Testy nedokazují, že obnova funguje; dokládají, že v souboru nic nechybí a že jde otevřít.
  */
 class ZalohaObsahTest {

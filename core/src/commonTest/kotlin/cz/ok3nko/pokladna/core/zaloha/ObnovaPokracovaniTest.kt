@@ -54,7 +54,6 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Provoz po obnově (docs/43 kap. 2.4, 2.5, 6.2): hodiny a potvrzení roku, uzávěrka, historie, export, storno a další
  * záloha z obnovené DB; a dotazy filtrované podle `OBNOVA_ZALOHY`, které se bez obnovy nesmí změnit.
- * Části s balením se na iOS (stub) přeskočí.
  */
 @Suppress("TooManyFunctions") // jeden test na oblast provozu
 class ObnovaPokracovaniTest {

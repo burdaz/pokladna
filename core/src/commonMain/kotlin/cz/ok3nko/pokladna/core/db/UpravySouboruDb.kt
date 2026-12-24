@@ -51,7 +51,7 @@ internal interface UpravySouboruDb {
     /**
      * Založí [n] s `CREATE_NEW` (existuje-li → výjimka) a předá [blok] proudový zápis; po návratu fsync. Pro
      * rozbalení DB ze zálohy při obnově (docs/43 kap. 2.3) bez celého obsahu v paměti. Při výjimce soubor zůstane
-     * (maže ho volající přes [smaz]). iOS zatím nepodporuje (`UnsupportedOperationException`).
+     * (maže ho volající přes [smaz]). iOS s třídou ochrany `CompleteUntilFirstUserAuthentication`.
      */
     fun <T> zapisProudove(n: NazevSouboru.Smazatelny.ObnovaTmp, blok: (ProudovyZapis) -> T): T
 

@@ -454,6 +454,16 @@ ocekavej 1 "Z16 ::transaction v AndroidDriverFactory" "$(vzorekCesta $ADF 'val f
 ocekavej 1 "Z16 deklarace a volání na jednom řádku" "$(vzorekCesta $ADF "$NT = d.newTransaction()")"
 ocekavej 1 "Z16 deklarace newTransaction v jiném souboru db/" "$(vzorekCesta $K/db/A.kt "$NT {")"
 ocekavej 1 "Z16 deklarace v AndroidDriverFactory mimo androidMain" "$(vzorekCesta $K/db/AndroidDriverFactory.kt "$NT {")"
+# Stejná dočasná výjimka pro driver kopie obnovy na iOS (autor 24. 12. 2026, docs/53 kap. 4.2)
+IDF=core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/IosDriverFactory.kt
+ocekavej 0 "Z16 deklarace newTransaction v IosDriverFactory" "$(vzorekCesta $IDF "$NT {")"
+ocekavej 1 "Z16 volání newTransaction() v IosDriverFactory" "$(vzorekCesta $IDF 'val t = newTransaction()')"
+ocekavej 1 "Z16 transaction { } v IosDriverFactory" "$(vzorekCesta $IDF 'db.transaction { x() }')"
+ocekavej 1 "Z16 deklarace a volání na jednom řádku v IosDriverFactory" "$(vzorekCesta $IDF "$NT = d.newTransaction()")"
+ocekavej 1 "Z16 ::transaction v IosDriverFactory" "$(vzorekCesta $IDF 'val f = db::transaction')"
+ocekavej 1 "Z16 deklarace v IosDriverFactory mimo iosMain" "$(vzorekCesta $K/db/IosDriverFactory.kt "$NT {")"
+ocekavej 1 "Z16 deklarace v IosDriverFactory v iosTest" "$(vzorekCesta core/src/iosTest/kotlin/cz/ok3nko/pokladna/core/db/IosDriverFactory.kt "$NT {")"
+ocekavej 1 "Z16 deklarace v jiném souboru iosMain/db" "$(vzorekCesta core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/DriverObnovyIos.kt "$NT {")"
 # Tester 5a: další tvary, které Z15c/Z15d/Z16 chytají (regrese)
 ocekavej 1 "Z15c identifikátor v uvozovkách" "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE \"ciselna_rada\" SET posledni = 0"')"
 ocekavej 1 "Z15c main.tabulka"           "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE main.ciselna_rada SET posledni = 0"')"

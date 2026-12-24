@@ -2,12 +2,23 @@
 
 package cz.ok3nko.pokladna.core.db
 
+import cnames.structs.sqlite3
+import co.touchlab.sqliter.sqlite3.SQLITE_OK
+import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_READWRITE
+import co.touchlab.sqliter.sqlite3.sqlite3_close_v2
+import co.touchlab.sqliter.sqlite3.sqlite3_exec
+import co.touchlab.sqliter.sqlite3.sqlite3_open_v2
 import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.CPointerVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
 import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
+import kotlinx.cinterop.value
 import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
@@ -74,5 +85,17 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
 
     override fun chmod(cesta: String, prava: Int) {
         check(platform.posix.chmod(cesta, prava.toUShort()) == 0) { "chmod $cesta" }
+    }
+
+    /** Jako výstup `VACUUM INTO`: `journal_mode = DELETE` přes C API SQLite (zavřená DB, bez SQLiteru). */
+    override fun naNeWal(cestaDb: String) = memScoped {
+        val pp = alloc<CPointerVar<sqlite3>>()
+        check(sqlite3_open_v2(cestaDb, pp.ptr, SQLITE_OPEN_READWRITE, null) == SQLITE_OK) { "open $cestaDb" }
+        val db = pp.value
+        try {
+            check(sqlite3_exec(db, "PRAGMA journal_mode = DELETE", null, null, null) == SQLITE_OK) { "journal_mode" }
+        } finally {
+            sqlite3_close_v2(db)
+        }
     }
 }
