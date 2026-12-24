@@ -50,7 +50,7 @@
   <!-- ==================================================================
        STAŽENÍ: JEDINÉ MÍSTO, KTERÉ SE UPRAVUJE PŘI VYDÁNÍ NOVÉ VERZE.
        Postup krok za krokem je v README.md (Vydání nové verze).
-       Dokud aplikace není venku, zůstávají štítky a žádný odkaz.
+       Google Play: dokud tam aplikace není veřejná, zůstává štítek a žádný odkaz.
        ================================================================== -->
   <section class="oddil" id="stazeni" aria-labelledby="stazeni-nadpis">
     <div class="sirka">
@@ -73,13 +73,10 @@
         <!-- STAŽENÍ 2 z 2: soubor APK -->
         <div class="karta">
           <h3>Soubor APK</h3>
-          <p><span class="stitek">Připravujeme</span></p>
-          <p>Soubor pro instalaci mimo obchod zatím není ke stažení. Až bude, najdete tady odkaz, číslo verze a kontrolní součet.</p>
-          <!-- PO VYDÁNÍ nahradit oba odstavce výše tímto; místo X.Y.Z číslo verze, datum a kontrolní součet z výstupu sestavení:
-          <p>Verze X.Y.Z ze dne D. M. RRRR. Nové verze si stahujete sami.</p>
-          <p><a class="tlacitko" href="stahnout/pokladna-X.Y.Z.apk">Stáhnout APK</a></p>
-          <p>Kontrolní součet souboru (SHA-256): <code class="otisk">DOPLNIT</code></p>
-          -->
+          <!-- PŘI KAŽDÉ NOVÉ VERZI změnit číslo verze (v textu i v odkazu), datum a kontrolní součet z výstupu sestavení. -->
+          <p>Verze 0.3.0 ze dne 24. 12. 2026. Nové verze si stahujete sami.</p>
+          <p><a class="tlacitko" href="stahnout/pokladna-0.3.0.apk">Stáhnout APK</a></p>
+          <p>Kontrolní součet souboru (SHA-256): <code class="otisk">8529c0d3bbf7e5305363f07c6b4dd25c814f9f2db52d2db57eb0b514ead53347</code></p>
         </div>
 
       </div>
@@ -147,16 +144,24 @@
       <p>Snímky jsou z testovací verze s vymyšleným zbožím. Žlutý pruh TEST v ostré verzi není a místo „Přijato (test)“ se po prodeji ukáže „Potvrzeno FS“.</p>
       <div class="snimky">
         <figure>
-          <img src="obrazky/prodej.png" width="576" height="1280" loading="lazy" alt="Obrazovka prodeje: v košíku dvakrát med a medovina, celkem 460 Kč, pod tím tlačítka zboží, číselník a tlačítka QR a HOTOVĚ">
+          <img src="obrazky/prodej.png" width="576" height="1280" loading="lazy" alt="Obrazovka prodeje: v košíku dvakrát med a medovina, celkem 460 Kč, vedle odkaz Část hotově, pod tím tlačítka zboží, číselník a tlačítka QR a HOTOVĚ">
           <figcaption>Prodej: košík, tlačítka zboží, číselník a platba.</figcaption>
         </figure>
         <figure>
-          <img src="obrazky/potvrzeni.png" width="576" height="1280" loading="lazy" alt="Obrazovka Prodáno: částka 540 Kč, číslo dokladu a zelený rámeček EET s textem Přijato (test)">
+          <img src="obrazky/potvrzeni.png" width="576" height="1280" loading="lazy" alt="Obrazovka Prodáno: částka 460 Kč, číslo dokladu, zelený rámeček EET s textem Přijato (test) a tlačítka Účtenka a Nový prodej">
           <figcaption>Po prodeji hned vidíte, jestli je tržba přijatá.</figcaption>
         </figure>
         <figure>
-          <img src="obrazky/historie.png" width="576" height="1280" loading="lazy" alt="Historie: čtyři prodeje s datem, číslem dokladu, částkou a zeleným štítkem Přijato (test)">
+          <img src="obrazky/historie.png" width="576" height="1280" loading="lazy" alt="Historie: seznam prodejů s datem, číslem dokladu, částkou a zeleným štítkem Přijato (test)">
           <figcaption>Historie se stavem každé tržby.</figcaption>
+        </figure>
+        <figure>
+          <img src="obrazky/uctenka.png" width="576" height="1280" loading="lazy" alt="Náhled vzoru účtenky: nahoře logo, pod ním jméno, IČO a adresa vymyšleného prodejce, dvě položky, celkem 125 Kč a na konci vlastní text prodejce">
+          <figcaption>Účtenka s vlastním logem a textem na konci.</figcaption>
+        </figure>
+        <figure>
+          <img src="obrazky/tiskarna.png" width="576" height="1280" loading="lazy" alt="Nastavení tiskárny: zatím žádná tiskárna, informace o tisku na 58 nebo 80 mm tiskárně ESC/POS přes Bluetooth a tlačítka Půjde vaše tiskárna? a Vybrat tiskárnu">
+          <figcaption>Nastavení tiskárny účtenek přes Bluetooth.</figcaption>
         </figure>
       </div>
     </div>
