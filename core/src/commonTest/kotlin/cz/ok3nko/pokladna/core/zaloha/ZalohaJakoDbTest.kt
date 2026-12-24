@@ -12,7 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
-/** Záloha jde otevřít jako DB (docs/41 kap. 4.1 bod 2); na iOS (balení zatím stub) se přeskočí. */
+/** Záloha jde otevřít jako DB (docs/41 kap. 4.1 bod 2). */
 class ZalohaJakoDbTest {
     /** Rozbalená DB v prázdném adresáři s prázdným trezorem jde otevřít a aplikace žádá rozhodnutí o zařízení. */
     @Test

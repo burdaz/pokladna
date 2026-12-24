@@ -82,7 +82,8 @@ internal object UtcCas {
 
     private fun dve(n: Int) = n.toString().padStart(2, '0')
 
-    private fun kalendarniDatum(dnyOdEpochy: Long): Triple<Long, Int, Int> {
+    /** Rok, měsíc (1–12) a den (1–31) dne [dnyOdEpochy] (sdílí i čas DOS v ZIPu zálohy, `zaloha/FormatZip`). */
+    internal fun kalendarniDatum(dnyOdEpochy: Long): Triple<Long, Int, Int> {
         val z = dnyOdEpochy + 719_468
         val era = z.floorDiv(146_097L)
         val doe = z - era * 146_097

@@ -278,11 +278,14 @@ my @ZAKAZY = (
     #      Dočasně (autor 22. 12. 2026) v androidMain db/AndroidDriverFactory.kt jen deklarace „override fun
     #      newTransaction“ (vlastní správa transakce ovladače); volání tam zůstává zakázané. Odstranit spolu
     #      s vlastním řešením po vydání SQLDelight s #6387 a #6406 (docs/12)
+    #      Stejně dočasně (autor 24. 12. 2026, docs/53 kap. 4.2) v iosMain db/IosDriverFactory.kt jen deklarace
+    #      „override fun newTransaction“ driveru kopie obnovy (DriverObnovyIos, jediné spojení); odstranit
+    #      spolu s výjimkou pro Android
     { id => 'Z16', jen_kt => 1, re => qr/\btransaction(?:WithResult)?\s*(?:<[^>{}]*>\s*)?[({]|\bnewTransaction\b|::\s*transaction(?:WithResult)?\b/,
       povoleno => sub {
           my ($f, $m) = @_; my $r = relativni($f);
           $r =~ m{^$CORE/db/(?:BranaDb|SpravaSchematu)\.kt$}
-              || ($r =~ m{^core/src/androidMain/\Q$BALICEK\E/db/AndroidDriverFactory\.kt$} && $m eq 'newTransaction'
+              || ($r =~ m{^core/src/(?:androidMain/\Q$BALICEK\E/db/AndroidDriverFactory|iosMain/\Q$BALICEK\E/db/IosDriverFactory)\.kt$} && $m eq 'newTransaction'
                   && substr($aktualni_text, 0, $aktualni_pozice) =~ /\boverride\s+fun\s+\z/);
       } },
     # Z17 (bezpecak 2): audit funguje jako oprávnění (potvrzení času, audit změny Z) → zápis udalost jen

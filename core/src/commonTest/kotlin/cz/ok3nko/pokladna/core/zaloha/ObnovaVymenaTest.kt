@@ -27,7 +27,7 @@ import kotlin.time.TimeSource
 
 /**
  * Obnova ze zálohy, část „Výměna“ (docs/43 kap. 2.3 kroky 4–6, 2.6, 6.2): příprava `.tmp`, výměna souboru, pád před i
- * po každém kroku a opakovaný start aplikace. Na iOS (balení zatím stub) se přeskočí.
+ * po každém kroku a opakovaný start aplikace.
  */
 class ObnovaVymenaTest {
     private val pg = EetEnvironment.PLAYGROUND
