@@ -56,7 +56,7 @@ internal fun ulozisteDbVAdresari(adresar: String, upravy: UpravySouboruDb = Upra
     )
 
 /** `realpath(3)` adresáře (odkazy v cestě k adresáři DB, ne v názvu souboru); chyba = [ChybaSouboruException]. */
-private fun kanonicky(adresar: String): String {
+internal fun kanonicky(adresar: String): String {
     val p = realpath(adresar, null) ?: throw ChybaSouboruException(errno, ChybaSouboruException.POSIX, false)
     try {
         return p.toKString()

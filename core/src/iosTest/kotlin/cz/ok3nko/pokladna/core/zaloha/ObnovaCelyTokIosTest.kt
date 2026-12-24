@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.zaloha
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.db.OchranaSouboruIos
 import cz.ok3nko.pokladna.core.db.Otevirac
 import cz.ok3nko.pokladna.core.db.SouborDb
 import cz.ok3nko.pokladna.core.db.assertOchranaDb
@@ -38,6 +39,9 @@ class ObnovaCelyTokIosTest {
         try {
             obnovOk(novy, CAS_ZALOHY, zip, pg)
             assertOchranaDb("$novy/${SouborDb(pg).nazev}")
+            // výsledná DB leží v adresáři vyloučeném ze zálohy iCloud/Finder (iOS-A, NSURLIsExcludedFromBackupKey)
+            val vyloucena = OchranaSouboruIos.SystemoveOperace.zalohaVyloucena(novy)
+            assertEquals(true, vyloucena, "adresář DB vyloučen ze zálohy")
             assertTrue(platforma.vypis(novy).none { ".obnova" in it }, "${platforma.vypis(novy)}")
             val c2 = Otevirac(novy, FakeHodiny(CAS_ZALOHY)).ok(pg)
             try {

@@ -14,6 +14,7 @@ import co.touchlab.sqliter.sqlite3.SQLITE_DONE
 import co.touchlab.sqliter.sqlite3.SQLITE_NULL
 import co.touchlab.sqliter.sqlite3.SQLITE_OK
 import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_FULLMUTEX
+import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_NOFOLLOW
 import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_READWRITE
 import co.touchlab.sqliter.sqlite3.SQLITE_ROW
 import co.touchlab.sqliter.sqlite3.sqlite3_bind_blob
@@ -33,6 +34,7 @@ import co.touchlab.sqliter.sqlite3.sqlite3_column_text
 import co.touchlab.sqliter.sqlite3.sqlite3_column_type
 import co.touchlab.sqliter.sqlite3.sqlite3_extended_errcode
 import co.touchlab.sqliter.sqlite3.sqlite3_finalize
+import co.touchlab.sqliter.sqlite3.sqlite3_get_autocommit
 import co.touchlab.sqliter.sqlite3.sqlite3_open_v2
 import co.touchlab.sqliter.sqlite3.sqlite3_prepare_v2
 import co.touchlab.sqliter.sqlite3.sqlite3_step
@@ -51,6 +53,7 @@ import kotlinx.cinterop.ptr
 import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.toCPointer
+import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 
@@ -59,14 +62,17 @@ import kotlinx.cinterop.value
  * (bez poolu SQLiteru). `NativeSqliteDriver` čte mimo transakci na vlastním čtecím spojení, které drží soubor
  * otevřený ve WAL, a přepnutí žurnálu zpět ([DriverFactory.vratZurnalDoZakladu]) pak končí `SQLITE_BUSY`.
  *
- * - Soubor se nezakládá (`SQLITE_OPEN_READWRITE` bez `CREATE`).
- * - Pragmy jako `IosDriverFactory.otevri` (SQLiter): `foreign_keys`, `recursive_triggers`, `synchronous = FULL`,
- *   `journal_mode = WAL` (hlídá brána zápisu, `PragmyDb`), čekání na zámek 5 s.
+ * - Soubor se nezakládá (`SQLITE_OPEN_READWRITE` bez `CREATE`), `NOFOLLOW` nad kanonickou cestou.
+ * - Pragmy: [PRAGMY_NEDUVERYHODNE] (kopie je nedůvěryhodný vstup), pak jako `IosDriverFactory.otevri` (SQLiter):
+ *   `foreign_keys`, `recursive_triggers`, `synchronous = FULL`, `journal_mode = WAL` (hlídá brána zápisu, `PragmyDb`),
+ *   čekání na zámek 5 s; `locking_mode = EXCLUSIVE` do [uvolniZamek].
+ * - Jen jeden příkaz na volání (zbytek za příkazem se odmítne).
  * - Transakce `BEGIN IMMEDIATE` jen nejvnějšší (vnořené jako SQLDelight bez savepointů), odkaz na transakci se maže
- *   i po chybě `COMMIT`/`ROLLBACK`.
+ *   i po chybě `COMMIT`/`ROLLBACK`; `ROLLBACK` jen v otevřené transakci.
  * - Chyby = [SqliteKodException] s rozšířeným kódem a `errno` (mapuje `MapovaniVyjimek`); zpráva bez SQL.
  * - Jen pro jedno vlákno: `PripravaObnovy` běží synchronně (spojení je navíc `FULLMUTEX`). Posluchače dotazů nejsou.
  */
+@Suppress("TooManyFunctions") // rozhraní SqlDriver (7 metod) a malé kroky nastavení spojení
 internal class DriverObnovyIos private constructor(private val db: CPointer<sqlite3>) : SqlDriver {
     private var transakce: Transakce? = null
     private var zavreno = false
@@ -74,34 +80,26 @@ internal class DriverObnovyIos private constructor(private val db: CPointer<sqli
     companion object {
         private const val CEKANI_MS = 5_000
 
-        /** Otevře existující soubor [cesta] a nastaví pragmy; chyba = [SqliteKodException], spojení se zavře. */
+        /**
+         * Otevře existující soubor [cesta] (kanonická cesta adresáře: `NOFOLLOW` odmítá odkaz v kterékoli části cesty)
+         * a nastaví pragmy; chyba = [SqliteKodException], spojení se zavře.
+         */
         fun otevri(cesta: String): DriverObnovyIos {
             val d = memScoped {
                 val pp = alloc<CPointerVar<sqlite3>>()
-                val rc = sqlite3_open_v2(cesta, pp.ptr, SQLITE_OPEN_READWRITE or SQLITE_OPEN_FULLMUTEX, null)
+                val priznaky = SQLITE_OPEN_READWRITE or SQLITE_OPEN_FULLMUTEX or SQLITE_OPEN_NOFOLLOW
+                val rc = sqlite3_open_v2(cesta, pp.ptr, priznaky, null)
                 val h = pp.value
                 if (rc != SQLITE_OK || h == null) {
                     val kod = if (h != null) sqlite3_extended_errcode(h) else rc
+                    val errno = h?.let { sqlite3_system_errno(it) }
                     sqlite3_close_v2(h)
-                    throw SqliteKodException(kod)
+                    throw SqliteKodException(kod, errno = errno)
                 }
                 DriverObnovyIos(h)
             }
             try {
-                sqlite3_busy_timeout(d.db, CEKANI_MS)
-                // EXCLUSIVE před prvním přístupem ve WAL: index WAL je v paměti a `-shm` vůbec nevznikne (systémová
-                // SQLite na iOS ho jinak po návratu do `DELETE` i po zavření nechá a výměna by se zastavila)
-                val pragmy = listOf("locking_mode = EXCLUSIVE", "foreign_keys = ON", "recursive_triggers = ON")
-                for (p in pragmy + "synchronous = FULL") {
-                    d.execute(null, "PRAGMA $p", 0)
-                }
-                val rezim = d.executeQuery(
-                    null,
-                    "PRAGMA journal_mode = WAL",
-                    { c -> QueryResult.Value(if (c.next().value) c.getString(0) else null) },
-                    0,
-                ).value
-                check(rezim.equals("wal", ignoreCase = true)) { "Kopie obnovy: žurnál $rezim" }
+                d.nastav()
             } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
                 d.close()
                 throw e
@@ -113,14 +111,50 @@ internal class DriverObnovyIos private constructor(private val db: CPointer<sqli
         private val TRANSIENT = (-1L).toCPointer<CFunction<(COpaquePointer?) -> Unit>>()
     }
 
+    /**
+     * Pragmy kopie: zpevnění nedůvěryhodného souboru ([PRAGMY_NEDUVERYHODNE], `trusted_schema` ověřené zpětným
+     * čtením; triggery schématu volají jen vestavěné neškodné funkce), pak jako SQLiter v `IosDriverFactory.otevri`.
+     * `locking_mode = EXCLUSIVE` před prvním přístupem ve WAL: index WAL je v paměti a `-shm` vůbec nevznikne
+     * (systémová SQLite na iOS ho jinak po návratu do `DELETE` i po zavření nechá a výměna by se zastavila).
+     */
+    private fun nastav() {
+        sqlite3_busy_timeout(db, CEKANI_MS)
+        PRAGMY_NEDUVERYHODNE.forEach { execute(null, it, 0) }
+        check(dotaz("PRAGMA trusted_schema") == "0") { "Kopie obnovy: trusted_schema není 0" }
+        val pragmy = listOf("locking_mode = EXCLUSIVE", "foreign_keys = ON", "recursive_triggers = ON")
+        for (p in pragmy + "synchronous = FULL") execute(null, "PRAGMA $p", 0)
+        val rezim = dotaz("PRAGMA journal_mode = WAL")
+        check(rezim.equals("wal", ignoreCase = true)) { "Kopie obnovy: žurnál $rezim" }
+    }
+
+    /**
+     * Po návratu žurnálu do `DELETE` ([IosDriverFactory.vratZurnalDoZakladu]): `locking_mode = NORMAL` a jedno čtení
+     * výhradní zámek uvolní, takže rollback žurnál se maže jako v režimu `DELETE` (v `EXCLUSIVE` se chová jako
+     * `PERSIST` a `-journal` by zůstal).
+     */
+    fun uvolniZamek() {
+        check(dotaz("PRAGMA locking_mode = NORMAL").equals("normal", ignoreCase = true)) { "Kopie obnovy: zámek" }
+        dotaz("SELECT count(*) FROM sqlite_master")
+    }
+
+    private fun dotaz(sql: String): String? =
+        executeQuery(null, sql, { c -> QueryResult.Value(if (c.next().value) c.getString(0) else null) }, 0).value
+
     private fun chyba(): Nothing =
         throw SqliteKodException(sqlite3_extended_errcode(db), errno = sqlite3_system_errno(db))
 
+    /** Jediný příkaz: neprázdný zbytek za ním (`pzTail`) se odmítne, nic z něj se neprovede. */
     private fun priprav(sql: String): CPointer<sqlite3_stmt> = memScoped {
         check(!zavreno) { "Driver kopie obnovy je zavřený" }
         val st = alloc<CPointerVar<sqlite3_stmt>>()
-        if (sqlite3_prepare_v2(db, sql.cstr.ptr, -1, st.ptr, null) != SQLITE_OK) chyba()
-        st.value ?: chyba()
+        val zbytek = alloc<CPointerVar<ByteVar>>()
+        if (sqlite3_prepare_v2(db, sql.cstr.ptr, -1, st.ptr, zbytek.ptr) != SQLITE_OK) chyba()
+        val s = st.value ?: chyba()
+        if (!zbytek.value?.toKString().isNullOrBlank()) {
+            sqlite3_finalize(s)
+            throw IllegalArgumentException("Kopie obnovy: SQL s více příkazy")
+        }
+        s
     }
 
     private inline fun <T> sPrikazem(
@@ -181,15 +215,20 @@ internal class DriverObnovyIos private constructor(private val db: CPointer<sqli
         /** Po chybě `COMMIT` se transakce vrátí (spojení nesmí zůstat v transakci); ven jde první výjimka. */
         private fun ukonci(successful: Boolean) {
             if (!successful) {
-                execute(null, "ROLLBACK", 0)
+                vrat()
                 return
             }
             try {
                 execute(null, "COMMIT", 0)
             } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
-                runCatching { execute(null, "ROLLBACK", 0) }.exceptionOrNull()?.let { e.addSuppressed(it) }
+                runCatching { vrat() }.exceptionOrNull()?.let { e.addSuppressed(it) }
                 throw e
             }
+        }
+
+        /** `ROLLBACK` jen v otevřené transakci (po `SQLITE_FULL` vrací SQLite sám; druhá chyba by překryla první). */
+        private fun vrat() {
+            if (sqlite3_get_autocommit(db) == 0) execute(null, "ROLLBACK", 0)
         }
     }
 

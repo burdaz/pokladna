@@ -53,7 +53,8 @@ internal interface BaleniZalohy {
     fun rozbal(zip: ByteArray, db: ProudovyZapis): ObsahZip
 
     /**
-     * Prvních nejvýš [LimityZalohy.MAX_MANIFEST] bajtů první položky `manifest.txt` **bez dalších kontrol** (třetí
+     * Prvních nejvýš [LimityZalohy.MAX_MANIFEST] + 1 bajtů (o bajt víc, aby šlo poznat překročení) první položky
+     * `manifest.txt` **bez dalších kontrol** (třetí
      * položka, DB, CRC dalších položek se nečtou); `null` = první položka není `manifest.txt`. Slouží ke zjištění verze
      * formátu dřív, než přísná kontrola odmítne záloha z budoucí verze jako „neplatný formát“ (docs/43 kap. 2.7).
      */

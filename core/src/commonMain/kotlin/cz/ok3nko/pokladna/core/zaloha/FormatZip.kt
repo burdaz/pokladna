@@ -125,7 +125,8 @@ internal class VystupZip(private val limit: Int) {
         for (k in 0 until 4) b[pozice + k] = (v ushr (8 * k)).toByte()
     }
 
-    fun hotovo(): ByteArray = b.copyOf(delka)
+    /** Obsah; zaplněné pole se vrátí bez kopie (u ZIPu blízko [LimityZalohy.MAX_ZIP] o 64 MiB méně v paměti). */
+    fun hotovo(): ByteArray = if (b.size == delka) b else b.copyOf(delka)
 
     private companion object {
         const val POCATEK = 64 * 1024

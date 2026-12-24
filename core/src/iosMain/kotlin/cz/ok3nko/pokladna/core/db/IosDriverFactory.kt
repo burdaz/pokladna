@@ -67,13 +67,20 @@ internal class IosDriverFactory(private val adresar: String) : DriverFactory {
      * a ochrana souborů jako [otevri], ale [DriverObnovyIos] s jediným spojením, aby výchozí
      * [DriverFactory.vratZurnalDoZakladu] mohl přepnout WAL zpět (čtecí spojení SQLiteru by to zablokovalo). Soubor
      * musí existovat (zapsal ho `UpravySouboruIos.zapisProudove`). [priPoskozeni] se jako v [otevri] nepoužívá.
+     * Adresář přes `realpath` (`/var` → `/private/var`), driver otevírá s `NOFOLLOW`.
      */
     override fun otevriObnovu(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver =
-        DriverObnovyIos.otevri("$adresar/${soubor.obnovaTmp.nazev}").zavritPriChybe { d ->
+        DriverObnovyIos.otevri("${kanonicky(adresar)}/${soubor.obnovaTmp.nazev}").zavritPriChybe { d ->
             SpravaVerze.proved(d, sprava)
             ochran()
             d
         }
+
+    /** Výchozí návrat do `DELETE`, u kopie obnovy navíc uvolnění výhradního zámku, aby nezůstal `-journal`. */
+    override fun vratZurnalDoZakladu(driver: SqlDriver) {
+        super.vratZurnalDoZakladu(driver)
+        (driver as? DriverObnovyIos)?.uvolniZamek()
+    }
 
     /**
      * Po každém otevření driveru (i hned po prvním založení adresáře): CUFUA na adresář a soubory DB, vyloučení

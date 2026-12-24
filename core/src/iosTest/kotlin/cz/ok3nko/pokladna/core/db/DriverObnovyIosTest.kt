@@ -300,4 +300,60 @@ class DriverObnovyIosTest {
             assertEquals(42L, d2.dotazLong("SELECT a FROM test_po_obnove"))
         }
     }
+
+    /**
+     * Po návratu do `DELETE` (iOS: `locking_mode = NORMAL` a čtení uvolní zámek) nezůstane `-journal` už **před**
+     * zavřením: v `EXCLUSIVE` se rollback žurnál chová jako `PERSIST` a výměna by kopii odmítla.
+     */
+    @Test
+    fun poNavratuZurnaluNezustaneJournal() = vAdresari { a ->
+        kopieObnovy(a)
+        val f = IosDriverFactory(a)
+        val d = f.otevriObnovu(s, spravaObnovy())
+        try {
+            d.exec("CREATE TABLE test_zurnal (a INTEGER)")
+            f.vratZurnalDoZakladu(d)
+            assertEquals("delete", d.dotazString("PRAGMA journal_mode"))
+            assertEquals("normal", d.dotazString("PRAGMA locking_mode"))
+            // zápis v režimu DELETE po uvolnění zámku: žurnál se po transakci smaže
+            d.exec("INSERT INTO test_zurnal VALUES (1)")
+            assertEquals(emptyList(), platforma.vypis(a).filter { it != tmpNazev }, "pomocné soubory před zavřením")
+        } finally {
+            d.close()
+        }
+        assertEquals(setOf(tmpNazev), platforma.vypis(a))
+    }
+
+    /** Zpevnění nedůvěryhodné kopie (`trusted_schema = 0`, `cell_size_check`, `mmap_size = 0`); triggery platí dál. */
+    @Test
+    fun pragmyNeduveryhodneATriggeryPlati() = vAdresari { a ->
+        kopieObnovy(a)
+        IosDriverFactory(a).otevriObnovu(s, spravaObnovy()).pouzij { d ->
+            assertEquals(0L, d.dotazLong("PRAGMA trusted_schema"))
+            assertEquals(1L, d.dotazLong("PRAGMA cell_size_check"))
+            assertEquals(0L, d.dotazLong("PRAGMA mmap_size"))
+            // trigger pokladna_z_audit_insert odmítne pokladnu bez auditu, s auditem (TestDb) projde
+            val e = assertFailsWith<SqliteKodException> { d.exec(POKLADNA_BEZ_AUDITU) }
+            assertEquals(KodSqlite.CONSTRAINT, e.kod and 0xFF)
+            TestDb(d, pg).pokladna()
+            assertEquals(1L, d.dotazLong("SELECT count(*) FROM pokladna"))
+        }
+    }
+
+    /** Víc příkazů v jednom SQL se odmítne a nic z nich se neprovede; bílé znaky za příkazem projdou. */
+    @Test
+    fun viceprikazovySqlSeOdmitne() = vAdresari { a ->
+        kopieObnovy(a)
+        DriverObnovyIos.otevri(tmp(a)).pouzij { d ->
+            assertFailsWith<IllegalArgumentException> { d.exec("CREATE TABLE x1 (a); CREATE TABLE x2 (a)") }
+            assertEquals(0L, d.dotazLong("SELECT count(*) FROM sqlite_master WHERE name IN ('x1', 'x2')"))
+            d.exec("CREATE TABLE x3 (a);  ")
+            assertEquals(1L, d.dotazLong("SELECT count(*) FROM sqlite_master WHERE name = 'x3'"))
+        }
+    }
+
+    private companion object {
+        const val POKLADNA_BEZ_AUDITU = "INSERT INTO pokladna (id, eic_popl, id_jednotky, id_pokl, cislo_zarizeni, " +
+            "mezni_doba_ms, zmeneno) VALUES (1, 'CZ1212121218', 1, 'pokl-1', 0, 2000, 1800000000)"
+    }
 }

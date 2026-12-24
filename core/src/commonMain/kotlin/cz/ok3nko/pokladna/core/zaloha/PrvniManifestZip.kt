@@ -59,7 +59,8 @@ internal class PrvniManifestZip(private val komprese: KompreseZip) {
         val konec = if (deskriptor) zip.size.toLong() else data + u32(zip, 18)
         if (konec > zip.size || data > konec) chyba("rozlozeni")
         if (!jeNazev(zip, LOKALNI_B, nazevB, LimityZalohy.NAZEV_MANIFESTU)) chyba("nazev")
-        if (u16(zip, 8) != DEFLATE || priznaky and PRIZNAKY.inv() != 0) chyba("metoda")
+        if (u16(zip, 8) != DEFLATE) chyba("metoda")
+        if (priznaky and PRIZNAKY.inv() != 0) chyba("priznaky")
         return Hlavicka(data.toInt(), konec.toInt(), deskriptor)
     }
 

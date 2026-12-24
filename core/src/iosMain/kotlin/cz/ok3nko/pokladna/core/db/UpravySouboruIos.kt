@@ -121,8 +121,12 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
      */
     override fun <T> zapisProudove(n: NazevSouboru.Smazatelny.ObnovaTmp, blok: (ProudovyZapis) -> T): T {
         val c = cesta(n)
-        val fd = open(c, O_CREAT or O_EXCL or O_WRONLY or O_NOFOLLOW, PRAVA_0600)
-        if (fd < 0) throw posixChyba(errno)
+        var fd: Int
+        do {
+            fd = open(c, O_CREAT or O_EXCL or O_WRONLY or O_NOFOLLOW, PRAVA_0600)
+            val e = if (fd < 0) errno else 0
+            if (fd < 0 && e != EINTR) throw posixChyba(e)
+        } while (fd < 0)
         try {
             // společný helper iOS-A (docs/52 kap. 10.1): CUFUA hned po vytvoření, před prvním zápisem
             OchranaSouboruIos.nastavTridu(c)
@@ -134,7 +138,10 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
         }
     }
 
-    /** `write` až do zapsání celého bloku (částečný zápis pokračuje, `EINTR` se opakuje). */
+    /**
+     * `write` až do zapsání celého bloku (částečný zápis pokračuje, `EINTR` se opakuje); `write` bez postupu
+     * (0 B u neprázdného bloku) = `EIO`, ne nekonečná smyčka.
+     */
     private fun zapisCely(fd: Int, b: ByteArray, od: Int, delka: Int) {
         require(od >= 0 && delka >= 0 && od + delka <= b.size)
         if (delka == 0) return
@@ -142,11 +149,11 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
             var i = 0
             while (i < delka) {
                 val r = write(fd, pin.addressOf(od + i), (delka - i).convert()).toInt()
-                if (r < 0) {
-                    val e = errno
-                    if (e != EINTR) throw posixChyba(e)
-                } else {
-                    i += r
+                val e = if (r < 0) errno else 0
+                when {
+                    r > 0 -> i += r
+                    r == 0 -> throw posixChyba(ChybaSouboruException.EIO)
+                    e != EINTR -> throw posixChyba(e)
                 }
             }
         }
