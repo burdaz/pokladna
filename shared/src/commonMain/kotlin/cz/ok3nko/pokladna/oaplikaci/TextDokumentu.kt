@@ -18,6 +18,9 @@ internal sealed interface Blok {
     data class Nadpis(val uroven: Int, val text: String) : Blok
     data class Odstavec(val text: String) : Blok
     data class Bod(val text: String) : Blok
+
+    /** Odstavec prostého textu (plná znění licencí): zobrazí se doslova, bez značek Markdownu. */
+    data class ProstyText(val text: String) : Blok
     data object Predel : Blok
 }
 
@@ -37,9 +40,12 @@ internal fun blokyMarkdownu(text: String): List<Blok> = text.trim().split(PRAZDN
     }
 }
 
-/** Prostý text zalomený na pevnou šířku (Apache License): odstavce bez zalomení, aby se na telefonu četly. */
+/**
+ * Prostý text zalomený na pevnou šířku (plná znění licencí): odstavce bez zalomení, aby se na telefonu četly.
+ * Hvězdičky, závorky a obrácené apostrofy jsou součástí textu licence, proto se nevykládají jako Markdown.
+ */
 internal fun blokyProstehoTextu(text: String): List<Blok> = text.trim().split(PRAZDNY_RADEK).map { cast ->
-    Blok.Odstavec(cast.lines().joinToString(" ") { it.trim() })
+    Blok.ProstyText(cast.lines().joinToString(" ") { it.trim() })
 }
 
 /** Tučně, kurzíva, `kód` a odkazy; ostatní text beze změny. */

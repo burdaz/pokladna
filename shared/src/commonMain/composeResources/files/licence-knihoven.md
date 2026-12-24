@@ -37,6 +37,24 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at [mozilla.org/MPL/2.0](https://mozilla.org/MPL/2.0/).
 
+## Jen v aplikaci pro iPhone
+
+Na iPhonu kreslí Compose Multiplatform přes knihovnu Skiko a grafickou knihovnu Skia, které jsou v aplikaci přibalené i s dalšími knihovnami. Verze odpovídají Skiko 0.144.6 (Skia m144). Plná znění licencí jsou na konci této stránky, Apache License 2.0 je uvedena jednou.
+
+- **Skiko**, JetBrains s.r.o. (Apache License 2.0). This project contains code adapted from "The Android Open Source Project" licensed under the Apache License, Version 2.0.
+- **Skia**, Google Inc. a autoři Skia (BSD 3-Clause License)
+- **ICU** 74.2, Unicode, Inc. a další (Unicode License v3 a licence uvedené v ICU)
+- **HarfBuzz** 11.2.1, autoři HarfBuzz (Old MIT License); části dat Copyright (c) Microsoft Corporation (MIT License)
+- **libpng** 1.6.51, autoři libpng (PNG Reference Library License version 2)
+- **libjpeg-turbo** 3.1.0, Independent JPEG Group a autoři libjpeg-turbo (IJG License, BSD 3-Clause License, zlib License). This software is based in part on the work of the Independent JPEG Group.
+- **libwebp**, Google Inc. (BSD 3-Clause License a Additional IP Rights Grant)
+- **zlib** 1.3.0.1 v úpravě Chromium, Jean-loup Gailly a Mark Adler (zlib License); úpravy The Chromium Authors (BSD 3-Clause License)
+- **Expat**, autoři Expat (MIT License)
+- **Wuffs**, The Wuffs Authors (Apache License 2.0)
+- **piex**, Google Inc. (Apache License 2.0)
+- **DNG SDK**, Adobe Systems Incorporated (Adobe DNG SDK License). This product includes DNG technology under license by Adobe Systems Incorporated.
+- **runtime Kotlin/Native**, JetBrains s.r.o.; části odvozené z knihoven Boost (Boost Software License 1.0), fronta Dmitry Vyukov (BSD 2-Clause License) a data Unicode, Inc. (Unicode License)
+
 ---
 
 # Apache License 2.0

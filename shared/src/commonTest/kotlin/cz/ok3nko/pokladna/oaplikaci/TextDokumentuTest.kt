@@ -30,9 +30,16 @@ class TextDokumentuTest {
     @Test
     fun prostyTextSpojiZalomeneRadky() {
         assertEquals(
-            listOf(Blok.Odstavec("A b"), Blok.Odstavec("- c * d")),
+            listOf(Blok.ProstyText("A b"), Blok.ProstyText("- c * d")),
             blokyProstehoTextu("   A\n     b\n\n   - c\n   * d\n"),
         )
+    }
+
+    /** Licence obsahují hvězdičky, závorky a „odkazy“ v Markdownu (libjpeg-turbo): musí zůstat doslova. */
+    @Test
+    fun prostyTextNeniMarkdown() {
+        val text = "# *a* **b** `c` [README.ijg](README.ijg)"
+        assertEquals(listOf(Blok.ProstyText(text)), blokyProstehoTextu(text))
     }
 
     @Test
