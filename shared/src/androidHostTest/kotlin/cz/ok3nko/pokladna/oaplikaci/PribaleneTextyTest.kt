@@ -43,15 +43,39 @@ class PribaleneTextyTest {
                 if (!nadpis && !seznam) assertFalse(slity.containsMatchIn(cast), "$nazev: $cast")
             }
             blokyMarkdownu(pribaleny(nazev)).forEach { blok ->
-                val text = when (blok) {
-                    is Blok.Nadpis -> blok.text
-                    is Blok.Odstavec -> formatovanyText(blok.text, androidx.compose.ui.text.SpanStyle()).text
-                    is Blok.Bod -> formatovanyText(blok.text, androidx.compose.ui.text.SpanStyle()).text
-                    Blok.Predel -> ""
-                }
+                val text = zobrazenyText(blok)
                 assertFalse("**" in text || "](" in text || "`" in text || text.startsWith("#"), "$nazev: $text")
             }
         }
+    }
+
+    /** Text bloku Markdownu tak, jak se zobrazí (po formátování); prostý text a předěl se nekontrolují. */
+    private fun zobrazenyText(blok: Blok): String = when (blok) {
+        is Blok.Nadpis -> blok.text
+        is Blok.Odstavec -> formatovanyText(blok.text, androidx.compose.ui.text.SpanStyle()).text
+        is Blok.Bod -> formatovanyText(blok.text, androidx.compose.ui.text.SpanStyle()).text
+        is Blok.ProstyText, Blok.Predel -> ""
+    }
+
+    /**
+     * Knihovny jen v iOS binárce (Skiko, docs/53 kap. 7): každá z přehledu má v `licence-ios.txt` plné znění,
+     * kromě licencí Apache 2.0, jejichž text je v `apache-2.0.txt`.
+     */
+    @Test
+    fun licenceIosMajiPlnaZneni() {
+        val prehled = pribaleny("licence-knihoven.md")
+            .substringAfter("## Jen v aplikaci pro iPhone")
+            .substringBefore("---")
+        val zneni = pribaleny("licence-ios.txt")
+        val oddily = Regex("""(?m)^===== (.+?) \(""").findAll(zneni).map { it.groupValues[1] }.toSet()
+        val bezApache = Regex("""(?m)^- \*\*(.+?)\*\*.*$""").findAll(prehled)
+            .filterNot { "Apache License 2.0)" in it.value }
+            .map { it.groupValues[1] }
+            .map { if (it == "runtime Kotlin/Native") "Boost Software License 1.0" else it }
+            .toSet()
+        assertTrue(bezApache.size >= 10, "přehled iOS knihoven nenalezen: $bezApache")
+        assertEquals(emptySet(), bezApache - oddily, "chybí plné znění v licence-ios.txt")
+        assertTrue(zneni.length > 40_000, "licence-ios.txt je podezřele krátký")
     }
 
     /** Nová přímá závislost (gradle/libs.versions.toml) musí přibýt i do přehledu licencí. */

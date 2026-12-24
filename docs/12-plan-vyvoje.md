@@ -151,14 +151,15 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] Certifikát na iPhonu (`31`; PR A hotovo ve větvi `feat/ios-platforma` (23. 12. 2026), nesloučeno; ověření na iPhonu čeká): Keychain `AfterFirstUnlockThisDeviceOnly` po restartu a před prvním odemčením, C7 (export klíče – znovu posoudit), ruční průchod diagnostikou
 - [ ] Pojistka prostředí na iPhonu (`27`, ruční checklist `11`), P5 (iOS Release z Xcode) – znovu posoudit
 - [ ] Zápis pádu do lokálního logu na iPhonu (`42` B-D5; Android hotový v `ZachytPadu.kt`, na iOS `setUnhandledExceptionHook`)
-- [ ] O aplikaci na iPhonu: do `licence-knihoven.md` doplnit knihovny, které jsou jen v iOS binárce (Skia, ICU, HarfBuzz, libpng a další ze `skiko`), s plnými texty licencí; odkaz, který telefon nemá čím otevřít, iOS neohlásí
+- [ ] Přehled licencí (Android i iPhone): doplnit **ThreeTenBP** (BSD 3-Clause, Stephen Colebourne & Michael Nascimento Santos; kód `kotlin.time` ve stdlib Kotlinu na všech platformách) s plným zněním (`53` kap. 7, nález oponenta B0)
+- [ ] (hotovo ve větvi `docs/ios-licence` 24. 12. 2026, `53` kap. 7; zbývá ruční ověření odkazů na iPhonu) O aplikaci na iPhonu: do `licence-knihoven.md` doplnit knihovny, které jsou jen v iOS binárce (Skia, ICU, HarfBuzz, libpng a další ze `skiko`), s plnými texty licencí; odkaz, který telefon nemá čím otevřít, iOS neohlásí
 - [ ] Apple Developer Program, obě App ID, podpis, TestFlight, App Store (`21`)
 
 ## Fáze 6 – Pilot a provoz
 
 - [x] (19. 12. 2026, `39` kap. 8) **První ostrý test v PRODUKCI** na Motorole, release `v0.1.0` (sideload): test spojení, prodej 1 Kč Hotově a storno potvrzené FS s ověřeným podpisem
 - [ ] **Vydání 0.2.0** (`21` kap. 8): release PR 19. 12. 2026 (verze, `MIN_CAS_KODU_S` = 19. 12. 2026 0:00); tag `v0.2.0` existuje (na #136); podepsaný build a zveřejnění (autor) v repu doložené nejsou
-- [ ] **Vydání 0.3.0** (`21` kap. 8.1): release PR připravený 24. 12. 2026 (verze, `MIN_CAS_KODU_S`, web, zásady); zbývají ruční brány podle `21` kap. 8.1, tag, podepsaný build a zveřejnění (autor)
+- [ ] **Vydání 0.3.0** (`21` kap. 8.1): release PR sloučený 24. 12. 2026 (#167: verze, `MIN_CAS_KODU_S`, web, zásady), lokální tag a podepsaný build hotové; zbývají ruční brány podle `21` kap. 8.1, push tagu a zveřejnění (autor). Schéma DB v2 označené jako vydané (24. 12. 2026, `OTISKY_VYDANE[2]` z commitu tagu `v0.3.0`, `21` bod 13): sloučit před pushem tagu, dál ho měnit jen migrací na v3
 - [ ] Po 1. 1. 2027: zkontrolovat obě testovací tržby v DIS+ (`39` krok 15; zobrazení evidence je tam do té doby vypnuté)
 - [x] (19. 12. 2026) DIS+: evidenční jednotka oznámená, produkční certifikát vydaný (platí 366 dní) a importovaný bez varování; `09` S6 nepřímo (přesné OID x.y nezapsané, O8)
 - [x] Náprava odmítnuté tržby 2/3/6/7 (R17): vyřešeno předcházením – EIČ s chybným kontrolním součtem nejde uložit (kromě shodného s certifikátem); oprava odložena, `46` kap. 0 (autor 20. 12. 2026)
