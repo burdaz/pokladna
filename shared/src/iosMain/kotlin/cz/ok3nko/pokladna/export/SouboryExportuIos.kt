@@ -8,8 +8,13 @@ import cz.ok3nko.pokladna.pozadi.SystemovePozadi
 import cz.ok3nko.pokladna.pozadi.UIKitSystemovePozadi
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.ObjCObjectVar
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
 import kotlinx.cinterop.usePinned
+import kotlinx.cinterop.value
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.sync.Mutex
@@ -19,6 +24,7 @@ import platform.Foundation.NSData
 import platform.Foundation.NSDataWritingFileProtectionComplete
 import platform.Foundation.NSDataWritingWithoutOverwriting
 import platform.Foundation.NSDate
+import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileModificationDate
 import platform.Foundation.NSFileProtectionComplete
@@ -28,9 +34,11 @@ import platform.Foundation.NSFileType
 import platform.Foundation.NSFileTypeRegular
 import platform.Foundation.NSNumber
 import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSURL
 import platform.Foundation.create
 import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.writeToFile
+import platform.Foundation.writeToURL
 import platform.posix.rename
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -75,13 +83,29 @@ internal class SouboryExportuIos(
         val url = cil(cil) ?: return VysledekSouboru.NeplatnyCil
         return try {
             podUlohouNaPozadi(pozadi, { VysledekSouboru.Chyba(TYP_VYPRSELO) }) {
-                PristupUrlIos.sPristupem(url) { PristupUrlIos.zapisKoordinovane(url, bajty, koordinace) }
+                PristupUrlIos.sPristupem(url) {
+                    PristupUrlIos.zapisKoordinovane(url, koordinace) { nova -> zapisDoUrl(nova, bajty) }
+                }
             }.also { if (it is VysledekSouboru.Chyba) logger?.w { "export zapis chyba=${it.typ}" } }
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             logger?.w { "export zapis vyjimka=${typ(e)}" }
             VysledekSouboru.Chyba(typ(e))
+        }
+    }
+
+    /** Neatomický zápis (zkrácení) do `newURL` z koordinace; nesmí vyhodit výjimku (běží v bloku Objective-C). */
+    private fun zapisDoUrl(url: NSURL, bajty: ByteArray): VysledekSouboru {
+        val data = if (bajty.isEmpty()) {
+            NSData()
+        } else {
+            bajty.usePinned { NSData.create(bytes = it.addressOf(0), length = bajty.size.toULong()) }
+        }
+        return memScoped {
+            val nsChyba = alloc<ObjCObjectVar<NSError?>>()
+            val ok = data.writeToURL(url, 0u, nsChyba.ptr)
+            if (ok) VysledekSouboru.Ok() else VysledekSouboru.Chyba(PristupUrlIos.typ(nsChyba.value))
         }
     }
 

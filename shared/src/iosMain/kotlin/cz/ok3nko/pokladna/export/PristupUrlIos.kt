@@ -20,15 +20,12 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import platform.Foundation.NSData
 import platform.Foundation.NSError
 import platform.Foundation.NSInputStream
 import platform.Foundation.NSNumber
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLFileSizeKey
-import platform.Foundation.create
 import platform.Foundation.inputStreamWithURL
-import platform.Foundation.writeToURL
 import platform.posix.free
 import platform.posix.realpath
 import kotlin.concurrent.atomics.AtomicBoolean
@@ -115,13 +112,16 @@ internal object PristupUrlIos {
         ctiProud(nova, limit, zruseno)
     }
 
-    /** `coordinateWritingItemAtURL(ForReplacing)` + `NSData.writeToURL(newURL)` (zkrácení, bez dočasného souboru). */
+    /**
+     * `coordinateWritingItemAtURL(ForReplacing)`: [zapis] dostane `newURL` a zapíše bajty (zkrácení, bez dočasného
+     * souboru). Samotný zápis je v `SouboryExportuIos` (jediný soubor s výjimkou Z12b), nesmí vyhodit výjimku.
+     */
     suspend fun zapisKoordinovane(
         url: NSURL,
-        bajty: ByteArray,
         koordinace: () -> Koordinator = ::SystemovyKoordinator,
+        zapis: (NSURL) -> VysledekSouboru,
     ): VysledekSouboru = koordinuj(koordinace, url, zapis = true, chyba = { VysledekSouboru.Chyba(it) }) { nova, _ ->
-        zapisData(nova, bajty)
+        zapis(nova)
     }
 
     /**
@@ -202,19 +202,6 @@ internal object PristupUrlIos {
             return CteniSouboru.Ok(if (celkem == buffer.size) buffer else buffer.copyOf(celkem))
         } finally {
             proud.close()
-        }
-    }
-
-    private fun zapisData(url: NSURL, bajty: ByteArray): VysledekSouboru {
-        val data = if (bajty.isEmpty()) {
-            NSData()
-        } else {
-            bajty.usePinned { NSData.create(bytes = it.addressOf(0), length = bajty.size.toULong()) }
-        }
-        return memScoped {
-            val nsChyba = alloc<ObjCObjectVar<NSError?>>()
-            val ok = data.writeToURL(url, 0u, nsChyba.ptr)
-            if (ok) VysledekSouboru.Ok() else VysledekSouboru.Chyba(typ(nsChyba.value))
         }
     }
 }
