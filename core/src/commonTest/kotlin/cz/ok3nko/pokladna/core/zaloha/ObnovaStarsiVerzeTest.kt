@@ -44,7 +44,6 @@ import kotlin.test.assertTrue
 /**
  * Obnova zálohy se starším schématem (docs/48 kap. 4.1): kód zná falešnou verzi [FALESNA_VERZE] (nová tabulka a
  * vyměněný trigger), záloha je starší. Vstupem je zlatá záloha v1 ([ZlataZalohaV1]) nebo DB ve verzi kódu.
- * Na iOS (balení stub) se přeskočí.
  */
 @OptIn(ExperimentalEncodingApi::class)
 class ObnovaStarsiVerzeTest {

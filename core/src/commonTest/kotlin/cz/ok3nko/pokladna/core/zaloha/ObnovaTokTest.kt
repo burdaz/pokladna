@@ -30,7 +30,7 @@ import kotlin.test.assertNotNull
  * Celý tok po obnově až k POK přes fake FS (docs/43 kap. 6.2): `CEKA` ze zálohy odejde s `prvni_zaslani = 0` a týmiž
  * Daty, nová tržba dostane nové číslo (žádné se neopakuje); i pro obnovu na témže telefonu, kde klíč zůstal v úložišti.
  * Odesílání do PRODUKCE je do brány B-2 vypnuté, proto tok běží v PLAYGROUNDu; volba nového Z v PRODUKCI má test
- * ([ObnovaVolbaZTest]). Na iOS (balení stub) se přeskočí.
+ * ([ObnovaVolbaZTest]).
  */
 class ObnovaTokTest {
     private val pg = EetEnvironment.PLAYGROUND

@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
 
 /**
  * Po obnově v PRODUKCI (docs/43 kap. 2.4, 6.2): rozhodnutí `OBNOVA` je první a vždy nové Z, prodej stojí do volby i po
- * restartu, příznak mizí se změnou Z a Z původního telefonu je vyloučené. Na iOS (balení stub) se přeskočí.
+ * restartu, příznak mizí se změnou Z a Z původního telefonu je vyloučené.
  */
 class ObnovaVolbaZTest {
     private val prod = EetEnvironment.PRODUKCE

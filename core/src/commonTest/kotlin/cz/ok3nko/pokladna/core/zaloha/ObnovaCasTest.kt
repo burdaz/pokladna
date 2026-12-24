@@ -23,7 +23,6 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Co po obnově ze zálohy patří starému telefonu (docs/43 kap. 2.4): potvrzení času a počítadla poruch rozhoduje `id`
  * auditu `OBNOVA_ZALOHY`, nikdy čas; 24 h upozornění se počítá nejpozději od času obnovy; odklad pokusů, `sqlite_stat`.
- * Na iOS (balení stub) se přeskočí.
  */
 class ObnovaCasTest {
     private val pg = EetEnvironment.PLAYGROUND

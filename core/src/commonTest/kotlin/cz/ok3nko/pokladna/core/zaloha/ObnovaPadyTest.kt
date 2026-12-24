@@ -41,7 +41,6 @@ import kotlin.test.assertTrue
 /**
  * Výměna DB při obnově (docs/43 kap. 2.2, 2.6): pád a chyba I/O v libovolném místě, i dvakrát po sobě, nesmí nechat
  * telefon s pokladnou, která nejde otevřít, a nesmí ztratit evidenci. Druhá část: telefon, který není prázdný.
- * Na iOS (balení stub) se přeskočí.
  */
 @Suppress("TooManyFunctions", "LargeClass") // jeden test na místo pádu nebo stav telefonu
 class ObnovaPadyTest {

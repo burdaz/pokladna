@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
 /**
  * Číselná řada po obnově v PRODUKCI (docs/43 kap. 2.4, 6.2): vždy nové Z bez ohledu na značku, alias a trezor, prodej
  * stojí do volby i po restartu a žádné číslo, které mohl vydat starý telefon, se nevydá znovu – ani po restartu, další
- * změně Z a druhé obnově. Na iOS (balení stub) se přeskočí.
+ * změně Z a druhé obnově.
  */
 class ObnovaCislaTest {
     private val cizi = "99999999-9999-4999-8999-999999999999"

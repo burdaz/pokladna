@@ -6,6 +6,10 @@ import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.UlozisteDbImpl
 import cz.ok3nko.pokladna.core.log.Tagy
+import cz.ok3nko.pokladna.core.zaloha.BaleniZipKontejner
+import cz.ok3nko.pokladna.core.zaloha.CteniDbSouboruIos
+import cz.ok3nko.pokladna.core.zaloha.KompreseZlibIos
+import cz.ok3nko.pokladna.core.zaloha.Sha256CommonCrypto
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toKString
 import platform.Foundation.NSApplicationSupportDirectory
@@ -40,6 +44,8 @@ internal fun ulozisteDbVAdresari(adresar: String, upravy: UpravySouboruDb = Upra
         upravy = upravy,
         cteni = { n -> CteciSpojeniIos("$adresar/${n.nazev}") },
         jeIos = true,
+        // ZIP zálohy v čistém Kotlinu nad systémovou zlib a CommonCrypto (docs/53 kap. 4.2)
+        baleni = BaleniZipKontejner(KompreseZlibIos, ::Sha256CommonCrypto, CteniDbSouboruIos(adresar)),
         // NOFOLLOW odmítá odkaz v kterékoli části cesty (iOS /var → /private/var): adresář přes realpath
         neduveryhodne = { n, immutable, rozpocet ->
             CteciSpojeniIosNeduveryhodne("${kanonicky(adresar)}/${n.nazev}", immutable, rozpocet)
@@ -50,7 +56,7 @@ internal fun ulozisteDbVAdresari(adresar: String, upravy: UpravySouboruDb = Upra
     )
 
 /** `realpath(3)` adresáře (odkazy v cestě k adresáři DB, ne v názvu souboru); chyba = [ChybaSouboruException]. */
-private fun kanonicky(adresar: String): String {
+internal fun kanonicky(adresar: String): String {
     val p = realpath(adresar, null) ?: throw ChybaSouboruException(errno, ChybaSouboruException.POSIX, false)
     try {
         return p.toKString()

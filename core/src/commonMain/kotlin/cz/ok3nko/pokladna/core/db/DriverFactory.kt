@@ -20,7 +20,7 @@ internal interface DriverFactory {
 
     /**
      * Totéž nad dočasnou kopií obnovy `soubor.obnovaTmp` (docs/43 kap. 2.4, krok 5): stejné pragmy a správa verze,
-     * `onCorruption` jen hlásí. Soubor musí existovat (nezakládá se). iOS zatím obnovu nepodporuje.
+     * `onCorruption` jen hlásí. Soubor musí existovat (nezakládá se). iOS jediným spojením (`DriverObnovyIos`).
      */
     fun otevriObnovu(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit = {}): SqlDriver =
         throw UnsupportedOperationException()

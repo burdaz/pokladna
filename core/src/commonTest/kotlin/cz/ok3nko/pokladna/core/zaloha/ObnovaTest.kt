@@ -35,7 +35,7 @@ import kotlin.time.TimeSource
 
 /**
  * Obnova ze zálohy, část „Vstup“ (docs/43 kap. 2.3 kroky 1–2, 6.2). Vstupem je **skutečný výstup `Zaloha.vytvor()`**
- * nad DB s řádky ve všech tabulkách. Na iOS (balení zatím stub) se přeskočí.
+ * nad DB s řádky ve všech tabulkách.
  */
 class ObnovaTest {
     private val pg = EetEnvironment.PLAYGROUND

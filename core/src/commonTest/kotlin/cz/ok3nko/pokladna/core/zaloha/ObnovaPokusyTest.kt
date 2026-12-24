@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 /**
  * Umělé pokusy po obnově (docs/43 kap. 2.5): s certifikátem platným v čase zálohy dostane `CEKA` bez pokusu pokus
  * `PRERUSENO` (skutečné odeslání pak má `prvni_zaslani = 0`); bez něj pokus nevznikne, příprava nespadne a tržba
- * odejde jako první zaslání (`prvni_zaslani = 1`). Na iOS (balení stub) se přeskočí.
+ * odejde jako první zaslání (`prvni_zaslani = 1`).
  */
 class ObnovaPokusyTest {
     private val pg = EetEnvironment.PLAYGROUND

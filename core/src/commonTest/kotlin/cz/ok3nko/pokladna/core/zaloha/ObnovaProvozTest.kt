@@ -74,7 +74,6 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Skutečná záloha z běžné DB **nesmí být odmítnuta** (docs/43 kap. 2.7): stavy vznikají jen přes služby `core`
  * (prodej, fronta s fake odesílačem, import certifikátu, volba Z, uzávěrka, export), záloha přes `Zaloha.vytvor()`.
- * Na iOS (balení zatím stub) se obnova přeskočí.
  */
 @Suppress("TooManyFunctions") // jeden test na stav z provozu
 class ObnovaProvozTest {

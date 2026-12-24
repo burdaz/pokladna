@@ -49,7 +49,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-/** Služba [Zaloha] (docs/41 kap. 3, 4.3, 8.3); na iOS (balení zatím stub) se testy vytvoření přeskočí. */
+/** Služba [Zaloha] (docs/41 kap. 3, 4.3, 8.3). */
 class ZalohaTest {
     private val pg = EetEnvironment.PLAYGROUND
 
