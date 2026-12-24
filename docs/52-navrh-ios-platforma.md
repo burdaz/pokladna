@@ -1,6 +1,6 @@
 # 52 – Návrh: platforma iOS (fáze „iOS release“)
 
-Stav 24. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A v `main` (#166)** (odchylky kap. 16); **PR B implementováno ve větvi `feat/ios-pozadi` (24. 12. 2026), nesloučeno** (odchylky kap. 17); rozhodnutí v kap. 0.0 (po 2 kolech review: oponent, bezpecak, kontrolor-eet; vypořádání v kap. 15). Rozsah: fáze „iOS release“ (`12` ř. 144–148) **bez oblasti iOS-B** (import `.p12`, export, PDF, tisk, záloha a obnova; `53`). Produkční kód se tímto dokumentem nemění.
+Stav 24. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A v `main` (#166)** (odchylky kap. 16); **PR B v `main` (#170)** (odchylky kap. 17); **PR D implementováno ve větvi `feat/ios-pad-verze` (24. 12. 2026), nesloučeno** (odchylky kap. 18); rozhodnutí v kap. 0.0 (po 2 kolech review: oponent, bezpecak, kontrolor-eet; vypořádání v kap. 15). Rozsah: fáze „iOS release“ (`12` ř. 144–148) **bez oblasti iOS-B** (import `.p12`, export, PDF, tisk, záloha a obnova; `53`). Produkční kód se tímto dokumentem nemění.
 
 **Vazby:** `16` kap. 3.5, 5.8, 5.12, O4, R15 · `24` kap. 2.2 (smlouva trezoru, K2, K5, K6) · `26` · `04` kap. 7.1 · `27` (P5) · `28` kap. 6.1 (invarianty fronty) · `29` · `31` kap. 4.3 (C2, C7) · `32` kap. 3.4, 3.7, 7, 8.2 · `42` B-D5 · `45` kap. 3.8 · `53` kap. 9 · `09` S8.
 
@@ -48,7 +48,7 @@ Stav 24. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A v `main` (#166
 6. **Pojistka a bezplatný podpis:** bez ADP je každá instalace vývojově podepsaná (`get-task-allow`, profil na 7 dní). PRODUKCE na iOS zůstává zakázaná. PR A to pokryje testem (`produkcePovolena == false`). PR C až s ADP a v něm blokace PRODUKCE při `get-task-allow`.
 7. **Pád:** `setUnhandledExceptionHook`, rámce bez cest a bez textu výjimky. **Verze** z `CFBundleShortVersionString`. **Hodiny:** `CLOCK_MONOTONIC` (Darwin: včetně spánku), příznak `false` do pilotu [ODCHYLKA `32`].
 8. **Zkušební režim na iOS** zatím ne (kap. 9).
-9. **PR:** A (trezor, ochrana, sonda, fullfsync) → B (pozadí, oznámení) → D (pád, verze, hodiny; kdykoli po A) → C (PRODUKCE; jen po Q12 a Q22).
+9. **PR:** A (trezor, ochrana, sonda, fullfsync) → B (pozadí, oznámení) → D (pád, hodiny; kdykoli po A; verze se přesunula do iOS-B, PR B1b) → C (PRODUKCE; jen po Q12 a Q22).
 
 ### Otázky k rozhodnutí
 
@@ -100,7 +100,7 @@ Stav 24. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A v `main` (#166
 | **Q15** [D, v2] | Zdroj monotónního času | **A: `clock_gettime_nsec_np(CLOCK_MONOTONIC)`.** Podle man page Darwinu počítá i spánek a není v seznamu API vyžadujících důvod v `PrivacyInfo` [neověřeno]. Příznak `false` do pilotu. · B: `mach_continuous_time()` (dokumentováno, ale nejspíš patří mezi „system boot time“ API s důvodem). · C: ponechat `CLOCK_MONOTONIC_RAW` (zdroje se rozcházejí). |
 | **Q16** | Zkušební režim na iOS | **A: v první verzi ne**, vrátit se před App Storem (pak varianta B). · B: restart se značkou. · C: přepnutí grafu v procesu (mění R22). · D: samostatná aplikace. |
 | **Q17** [D] | C7: export klíče na iPhonu | **A: fakt převzít z dokumentace Apple a ze simulátoru, bez nové exportní cesty.** [ODCHYLKA] od `31` ř. 840 („ověřit na iPhonu“). · B: dočasná lokální větev s kontrolou exportu (nikdy merge). |
-| **Q18** [v2] | Rozdělení na PR | **A: A (trezor, ochrana, sonda, fullfsync) → B (pozadí) → D (pád, verze, hodiny; kdykoli po A) → C (PRODUKCE).** · B: A s pádem, verzí a hodinami → B → C (v1). · C: jedno PR. |
+| **Q18** [v2] | Rozdělení na PR | **A: A (trezor, ochrana, sonda, fullfsync) → B (pozadí) → D (pád, hodiny; kdykoli po A; verze se přesunula do iOS-B, PR B1b) → C (PRODUKCE).** · B: A s pádem, verzí a hodinami → B → C (v1). · C: jedno PR. |
 | **Q19** [v2, nová] | CI K2 (`tools/ci/kontrola-klice.sh:13, 94`) povoluje `kSecReturnData` jen ve funkci `ulozenyCertifikat`. Trezor potřebuje číst data položky. **Allowlist CI mění jen autor.** | **A: úzká výjimka:** `kSecReturnData` navíc jen ve funkci `cti` v **přesné cestě** `eet/src/iosMain/kotlin/cz/ok3nko/eet/crypto/PolozkyKeychainu.ios.kt`. V tom souboru je jako třída povolená **jen `kSecClassGenericPassword`** (jakékoli jiné `kSecClass[A-Z]…`, např. `kSecClassKey`, `kSecClassIdentity` nebo `kSecClassCertificate`, je porušení) a zakázané jsou `kSecValueRef` a `SecKeyCopyExternalRepresentation`. Zároveň se **dnešní výjimka `ulozenyCertifikat` omezí na přesnou cestu** `EI/crypto/KlicoveUloziste.ios.kt` [v3, N2]. Samotest (porušení): `cti` v jiném souboru; jiná funkce v souboru; `kSecClassKey` nebo `kSecClassIdentity` v souboru; `ulozenyCertifikat` mimo `KlicoveUloziste.ios.kt`. Samotest (v pořádku): `cti` v přesné cestě. Koder funkci nesmí pojmenovat `ulozenyCertifikat`. · B: ukládat blob do atributu `kSecAttrGeneric` a číst přes `kSecReturnAttributes` (bez výjimky). Metadata Keychainu ale mají jiný klíč a cache, takže chování před prvním odemčením je nejisté [neověřeno]. Nedoporučuji. |
 | **Q20** [v2, nová] | `32` kap. 3.7 chce kontrakt trezoru i **na iPhonu** jako podmínku merge. Gradle testy K/N na zařízení nespustí a stav řady je jen PRODUKCE (na iOS zakázaná). | **B: [ODCHYLKA] `32` kap. 3.7:** PR A se sloučí s kontraktem na simulátoru (skutečný Keychain) a s ručními kroky na iPhonu v PG (značka, přežití restartu aplikace i telefonu, atributy v logu). Kontrakt stavu řady na iPhonu se stane podmínkou **PR C**, kde se PRODUKCE zapíná. PR C nejdřív navrhne, jak kontrakt na iPhonu spustit (např. balíček XCTest s testy z Kotlinu na Personal Team, testovací služba mimo produkční API) [v3, N4]. · A: ladicí spouštěč kontraktu v Diagnostice (jen debug, služba `…trezor.TEST`, úklid). Kontrakt by se kopíroval do produkčního zdrojového kódu a vznikla by testovací služba v API i mazání. |
 | **Q21** [v2, nová] | iOS `fullfsync` (`16` O4, R15 „po změření“; `IosDriverFactory.kt:17-18` odkládá) | **A: v PR A změřit na iPhonu** (dočasná lokální větev, 100 prodejů v PG s `PRAGMA fullfsync = ON` + `checkpoint_fullfsync = ON` a bez nich, p50 a p95 uložení prodeje). Zapnout, pokud p95 vzroste nejvýš o 100 ms. Pragmy nastavit na každém spojení se zpětným čtením (vzor R15). Rozhodnutí zapsat do `16` O4. · B: zapnout bez měření (trvanlivost před rychlostí). · C: odložit do PR C. |
@@ -592,9 +592,11 @@ Volá se z `inicializujLogovani` (`SI/log/Logovani.ios.kt:53-65`). Neodchytí Ob
 
 ## 8. Hodiny a verze
 
+**Verzi aplikace nedělá PR D.** Podle rozhodnutí autora (`53` Q13, 24. 12. 2026) ji dělá iOS-B v PR B1b (větev `feat/ios-soubory`), včetně `TODO` v `SI/di/PlatformaPozadi.ios.kt`. Řádek „verze“ níže zůstává jako podklad pro B1b.
+
 | Položka | Dnes | Návrh |
 |---|---|---|
-| verze | konstanta `1` (`PokladnaDi.ios.kt:27-29, 74`) | `verzeZRetezce(CFBundleShortVersionString)` = `MAJOR*10000+MINOR*100+PATCH`; neplatná → výjimka uvnitř otevření (jako Android). `CFBundleVersion` je podle `Config.xcconfig:19-20` stejná hodnota a hlídá ji `check-version.sh`, takže `53` kap. 9 ř. 10 („`CFBundleVersion`“) se tím sjednotí [v2, O7d]. **Přechod 1 → skutečná verze uvolní blokace vázané na verzi (`SYSTEMOVA`, `ODPOVED_PROSTREDI`); týká se jen PG** [v2, P11] |
+| verze (→ B1b) | konstanta `1` (`PokladnaDi.ios.kt:27-29, 74`) | `verzeZRetezce(CFBundleShortVersionString)` = `MAJOR*10000+MINOR*100+PATCH`; neplatná → výjimka uvnitř otevření (jako Android). `CFBundleVersion` je podle `Config.xcconfig:19-20` stejná hodnota a hlídá ji `check-version.sh`, takže `53` kap. 9 ř. 10 („`CFBundleVersion`“) se tím sjednotí [v2, O7d]. **Přechod 1 → skutečná verze uvolní blokace vázané na verzi (`SYSTEMOVA`, `ODPOVED_PROSTREDI`); týká se jen PG** [v2, P11] |
 | monotónní čas | `CLOCK_MONOTONIC_RAW`, `false` | Q15 A `CLOCK_MONOTONIC`; příznak `false` do pilotu. [ODCHYLKA] `32` ř. 57 („hodiny iOS s příznakem `true`“) → upravit `32` [v2, E6] |
 | přepočet času | dnes nenastane (konstantní popředí) | skutečný `StavPoprediIos` + `NSSystemClockDidChangeNotification` → `prepocitejCas()` [D] |
 | nastavení času | `SpousteciNastaveniIos` jen návod | beze změny |
@@ -655,7 +657,7 @@ Volá se z `inicializujLogovani` (`SI/log/Logovani.ios.kt:53-65`). Neodchytí Ob
 |---|---|---|---|---|---|
 | **A** | `feat/ios-platforma` | 2, 3.4, 5, 6.1 test | Q19 (souhlas s CI) | **opus** | oponent, bezpecak, kontrolor-eet, tester |
 | **B** | `feat/ios-pozadi` | 4 | A | sonnet; obsluhu úlohy a vypršení testuje opus | oponent, bezpecak, kontrolor-eet, tester, designer (texty) |
-| **D** | `feat/ios-pad-verze` | 7, 8 | A (soubor `PlatformaPozadi.ios.kt`) | sonnet | oponent, bezpecak (log), tester |
+| **D** | `feat/ios-pad-verze` | 7, 8 (bez verze, ta je v B1b) | A (soubor `PlatformaPozadi.ios.kt`) | sonnet | oponent, bezpecak (log), tester |
 | **C** | `feat/ios-produkce` | 6.3, Q22, PrivacyInfo | A, B, D, ruční kap. 12, ADP, Q12, Q22 | sonnet | bezpecak povinně, kontrolor-eet |
 
 **Checklist PR A**
@@ -671,7 +673,7 @@ Volá se z `inicializujLogovani` (`SI/log/Logovani.ios.kt:53-65`). Neodchytí Ob
 - [x] `tools/claude/gradle.sh :eet:iosSimulatorArm64Test :core:iosSimulatorArm64Test :shared:iosSimulatorArm64Test --rerun`, `:core:jvmTest`, `:eet:jvmTest`, `:shared:testAndroidHostTest`, `:core:connectedAndroidDeviceTest` (API 31 a 35, Q2 B), `:androidApp:assembleDebug`; Xcode build pro simulátor; `tools/ci/kontrola-klice.sh [--samotest]`, `kontrola-prostredi.sh`, `kontrola-site.sh`, `kontrola-sql.sh`
 - [ ] iPhone: kroky 1–4, 9 (PG) – čeká ruční test
 
-**Checklist PR B** (implementováno ve větvi `feat/ios-pozadi`, 24. 12. 2026, nesloučeno)
+**Checklist PR B** (v `main`, #170, 24. 12. 2026)
 
 - [x] `StavPoprediIos` (start `(false, false)`), `StavPozadiIos`, `PlanovacUlohIos`, `PlanovacBgTask` (`povolene`, `znovuPoNeotevreni`, `poDavce`), `DruhUlohy` (25 s / 3 min, SIT), registrace, `obsluzUlohu` (pořadí kontrol, sonda končí jen `false`, K1, E8, vypršení bez rušení, `try/finally`), `DokonceniUlohy` (`dokonciPokudNe`)
 - [x] `StavFronty.nejstarsiCeka` v `core` (kontrolor-eet), termín 40 h podle K2
@@ -682,11 +684,12 @@ Volá se z `inicializujLogovani` (`SI/log/Logovani.ios.kt:53-65`). Neodchytí Ob
 - [x] testy z 4.9; host testy Androidu zelené
 - [ ] iPhone kroky 5–11, 15, 16 (čekají na ruční test)
 
-**Checklist PR D**
+**Checklist PR D** (implementováno ve větvi `feat/ios-pad-verze`, 24. 12. 2026, nesloučeno)
 
-- [ ] `ZachytPaduIos` + zapnutí, test bez cest
-- [ ] `verzeZRetezce` + test; `CLOCK_MONOTONIC` (Q15); `NSSystemClockDidChangeNotification`
-- [ ] iPhone kroky 12–13
+- [x] `ZachytPaduIos` + zapnutí, test bez cest
+- [x] `CLOCK_MONOTONIC` (Q15); `NSSystemClockDidChangeNotification`
+- verze aplikace (`verzeZRetezce` / `kodVerze` + test): **přesunuto do iOS-B, PR B1b** (`53` Q13, autor 24. 12. 2026)
+- [ ] iPhone kroky 12–13 (čekají na ruční test)
 
 **Checklist PR C**
 
@@ -862,9 +865,9 @@ V `main`; iPhone kroky 1–4, 9 a měření `fullfsync` čekají na ruční test
 - Keychain se volá v zápisové transakci DB (odchylka od požadavku Q4, `32`).
 - Návrat ke stavu ze zálohy: kap. 2.5, rozhodnutí před PR C.
 
-## 17. Realizace PR B – odchylky (větev `feat/ios-pozadi`, 24. 12. 2026)
+## 17. Realizace PR B – odchylky (#170, 24. 12. 2026)
 
-Nesloučeno; iPhone kroky 5–11, 15, 16 (včetně S8 a skutečných BGTask) čekají na ruční test.
+V `main` (#170); iPhone kroky 5–11, 15, 16 (včetně S8 a skutečných BGTask) čekají na ruční test.
 
 1. **Volba displeje v DB `nastaveni`** (klíč `displej.nezhasinat`), ne v souboru (kvůli Z12b). Platí pro každou DB zvlášť a jde zálohou (`ZnameKliceNastaveni`, PRESNE); přijato.
 2. **`QrObrazovkaRezim`** zapisuje přes `IdleTimerIos` / `SlozeniDispleje`; jediné místo zápisu `idleTimerDisabled` je `DrzakDispleje.kt`.

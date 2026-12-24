@@ -279,7 +279,7 @@ class ParametryEet(
 - **`OtevreniParametry(…, eet: ParametryEet)`** je povinný parametr [D]. `shared` dnes `otevri` nevolá. V testech jsou jen 2 místa (`CoreTestPomoc.kt`, `VypisyDoplnekTest.kt`).
 - **Smlouva `Hodiny` (skutečné dodá PR 7) [DOH-8]:**
   - `ted()` = `epochSecondsNow()`;
-  - `monotonicMs()` zahrnuje hluboký spánek (Android `elapsedRealtime`, iOS `mach_continuous_time`); platí pro hlídání času, globální backoff i limit dávky;
+  - `monotonicMs()` zahrnuje hluboký spánek (Android `elapsedRealtime`, iOS `CLOCK_MONOTONIC`, `52` Q15); platí pro hlídání času, globální backoff i limit dávky;
   - KDoc `Platforma.kt` a `FakeHodiny` to popíšou: fake posouvá monotónní čas ručně, spánek = posun obou hodnot.
 - **Požadavky na PR 4/7 (bz 6):**
   - (a) veřejný klíč pod aliasem musí odpovídat DER z DB, jinak `KLIC_CHYBI`;
