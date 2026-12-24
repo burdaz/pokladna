@@ -872,7 +872,7 @@ Nesloučeno; iPhone kroky 5–11, 15, 16 (včetně S8 a skutečných BGTask) če
 4. **`platformaPozadi(povolene)`** místo bezparametrové varianty.
 5. **`planPoDavce` a konstanty `PLAN_PO_*`** jsou kopie v `iosMain` (viz 4.5).
 6. **`priOdchodu` / `priNavratu`** v plánovači pro přechody popředí a pozadí.
-7. **Nový CI skript `tools/ci/kontrola-bgtask.sh`** (`--samotest`): id BGTask v `DruhUlohy` × Info.plist, `UIBackgroundModes` přesně `fetch` + `processing`, zápis `idleTimerDisabled` jen v `DrzakDispleje.kt`. Zapojený v `.github/workflows/ci.yml`, job `jvm-android` (samotest i ostrý běh; autor 24. 12. 2026, kap. 0.0).
+7. **Nový CI skript `tools/ci/kontrola-bgtask.sh`** (`--samotest`): id BGTask v `DruhUlohy` × Info.plist, `UIBackgroundModes` přesně `fetch` + `processing`, zápis `idleTimerDisabled` jen v `DrzakDispleje.kt`. Zapojený v `.github/workflows/ci.yml`, job `jvm-android` (samotest i ostrý běh; autor 24. 12. 2026, kap. 0.0). **Známé meze (bezpecak, DROBNÉ, neopraveno):** položku enumu `DruhUlohy` zalomenou na víc řádků nebo s číslicí v názvu skript nevidí; chybu čtení v `grep` bere jako „bez nálezu“.
 8. **Core (aditivní, bez SQL):** `EetFronta.aktualniStav()`, `StavFronty.nejstarsiCeka`, `StavFronty.konecBackoffuTrzeb`, veřejná `REZERVA_DAVKY_MS`.
 9. **UI:** `PozadiViewModel`; pruh v Prodeji (pod pruhy EET); karta v Nastavení a v prvním nastavení (krok Odpovědnost); přepínač s varováním; texty v `strings_pozadi.xml`. **Ověřit na iPhonu přesný český název cesty „Nastavení › Obecné › Aktualizace na pozadí“** v textu karty.
 
