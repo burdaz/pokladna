@@ -115,6 +115,8 @@ private fun BlokText(blok: Blok) {
 
         is Blok.Odstavec -> Text(formatovanyText(blok.text, odkaz), style = typografie.bodyLarge)
 
+        is Blok.ProstyText -> Text(blok.text, style = typografie.bodyLarge)
+
         is Blok.Bod -> Row(horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
             Text("•", style = typografie.bodyLarge)
             Text(formatovanyText(blok.text, odkaz), style = typografie.bodyLarge)

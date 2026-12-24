@@ -499,7 +499,16 @@ Systémové `libz` a `libsqlite3` (dynamicky z iOS) se neuvádějí.
 - `nm` nad `Shared.framework` z `:shared:linkReleaseFrameworkIosArm64` (statický framework, před `dead_strip` v Xcode) najde symboly všech těchto knihoven. FreeType ani Brotli v binárce nejsou. Uvádí se vše, co je v binárce frameworku; uvést navíc nevadí.
 - Verze podle souborů u pinu: ICU 74.2, HarfBuzz 11.2.1, libpng 1.6.51, libjpeg-turbo 3.1.0, zlib 1.3.0.1 (Chromium). U ostatních knihoven verze bez jistoty, proto se neuvádí.
 - Wuffs, piex a Skiko mají standardní Apache 2.0, jejíž text už v aplikaci je.
-- Runtime Kotlin/Native: z `kotlin-native-prebuilt-2.4.21/licenses/README.md` je jen v nativní binárce Boost Software License 1.0 (`runtime/src/main/cpp/Utils.cpp`). ThreeTenBP (BSD-3, `kotlin.time`) je ve stdlib všech platforem, takže na iPhonu i na Androidu. Do Android přehledu ho doplnit samostatně.
+- Runtime Kotlin/Native:
+  - Z `kotlin-native-prebuilt-2.4.21/licenses/README.md` je jen v nativní binárce Boost Software License 1.0 (`runtime/src/main/cpp/Utils.cpp`).
+  - README neuvádí dvě další části, obě jsou v `licenses/third_party`:
+    - BSD-2 fronty Dmitryho Vyukova (`BoundedQueue.hpp`, paralelní značkování GC);
+    - Unicode (data standardní knihovny).
+  - Obojí je doplněno z opatrnosti (oponent B0).
+  - ThreeTenBP (BSD-3, `kotlin.time`) je ve stdlib všech platforem, tedy na iPhonu i na Androidu. Doplní se samostatně do obecné části (úkol v `12`).
+- Zlib z Chromium obsahuje úpravy (SIMD, CRC32, `cpu_features`) pod BSD-3 „The Chromium Authors“. Text `chromium/src/LICENSE` je doplněný.
+- NOTICE Skiko (Apache 2.0 § 4(d)), věta IJG o „Independent JPEG Group“ a poznámka o datech Microsoftu u HarfBuzzu jsou v přehledu.
+- Plná znění se zobrazují doslova (`Blok.ProstyText`, bez výkladu Markdownu), aby `*…*` v textech ICU a libpng nezmizely.
 - **Odchylka od Q12 A:** plná znění jsou v novém `files/licence-ios.txt` (prostý text, 54 kB) a přehled je v `licence-knihoven.md`. Markdown aplikace by text licencí rozbil: číslované body, `*` a `#` na začátku řádku zakazuje `PribaleneTextyTest`. Změna kódu je jeden řádek v `DokumentObsah.kt`: připojení `blokyProstehoTextu(licence-ios.txt)` na všech platformách. Nový test `licenceIosMajiPlnaZneni` hlídá, že každá knihovna z přehledu, která nemá Apache 2.0, má v souboru oddíl.
 
 Odkazy na stránce jsou `https`. Ručně ověřit, že ťuknutí otevře Safari a URL je v textu čitelná (`12` ř. 149).

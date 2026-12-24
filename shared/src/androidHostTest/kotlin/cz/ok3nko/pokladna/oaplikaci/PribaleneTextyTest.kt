@@ -43,15 +43,18 @@ class PribaleneTextyTest {
                 if (!nadpis && !seznam) assertFalse(slity.containsMatchIn(cast), "$nazev: $cast")
             }
             blokyMarkdownu(pribaleny(nazev)).forEach { blok ->
-                val text = when (blok) {
-                    is Blok.Nadpis -> blok.text
-                    is Blok.Odstavec -> formatovanyText(blok.text, androidx.compose.ui.text.SpanStyle()).text
-                    is Blok.Bod -> formatovanyText(blok.text, androidx.compose.ui.text.SpanStyle()).text
-                    Blok.Predel -> ""
-                }
+                val text = zobrazenyText(blok)
                 assertFalse("**" in text || "](" in text || "`" in text || text.startsWith("#"), "$nazev: $text")
             }
         }
+    }
+
+    /** Text bloku Markdownu tak, jak se zobrazí (po formátování); prostý text a předěl se nekontrolují. */
+    private fun zobrazenyText(blok: Blok): String = when (blok) {
+        is Blok.Nadpis -> blok.text
+        is Blok.Odstavec -> formatovanyText(blok.text, androidx.compose.ui.text.SpanStyle()).text
+        is Blok.Bod -> formatovanyText(blok.text, androidx.compose.ui.text.SpanStyle()).text
+        is Blok.ProstyText, Blok.Predel -> ""
     }
 
     /**
