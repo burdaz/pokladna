@@ -18,6 +18,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -130,7 +131,9 @@ class FrontaObnovaZavreniTest {
     @Test
     fun preruseniBehemHttpDalsiPokusNoveUuidAPrvniZaslaniFalse() = sCore { a ->
         val f = FrontaTest(a)
-        val c = f.otevri(trzeb = 1)
+        // Reálný čas zprávy (`dat_odesl`) se mezi pokusy posune o 20 s (první pokus 20 s „v minulosti“, stále čerstvý).
+        val zpozdeni = AtomicLong(20)
+        val c = f.otevri(trzeb = 1, nastaveni = NastaveniFronty(realnyCas = { epochSecondsNow() - zpozdeni.load() }))
         val data = c.driver.radky("SELECT data_xml FROM trzba", 1)
         val uvnitr = CompletableDeferred<Unit>()
         f.odesilac.odpoved = { _, _ ->
@@ -144,7 +147,9 @@ class FrontaObnovaZavreniTest {
             c.frontaImpl.zastavAPockej(500.milliseconds)
         }
         assertEquals(listOf("PRERUSENO|||1"), c.pokusy())
+        val datOdeslPrvniho = c.driver.radky("SELECT dat_odesl FROM pokus_odeslani ORDER BY id", 1).single().toLong()
         realne { c.zavri() }
+        zpozdeni.store(0)
         val c2 = f.o.ok()
         f.odesilac.skript(prijatoPg())
         assertEquals(VysledekDavky.Hotovo, realne { c2.fronta.zpracuj(Spoustec.RUCNE) })
@@ -154,6 +159,9 @@ class FrontaObnovaZavreniTest {
         assertTrue(z[0].prvniZaslani)
         assertFalse(z[1].prvniZaslani)
         assertNotEquals(z[0].uuidZpravy, z[1].uuidZpravy)
+        assertEquals(datOdeslPrvniho, z[0].datOdesl)
+        assertNotEquals(z[0].datOdesl, z[1].datOdesl, "nový dat_odesl")
+        assertTrue(z[1].datOdesl > z[0].datOdesl)
         assertEquals(z.map { it.uuidZpravy }, c2.driver.radky("SELECT uuid_zpravy FROM pokus_odeslani ORDER BY id", 1))
         assertEquals(data, c2.driver.radky("SELECT data_xml FROM trzba", 1), "Data se nemění")
     }
