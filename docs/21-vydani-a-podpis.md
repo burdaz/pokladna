@@ -164,7 +164,7 @@ Pravidla pro C (bezpečnostní nálezy; dodržet při zavedení):
 ## 8 Checklist vydání
 
 1. `main` zelený; změnit `version.properties` (PR), sloučit; `check-version.sh` OK.
-2. Aktualizovat `docs/12` (odškrtnout, datum, commit); v lokálním `main` čistý strom. Změnily-li se závislosti, porovnat `shared/src/commonMain/composeResources/files/licence-knihoven.md` s `./gradlew :androidApp:dependencies --configuration releaseRuntimeClasspath` (test hlídá jen přímé závislosti a jejich skupiny).
+2. Aktualizovat `docs/12` (odškrtnout, datum, commit); v lokálním `main` čistý strom. Změnily-li se závislosti, porovnat `shared/src/commonMain/composeResources/files/licence-knihoven.md` s `./gradlew :androidApp:dependencies --configuration releaseRuntimeClasspath` (test hlídá jen přímé závislosti a jejich skupiny). Změnila-li se verze Compose MP (a tím skiko), zopakovat ověření knihoven, které jsou jen v iOS binárce, a jejich licencí v `licence-ios.txt` (`53` kap. 7).
 3. Vytvořit tag `vX.Y.Z` (lokálně); push tagu dělá autor.
 4. **Během release buildu neběží žádná session Claude Code** (ani agenti v pozadí). Do `~/.gradle/init.d` nic nepatří, `build-release.sh` to odmítne (`11`, Mezipaměť Gradle na disku).
 5. V terminálu autora: `POKLADNA_KEYSTORE_FILE="$HOME/.pokladna-signing/pokladna-release.p12" POKLADNA_KEY_ALIAS=pokladna tools/release/build-release.sh` (nebo cesta a alias v `local.properties`); potvrdit dialogy Keychain (bez „Always Allow“). Po `BUILD SUCCESSFUL` skript bez výpisu prohledává build a cache na heslo (při cache 8,6 GB minuty) – nepřerušovat. Chyba „keystore password was incorrect“ = v Keychain je jiné heslo: položku `pokladna-keystore` smazat a založit znovu (kap. 3).

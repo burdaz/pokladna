@@ -151,7 +151,8 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] Certifikát na iPhonu (`31`; PR A hotovo ve větvi `feat/ios-platforma` (23. 12. 2026), nesloučeno; ověření na iPhonu čeká): Keychain `AfterFirstUnlockThisDeviceOnly` po restartu a před prvním odemčením, C7 (export klíče – znovu posoudit), ruční průchod diagnostikou
 - [ ] Pojistka prostředí na iPhonu (`27`, ruční checklist `11`), P5 (iOS Release z Xcode) – znovu posoudit
 - [ ] Zápis pádu do lokálního logu na iPhonu (`42` B-D5; Android hotový v `ZachytPadu.kt`, na iOS `setUnhandledExceptionHook`)
-- [ ] O aplikaci na iPhonu: do `licence-knihoven.md` doplnit knihovny, které jsou jen v iOS binárce (Skia, ICU, HarfBuzz, libpng a další ze `skiko`), s plnými texty licencí; odkaz, který telefon nemá čím otevřít, iOS neohlásí
+- [ ] Přehled licencí (Android i iPhone): doplnit **ThreeTenBP** (BSD 3-Clause, Stephen Colebourne & Michael Nascimento Santos; kód `kotlin.time` ve stdlib Kotlinu na všech platformách) s plným zněním (`53` kap. 7, nález oponenta B0)
+- [ ] (hotovo ve větvi `docs/ios-licence` 24. 12. 2026, `53` kap. 7; zbývá ruční ověření odkazů na iPhonu) O aplikaci na iPhonu: do `licence-knihoven.md` doplnit knihovny, které jsou jen v iOS binárce (Skia, ICU, HarfBuzz, libpng a další ze `skiko`), s plnými texty licencí; odkaz, který telefon nemá čím otevřít, iOS neohlásí
 - [ ] Apple Developer Program, obě App ID, podpis, TestFlight, App Store (`21`)
 
 ## Fáze 6 – Pilot a provoz
