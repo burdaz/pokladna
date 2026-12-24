@@ -4,8 +4,8 @@ import cz.ok3nko.pokladna.core.db.NazevSouboru
 import cz.ok3nko.pokladna.core.db.platforma
 
 // Platformní primitiva ZIP kontejneru v testech (docs/53 kap. 11.1): JVM a Android `java.util.zip` a `MessageDigest`
-// (`src/jvmCommonTest`), iOS **produkční** `KompreseZlibIos` a `Sha256CommonCrypto`. Stejná sada testů kontejneru tak
-// běží v CI na JVM a lokálně na simulátoru nad systémovou zlib.
+// (`jvmTest`, kopie v `androidDeviceTest`), iOS **produkční** `KompreseZlibIos` a `Sha256CommonCrypto`. Stejná
+// sada testů kontejneru tak běží v CI na JVM a lokálně na simulátoru nad systémovou zlib.
 
 /** Raw DEFLATE a CRC-32 platformy. */
 internal expect fun kompreseProTest(): KompreseZip
