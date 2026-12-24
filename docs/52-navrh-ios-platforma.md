@@ -889,7 +889,7 @@ Nesloučeno; iPhone kroky 12–13 čekají na ruční test. **Podmínka všech k
 1. **Verze aplikace** se přesunula do iOS-B, PR B1b (`53` Q13).
 2. **Háček** ukončuje proces ve `finally` (`poPadu`), tedy i když předchozí háček vyhodí výjimku.
 3. **Rámce:** konstruktory výjimek stdlib na začátku zásobníku se vynechávají, aby nezabíraly místo v limitu 20. Soukromé funkce mají symbol `Trida.funkce#internal` bez signatury. Číslo řádku v záznamu není, je jen v zahazované cestě. Symbol má nejvýš 160 znaků. Bezejmenná výjimka se zapíše jako `Anonymni` nebo jednoduchým názvem.
-4. **Ověřeno na simulátoru** (iOS 27.2, skutečný pád): zápis, ukončení procesu a převzetí při dalším startu, Debug i Release.
+4. **Ověřeno na simulátoru** (iOS 27.2, skutečný pád): zápis a ukončení procesu v Debug (kompozice i korutina) a v Release (kompozice), převzetí při dalším startu v Debug.
 5. **Archivovaný build:** po odstranění symbolů zůstane v záznamu jen čas, verze a druh výjimky. Instalace z Xcode (dokud není ADP) symboly má. Řešení je v checklistu PR C.
 6. **Zdroj hodin, nový podklad ke Q15.** Měření na Macu po 39 dnech běhu: `CLOCK_MONOTONIC_RAW` spánek **počítá** (o 884 604 s víc než `CLOCK_UPTIME_RAW`) a úpravy času na něj podle man page nemají vliv. `CLOCK_MONOTONIC` se rovná systémovému času minus času startu, proto se jemně doladuje se systémovými hodinami (rozdíl proti RAW 7,2 s). Zdůvodnění varianty C („zdroje se rozcházejí“) tak na macOS neplatí. Na iPhonu to změřené není. Realizovaná je schválená varianta A; návrat k RAW je položený autorovi.
 7. **Posluchač změny času** je zapojený v `sestavPosluchace`, takže ve zkušebním procesu a při blokaci pojistkou neběží.
