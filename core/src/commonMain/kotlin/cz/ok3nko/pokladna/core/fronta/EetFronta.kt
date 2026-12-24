@@ -16,6 +16,14 @@ interface EetFronta {
     /** Souhrn pro UI a plánování; počítá se průběžně ve scope core. Po zavření `aktivni = Neaktivni(ZAVRENO)`. */
     val stav: StateFlow<StavFronty>
 
+    /**
+     * [stav] po přepočtu, který začal až po zavolání (docs/52 kap. 4.5, iOS po dávce na pozadí): přepočet [stav] běží
+     * asynchronně, takže hned po návratu ze [zpracuj] může [stav] ještě nést stav před dávkou (nebo
+     * `prepocteno = false` po novém otevření DB). Jen čtení, nic nezařazuje navíc; po zavření nebo selhání přepočtu
+     * vrací poslední známý [stav] (pak může být `prepocteno = false`). Výchozí implementace = [stav].
+     */
+    suspend fun aktualniStav(): StavFronty = stav.value
+
     /** Živý stav tržby; po zavření DB Flow skončí. */
     fun stavTrzby(id: TrzbaId): Flow<StavEetTrzby>
 
@@ -128,6 +136,11 @@ data class StavFronty(
      * podklad pro oznámení „lhůta končí“ (§ 20 se na odmítnuté nevztahuje). `null` = nic nečeká. Používá jen iOS.
      */
     val nejstarsiCeka: Long? = null,
+    /**
+     * Nejbližší konec backoffu tržby (`min(dalsi_pokus_po)`, s od epochy), nebo `null` (docs/52 kap. 4.5, O2): časovač
+     * přepočtu ho hlídá jen v běžícím procesu, iOS podle něj naplánuje úlohu na pozadí. Používá jen iOS.
+     */
+    val konecBackoffuTrzeb: Long? = null,
 ) {
     /** Hlavní blokace (nejnižší priorita), nebo `null`. */
     val hlavniBlokace: Blokace? get() = blokace.minByOrNull { it.priorita }
@@ -143,6 +156,12 @@ data class StavFronty(
 
 /** Noční rozhodnutí (vstupy F10 (a), potvrdit autorem): práh opakovaného `SIT` s výjimkou programu. */
 const val OPAKOVANA_CHYBA_SIT_PRAH = 3
+
+/**
+ * Rezerva dávky (ms) na zápis výsledku před koncem limitu: další výměna začne jen při zbytku limitu
+ * > `timeout + REZERVA_DAVKY_MS`. Veřejná kvůli rozpočtu úloh na pozadí iOS (docs/52 kap. 4.2, D2).
+ */
+const val REZERVA_DAVKY_MS = 2_000L
 
 /** Stav EET jedné tržby (docs/28 kap. 2.1). */
 sealed interface StavEetTrzby {

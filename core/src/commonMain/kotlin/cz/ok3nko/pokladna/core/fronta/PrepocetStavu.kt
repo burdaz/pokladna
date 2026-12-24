@@ -40,7 +40,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * `PLAN`. Upozornění na hranici 24 h (jen PRODUKCE) se plánuje jen při změně hranice; zruší se, jen když nic nečeká
  * a neexistují odložené DB (Q8 A).
  */
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "TooManyFunctions") // přepočet, stav tržby, časovač a upozornění drží týž stav
 internal class PrepocetStavu(
     private val f: FrontaEet,
     private val repo: RepozitarFronty,
@@ -132,6 +132,15 @@ internal class PrepocetStavu(
         upozorneni(s) // i po zavření: plán upozornění 24 h (R7) žije v systému, ne v instanci
     }
 
+    /**
+     * [EetFronta.aktualniStav]: přepočet, který začne až teď (pod týmž zámkem jako sběr, takže čeká i na rozběhnutý),
+     * a jeho [stav]. Po [zastav] už nečte DB a vrací poslední stav (`aktivni = Neaktivni`).
+     */
+    suspend fun cerstvy(): StavFronty {
+        if (otevreno) prepocitej()
+        return stav.value
+    }
+
     /** Výsledek přepočtu včetně podkladů časovače. */
     internal class Prepocet(
         val stav: StavFronty,
@@ -190,6 +199,7 @@ internal class PrepocetStavu(
             opakovana8 = r.opakovana8,
             nejstarsiBezPok = r.nejstarsi,
             nejstarsiCeka = r.nejstarsiCeka,
+            konecBackoffuTrzeb = r.backoffTrzeb,
             blokace = b.blokace,
             podpisAutomatPo = b.podpisOd?.let { it + VyhodnoceniBlokaci.N14_S },
             posledniPrijeti = r.posledniPrijeti,

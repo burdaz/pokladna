@@ -144,10 +144,54 @@ class StavFrontyTest {
         assertEquals(1_800_000_000L, s.nejstarsiCeka)
     }
 
-    /** Rezerva dávky se opisuje do `shared/iosMain` (`DruhUlohy`, docs/52 kap. 4.2, D2): změna musí rozbít test. */
+    /**
+     * Dávka počítá s veřejnou [REZERVA_DAVKY_MS], ze které iOS odvozuje nejmenší rozpočet úlohy (`DruhUlohy`,
+     * docs/52 kap. 4.2, D2); kopie v `shared` není, takže se hodnoty nemohou rozejít.
+     */
     @Test
-    fun rezervaDavkyPlatiProIosRozpocetUlohy() {
-        assertEquals(2_000L, FrontaEet.REZERVA_MS)
+    fun rezervaDavkyJeVerejnaKonstanta() {
+        assertEquals(REZERVA_DAVKY_MS, FrontaEet.REZERVA_MS)
+        assertEquals(2_000L, REZERVA_DAVKY_MS)
+    }
+
+    /**
+     * `aktualniStav` (docs/52 kap. 4.5, O1): přepočet začne až po zavolání. Posun hodin DB nemění, takže `stav.value`
+     * zůstane starý (bez 24 h), čerstvý stav už tržbu po 24 h nese.
+     */
+    @Test
+    fun aktualniStavPrepocitaPoZavolani() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1)
+        assertEquals(0, c.stav().po24h)
+        f.hodiny.cas += 25 * 3_600L
+        assertEquals(0, c.fronta.stav.value.po24h, "bez změny DB se přepočet sám nespustí")
+        val s = realne { c.fronta.aktualniStav() }
+        assertTrue(s.prepocteno)
+        assertEquals(1, s.po24h)
+        assertEquals(s, c.fronta.stav.value)
+    }
+
+    /** Po zavření fronty `aktualniStav` DB nečte a vrací poslední stav s `Neaktivni`. */
+    @Test
+    fun aktualniStavPoZavreni() = sCore { a ->
+        val c = FrontaTest(a).otevri(trzeb = 1)
+        c.stav()
+        realne { c.zavri() }
+        val s = realne { c.fronta.aktualniStav() }
+        assertIs<AktivitaFronty.Neaktivni>(s.aktivni)
+    }
+
+    /** `konecBackoffuTrzeb` = `min(dalsi_pokus_po)` (docs/52 kap. 4.5, O2); bez backoffu tržby `null`. */
+    @Test
+    fun konecBackoffuTrzeb() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1)
+        assertNull(c.stav().konecBackoffuTrzeb)
+        f.odesilac.skript(docasna(8))
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        assertEquals(1L, c.pocet("SELECT count(*) FROM trzba WHERE dalsi_pokus_po IS NOT NULL"))
+        val ocekavany = c.pocet("SELECT min(dalsi_pokus_po) FROM trzba")
+        assertEquals(ocekavany, c.stav().konecBackoffuTrzeb)
     }
 
     @Test
