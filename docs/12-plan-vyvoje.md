@@ -158,7 +158,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 
 - [x] (19. 12. 2026, `39` kap. 8) **První ostrý test v PRODUKCI** na Motorole, release `v0.1.0` (sideload): test spojení, prodej 1 Kč Hotově a storno potvrzené FS s ověřeným podpisem
 - [ ] **Vydání 0.2.0** (`21` kap. 8): release PR 19. 12. 2026 (verze, `MIN_CAS_KODU_S` = 19. 12. 2026 0:00); tag `v0.2.0` existuje (na #136); podepsaný build a zveřejnění (autor) v repu doložené nejsou
-- [ ] **Vydání 0.3.0** (`21` kap. 8.1): release PR připravený 24. 12. 2026 (verze, `MIN_CAS_KODU_S`, web, zásady); zbývají ruční brány podle `21` kap. 8.1, tag, podepsaný build a zveřejnění (autor)
+- [ ] **Vydání 0.3.0** (`21` kap. 8.1): release PR připravený 24. 12. 2026 (verze, `MIN_CAS_KODU_S`, web, zásady); zbývají ruční brány podle `21` kap. 8.1, tag, podepsaný build a zveřejnění (autor). Schéma DB v2 označené jako vydané (24. 12. 2026, `OTISKY_VYDANE[2]` z commitu tagu `v0.3.0`, `21` bod 13): sloučit před pushem tagu, dál ho měnit jen migrací na v3
 - [ ] Po 1. 1. 2027: zkontrolovat obě testovací tržby v DIS+ (`39` krok 15; zobrazení evidence je tam do té doby vypnuté)
 - [x] (19. 12. 2026) DIS+: evidenční jednotka oznámená, produkční certifikát vydaný (platí 366 dní) a importovaný bez varování; `09` S6 nepřímo (přesné OID x.y nezapsané, O8)
 - [x] Náprava odmítnuté tržby 2/3/6/7 (R17): vyřešeno předcházením – EIČ s chybným kontrolním součtem nejde uložit (kromě shodného s certifikátem); oprava odložena, `46` kap. 0 (autor 20. 12. 2026)
