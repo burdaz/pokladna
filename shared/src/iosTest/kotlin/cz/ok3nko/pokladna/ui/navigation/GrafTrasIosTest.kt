@@ -5,6 +5,8 @@ import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.createGraph
 import androidx.navigation.toRoute
 import androidx.savedstate.SavedState
+import androidx.savedstate.read
+import androidx.savedstate.savedState
 import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.oaplikaci.DruhDokumentu
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
@@ -15,6 +17,7 @@ import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.VstupyPojistky
+import kotlin.enums.enumEntries
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -26,13 +29,18 @@ class GrafTrasIosTest {
     private val ladici = VstupyPojistky(ladiciBinarka = true, idAplikace = ID_LADICI)
     private val zkouska = VstupyPojistky(false, ID_PRODUKCE, druhProcesu = DruhProcesu.ZKOUSKA)
 
-    private fun controller(vstupy: VstupyPojistky = ladici, stav: SavedState? = null) = NavHostController().apply {
+    private fun controller(
+        vstupy: VstupyPojistky = ladici,
+        stav: SavedState? = null,
+        zkouskaDostupna: Boolean = true,
+        umiTisk: Boolean = true,
+    ) = NavHostController().apply {
         navigatorProvider.addNavigator(ComposeNavigator())
         stav?.let(::restoreState)
         val sestaveni = SestaveniInfo((OvereneProstredi.vyhodnot(vstupy) as StavStartu.Povoleno).overene)
         graph = createGraph(
             startDestination = Start,
-            builder = grafTras(this, sestaveni, zkouskaDostupna = true, umiTisk = true),
+            builder = grafTras(this, sestaveni, zkouskaDostupna, umiTisk),
         )
     }
 
@@ -53,6 +61,15 @@ class GrafTrasIosTest {
         vsechny.forEach { nav.navigate(it) }
         // nová trasa v grafu bez řádku ve `vsechny` = doplnit ji sem
         assertEquals(vsechny.map { it::class }.toSet().size, nav.graph.count())
+    }
+
+    /** Skutečný iOS: bez tisku i bez zkoušky. */
+    @Test
+    fun grafBezTiskuAZkouskySeSestavi() {
+        val trasy = vsechny.filter { it != Tiskarna }
+        val nav = controller(zkouskaDostupna = false, umiTisk = false)
+        trasy.forEach { nav.navigate(it) }
+        assertEquals(trasy.map { it::class }.toSet().size, nav.graph.count())
     }
 
     @Test
@@ -102,5 +119,41 @@ class GrafTrasIosTest {
         assertEquals(Historie(ChipHistorie.ODMITNUTO), nav.aktualni<Historie>())
         nav.popBackStack()
         assertEquals(Onboarding(KrokOnboardingu.UDAJE, zpetPoDokonceni = true), nav.aktualni<Onboarding>())
+    }
+
+    /** Stav uložený jinou verzí aplikace (přejmenované konstanty): obnova nespadne a dá výchozí hodnoty. */
+    @Test
+    fun neznamaHodnotaVUlozenemStavuDaVychozi() {
+        val puvodni = controller()
+        puvodni.navigate(Onboarding(KrokOnboardingu.UDAJE, zpetPoDokonceni = true))
+        puvodni.navigate(Historie(ChipHistorie.ODMITNUTO))
+        puvodni.navigate(Dokument(DruhDokumentu.LICENCE))
+        val nahrazene = mutableSetOf<String>()
+        val zname = setOf(KrokOnboardingu.UDAJE.name, ChipHistorie.ODMITNUTO.name, DruhDokumentu.LICENCE.name)
+
+        fun prepis(hodnota: Any?): Any? = when (hodnota) {
+            is SavedState -> savedState(hodnota.read { toMap() }.mapValues { prepis(it.value) })
+            is List<*> -> hodnota.map(::prepis)
+            is Array<*> -> hodnota.map { prepis(it) as SavedState }.toTypedArray()
+            in zname -> "ZRUSENA_KONSTANTA".also { nahrazene += hodnota as String }
+            else -> hodnota
+        }
+
+        val nav = controller(stav = prepis(puvodni.saveState()) as SavedState)
+        // jinak by test nic neověřil
+        assertEquals(zname, nahrazene)
+        assertEquals(Dokument(DruhDokumentu.ZASADY), nav.aktualni<Dokument>())
+        nav.popBackStack()
+        assertEquals(Historie(ChipHistorie.VSE), nav.aktualni<Historie>())
+        nav.popBackStack()
+        assertEquals(Onboarding(KrokOnboardingu.ODPOVEDNOST, zpetPoDokonceni = true), nav.aktualni<Onboarding>())
+    }
+
+    /** Chybějící klíč i hodnota jiného typu: výchozí hodnota, ne výjimka. */
+    @Test
+    fun chybejiciHodnotaAJinyTypDajiVychozi() {
+        val typ = NavTypEnumu(enumEntries<ChipHistorie>(), ChipHistorie.VSE)
+        assertEquals(ChipHistorie.VSE, typ.get(savedState(), "chip"))
+        assertEquals(ChipHistorie.VSE, typ.get(savedState { putInt("chip", 1) }, "chip"))
     }
 }

@@ -1,6 +1,10 @@
 package cz.ok3nko.pokladna.ui.navigation
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.SerialKind
+import kotlinx.serialization.descriptors.elementDescriptors
+import kotlinx.serialization.serializer
 import java.io.File
 import kotlin.reflect.KClass
 import kotlin.test.Test
@@ -16,22 +20,23 @@ class TypyTrasHostTest {
 
     private val trasy = File(slozka, "Trasy.kt").readText()
 
-    /** Trasa → typy enumů v jejích argumentech. */
-    private val trasySEnumem: Map<String, List<Class<*>>> =
-        Regex("""(?m)^data (?:class|object) (\w+)""").findAll(trasy)
+    /** Enumy v argumentu i uvnitř kolekce; `Typ?` má v názvu otazník, a do [TYPY_TRAS] proto nepatří (jiný `KType`). */
+    private fun SerialDescriptor.enumy(): List<String> =
+        elementDescriptors.flatMap { if (it.kind == SerialKind.ENUM) listOf(it.serialName) else it.enumy() }
+
+    /** Trasa → názvy typů enumů v jejích argumentech. */
+    private val trasySEnumem: Map<String, List<String>> =
+        Regex("""(?m)^(?:\w+ )*(?:class|object) (\w+)""").findAll(trasy)
             .map { it.groupValues[1] }
-            .associateWith { nazev ->
-                Class.forName("cz.ok3nko.pokladna.ui.navigation.$nazev").declaredFields.map { it.type }
-                    .filter { it.isEnum }
-            }
+            .associateWith { serializer(Class.forName("cz.ok3nko.pokladna.ui.navigation.$it")).descriptor.enumy() }
             .filterValues { it.isNotEmpty() }
 
     @Test
     fun kazdyEnumVTraseMaTyp() {
         assertEquals(setOf("Onboarding", "Dokument", "Historie"), trasySEnumem.keys)
-        val enumy = trasySEnumem.values.flatten().toSet()
-        assertEquals(enumy, TYPY_TRAS.keys.map { (it.classifier as KClass<*>).java }.toSet())
-        enumy.forEach { assertTrue(it.isAnnotationPresent(Serializable::class.java), "$it bez @Serializable") }
+        val typy = TYPY_TRAS.keys.map { (it.classifier as KClass<*>).java }
+        assertEquals(trasySEnumem.values.flatten().toSet(), typy.map { it.name }.toSet())
+        typy.forEach { assertTrue(it.isAnnotationPresent(Serializable::class.java), "$it bez @Serializable") }
     }
 
     @Test

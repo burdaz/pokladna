@@ -30,11 +30,17 @@ class NavTypEnumuAndroidTest {
         }
     }
 
-    /** Verze do 0.3.0 ukládaly enum jako `Serializable`: po aktualizaci aplikace výchozí hodnota, ne pád. */
+    /** Verze do 0.3.0 ukládaly enum jako `Serializable`: obnova po aktualizaci aplikace hodnotu zachová. */
     @Test
-    fun stavZeStarsiVerzeNespadne() {
+    fun stavZeStarsiVerzeSePrecte() {
         val stav = Bundle().apply { putSerializable("krok", KrokOnboardingu.UDAJE) }.presParcel()
-        assertEquals(KrokOnboardingu.ODPOVEDNOST, typ.get(stav, "krok"))
+        assertEquals(KrokOnboardingu.UDAJE, typ.get(stav, "krok"))
+    }
+
+    @Test
+    fun neznamaNeboChybejiciHodnotaDaVychozi() {
+        val neznama = Bundle().apply { putString("krok", "NEEXISTUJE") }.presParcel()
+        assertEquals(KrokOnboardingu.ODPOVEDNOST, typ.get(neznama, "krok"))
         assertEquals(KrokOnboardingu.ODPOVEDNOST, typ.get(Bundle(), "krok"))
     }
 }

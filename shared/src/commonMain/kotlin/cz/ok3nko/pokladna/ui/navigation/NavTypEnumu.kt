@@ -16,8 +16,8 @@ import kotlin.reflect.typeOf
  * Enum v argumentu trasy, uložený názvem konstanty. Navigation ho umí odvodit jen na Androidu (reflexí), na iOS
  * bez něj aplikace spadne při sestavení grafu.
  *
- * Neznámá nebo chybějící hodnota (stav uložený jinou verzí aplikace) dá [vychozi], nikdy výjimku: obnova zásobníku
- * běží při startu a pád by se opakoval.
+ * Neznámá nebo chybějící hodnota (např. konstanta odstraněná v novější verzi) dá [vychozi], nikdy výjimku:
+ * obnova zásobníku běží při startu a pád by se opakoval.
  */
 internal class NavTypEnumu<E : Enum<E>>(private val hodnoty: EnumEntries<E>, private val vychozi: E) :
     NavType<E>(isNullableAllowed = false) {
@@ -26,7 +26,8 @@ internal class NavTypEnumu<E : Enum<E>>(private val hodnoty: EnumEntries<E>, pri
 
     override fun put(bundle: SavedState, key: String, value: E) = bundle.write { putString(key, value.name) }
 
-    override fun get(bundle: SavedState, key: String): E = zNazvu(bundle.read { getStringOrNull(key) })
+    override fun get(bundle: SavedState, key: String): E =
+        zNazvu(bundle.read { getStringOrNull(key) } ?: nazevZeStarsiVerze(bundle, key))
 
     override fun parseValue(value: String): E = zNazvu(value)
 
@@ -34,6 +35,9 @@ internal class NavTypEnumu<E : Enum<E>>(private val hodnoty: EnumEntries<E>, pri
 
     private fun zNazvu(nazev: String?): E = hodnoty.firstOrNull { it.name == nazev } ?: vychozi
 }
+
+/** Název konstanty uložené verzí do 0.3.0 (Android, enum jako `Serializable`); obnova po aktualizaci aplikace. */
+internal expect fun nazevZeStarsiVerze(stav: SavedState, klic: String): String?
 
 private inline fun <reified E : Enum<E>> enumTrasy(vychozi: E): Pair<KType, NavType<*>> =
     typeOf<E>() to NavTypEnumu(enumEntries<E>(), vychozi)
