@@ -1,6 +1,6 @@
 # 50 – Návrh: kombinovaná platba hotově + QR (REQ 22)
 
-Stav: **implementováno ve větvi `feat/kombinovana-platba` (automatické testy a průchod na emulátoru hotové, kap. 6), čeká na PR.** Schváleno autorem 22. 12. 2026, všude varianta A včetně rizika z kap. 2.5 (návrh nad `main` c512e44c; kap. 1 popisuje stav před realizací). Navazuje na `06` kap. 5.1–5.2, `25` kap. 5.1–5.4, `36` kap. 2.6, 5.3, 5.4 a 10.1, `43` kap. 2.4.
+Stav: **v `main` (#149; automatické testy a průchod na emulátoru hotové, kap. 6).** Schváleno autorem 22. 12. 2026, všude varianta A včetně rizika z kap. 2.5 (návrh nad `main` c512e44c; kap. 1 popisuje stav před realizací). Navazuje na `06` kap. 5.1–5.2, `25` kap. 5.1–5.4, `36` kap. 2.6, 5.3, 5.4 a 10.1, `43` kap. 2.4.
 
 ## 0. Shrnutí
 
@@ -264,7 +264,7 @@ Celkem asi 750 řádků kódu a 800 řádků testů. `Otevreni.kt`, `PokladnaCor
 - **Export** neobsahuje vazbu hotovostní tržby na propadlé číslo, je jen v auditu. Mimo tento PR.
 - **Storno celé kombinace vrácené hotově** UI nedovolí (`PREVYSUJE_CAST`, `StornoViewModel.kt:494`): každá část se vrací svým způsobem.
 - **Rezervace ze starší kopie DB přes přelom roku:** Zaplaceno porovná s trezorem i řadu rezervace a vrátí `RestartRady`, `zrusQrProdejHotove` kontroluje jen řadu nového čísla a projde. Hotovost tak mohla být zaevidovaná už v ztracené kopii. Velmi vzácné, neřeší se.
-- **Zaokrouhlení hotovosti** v prodeji (U9) je hotové ve větvi `fix/zaokrouhleni-hotove`. Dnes se týká jen předvoleb se starší haléřovou cenou, jinak UI haléře zadat nedovolí.
+- **Zaokrouhlení hotovosti** v prodeji (U9) je v `main` (#154). Dnes se týká jen předvoleb se starší haléřovou cenou, jinak UI haléře zadat nedovolí.
 
 ## 9. Rozhodnutí autora (22. 12. 2026: všude A)
 
@@ -284,7 +284,7 @@ Celkem asi 750 řádků kódu a 800 řádků testů. `Otevreni.kt`, `PokladnaCor
 |---|---|
 | 1 K1 a dvojí evidence | Opraveno, 4.4 a test |
 | 2 Pořadí převzetí, chybějící hotovost | Opraveno, 4.1 |
-| 3 Popisky a připomínka | Opraveno, 4.2; doplatek 151 platí od U9 (`fix/zaokrouhleni-hotove`) |
+| 3 Popisky a připomínka | Opraveno, 4.2; doplatek 151 platí od U9 (#154) |
 | 4 Pozdní QR | Opraveno, 4.5, 4.6, 7 |
 | 5 Přesnost u `RESTART_RADY` | Opraveno, 2.4, 5 |
 | 6 Vlastník výsledku, potvrzení času | Opraveno, 5 a povinný test |

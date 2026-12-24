@@ -10,7 +10,7 @@ Stav 7. 12. 2026: **kód je napsaný, ale zatím nebyl zkompilován ani spuště
 | S2 | iOS `SecPKCS12Import` otevře legacy `.p12`, `SecKeyCreateSignature` podepíše PKCS#1 v1.5 SHA-256 | `eet/src/iosMain/.../P12Loader.ios.kt` | import OK |
 | S3 | Podpis na zařízení je **bajtově shodný** se vzorem FS | diagnostika, sekce 3 | „SHODA se vzorem FS“ |
 | S4 | Odeslání na **playground** z telefonu (Ktor OkHttp/Darwin, TLS) | diagnostika, sekce 3 | `Prijato`, POK končí `-ff`; ověřovací mód → `OverenoOk` |
-| S5 | **BLE tisk** ESC/POS z iPhonu i Androidu na levnou 58mm tiskárnu | `shared/.../printing/BlePrinter.kt` | vytiskne se test: text, CP852, rastr |
+| S5 | **Bluetooth tisk** ESC/POS na levnou 58mm tiskárnu: Android SPP i BLE, iPhone BLE (`47`) | `shared/.../printing/` (`SppTransport`, `BleTransport`) | vytiskne se zkušební stránka a účtenka rastrem (kap. 11) |
 
 ### 1a. Doplňková ověření pro modul `core` (návrh `16`)
 
@@ -69,18 +69,7 @@ Testovací `.p12` (`docs/zdroje/oficialni/rozbalene/CAEET_Playground_2026_v1/`) 
    - zobrazí subjekt, EIČ a úložiště klíče (S1/S2).
 2. **Golden test podpisu:** podepíše vzorovou zprávu FS a porovná DigestValue a SignatureValue (S3). Funguje jen s testovacími certifikáty CZ00000019, CZ683555118 a CZ8551015704.
 3. **Playground FS:** ostrý mód a ověřovací mód, tržba 1,00 Kč (S4).
-4. **Tiskárna (BLE)** – sekce je odebraná 19. 12. 2026 spolu s oprávněním Bluetooth (`42` B-D6), vrátí se s tiskem (`12`):
-   - **Hledat tiskárny (8 s)**, pak klepnout na zařízení;
-   - vytiskne testovací účtenku (S5);
-   - log ukáže služby a charakteristiky tiskárny, zvolenou charakteristiku a velikost bloku (výchozí 20 B, viz `10-vyber-tiskarny.md`). **Log prosím pošlete** a výsledek zapište do tabulky v `10-vyber-tiskarny.md`;
-   - **stav Bluetooth** (`awaitBluetooth`), hlavně na iPhonu: první spuštění s dialogem oprávnění (odpověď do 60 s i po nich), zamítnuté oprávnění („nemá oprávnění“), vypnutý Bluetooth (hláška hned, bez systémového alertu), zapnutí Bluetooth mezi dvěma hledáními (druhé hledání projde); na Androidu vypnutý Bluetooth a zamítnuté `BLUETOOTH_SCAN`;
-   - **MTU:** Kable 0.46 při připojení vyjednává MTU 517; ověřit, že to tiskárně nevadí (bloky zůstávají 20 B).
-
-Testovací účtenka obsahuje:
-
-- ASCII text;
-- češtinu v kódové stránce CP852: zjistíme, zda ji tiskárna umí, jinak se bude tisknout jen rastrem;
-- rastrový obrázek (rámeček, šachovnice, diagonála): ověří rastrový tisk, na kterém bude stát účtenka s diakritikou.
+4. **Tiskárna** – sekce je z diagnostiky odebraná 19. 12. 2026 (`42` B-D6). Zkušební tisk je od #150 v Nastavení › Tiskárna (BLE od #160); postup S5 je v `47` kap. 12.1, výsledky v kap. 11 níže.
 
 ## 4. Co je ověřeno bez zařízení (sandbox, Python)
 
@@ -304,3 +293,39 @@ Závěr: na Motorole `elapsedRealtime` počítá hluboký spánek přesně. Podk
 ## 10. První ostrý test v PRODUKCI (Motorola, 19. 12. 2026)
 
 Podepsaný release `v0.1.0` (sideload) proti produkci FS: test spojení, prodej 1 Kč Hotově a jeho storno – **prošlo**, obě tržby potvrzené na první zaslání. Postup, výsledky a otevřené body: `39` kap. 8. S6: import produkčního `.p12` bez varování (OID nepřímo, `02` kap. 2.2); otisky SubCA a rootu samostatně nezapsané.
+
+## 11. S5 – tisk na referenční tiskárně Cashino PTP-II (23. 12. 2026)
+
+Motorola, autor, postup `47` kap. 12.1. **Build před opravou #159**, takže chyby níže popisují tehdejší stav. Parametry tiskárny jsou v `10`.
+
+| Krok | Výsledek |
+|---|---|
+| 0 (PT3: originál, průběh, KOPIE, PDF → tisk = KOPIE, odchod během tisku) | ✅ |
+| 1 nRF Connect | ✅ duální (Classic i LE), BLE adresa shodná s klasickou; služba a charakteristika v `10` |
+| 2 SPP | ✅ spárovaná tiskárna bez dotazu B1; zkušební stránka čitelná, čeština, měřítko, šachovnice i diagonála v pořádku; ≈ 4,5 s od ťuknutí po dotištění včetně spojení |
+| 3 BLE | ☐ **čeká** (PT2b #160) |
+| 4 zálohy a režimy (SPP) | `GS v 0` rastr v pořádku, jednou useknutý konec (níže; oprava #159 na tiskárně neověřena); `ESC * 24` i `8` při výchozím přenosu rozsypané, s pomalým (20 B / 25 ms) ✅; rychlý tisk bez diakritiky ✅ (≈ 1,5 s); „Zrušit“ uprostřed ✅ a další tisk čistý |
+| 5 pomalý přenos (D6) | nebylo potřeba (výchozí rastr se nerozpadl) |
+| 6 přerušení účtenky, zrušení, vypnutá tiskárna nebo Bluetooth → zůstává originál | ✅ |
+| 7 chyby | vypnutý Bluetooth ✅ hláška hned; vypnutá tiskárna a vypnutí uprostřed ✅, po zapnutí „Zkusit znovu“ vytiskne čistě |
+| 8 prodej během tisku | ručně neověřeno (tisk ≈ 5 s, souběh nevznikne); kryto testy `TiskovaSluzba` |
+| 9 zkušební režim | ☐ **čeká**: přepínač do zkoušky je jen v release, ověřit na kandidátu 0.3.0 |
+| 10 systémový tisk | ☐ **čeká** (PT4 #158) |
+
+**Nálezy a opravy (#159, `47` kap. 13.4; na tiskárně zatím neopakováno):**
+
+- useknutý konec zkušební stránky u výchozího profilu a tiskárna uvízlá uprostřed `GS v 0` (pravděpodobně zavření spojení dřív, než data odešla) → potvrzení konce `DLE EOT 1` a výplň před každou úlohou SPP;
+- „Zrychlit tisk“ zúžil mezery (jednotka `ESC J`, `10`) → otázka na značky;
+- `ESC *` potřebuje pomalý přenos → při přepnutí se u SPP nastaví sám;
+- v prvním tisku slabší tah („ďábelskć“ místo „ďábelské“) a jedna bílá čára přes řádek; v dalším se neopakovaly, sledovat;
+- po zapnutí Bluetooth ze systémového dotazu zůstala chyba „Bluetooth je vypnutý“ → chyba po zapnutí pomine.
+
+**Čeká:**
+
+- krok 3 BLE;
+- opakování SPP po #159;
+- krok 9 zkušební režim v release;
+- krok 10 systémový tisk;
+- vzhled účtenky (`51`: velikosti písma, vlastní text, logo).
+
+Na iPhonu ve fázi „iOS release“.

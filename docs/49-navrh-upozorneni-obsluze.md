@@ -1,6 +1,6 @@
 # 49 – Návrh: upozornění obsluze (opakovaná chyba 8, konec certifikátu)
 
-Stav 22. 12. 2026: **v2 schválena autorem 22. 12. 2026** (Q1 A, Q2 A, Q3 A), **realizováno ve větvi** `feat/upozorneni-obsluze` (nesloučeno, odchylky v kap. 12). Navazuje na `26` (D3, D9), `28` (stav fronty), `29` (čas), `44` (výměna certifikátu).
+Stav 22. 12. 2026: **v2 schválena autorem 22. 12. 2026** (Q1 A, Q2 A, Q3 A), **v `main`** (#145, odchylky v kap. 12). Navazuje na `26` (D3, D9), `28` (stav fronty), `29` (čas), `44` (výměna certifikátu).
 
 **Rozhodnuto (autor, 22. 12. 2026):** automatická obnova certifikátu přes API CA EET se nedělá.
 
@@ -299,7 +299,7 @@ Oponent (O) a kontrolor EET (K), 22. 12. 2026, bez nálezu [BLOKUJE]. Oponent so
 
 ## 12. Realizace
 
-22. 12. 2026, větev `feat/upozorneni-obsluze`, nesloučeno. `core` `fe7716c2`, `shared` `4616b709`, testy `65050d8b`, opravy `d7857fe9`, `12306a73`, návod `92adeed6`, `95cbcecc`, `6ce2b80e`.
+22. 12. 2026, v `main` jako #145 (squash; commity níže jsou z větve). `core` `fe7716c2`, `shared` `4616b709`, testy `65050d8b`, opravy `d7857fe9`, `12306a73`, návod `92adeed6`, `95cbcecc`, `6ce2b80e`.
 
 Odchylky a doplnění proti kap. 1–8:
 
