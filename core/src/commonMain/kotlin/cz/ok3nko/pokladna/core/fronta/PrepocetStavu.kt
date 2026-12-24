@@ -40,7 +40,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * `PLAN`. Upozornění na hranici 24 h (jen PRODUKCE) se plánuje jen při změně hranice; zruší se, jen když nic nečeká
  * a neexistují odložené DB (Q8 A).
  */
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "TooManyFunctions") // přepočet, stav tržby, časovač a upozornění drží týž stav
 internal class PrepocetStavu(
     private val f: FrontaEet,
     private val repo: RepozitarFronty,
@@ -132,6 +132,15 @@ internal class PrepocetStavu(
         upozorneni(s) // i po zavření: plán upozornění 24 h (R7) žije v systému, ne v instanci
     }
 
+    /**
+     * [EetFronta.aktualniStav]: přepočet, který začne až teď (pod týmž zámkem jako sběr, takže čeká i na rozběhnutý),
+     * a jeho [stav]. Po [zastav] už nečte DB a vrací poslední stav (`aktivni = Neaktivni`).
+     */
+    suspend fun cerstvy(): StavFronty {
+        if (otevreno) prepocitej()
+        return stav.value
+    }
+
     /** Výsledek přepočtu včetně podkladů časovače. */
     internal class Prepocet(
         val stav: StavFronty,
@@ -168,6 +177,7 @@ internal class PrepocetStavu(
                 odmitnutePo48h = o.po48h.toInt(),
                 budouci = (c.budouci + o.budouci).toInt(),
                 nejstarsi = listOfNotNull(c.nejstarsi, o.nejstarsi).minOrNull(),
+                nejstarsiCeka = c.nejstarsi,
                 opakovana8 = opakovana8(this, ted),
                 snimek = sn,
                 posledniPrijeti = pokusQueries.posledniPrijeti().executeAsOneOrNull()?.ukonceno,
@@ -188,6 +198,8 @@ internal class PrepocetStavu(
             vBudoucnosti = r.budouci,
             opakovana8 = r.opakovana8,
             nejstarsiBezPok = r.nejstarsi,
+            nejstarsiCeka = r.nejstarsiCeka,
+            konecBackoffuTrzeb = r.backoffTrzeb,
             blokace = b.blokace,
             podpisAutomatPo = b.podpisOd?.let { it + VyhodnoceniBlokaci.N14_S },
             posledniPrijeti = r.posledniPrijeti,
@@ -237,6 +249,7 @@ internal class PrepocetStavu(
         val odmitnutePo48h: Int,
         val budouci: Int,
         val nejstarsi: Long?,
+        val nejstarsiCeka: Long?,
         val opakovana8: Int,
         val snimek: SnimekBlokaci,
         val posledniPrijeti: Long?,

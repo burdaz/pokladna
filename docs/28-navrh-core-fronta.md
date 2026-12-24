@@ -205,6 +205,7 @@ interface EetFronta {
     suspend fun uvolnitBlokaci(b: Blokace): ZasahVysledek
 }
 
+// [aditivní, 52 kap. 17] EetFronta.aktualniStav(): čerstvý přepočtený StavFronty (po zpracuj; stav.value se přepočítává asynchronně); REZERVA_DAVKY_MS je veřejná konstanta.
 enum class Blokace(val priorita: Int) {
     PROSTREDI_NEPOVOLENO(0), CERT_NEPOUZITELNY(1), PODPIS(2), CERTIFIKAT_ODMITNUT(3),
     ODPOVED_PROSTREDI(4), SYSTEMOVA(5), EIC(6),
@@ -222,6 +223,8 @@ data class StavFronty(
     val podpisAutomatPo: Long?,                     // N14
     val posledniPrijeti: Long?,
     val backoffDoMs: Long?,                         // informace pro UI
+    val nejstarsiCeka: Long?,                       // [aditivní, 52 kap. 17] dat_trzby nejstarší CEKA (včetně blokovaných, bez ODMITNUTA); termín lhůty 40 h na iOS
+    val konecBackoffuTrzeb: Long?,                  // [aditivní, 52 kap. 17] nejdřívější konec backoffu tržby (jen bez blokace); plán na pozadí
 )                                                   // odchylka času: jen PokladnaCore.cas (StavCasu, PR 8; `29` O-C6)
 
 sealed interface StavEetTrzby {

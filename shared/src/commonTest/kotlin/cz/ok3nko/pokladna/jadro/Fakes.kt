@@ -443,6 +443,16 @@ class FakeNastaveni : NastaveniPokladny {
         return VysledekProdejce.Ulozeno(k, emptySet())
     }
 
+    /** Uložená volba „Nezhasínat displej“ (iOS). */
+    var nezhasinat = false
+
+    override suspend fun nezhasinatDisplej(): Boolean = nezhasinat
+
+    override suspend fun nastavNezhasinatDisplej(zapnuto: Boolean): ProdejVysledek<Unit> {
+        nezhasinat = zapnuto
+        return ProdejVysledek.Ok(Unit)
+    }
+
     override suspend fun qrOkamzita(): Boolean = okamzita
 
     override suspend fun nastavQrOkamzita(zapnuto: Boolean): ProdejVysledek<Unit> {

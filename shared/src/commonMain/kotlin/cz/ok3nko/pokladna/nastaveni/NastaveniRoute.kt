@@ -11,6 +11,8 @@ import cz.ok3nko.pokladna.overeni.StavTestu
 import cz.ok3nko.pokladna.overeni.TestSpojeniViewModel
 import cz.ok3nko.pokladna.overeni.akceTestuSOpravou
 import cz.ok3nko.pokladna.oznameni.rememberOznameni
+import cz.ok3nko.pokladna.pozadi.PozadiNastaveni
+import cz.ok3nko.pokladna.pozadi.PozadiViewModel
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.compose.viewmodel.koinViewModel
@@ -31,8 +33,10 @@ fun NastaveniRoute(
     viewModel: NastaveniViewModel = koinViewModel(),
     // zkouška: test spojení v ní není, jeho ViewModel se ani nevytváří (docs/45 kap. 3.3)
     test: TestSpojeniViewModel? = if (LocalZkusebni.current) null else koinViewModel(),
+    pozadiVm: PozadiViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val pozadiStav by pozadiVm.uiState.collectAsStateWithLifecycle()
     val bezTestu = remember { MutableStateFlow<StavTestu>(StavTestu.Nespusteno) }
     val stavTestu by (test?.stav ?: bezTestu)
         .collectAsStateWithLifecycle()
@@ -64,6 +68,7 @@ fun NastaveniRoute(
         akceTestu = akceTestu,
         akceLimitu = akceLimitu,
         oznameni = { if (oznameni != null) RadekOznameni(oznameni) },
+        pozadi = { PozadiNastaveni(pozadiStav, pozadiVm::nastavNezhasinani) },
         onZkouska = onZkouska,
         onTiskarna = onTiskarna,
     )

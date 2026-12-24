@@ -39,6 +39,9 @@ import cz.ok3nko.pokladna.jadro.VysledekZruseni
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.jadro.chipFronty
 import cz.ok3nko.pokladna.jadro.pripravenostProdeje
+import cz.ok3nko.pokladna.pozadi.StavPozadi
+import cz.ok3nko.pokladna.pozadi.StavPozadiPlatformy
+import cz.ok3nko.pokladna.pozadi.StavPozadiVzdyDostupne
 import cz.ok3nko.pokladna.predvolby.NactenePredvolby
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
@@ -116,7 +119,14 @@ data class ProdejUiState(
     val pripominkaHotovosti: PripominkaHotovosti? = null,
     /** Karta času z `overCas`/prodeje a potvrzovací dialog bez PINu (docs/36 kap. 2.1, 3.2). */
     val cas: PotvrzeniCasuUi = PotvrzeniCasuUi(),
+    /** Aktualizace na pozadí je vypnutá nebo je úsporný režim (jen iOS, docs/52 kap. 4.6, Q8 A). */
+    val pozadiOmezene: Boolean = false,
+    /** Počet tržeb čekajících na odeslání (`StavFronty.cekajici`). */
+    val cekajici: Int = 0,
 ) {
+    /** Pruh „Na pozadí se tržby neodesílají“: omezené pozadí a něco čeká; na Androidu nikdy. */
+    val pruhPozadi: Boolean get() = pozadiOmezene && cekajici > 0
+
     /** „Ukládám…“ při prodeji a QR; potvrzení času („Hodiny jsou správné“) se jako ukládání tržby netváří. */
     val probiha: Boolean get() = stavProdeje is StavProdeje.Probiha && stavProdeje.typ != TypOperace.POTVRZENI_CASU
     val nejasny: Boolean get() = stavProdeje is StavProdeje.Nejasny
@@ -171,7 +181,7 @@ data class ProdejUiState(
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Suppress("TooManyFunctions") // akce číselníku, košíku a Hotově (docs/33 kap. 5.1)
-class ProdejViewModel(
+class ProdejViewModel internal constructor(
     private val zdroj: ZdrojJadra,
     private val relace: ProdejRelace,
     predvolby: PredvolbyZdroj,
@@ -183,6 +193,8 @@ class ProdejViewModel(
     /** Popis položky zadané jen částkou, když ho prodejce nemá (text z Compose resources, docs/06 kap. 5.3). */
     private val vychoziPopisZdroj: suspend () -> String = { "" },
     hodiny: () -> Long = ::epochSecondsNow,
+    /** Omezení práce na pozadí (iOS); jinde vždy dostupné. */
+    stavPozadi: StavPozadiPlatformy = StavPozadiVzdyDostupne,
 ) : ViewModel() {
     private val nastaveniCasu = OvladaniNastaveniCasu(spoustec)
     private val cas = PotvrzeniCasu(relace, hodiny)
@@ -216,6 +228,8 @@ class ProdejViewModel(
         val pripravenost: Pripravenost?,
         val chip: ChipFronty,
         val upozorneni: List<UpozorneniPriOtevreni>,
+        val cekajici: Int = 0,
+        val pozadiOmezene: Boolean = false,
     )
 
     private val lokalni = MutableStateFlow(Lokalni())
@@ -244,12 +258,15 @@ class ProdejViewModel(
         }
     }
 
-    private val externi: Flow<Externi> = zdroj.stav.flatMapLatest { s ->
-        when (s) {
-            is StavJadra.Otevreno -> externiZJadra(s.jadro)
-            else -> flowOf(Externi(null, ChipFronty.Neznamy, emptyList()))
-        }
-    }
+    private val externi: Flow<Externi> = combine(
+        zdroj.stav.flatMapLatest { s ->
+            when (s) {
+                is StavJadra.Otevreno -> externiZJadra(s.jadro)
+                else -> flowOf(Externi(null, ChipFronty.Neznamy, emptyList()))
+            }
+        },
+        stavPozadi.stav,
+    ) { e, pozadi -> Externi(e.pripravenost, e.chip, e.upozorneni, e.cekajici, pozadi == StavPozadi.OMEZENE) }
 
     private val casUi = combine(nastaveniCasu.ui, cas.ui) { nc, c -> nc to c }
 
@@ -367,7 +384,7 @@ class ProdejViewModel(
         }
         return combine(zaklad, pokladna, j.upozorneni) { v, p, u ->
             val vstup = v.copy(pokladnaExistuje = p)
-            Externi(pripravenostProdeje(vstup), chipFronty(vstup.fronta, vstup.zdravi), u)
+            Externi(pripravenostProdeje(vstup), chipFronty(vstup.fronta, vstup.zdravi), u, vstup.fronta.cekajici)
         }
     }
 
@@ -418,6 +435,8 @@ class ProdejViewModel(
             dialogPropadla = l.dialogPropadla,
             dialogZrusitQr = l.dialogZrusitQr,
             cas = c,
+            pozadiOmezene = e.pozadiOmezene,
+            cekajici = e.cekajici,
         )
     }
 

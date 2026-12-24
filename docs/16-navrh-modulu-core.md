@@ -1555,7 +1555,7 @@ První pokus používá `pokladna.mezni_doba_ms` (≥ 2000, výchozí 3000). Opa
 
 - `fronta.zpracuj(spoustec, limit)`, vynucené zrušení řeší T9.
 - **Android:** síťový callback → `SIT`; WorkManager s jedinečným jménem pro každé prostředí, `CONNECTED`, `setInitialDelay`.
-- **iOS:** `START`/`POPREDI`, `NWPathMonitor`, `BGAppRefreshTask` (`limit` ≈ 25 s). `PokladnaCore.otevri` může vrátit `NedostupnaDoOdemceni`, task pak skončí bez chyby. Session z Ktor + `eetDarwin()` (ne background session; `19` kap. 3.3).
+- **iOS:** `START`/`POPREDI`, `NWPathMonitor`, `BGAppRefreshTask` (`limit` ≈ 25 s). `PokladnaCore.otevri` může vrátit `NedostupnaDoOdemceni`, task pak skončí bez chyby. Session z Ktor + `eetDarwin()` (ne background session; `19` kap. 3.3). Realizace na iOS (PR B, `52` kap. 4 a 17): `BGAppRefreshTask` (limit 25 s), `BGProcessingTask` (3 min, se sítí), `beginBackgroundTask` při odchodu z popředí, N14 a konec backoffu tržby se plánují i na pozadí.
 
 ### 5.13 Hlídání času
 

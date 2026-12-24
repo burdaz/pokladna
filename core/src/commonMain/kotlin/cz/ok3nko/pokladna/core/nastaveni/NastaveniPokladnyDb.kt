@@ -133,6 +133,39 @@ internal class NastaveniPokladnyDb(
         }
     }
 
+    override suspend fun nezhasinatDisplej(): Boolean = try {
+        val h = withContext(zapis.dispatcher) {
+            brana.operace { brana.hlidej { q.nastaveni(NastaveniDispleje.KLIC).executeAsOneOrNull() } }
+        }
+        NastaveniDispleje.zapnuto(h)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+        log?.w { "Čtení displej.nezhasinat selhalo: ${e::class.simpleName}" }
+        false
+    }
+
+    override suspend fun nastavNezhasinatDisplej(zapnuto: Boolean): ProdejVysledek<Unit> {
+        if (rezim == RezimDb.JEN_OVERENI) return ProdejVysledek.JenOvereni
+        return try {
+            zapis.zapis {
+                konfiguraceQueries.ulozitNastaveni(NastaveniDispleje.KLIC, NastaveniDispleje.hodnota(zapnuto))
+            }
+            ProdejVysledek.Ok(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
+            ProdejVysledek.DbNedostupna(brana.zdravi.value)
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            log?.w { "Zápis displej.nezhasinat selhal: ${e::class.simpleName}" }
+            if (brana.zdravi.value != ZdraviDb.OK) {
+                ProdejVysledek.DbNedostupna(brana.zdravi.value)
+            } else {
+                ProdejVysledek.Chyba(e::class.simpleName ?: "?")
+            }
+        }
+    }
+
     override suspend fun limitVratkyBezDokladu(): Halere = try {
         val h = withContext(zapis.dispatcher) {
             brana.operace { brana.hlidej { q.nastaveni(NastaveniVratky.KLIC_LIMIT).executeAsOneOrNull() } }

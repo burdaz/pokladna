@@ -166,6 +166,9 @@ internal class FrontaEet(
 
     override val stav: StateFlow<StavFronty> get() = prepocet.stav
 
+    /** Pasivní fronta (`NastaveniFronty.pasivni`, jen testy) přepočet nespouští: vrací [stav]. */
+    override suspend fun aktualniStav(): StavFronty = if (pasivni) stav.value else prepocet.cerstvy()
+
     /** Jen testy: přepočet stavu hned (posun hodin bez změny DB) a nejbližší probuzení časovače. */
     internal suspend fun prepocitejStav() = prepocet.prepocitej()
     internal val dalsiProbuzeni: Long? get() = prepocet.dalsiProbuzeni
@@ -1136,8 +1139,8 @@ internal class FrontaEet(
         /** kap. 4.3: výjimka z `odesli` rychlejší než 1 s = bez čekání na I/O (rezerva na plánovač). */
         const val MEZ_BEZ_IO_MS = 1_000L
 
-        /** Rezerva na zápis výsledku před koncem limitu dávky. */
-        const val REZERVA_MS = 2_000L
+        /** Rezerva na zápis výsledku před koncem limitu dávky ([REZERVA_DAVKY_MS]). */
+        const val REZERVA_MS = REZERVA_DAVKY_MS
 
         /** v3.2 N3: rezerva volajícího s limitem. */
         const val REZERVA_VOLAJICIHO_MS = 500L

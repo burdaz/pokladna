@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.pokladna.core.export.ExportDb
+import cz.ok3nko.pokladna.core.nastaveni.NastaveniDispleje
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniVratky
 import cz.ok3nko.pokladna.core.qr.NastaveniQr
 import cz.ok3nko.pokladna.core.uctenka.KodekVzhledu
@@ -17,6 +18,7 @@ internal object ZnameKliceNastaveni {
     val PRESNE: Set<String> = setOf(
         NastaveniQr.KLIC_OKAMZITA,
         NastaveniVratky.KLIC_LIMIT,
+        NastaveniDispleje.KLIC,
         ZalozeniDb.KONTROLA_PO_MIGRACI,
     )
 

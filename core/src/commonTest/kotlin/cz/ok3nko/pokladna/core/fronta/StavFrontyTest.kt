@@ -8,18 +8,25 @@ import cz.ok3nko.eet.api.EetResult
 import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.db.EIC
+import cz.ok3nko.pokladna.core.db.ID_POKL
+import cz.ok3nko.pokladna.core.db.ROK
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.cekejNa
+import cz.ok3nko.pokladna.core.db.dataXml
 import cz.ok3nko.pokladna.core.db.dotazLong
 import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.ok
 import cz.ok3nko.pokladna.core.db.pol
+import cz.ok3nko.pokladna.core.db.poradCis
 import cz.ok3nko.pokladna.core.db.pripravDb
 import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.realneNeboNull
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.model.Spoustec
+import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.model.TypTrzby
+import cz.ok3nko.pokladna.core.model.UcelCisla
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -101,6 +108,137 @@ class StavFrontyTest {
         assertEquals(1, s.odmitnute)
         assertEquals(1, s.cekajici)
         assertEquals(2, s.po24h)
+    }
+
+    /** docs/52 kap. 4.2 (K2): `nejstarsiCeka` = nejstarší `dat_trzby` mezi `CEKA`, bez `ODMITNUTA`. */
+    @Test
+    fun nejstarsiCekaBezOdmitnutych() = sCore { a ->
+        val f = FrontaTest(a)
+        // id 1: nejstarší (bude odmítnutá), id 2: novější, zůstane CEKA
+        val c = f.otevri(trzeb = 0) { t ->
+            val starsi = t.cas - 1_000
+            for (dat in listOf(starsi, t.cas)) {
+                // číslo dokladu s časem přidělení = dat_trzby (trigger trzba_shoda_cisla)
+                val n = t.dalsiPoradi()
+                val porad = poradCis(ROK, t.zVychozi, n)
+                val rok = ROK.toLong()
+                val z = t.zVychozi.toLong()
+                val ucel = UcelCisla.HOTOVE
+                val stav = StavCisla.POUZITO
+                t.db.ciselnaRadaQueries.vlozitCislo(porad, rok, z, n, ucel, stav, dat, dat)
+                t.db.trzbaQueries.vlozit(
+                    t.prostredi!!, TypTrzby.PRODEJ, porad, EIC, 1, ID_POKL, dat, 10_000, 10_000, 0,
+                    dataXml(porad, 10_000), null, null, null, dat,
+                )
+            }
+        }
+        val pred = c.stav()
+        assertEquals(1_800_000_000L - 1_000, pred.nejstarsiCeka)
+        f.odesilac.skript(odmitnuto(3), docasna(-1))
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        val s = c.stav()
+        assertEquals(1, s.odmitnute)
+        assertEquals(1, s.cekajici)
+        // odmítnutá se do `nejstarsiBezPok` počítá, do `nejstarsiCeka` ne
+        assertEquals(1_800_000_000L - 1_000, s.nejstarsiBezPok)
+        assertEquals(1_800_000_000L, s.nejstarsiCeka)
+    }
+
+    /**
+     * Dávka počítá s veřejnou [REZERVA_DAVKY_MS], ze které iOS odvozuje nejmenší rozpočet úlohy (`DruhUlohy`,
+     * docs/52 kap. 4.2, D2); kopie v `shared` není, takže se hodnoty nemohou rozejít.
+     */
+    @Test
+    fun rezervaDavkyJeVerejnaKonstanta() {
+        assertEquals(REZERVA_DAVKY_MS, FrontaEet.REZERVA_MS)
+        assertEquals(2_000L, REZERVA_DAVKY_MS)
+    }
+
+    /**
+     * `aktualniStav` (docs/52 kap. 4.5, O1): přepočet začne až po zavolání. Posun hodin DB nemění, takže `stav.value`
+     * zůstane starý (bez 24 h), čerstvý stav už tržbu po 24 h nese.
+     */
+    @Test
+    fun aktualniStavPrepocitaPoZavolani() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1)
+        assertEquals(0, c.stav().po24h)
+        f.hodiny.cas += 25 * 3_600L
+        assertEquals(0, c.fronta.stav.value.po24h, "bez změny DB se přepočet sám nespustí")
+        val s = realne { c.fronta.aktualniStav() }
+        assertTrue(s.prepocteno)
+        assertEquals(1, s.po24h)
+        assertEquals(s, c.fronta.stav.value)
+    }
+
+    /** Po zavření fronty `aktualniStav` DB nečte a vrací poslední stav s `Neaktivni`. */
+    @Test
+    fun aktualniStavPoZavreni() = sCore { a ->
+        val c = FrontaTest(a).otevri(trzeb = 1)
+        c.stav()
+        realne { c.zavri() }
+        val s = realne { c.fronta.aktualniStav() }
+        assertIs<AktivitaFronty.Neaktivni>(s.aktivni)
+    }
+
+    /** `konecBackoffuTrzeb` = `min(dalsi_pokus_po)` (docs/52 kap. 4.5, O2); bez backoffu tržby `null`. */
+    @Test
+    fun konecBackoffuTrzeb() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1)
+        assertNull(c.stav().konecBackoffuTrzeb)
+        f.odesilac.skript(docasna(8))
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        assertEquals(1L, c.pocet("SELECT count(*) FROM trzba WHERE dalsi_pokus_po IS NOT NULL"))
+        val ocekavany = c.pocet("SELECT min(dalsi_pokus_po) FROM trzba")
+        assertEquals(ocekavany, c.stav().konecBackoffuTrzeb)
+    }
+
+    @Test
+    fun nejstarsiCekaPrazdnaFronta() = sCore { a ->
+        val c = FrontaTest(a).otevri(trzeb = 0)
+        assertNull(c.stav().nejstarsiCeka)
+    }
+
+    /** K2: blokovaná fronta (kód 4 → `CERTIFIKAT_ODMITNUT`, tržby zůstávají `CEKA`) se do `nejstarsiCeka` počítá. */
+    @Test
+    fun nejstarsiCekaVcetneBlokovanych() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 2)
+        f.odesilac.skript(odmitnuto(4))
+        assertEquals(VysledekDavky.Blokovano(Blokace.CERTIFIKAT_ODMITNUT), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
+        val s = c.stav()
+        assertTrue(Blokace.CERTIFIKAT_ODMITNUT in s.blokace, "${s.blokace}")
+        assertEquals(2, s.cekajici)
+        assertEquals(0, s.odmitnute)
+        assertEquals(1_800_000_000L, s.nejstarsiCeka)
+        assertEquals(s.nejstarsiBezPok, s.nejstarsiCeka, "bez odmítnutých se obě pole shodují")
+    }
+
+    /** Po přijetí všech tržeb je `nejstarsiCeka` `null` (iOS zruší připomínky, P8). */
+    @Test
+    fun nejstarsiCekaPoPrijetiVsech() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 2)
+        assertEquals(1_800_000_000L, c.stav().nejstarsiCeka)
+        f.odesilac.skript(prijatoPg())
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        cekejNa { c.stavyTrzeb().all { it == "POTVRZENA" } }
+        val s = c.stav()
+        assertEquals(0, s.cekajici)
+        assertNull(s.nejstarsiCeka)
+        assertNull(s.nejstarsiBezPok)
+    }
+
+    /** Hodiny zpět (tržby „v budoucnosti“): `nejstarsiCeka` je dál skutečné `dat_trzby`, ne čas zařízení. */
+    @Test
+    fun nejstarsiCekaPriHodinachZpet() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1)
+        f.hodiny.cas = 1_800_000_000L - 3_600
+        val s = c.stav()
+        assertEquals(1, s.vBudoucnosti)
+        assertEquals(1_800_000_000L, s.nejstarsiCeka)
     }
 
     /** Odmítnutá se počítá do lhůt (R7), ale UI ji musí umět odečíst: sama se neodesílá. */
