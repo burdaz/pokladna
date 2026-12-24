@@ -84,6 +84,8 @@ fun NastaveniObsah(
     akceTestu: AkceTestu = AkceTestu.Zadne,
     akceLimitu: AkceLimitu = AkceLimitu.Zadne,
     oznameni: @Composable () -> Unit = {},
+    /** Karta o dosílání tržeb a přepínač displeje (jen iPhone, docs/52 kap. 4.6); na Androidu prázdné. */
+    pozadi: @Composable () -> Unit = {},
     /** Zkušební režim (docs/45 kap. 3.5); `null` = nenabízí se. */
     onZkouska: (() -> Unit)? = null,
     /** Nastavení › Tiskárna (i ve zkoušce); `null` = platforma netiskne. */
@@ -111,6 +113,7 @@ fun NastaveniObsah(
             if (!zkusebni) RadkyPokladny(uiState, onProdejce, onUctenka, onUdajePokladny, onCertifikat)
             RadekTiskarny(onTiskarna)
             oznameni()
+            pozadi()
             LimitVratky(uiState, akceLimitu)
             // test spojení ověřovacím módem (U10b): PG i PRODUKCE (tam do fáze 5 „zavřeno“)
             if (!zkusebni) TestSpojeniKarta(testSpojeni, akceTestu)

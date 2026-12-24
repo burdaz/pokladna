@@ -268,6 +268,10 @@ private fun Pruhy(uiState: ProdejUiState, akce: ProdejAkce) {
         onCertifikat = akce.onCertifikat,
         onStavEet = akce.onStavEet,
     )
+    // nejnižší priorita: pruhy EET (zásah, blokace, lhůty) mají přednost, tento je poslední
+    if (uiState.pruhPozadi && !LocalZkusebni.current) {
+        PruhPozadi()
+    }
 }
 
 @Composable

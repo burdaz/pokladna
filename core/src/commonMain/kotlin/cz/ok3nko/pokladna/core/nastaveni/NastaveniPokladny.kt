@@ -49,6 +49,26 @@ interface NastaveniPokladny {
      * [ProdejVysledek.JenOvereni].
      */
     suspend fun nastavLimitVratkyBezDokladu(limit: Halere): ProdejVysledek<Unit>
+
+    /**
+     * Volba iPhonu „Nezhasínat displej, dokud čekají tržby“ (docs/52 kap. 4.6a, Q22 A); výchozí `false`, i při chybě
+     * čtení. Jen volba: kdy se displej skutečně nezhasíná, rozhoduje platforma. Výchozí implementace pro náhrady.
+     */
+    suspend fun nezhasinatDisplej(): Boolean = false
+
+    /** Nastaví volbu [nezhasinatDisplej]; výchozí implementace nic neukládá ([ProdejVysledek.JenOvereni]). */
+    suspend fun nastavNezhasinatDisplej(zapnuto: Boolean): ProdejVysledek<Unit> = ProdejVysledek.JenOvereni
+}
+
+/** Klíč tabulky `nastaveni` pro volbu „Nezhasínat displej“ (docs/52 kap. 4.6a); zapnuto jen `"1"`. */
+object NastaveniDispleje {
+    const val KLIC = "displej.nezhasinat"
+
+    /** Výchozí je **vypnuto**: `null`, `"0"` i jakákoli jiná hodnota než `"1"` dávají `false`. */
+    fun zapnuto(hodnota: String?): Boolean = hodnota == "1"
+
+    /** Hodnota pro zápis klíče [KLIC] (`"1"` / `"0"`). */
+    fun hodnota(zapnuto: Boolean): String = if (zapnuto) "1" else "0"
 }
 
 /** Klíč tabulky `nastaveni` pro limit vratky bez dokladu a jeho vyhodnocení (čtení z DB dělá volající). */

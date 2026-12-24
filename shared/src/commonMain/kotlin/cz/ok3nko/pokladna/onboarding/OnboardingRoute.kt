@@ -9,6 +9,8 @@ import cz.ok3nko.pokladna.certifikat.CertifikatViewModel
 import cz.ok3nko.pokladna.certifikat.ChybaCertifikatu
 import cz.ok3nko.pokladna.certifikat.nacti
 import cz.ok3nko.pokladna.certifikat.rememberVyberP12
+import cz.ok3nko.pokladna.pozadi.PozadiKarta
+import cz.ok3nko.pokladna.pozadi.PozadiViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -27,8 +29,10 @@ fun OnboardingRoute(
     onZkouska: (() -> Unit)? = null,
     viewModel: OnboardingViewModel = koinViewModel(),
     certVm: CertifikatViewModel = koinViewModel(),
+    pozadiVm: PozadiViewModel = koinViewModel(),
 ) {
     val stav by viewModel.stav.collectAsStateWithLifecycle()
+    val pozadiStav by pozadiVm.uiState.collectAsStateWithLifecycle()
     val cert by certVm.stav.collectAsStateWithLifecycle()
     val (soubor, vybratSoubor) = rememberVyberP12(onVybrano = certVm::zahod)
     val jineEic = cert.chyba == ChybaCertifikatu.JINE_EIC
@@ -111,5 +115,14 @@ fun OnboardingRoute(
             onZaloz = viewModel::zaloz,
         )
     }
-    OnboardingObsah(krok, stav, cert, soubor.nazev, akce, chybaSouboru = soubor.chyba, oprava = oprava)
+    OnboardingObsah(
+        krok,
+        stav,
+        cert,
+        soubor.nazev,
+        akce,
+        chybaSouboru = soubor.chyba,
+        oprava = oprava,
+        pozadi = { PozadiKarta(pozadiStav) },
+    )
 }

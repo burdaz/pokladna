@@ -304,6 +304,32 @@ class NastaveniPokladnyDbTest {
         assertEquals(ProdejVysledek.DbNedostupna(zavrena), o.n.nastavLimitVratkyBezDokladu(Halere(200_000L)))
     }
 
+    /** docs/52 kap. 4.6a: volba displeje je výchozí vypnutá, přežije zápis, cizí hodnota = vypnuto. */
+    @Test
+    fun nezhasinatDisplejVychoziAUlozeni() = runTest {
+        val o = otevri()
+        assertFalse(o.n.nezhasinatDisplej())
+        assertEquals(ProdejVysledek.Ok(Unit), o.n.nastavNezhasinatDisplej(true))
+        assertTrue(o.n.nezhasinatDisplej())
+        assertEquals(ProdejVysledek.Ok(Unit), o.n.nastavNezhasinatDisplej(false))
+        assertFalse(o.n.nezhasinatDisplej())
+        assertEquals(1L, o.t.pocet("nastaveni", "klic = 'displej.nezhasinat'"))
+        o.t.sql("INSERT OR REPLACE INTO nastaveni (klic, hodnota) VALUES ('displej.nezhasinat', 'ano')")
+        assertFalse(o.n.nezhasinatDisplej())
+    }
+
+    @Test
+    fun nezhasinatDisplejJenOvereniAZavrenaDb() = runTest {
+        val jen = otevri(RezimDb.JEN_OVERENI)
+        assertEquals(ProdejVysledek.JenOvereni, jen.n.nastavNezhasinatDisplej(true))
+        assertEquals(0L, jen.t.pocet("nastaveni"))
+        val o = otevri()
+        o.n.nastavNezhasinatDisplej(true)
+        o.brana.zavri()
+        assertFalse(o.n.nezhasinatDisplej())
+        assertEquals(ProdejVysledek.DbNedostupna(ZdraviDb.ZAVRENA), o.n.nastavNezhasinatDisplej(false))
+    }
+
     @Test
     fun limitVratkyVychoziAUlozeni() = runTest {
         val o = otevri()

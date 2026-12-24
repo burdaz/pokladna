@@ -14,6 +14,7 @@ import cz.ok3nko.pokladna.jadro.KartaProdeje
 import cz.ok3nko.pokladna.jadro.NapovedaCasu
 import cz.ok3nko.pokladna.jadro.PruhProdeje
 import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.bg_strip_text
 import cz.ok3nko.pokladna.resources.block_certificate_rejected
 import cz.ok3nko.pokladna.resources.block_certificate_unusable
 import cz.ok3nko.pokladna.resources.block_eic
@@ -336,3 +337,9 @@ internal fun textyKarty(k: KartaProdeje): Pair<StringResource, StringResource> =
 
 private const val SEKUND_V_MINUTE = 60L
 private const val HODIN_AM_PM = 12
+
+/** Pruh „Na pozadí se tržby neodesílají“ (iPhone, docs/52 kap. 4.6, Q8 A); v Prodeji je pod pruhy EET. */
+@Composable
+internal fun PruhPozadi() {
+    StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.bg_strip_text))
+}

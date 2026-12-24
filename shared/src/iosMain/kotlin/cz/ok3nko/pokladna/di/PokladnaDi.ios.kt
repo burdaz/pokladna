@@ -8,6 +8,8 @@ import cz.ok3nko.pokladna.log.inicializujLogovani
 import cz.ok3nko.pokladna.nastaveni.uctenka.logo.BezpecnyDekoder
 import cz.ok3nko.pokladna.nastaveni.uctenka.logo.DekoderObrazku
 import cz.ok3nko.pokladna.nastaveni.uctenka.logo.DekoderObrazkuIos
+import cz.ok3nko.pokladna.pozadi.spustPraciNaPozadiIos
+import cz.ok3nko.pokladna.pozadi.zaregistrujUlohyPozadi
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.provedStart
 import cz.ok3nko.pokladna.prostredi.vstupyPojistky
@@ -25,6 +27,8 @@ import org.koin.mp.KoinPlatform
  * PRODUKCE se na iOS neotevře (`produkcePovolena = false`, BZ-16).
  */
 fun startPokladnaDi() {
+    // BGTaskScheduler: registrace úloh musí skončit do konce didFinishLaunching, vždy a jednou (docs/52 kap. 4.4)
+    zaregistrujUlohyPozadi()
     val stav = provedStart(
         vstupy = vstupyPojistky(),
         initLogu = { ladici, typ -> inicializujLogovani(ladiciBuild = ladici, typBinarky = typ) },
@@ -38,7 +42,13 @@ fun startPokladnaDi() {
                     single { logovani.logger }
                 }
                 if (stav is StavStartu.Povoleno) {
-                    includes(platformniModulPovoleno(stav, platformaPozadi(), listOf(modulNastaveniCasu())))
+                    includes(
+                        platformniModulPovoleno(
+                            stav,
+                            platformaPozadi(stav.overene.povoleneDb()),
+                            listOf(modulNastaveniCasu()),
+                        ),
+                    )
                 }
             }
         },
@@ -46,6 +56,7 @@ fun startPokladnaDi() {
     if (stav is StavStartu.Povoleno) {
         val koin = KoinPlatform.getKoin()
         spustPlanovani(koin)
+        spustPraciNaPozadiIos(koin)
         // PDF účtenek starší 24 h (docs/34 kap. 8); mimo hlavní vlákno, `uklid` je best-effort
         val uctenky = koin.get<PdfUctenky>()
         koin.get<CoroutineScope>(NAZEV_SCOPE_APLIKACE).launch(Dispatchers.Default) { uctenky.uklid() }

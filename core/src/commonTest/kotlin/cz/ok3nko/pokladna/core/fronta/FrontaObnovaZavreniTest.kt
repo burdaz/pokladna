@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.core.db.cekejNa
 import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.ok
 import cz.ok3nko.pokladna.core.db.pol
+import cz.ok3nko.pokladna.core.db.radky
 import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.model.Spoustec
@@ -17,8 +18,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -117,6 +121,49 @@ class FrontaObnovaZavreniTest {
             c.frontaImpl.zastavAPockej(500.milliseconds)
         }
         assertEquals(listOf("PRERUSENO|||1"), c.pokusy())
+    }
+
+    /**
+     * D1 (docs/52 kap. 4.5, 4.7; iOS uspání procesu během výměny): přerušený pokus skončí `PRERUSENO` a další pokus po
+     * novém otevření má **nové `uuid_zpravy`**, `prvni_zaslani = false` a stejná Data. Na tento test odkazuje
+     * `ObsluhaUlohyTest.vypreniDokonciFalseJednouADavkuNerusi` (iOS ho testuje jen proti falešné frontě).
+     */
+    @Test
+    fun preruseniBehemHttpDalsiPokusNoveUuidAPrvniZaslaniFalse() = sCore { a ->
+        val f = FrontaTest(a)
+        // Reálný čas zprávy (`dat_odesl`) se mezi pokusy posune o 20 s (první pokus 20 s „v minulosti“, stále čerstvý).
+        val zpozdeni = AtomicLong(20)
+        val c = f.otevri(trzeb = 1, nastaveni = NastaveniFronty(realnyCas = { epochSecondsNow() - zpozdeni.load() }))
+        val data = c.driver.radky("SELECT data_xml FROM trzba", 1)
+        val uvnitr = CompletableDeferred<Unit>()
+        f.odesilac.odpoved = { _, _ ->
+            uvnitr.complete(Unit)
+            CompletableDeferred<Unit>().await()
+            error("nedosažitelné")
+        }
+        realne {
+            launch(Dispatchers.Default) { c.fronta.zpracuj(Spoustec.RUCNE) }
+            uvnitr.await()
+            c.frontaImpl.zastavAPockej(500.milliseconds)
+        }
+        assertEquals(listOf("PRERUSENO|||1"), c.pokusy())
+        val datOdeslPrvniho = c.driver.radky("SELECT dat_odesl FROM pokus_odeslani ORDER BY id", 1).single().toLong()
+        realne { c.zavri() }
+        zpozdeni.store(0)
+        val c2 = f.o.ok()
+        f.odesilac.skript(prijatoPg())
+        assertEquals(VysledekDavky.Hotovo, realne { c2.fronta.zpracuj(Spoustec.RUCNE) })
+        assertEquals(listOf("PRERUSENO|||1", "PRIJATO|||0"), c2.pokusy())
+        val z = f.odesilac.odeslane.load()
+        assertEquals(2, z.size)
+        assertTrue(z[0].prvniZaslani)
+        assertFalse(z[1].prvniZaslani)
+        assertNotEquals(z[0].uuidZpravy, z[1].uuidZpravy)
+        assertEquals(datOdeslPrvniho, z[0].datOdesl)
+        assertNotEquals(z[0].datOdesl, z[1].datOdesl, "nový dat_odesl")
+        assertTrue(z[1].datOdesl > z[0].datOdesl)
+        assertEquals(z.map { it.uuidZpravy }, c2.driver.radky("SELECT uuid_zpravy FROM pokus_odeslani ORDER BY id", 1))
+        assertEquals(data, c2.driver.radky("SELECT data_xml FROM trzba", 1), "Data se nemění")
     }
 
     /** ke 5: prodej po zastavení fronty → `PRVNI_POKUS_BLOKOVAN(duvod=ZAVRENO)`. */

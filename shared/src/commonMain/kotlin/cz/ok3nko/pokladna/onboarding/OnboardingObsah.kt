@@ -164,6 +164,8 @@ fun OnboardingObsah(
     chybaSouboru: ChybaSouboru? = null,
     /** Krok otevřený z Nastavení / z testu spojení: bez čísla kroku v záhlaví a s tlačítkem „Uložit“. */
     oprava: Boolean = false,
+    /** Karta o dosílání tržeb na iPhonu (docs/52 kap. 4.6); na Androidu prázdná. */
+    pozadi: @Composable () -> Unit = {},
 ) {
     val rozmery = PokladnaTheme.rozmery
     Column(
@@ -182,7 +184,7 @@ fun OnboardingObsah(
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
             when (krok) {
-                KrokOnboardingu.ODPOVEDNOST -> Odpovednost(stav, akce)
+                KrokOnboardingu.ODPOVEDNOST -> Odpovednost(stav, akce, pozadi)
 
                 KrokOnboardingu.CERTIFIKAT -> CertifikatKrok(cert, nazevSouboru, akce, chybaSouboru, stav.produkce)
 
@@ -290,7 +292,7 @@ private fun HlavniAkceUdaju(stav: OnboardingUiState, akce: OnboardingAkce, oprav
 }
 
 @Composable
-private fun Odpovednost(stav: OnboardingUiState, akce: OnboardingAkce) {
+private fun Odpovednost(stav: OnboardingUiState, akce: OnboardingAkce, pozadi: @Composable () -> Unit) {
     Text(stringResource(Res.string.onb_responsibility_title), style = MaterialTheme.typography.headlineSmall)
     Text(
         stringResource(
@@ -301,6 +303,7 @@ private fun Odpovednost(stav: OnboardingUiState, akce: OnboardingAkce) {
     if (stav.predchoziOdlozena) {
         StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_prod_previous_set_aside))
     }
+    pozadi()
     Row(
         modifier = Modifier
             .fillMaxWidth()
