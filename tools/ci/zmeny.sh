@@ -20,9 +20,10 @@
 #          `gradle.properties`, `AndroidManifest.xml` kdekoli v repu)
 #       4. `web/…` (prefix přesně malými): celá cesta jen tisknutelné ASCII, žádný segment `src` (kontrola-site S3),
 #          `vyvoj` (kontrola-prostredi P8), `buildSrc` ani `build-logic` (kontrola-zdroju Z2) bez ohledu na velikost,
-#          přípona (bez ohledu na velikost) jen html, css, md, png, svg = co ve `web/` skutečně je. `web/.htaccess`
-#          (nastavuje CSP) záměrně chybí: jeho změna má projít plným CI a review. Stejné přípony ve `web/` vynechává
-#          kontrola-site S2; nová přípona patří na obě místa.
+#          žádný segment od tečky ani `CLAUDE*.md` (řídí agenty), přípona (bez ohledu na velikost) jen html, css,
+#          md, png, svg = co ve `web/` skutečně je. Konfigurace serveru (`.htaccess` aj.) tak na allowlistu není.
+#          CSP nastavuje nginx podle `web/README.md`; CI ji neověřuje, hlídá ji review. Stejné přípony ve `web/`
+#          vynechává kontrola-site S2; nová přípona patří na obě místa.
 #     Velikost písmen a ne-ASCII v adresářích: APFS na macOS nerozlišuje velikost a skládá Unicode
 #     (`shared/SRC`, `ſrc`, `docs/ZDROJE`), proto allowlist, ne denylist.
 #   PRAVIDLO: každá nová kontrola CI, která čte `.md`, `docs/` nebo `web/`, musí upravit povolena() a samotest.
@@ -66,9 +67,10 @@ povolena() {
       esac
       case "$p/" in  # segmenty včetně jména souboru
         */[sS][rR][cC]/* | */[vV][yY][vV][oO][jJ]/* | */[bB][uU][iI][lL][dD][sS][rR][cC]/* | \
-          */[bB][uU][iI][lL][dD]-[lL][oO][gG][iI][cC]/*) return 1 ;;
+          */[bB][uU][iI][lL][dD]-[lL][oO][gG][iI][cC]/* | */.*) return 1 ;;
       esac
       case ${p##*/} in
+        [cC][lL][aA][uU][dD][eE]*.[mM][dD]) return 1 ;;
         *.[hH][tT][mM][lL] | *.[cC][sS][sS] | *.[mM][dD] | *.[pP][nN][gG] | *.[sS][vV][gG]) return 0 ;;
       esac
       return 1 ;;
@@ -272,6 +274,10 @@ soubory false "web/x.txt" web/x.txt
 soubory false "web/html (bez přípony)" web/html
 soubory false "web/.htaccess" web/.htaccess
 soubory false "web/obrazky/.htaccess" web/obrazky/.htaccess
+soubory false "web/.claude/agents/x.md" web/.claude/agents/x.md
+soubory false "web/.skryty.html" web/.skryty.html
+soubory false "web/CLAUDE.md" web/CLAUDE.md
+soubory false "web/a/claude.local.MD" web/a/claude.local.MD
 soubory false "web/index.html + web/.htaccess" web/index.html web/.htaccess
 soubory false "web/návod.html (ne-ASCII název)" "web/návod.html"
 soubory false "web/obrázky/x.png (ne-ASCII adresář)" "web/obrázky/x.png"
@@ -349,6 +355,10 @@ zacni
 g update-index --cacheinfo "100755,$(g rev-parse "$zaklad:eet/x.kt"),eet/x.kt"
 c=$(uloz "$zaklad")
 over false 0 "jen chmod +x eet/x.kt" pull_request main "$zaklad" "$c"
+zacni
+g update-index --cacheinfo "100755,$(g rev-parse "$zaklad:docs/zaklad.md"),docs/zaklad.md"
+c=$(uloz "$zaklad")
+over true 0 "jen chmod +x docs/zaklad.md" pull_request main "$zaklad" "$c"
 # jen smazání
 zacni
 g update-index --force-remove eet/x.kt

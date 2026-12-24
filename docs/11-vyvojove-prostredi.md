@@ -120,7 +120,7 @@ BUNDLETOOL=<cesta k bundletool nebo .jar> tools/ci/kontrola-manifestu.sh --aab b
 # ruční testy záloh (R-9, docs/32 kap. 6.3, docs/09 S11): jen ladicí balíček cz.ok3nko.pokladna.debug, zařízení přes ANDROID_SERIAL, spouští autor
 ANDROID_SERIAL=<adb devices> tools/android/test-zaloha-cloud.sh   # LocalTransport (is_encrypted=true): záloha musí být odmítnuta; nic nemaže
 ANDROID_SERIAL=<adb devices> tools/android/test-zaloha-d2d.sh     # D2dTransport, JEN emulátory: ODINSTALUJE a znovu nainstaluje ladicí aplikaci (smaže data a klíč .p12), výslovné potvrzení; neprůkazný test = exit 2
-tools/ci/zmeny.sh --samotest                                       # job zmeny: rozpoznání PR jen s dokumentací (docs/14 kap. 5)
+tools/ci/zmeny.sh --samotest                                       # job zmeny: rozpoznání PR jen s dokumentací nebo web/ (docs/14 kap. 5)
 tools/ci/zmeny.sh pull_request main "$(git rev-parse origin/main)" "$(git rev-parse HEAD)"   # ručně: přeskočilo by CI těžké joby? (jen_dokumentace=true|false)
 POKLADNA_MERENI=1 tools/claude/gradle.sh :core:jvmTest --tests '*MereniKontrolyTest*' --rerun   # opt-in měření quick_check/integrity_check na ročním a pětiletém vzorku (výsledky v 09 kap. 6); bez proměnné se přeskočí
 POKLADNA_MERENI=1 tools/claude/gradle.sh :core:jvmTest --tests '*MereniCteniOdlozenychTest*' --rerun   # opt-in měření zpevněného čtení odložených DB (výsledky v 09 kap. 6a)

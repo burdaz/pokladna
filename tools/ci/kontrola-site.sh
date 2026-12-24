@@ -6,7 +6,8 @@
 #   S1b `shared/`, `core/`, `androidApp/`, `iosApp/`: žádná síť přes API platformy (`java.net.`, `javax.net.`,
 #       `okhttp3`, `NSURLSession`, `NSURLConnection`, `URLSession`)
 #   S2  kdekoli mimo dokumentaci a statické soubory webu (`web/**` jen html, css, md, png, svg: nesestavují se
-#       a PR jen s nimi tento krok přeskočí; přípony držet shodné s `povolena()` v tools/ci/zmeny.sh): žádný `ktor-client-logging` (katalog, build, verification-metadata,
+#       a PR jen s nimi tento krok přeskočí; přípony držet shodné s `povolena()` v tools/ci/zmeny.sh):
+#       žádný `ktor-client-logging` (katalog, build, verification-metadata,
 #       přístupový objekt `libs.ktor.client.logging`, import `io.ktor.client.plugins.logging`)
 #   S3  produkční zdroje (`src/**` kromě `<modul>/src/*Test`, `<modul>/src/test`, ukotveno ke kořeni modulu; i `src/debug`, `src/release`) a `iosApp`
 #       (`*.plist`, `*.swift`): žádné interceptory (`addInterceptor`, `interceptors()` …), cleartext

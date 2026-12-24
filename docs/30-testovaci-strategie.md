@@ -25,7 +25,7 @@
 
 | Job | Co |
 |---|---|
-| `zmeny` | `tools/ci/zmeny.sh` (+ `--samotest`): PR s jen dokumentací (allowlist, fail-closed) přeskočí těžké joby |
+| `zmeny` | `tools/ci/zmeny.sh` (+ `--samotest`): PR jen s dokumentací nebo `web/` (allowlist, fail-closed) přeskočí těžké joby |
 | `jvm-android` (ubuntu) | samotesty a kontroly SQL, sítě, prostředí; `:eet:jvmTest`; `:core:jvmTest`, `:core:compileAndroidMain`, `:core:compileAndroidDeviceTest`; `:androidApp:assembleDebug`; `:shared:testAndroidHostTest`; `:core:verifySqlDelightMigration`; `assembleRelease` bez podpisu, kontrola verze a APK (`check-apk-prostredi.sh`, ID a typ sestavení) |
 | `ios` (macOS) | testy `bash-guard`; `:eet:iosSimulatorArm64Test`, `:core:iosSimulatorArm64Test`, `:shared:iosSimulatorArm64Test`; framework `Shared`, Xcode build bez podpisu, kontrola verze a bundle ID |
 | `lint` | `ktlintCheck` a `detekt` s `-Plint.strict=true` (blokující; nové nálezy shodí build) |
