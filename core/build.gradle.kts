@@ -72,9 +72,6 @@ kotlin {
         // zdrojová sada (ta by vypnula výchozí hierarchii KMP; dříve dvě ruční kopie)
         jvmMain { kotlin.srcDir("src/jvmCommon/kotlin") }
         androidMain { kotlin.srcDir("src/jvmCommon/kotlin") }
-        // totéž pro testy: `actual` testovacích primitiv ZIP kontejneru nad java.util.zip (docs/53 kap. 11.1)
-        jvmTest { kotlin.srcDir("src/jvmCommonTest/kotlin") }
-        getByName("androidDeviceTest") { kotlin.srcDir("src/jvmCommonTest/kotlin") }
         jvmMain.dependencies {
             // xerial sqlite-jdbc jen tady: nesmí se dostat do aplikace (B5, kontrola :androidApp:dependencies)
             implementation(libs.sqldelight.sqlite.driver)

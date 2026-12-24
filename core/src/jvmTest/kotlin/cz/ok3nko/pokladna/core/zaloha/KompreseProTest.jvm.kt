@@ -7,8 +7,8 @@ import java.util.zip.DataFormatException
 import java.util.zip.Deflater
 import java.util.zip.Inflater
 
-// Testovací primitiva ZIP kontejneru pro JVM a Android (docs/53 kap. 11.1); jeden zdroj pro jvmTest
-// i androidDeviceTest (srcDir v core/build.gradle.kts).
+// Testovací primitiva ZIP kontejneru pro JVM (docs/53 kap. 11.1). Kopie pro zařízení je v androidDeviceTest
+// (KompreseProTest.android.kt): společná testová zdrojová sada by potřebovala srcDir mimo allowlist kontroly-zdroju Z2.
 
 internal actual fun kompreseProTest(): KompreseZip = KompreseJavaZip
 
