@@ -63,6 +63,19 @@ internal class IosDriverFactory(private val adresar: String) : DriverFactory {
         }
 
     /**
+     * Dočasná kopie obnovy `soubor.obnovaTmp` (docs/43 kap. 2.4 krok 5, docs/53 kap. 4.2): stejné pragmy, správa verze
+     * a ochrana souborů jako [otevri], ale [DriverObnovyIos] s jediným spojením, aby výchozí
+     * [DriverFactory.vratZurnalDoZakladu] mohl přepnout WAL zpět (čtecí spojení SQLiteru by to zablokovalo). Soubor
+     * musí existovat (zapsal ho `UpravySouboruIos.zapisProudove`). [priPoskozeni] se jako v [otevri] nepoužívá.
+     */
+    override fun otevriObnovu(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver =
+        DriverObnovyIos.otevri("$adresar/${soubor.obnovaTmp.nazev}").zavritPriChybe { d ->
+            SpravaVerze.proved(d, sprava)
+            ochran()
+            d
+        }
+
+    /**
      * Po každém otevření driveru (i hned po prvním založení adresáře): CUFUA na adresář a soubory DB, vyloučení
      * ze zálohy (docs/52 kap. 5.2, Q11 A). Selhání otevření nezastaví (log a příznak pro sondu dělá ochrana).
      */
