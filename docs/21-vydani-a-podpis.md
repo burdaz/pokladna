@@ -184,7 +184,7 @@ Odškrtává autor. Postup sestavení je v bodech 1–14 výše, tady je jen to,
 
 **Před sloučením release PR**
 
-- [ ] **Den vydání v `MIN_CAS_KODU_S`** (v PR je zástupné datum 27. 12. 2026 0:00). Build s datem v budoucnosti do toho dne **nic neprodá** a obsluha to nemůže potvrdit (bod 11). To platí i pro zkoušky kandidáta níže, pro každý debug build z `main` a pro testy na zařízení se skutečnými hodinami (`ZaokrouhleniHotoveAndroidTest`). Proto nastavit nejpozději den sloučení a **s datem v budoucnosti neslučovat**. Posunout hodiny telefonu dopředu není řešení, tržby by nesly nepravdivý čas. Změnit na třech místech: konstanta v `KontrolaHodin.kt` (s komentářem), `KontrolaHodinTest.konstantyOdpovidajiDatum` a tento řádek. S datem od 1. 1. 2027 je potřeba posunout i roky v `MazaniCiselnaRadaTest` (`y`).
+- [ ] **Den vydání v `MIN_CAS_KODU_S`** (0.3.0: 24. 12. 2026 0:00 = `1_798_066_800`, autor 24. 12. 2026). Build s datem v budoucnosti do toho dne **nic neprodá** a obsluha to nemůže potvrdit (bod 11). To platí i pro zkoušky kandidáta níže, pro každý debug build z `main` a pro testy na zařízení se skutečnými hodinami (`ZaokrouhleniHotoveAndroidTest`). Proto nastavit nejpozději den sloučení a **s datem v budoucnosti neslučovat**. Posunout hodiny telefonu dopředu není řešení, tržby by nesly nepravdivý čas. Změnit na třech místech: konstanta v `KontrolaHodin.kt` (s komentářem), `KontrolaHodinTest.konstantyOdpovidajiDatum` a tento řádek. S datem od 1. 1. 2027 je potřeba posunout i roky v `MazaniCiselnaRadaTest` (`y`).
 
 **Kandidát na Motorole (podepsaný release, přes stávající instalaci, nikdy neodinstalovat)**
 
