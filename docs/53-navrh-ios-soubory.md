@@ -1,6 +1,6 @@
 # 53 – Návrh: soubory, sdílení a tisk na iPhonu (iOS-B)
 
-Verze v2, 24. 12. 2026, architekt. Zapracované posudky kontrolora EET, oponenta a bezpecaka (kolo 1 ze 2, kap. 0.1). **Stav: návrh, čeká na 2. kolo nebo na schválení autorem.** Jen návrh (rozhraní, toky, chyby, testy), žádný produkční kód.
+Verze v2, 24. 12. 2026, architekt. Zapracované posudky kontrolora EET, oponenta a bezpecaka (kolo 1 ze 2, kap. 0.1). **Stav: schváleno autorem 24. 12. 2026, Q1–Q12 a Q14 varianta A.** U Q13 změna: opravu verze udělá iOS-B v B1b, protože iOS-A skončilo. Výjimka Z12/Z12b pro `SouboryExportuIos.kt` a `UlozisteTiskarnyIos.kt` je schválená na přesné cesty se samotestem. B0 hotové ve větvi `docs/ios-licence` (kap. 7). Jen návrh (rozhraní, toky, chyby, testy), žádný produkční kód.
 
 **Zadání (řídicí session, fáze „iOS release“ v `12`):** na iPhonu dotáhnout import `.p12` ze souboru, export CSV a zálohu, obnovu ze zálohy, sdílení PDF účtenky, tisk přes BLE a licence knihoven jen v iOS binárce. Souběžně běží iOS-A (`52`, větev `feat/ios-platforma`): trezor v Keychainu, klíč certifikátu, BGTaskScheduler, ochrana souborů DB, pojistka prostředí, pád do logu. Do jeho oblasti tento návrh nesahá, překryvy jsou v kap. 9.
 
@@ -491,6 +491,16 @@ Systémové `libz` a `libsqlite3` (dynamicky z iOS) se neuvádějí.
 2. `nm` a `strings` nad frameworkem z `:shared:linkReleaseFrameworkIosArm64` (`png_create_read_struct`, `ubrk_open*`, `hb_shape`, `jpeg_CreateDecompress`, `WebPDecode`, `XML_ParserCreate`, `wuffs_`, `dng_`, `piex`, `FT_Init_FreeType`, `BrotliDecoder`). Uvede se jen to, co v binárce je.
 3. Plné texty z `LICENSE` u daného pinu.
 4. Opakovat při každém povýšení Compose MP. Bod do checklistu vydání (`21`).
+
+**Výsledek ověření (B0, 24. 12. 2026):**
+
+- Revize jsou z `DEPS` forku `JetBrains/skia@22f58c9fd4`; commit v upstream Skia neexistuje.
+- Klib `skiko-iosArm64Main-0.144.6` přibaluje statické knihovny `libskia` (+ `skottie`, `sksg`, `svg`, `skparagraph`, `skshaper`, `skunicode_*`, `skresources`, `jsonreader`), `libicu`, `libharfbuzz`, `libpng`, `libjpeg`, `libwebp`, `libzlib`, `libexpat`, `libpiex` a `libdng_sdk`. Wuffs je uvnitř `libskia`.
+- `nm` nad `Shared.framework` z `:shared:linkReleaseFrameworkIosArm64` (statický framework, před `dead_strip` v Xcode) najde symboly všech těchto knihoven. FreeType ani Brotli v binárce nejsou. Uvádí se vše, co je v binárce frameworku; uvést navíc nevadí.
+- Verze podle souborů u pinu: ICU 74.2, HarfBuzz 11.2.1, libpng 1.6.51, libjpeg-turbo 3.1.0, zlib 1.3.0.1 (Chromium). U ostatních knihoven verze bez jistoty, proto se neuvádí.
+- Wuffs, piex a Skiko mají standardní Apache 2.0, jejíž text už v aplikaci je.
+- Runtime Kotlin/Native: z `kotlin-native-prebuilt-2.4.21/licenses/README.md` je jen v nativní binárce Boost Software License 1.0 (`runtime/src/main/cpp/Utils.cpp`). ThreeTenBP (BSD-3, `kotlin.time`) je ve stdlib všech platforem, takže na iPhonu i na Androidu. Do Android přehledu ho doplnit samostatně.
+- **Odchylka od Q12 A:** plná znění jsou v novém `files/licence-ios.txt` (prostý text, 54 kB) a přehled je v `licence-knihoven.md`. Markdown aplikace by text licencí rozbil: číslované body, `*` a `#` na začátku řádku zakazuje `PribaleneTextyTest`. Změna kódu je jeden řádek v `DokumentObsah.kt`: připojení `blokyProstehoTextu(licence-ios.txt)` na všech platformách. Nový test `licenceIosMajiPlnaZneni` hlídá, že každá knihovna z přehledu, která nemá Apache 2.0, má v souboru oddíl.
 
 Odkazy na stránce jsou `https`. Ručně ověřit, že ťuknutí otevře Safari a URL je v textu čitelná (`12` ř. 149).
 

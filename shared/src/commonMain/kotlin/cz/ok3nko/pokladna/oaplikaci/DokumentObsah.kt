@@ -49,7 +49,8 @@ private suspend fun nactiDokument(druh: DruhDokumentu): StavDokumentu = try {
             DruhDokumentu.ZASADY -> blokyMarkdownu(nactiText("zasady.md"))
 
             DruhDokumentu.LICENCE ->
-                blokyMarkdownu(nactiText("licence-knihoven.md")) + blokyProstehoTextu(nactiText("apache-2.0.txt"))
+                blokyMarkdownu(nactiText("licence-knihoven.md")) + blokyProstehoTextu(nactiText("apache-2.0.txt")) +
+                    blokyProstehoTextu(nactiText("licence-ios.txt"))
         },
     )
 } catch (@Suppress("SwallowedException") _: MissingResourceException) {
