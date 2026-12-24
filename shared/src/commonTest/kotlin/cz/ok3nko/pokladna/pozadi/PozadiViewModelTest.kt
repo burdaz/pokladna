@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.jadro.FakeFronta
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.ProdejRelace
+import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.predvolby.NactenePredvolby
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
@@ -77,6 +78,38 @@ class PozadiViewModelTest {
         val vm = prodej(FakeFronta(cekajici(5)), StavPozadiVzdyDostupne)
         assertFalse(vm.uiState.value.pruhPozadi)
         assertEquals(5, vm.uiState.value.cekajici)
+    }
+
+    /** Zavřená nebo neotevřená DB: o čekajících se neví, pruh se neukáže ani při omezeném pozadí. */
+    @Test
+    fun pruhBezOtevreneDbNeukaze() = testVm {
+        val stav = FakeStav(StavPozadi.OMEZENE)
+        val fronta = FakeFronta(cekajici(2))
+        val zdroj = FakeZdroj()
+        val vm = ProdejViewModel(
+            zdroj,
+            ProdejRelace(zdroj, backgroundScope),
+            Predvolby,
+            object : NastaveniProdeje {},
+            stavPozadi = stav,
+        )
+        assertFalse(vm.uiState.value.pruhPozadi)
+        assertEquals(0, vm.uiState.value.cekajici)
+        zdroj.stavFlow.value = StavJadra.Otevreno(FakeJadro(fronta = fronta))
+        assertTrue(vm.uiState.value.pruhPozadi)
+        assertEquals(2, vm.uiState.value.cekajici)
+        zdroj.stavFlow.value = StavJadra.Neotevreno
+        assertFalse(vm.uiState.value.pruhPozadi, "po zavření DB pruh zmizí")
+    }
+
+    /** Pruh sleduje počet čekajících: po odeslání poslední tržby zmizí. */
+    @Test
+    fun pruhZmiziPoOdeslaniPosledni() = testVm {
+        val fronta = FakeFronta(cekajici(1))
+        val vm = prodej(fronta, FakeStav(StavPozadi.OMEZENE))
+        assertTrue(vm.uiState.value.pruhPozadi)
+        fronta.stavFlow.value = cekajici(0)
+        assertFalse(vm.uiState.value.pruhPozadi)
     }
 
     @Test

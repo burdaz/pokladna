@@ -156,6 +156,47 @@ class StavFrontyTest {
         assertNull(c.stav().nejstarsiCeka)
     }
 
+    /** K2: blokovaná fronta (kód 4 → `CERTIFIKAT_ODMITNUT`, tržby zůstávají `CEKA`) se do `nejstarsiCeka` počítá. */
+    @Test
+    fun nejstarsiCekaVcetneBlokovanych() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 2)
+        f.odesilac.skript(odmitnuto(4))
+        assertEquals(VysledekDavky.Blokovano(Blokace.CERTIFIKAT_ODMITNUT), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
+        val s = c.stav()
+        assertTrue(Blokace.CERTIFIKAT_ODMITNUT in s.blokace, "${s.blokace}")
+        assertEquals(2, s.cekajici)
+        assertEquals(0, s.odmitnute)
+        assertEquals(1_800_000_000L, s.nejstarsiCeka)
+        assertEquals(s.nejstarsiBezPok, s.nejstarsiCeka, "bez odmítnutých se obě pole shodují")
+    }
+
+    /** Po přijetí všech tržeb je `nejstarsiCeka` `null` (iOS zruší připomínky, P8). */
+    @Test
+    fun nejstarsiCekaPoPrijetiVsech() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 2)
+        assertEquals(1_800_000_000L, c.stav().nejstarsiCeka)
+        f.odesilac.skript(prijatoPg())
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        cekejNa { c.stavyTrzeb().all { it == "POTVRZENA" } }
+        val s = c.stav()
+        assertEquals(0, s.cekajici)
+        assertNull(s.nejstarsiCeka)
+        assertNull(s.nejstarsiBezPok)
+    }
+
+    /** Hodiny zpět (tržby „v budoucnosti“): `nejstarsiCeka` je dál skutečné `dat_trzby`, ne čas zařízení. */
+    @Test
+    fun nejstarsiCekaPriHodinachZpet() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1)
+        f.hodiny.cas = 1_800_000_000L - 3_600
+        val s = c.stav()
+        assertEquals(1, s.vBudoucnosti)
+        assertEquals(1_800_000_000L, s.nejstarsiCeka)
+    }
+
     /** Odmítnutá se počítá do lhůt (R7), ale UI ji musí umět odečíst: sama se neodesílá. */
     @Test
     fun odmitnuteVeLhutachJsouZvlast() = sCore { a ->
