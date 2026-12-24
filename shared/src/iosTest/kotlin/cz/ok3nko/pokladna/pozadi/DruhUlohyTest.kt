@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.pozadi
 
 import cz.ok3nko.eet.odesilani.EetOdesilac
+import cz.ok3nko.pokladna.core.fronta.REZERVA_DAVKY_MS
 import cz.ok3nko.pokladna.core.model.Spoustec
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,7 +14,10 @@ import kotlin.time.Duration.Companion.seconds
 
 /** `DruhUlohy` a `RegistraceUloh` (docs/52 kap. 4.2–4.4, D2, Q9 A). */
 class DruhUlohyTest {
-    /** D2: rozpočet musí pojmout jednu výměnu při nejdelší mezní době (`MAX_TIMEOUT_MS + REZERVA_MS`). */
+    /**
+     * D2: rozpočet musí pojmout jednu výměnu při nejdelší mezní době (`MAX_TIMEOUT_MS + REZERVA_DAVKY_MS`; rezerva je
+     * veřejná konstanta `core`, se kterou počítá dávka – `StavFrontyTest.rezervaDavkyJeVerejnaKonstanta`).
+     */
     @Test
     fun limitObnovyPojmeNejdelsiVymenu() {
         val minimum = (EetOdesilac.MAX_TIMEOUT_MS + REZERVA_DAVKY_MS).milliseconds

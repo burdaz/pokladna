@@ -40,7 +40,7 @@ class PokracovaniNaPozadiDoplnekTest {
 
     private class S(
         scope: CoroutineScope,
-        val fronta: FakeFronta = FakeFronta(),
+        val fronta: FakeFronta = FakeFronta(stavFronty(1, nejstarsi = 999_000L)),
         p: EetEnvironment = PROD,
         val ted: Long = 1_000_000L,
     ) {
@@ -126,6 +126,8 @@ class PokracovaniNaPozadiDoplnekTest {
         val s = S(backgroundScope)
         val brana = CompletableDeferred<VysledekDavky>()
         s.fronta.brana = brana
+        // po dávce jiná nejstarší čekající (stejný termín by se znovu nezadal, O7)
+        s.fronta.stavPoPrepoctu = stavFronty(1, nejstarsi = 999_500L)
         s.pokracovani.poOdchoduNaPozadi()
         runCurrent()
         s.system.vypr()
@@ -147,16 +149,20 @@ class PokracovaniNaPozadiDoplnekTest {
         assertTrue(s.oznameni.volani.isEmpty(), "${s.oznameni.volani}")
     }
 
-    /** Blokovaná fronta s čekajícími: dávka se pustí (o blokaci rozhodne `core`), připomínka se zruší. */
+    /**
+     * Blokovaná fronta s čekajícími: dávka se pustí (o blokaci rozhodne `core`), připomínka se zruší při odchodu
+     * i po dávce s blokací (K-D2); lhůta jednou (po dávce stejný termín, O7).
+     */
     @Test
     fun blokovanaFrontaDavkaBeziPripominkaNe() = runTest {
-        val s = S(backgroundScope, FakeFronta(stavFronty(2, blokace = setOf(Blokace.CERTIFIKAT_ODMITNUT))))
+        val blokovana = stavFronty(2, nejstarsi = 999_000L, blokace = setOf(Blokace.CERTIFIKAT_ODMITNUT))
+        val s = S(backgroundScope, FakeFronta(blokovana))
         s.pokracovani.poOdchoduNaPozadi()
         runCurrent()
         assertEquals(listOf(Spoustec.PLAN), s.fronta.volani.map { it.first })
         assertTrue(s.oznameni.naplanovano(DruhOznameni.PRIPOMINKA).isEmpty())
-        assertEquals(1, s.oznameni.zrusene(DruhOznameni.PRIPOMINKA).size)
-        assertEquals(2, s.oznameni.naplanovano(DruhOznameni.LHUTA).size, "při odchodu a po dávce (i s blokací)")
+        assertEquals(2, s.oznameni.zrusene(DruhOznameni.PRIPOMINKA).size, "při odchodu a po dávce s blokací")
+        assertEquals(1, s.oznameni.naplanovano(DruhOznameni.LHUTA).size, "stejný termín se znovu nezadá")
     }
 
     /** Změna sítě se spotřebuje jen při skutečném pokračování (bez čekajících se na ni neptá). */

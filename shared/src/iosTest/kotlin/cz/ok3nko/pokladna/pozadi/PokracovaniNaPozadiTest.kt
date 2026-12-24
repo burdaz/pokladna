@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.pozadi
 
 import cz.ok3nko.pokladna.core.fronta.AktivitaFronty
+import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.VysledekDavky
 import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.pozadi.ZaznamOznameni.Volani
@@ -38,16 +39,20 @@ class PokracovaniNaPozadiTest {
         override fun zbyvaS(): Double = zbyva
     }
 
-    private class S(scope: kotlinx.coroutines.CoroutineScope, val fronta: FakeFronta? = FakeFronta()) {
+    private class S(
+        scope: kotlinx.coroutines.CoroutineScope,
+        val fronta: FakeFronta? = FakeFronta(stavFronty(1, nejstarsi = 999_000L)),
+        p: cz.ok3nko.eet.api.EetEnvironment = PROD,
+    ) {
         val system = FakeSystem()
         val oznameni = ZaznamOznameni()
         val ulohy = ZaznamUloh()
         var zmenaSite = false
-        val planovac = PlanovacBgTask(ulohy, oznameni, setOf(PROD), { 1_000_000L }, { false }, null)
+        val planovac = PlanovacBgTask(ulohy, oznameni, setOf(p), { 1_000_000L }, { false }, null)
         val pokracovani = PokracovaniNaPozadi(
             system = system,
             scope = scope,
-            prostredi = setOf(PROD),
+            prostredi = setOf(p),
             fronta = { fronta },
             planovac = planovac,
             zmenaSite = { zmenaSite.also { zmenaSite = false } },
@@ -96,18 +101,67 @@ class PokracovaniNaPozadiTest {
         assertEquals(Spoustec.PLAN, s.fronta.volani.single().first, "změna se spotřebuje")
     }
 
+    /**
+     * Bez čekajících se dávka nespustí; v PRODUKCI se systémová úloha zahájí jen na dokončení zrušení oznámení (O1),
+     * v PG (bez oznámení) vůbec. Bez otevřené DB nic.
+     */
     @Test
-    fun bezCekajicichNiBezOtevreneDbSeNicNespusti() = runTest {
+    fun bezCekajicichNiBezOtevreneDbSeDavkaNespusti() = runTest {
         val prazdna = S(backgroundScope, FakeFronta(stavFronty(0)))
         prazdna.pokracovani.poOdchoduNaPozadi()
         runCurrent()
-        assertTrue(prazdna.system.zahajeno.isEmpty())
         assertTrue(prazdna.fronta!!.volani.isEmpty())
+        assertEquals(listOf(1uL), prazdna.system.zahajeno, "PRODUKCE: jen na zadání oznámení")
+        assertEquals(listOf(1uL), prazdna.system.skonceno)
+        assertEquals(1, prazdna.oznameni.pockano)
+        val pg = S(backgroundScope, FakeFronta(stavFronty(0)), p = PG)
+        pg.pokracovani.poOdchoduNaPozadi()
+        runCurrent()
+        assertTrue(pg.system.zahajeno.isEmpty(), "PG bez oznámení i bez dávky")
         val zavrena = S(backgroundScope, fronta = null)
         zavrena.pokracovani.poOdchoduNaPozadi()
         runCurrent()
         assertTrue(zavrena.system.zahajeno.isEmpty())
         assertTrue(zavrena.oznameni.volani.isEmpty())
+    }
+
+    /** O1: `endBackgroundTask` až po zadání oznámení (nejvýš po stropu). */
+    @Test
+    fun konecSystemoveUlohyCekaNaOznameni() = runTest {
+        val s = S(backgroundScope)
+        val brana = CompletableDeferred<Unit>()
+        s.oznameni.brana = brana
+        s.pokracovani.poOdchoduNaPozadi()
+        runCurrent()
+        assertEquals(1, s.fronta!!.volani.size)
+        assertTrue(s.system.skonceno.isEmpty(), "oznámení se ještě zadávají")
+        brana.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(1uL), s.system.skonceno)
+    }
+
+    /** O1: po dávce rozhoduje čerstvý stav (`aktualniStav`), ne hodnota z doby před přepočtem. */
+    @Test
+    fun poDavceRozhodujeCerstvyStav() = runTest {
+        val s = S(backgroundScope)
+        s.fronta!!.stavPoPrepoctu = stavFronty(1, nejstarsi = 999_500L)
+        s.pokracovani.poOdchoduNaPozadi()
+        runCurrent()
+        assertEquals(1, s.fronta.aktualnich)
+        // při odchodu připomínka a lhůta z 999 000, po dávce lhůta z čerstvého stavu (999 500); nic se neruší
+        assertEquals(listOf(999_000L + 40 * 3_600, 999_500L + 40 * 3_600), s.oznameni.terminy.drop(1))
+        assertTrue(s.oznameni.zrusene(DruhOznameni.LHUTA).isEmpty())
+    }
+
+    /** O2: blokace `PODPIS` po dávce při odchodu → úloha na pozadí na čas N14. */
+    @Test
+    fun poDavceSeNaplanujeN14() = runTest {
+        val s = S(backgroundScope)
+        s.fronta!!.stavPoPrepoctu = stavFronty(1, nejstarsi = 999_000L, blokace = setOf(Blokace.PODPIS))
+            .copy(podpisAutomatPo = 1_000_000L + 900)
+        s.pokracovani.poOdchoduNaPozadi()
+        runCurrent()
+        assertEquals(listOf(DruhUlohy.OBNOVA to 900L), s.ulohy.odeslano)
     }
 
     @Test

@@ -3,6 +3,7 @@
 package cz.ok3nko.pokladna.pozadi
 
 import cz.ok3nko.eet.odesilani.EetOdesilac
+import cz.ok3nko.pokladna.core.fronta.REZERVA_DAVKY_MS
 import cz.ok3nko.pokladna.core.model.Spoustec
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -30,12 +31,9 @@ internal enum class DruhUlohy(val id: String, val spoustec: Spoustec, val limit:
 }
 
 /**
- * Rezerva dávky fronty (`FrontaEet.REZERVA_MS`, internal v `core`; shodu hlídá `StavFrontyTest`). Další výměna začne
- * jen při zbytku limitu > `timeout + rezerva`.
+ * Nejmenší rozpočet, se kterým se vejde jedna výměna při nejdelší mezní době (docs/52 kap. 4.2, D2); rezerva je
+ * veřejná konstanta `core` ([REZERVA_DAVKY_MS]), se kterou počítá dávka.
  */
-internal const val REZERVA_DAVKY_MS = 2_000L
-
-/** Nejmenší rozpočet, se kterým se vejde jedna výměna při nejdelší mezní době (docs/52 kap. 4.2, D2). */
 internal val MIN_ROZPOCET_VYMENY: Duration = (EetOdesilac.MAX_TIMEOUT_MS + REZERVA_DAVKY_MS).milliseconds
 
 /** Odstup znovu naplánované úlohy, která DB neotevřela (docs/52 kap. 4.5, K1). */

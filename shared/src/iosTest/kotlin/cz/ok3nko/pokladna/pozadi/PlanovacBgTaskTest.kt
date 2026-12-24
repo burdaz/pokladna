@@ -118,15 +118,92 @@ class PlanovacBgTaskTest {
         )
     }
 
+    /** K2 + K-D2: lhůta i z blokovaných tržeb; dávka, která skončila s blokací, zruší připomínku 2 h. */
     @Test
     fun lhutaSeBereIZBlokovanychTrzeb() {
         val s = S(setOf(PROD), ted = ted)
         val blokovana = stavFronty(1, nejstarsi = ted - 7_200, blokace = setOf(Blokace.CERT_NEPOUZITELNY))
         s.planovac.poDavce(PROD, blokovana)
         assertEquals<List<Volani>>(
-            listOf(Volani.Naplanuj(PROD, DruhOznameni.LHUTA, 40L * 3_600 - 7_200)),
+            listOf(
+                Volani.Zrus(PROD, DruhOznameni.PRIPOMINKA),
+                Volani.Naplanuj(PROD, DruhOznameni.LHUTA, 40L * 3_600 - 7_200),
+            ),
             s.oznameni.volani,
         )
+    }
+
+    /** K-D2: připomínka „až budete mít signál“ zůstane jen bez blokace; dávka bez blokace ji nechá. */
+    @Test
+    fun poDavceSBlokaciZrusiPripominkuBezBlokaceNe() {
+        val s = S(setOf(PROD), ted = ted)
+        s.planovac.poDavce(PROD, stavFronty(1, nejstarsi = ted - 100))
+        assertTrue(s.oznameni.zrusene(DruhOznameni.PRIPOMINKA).isEmpty())
+        s.planovac.poDavce(PROD, stavFronty(1, nejstarsi = ted - 100, blokace = setOf(Blokace.PODPIS)))
+        assertEquals(1, s.oznameni.zrusene(DruhOznameni.PRIPOMINKA).size)
+    }
+
+    /** O1: stav bez přepočtu (`prepocteno = false`) po dávce ani při odchodu nic neruší ani neplánuje. */
+    @Test
+    fun stavBezPrepoctuNicNemeni() {
+        val s = S(setOf(PROD), ted = ted)
+        s.planovac.poDavce(PROD, StavFronty.POCATECNI)
+        s.planovac.priOdchodu(PROD, StavFronty.POCATECNI)
+        assertTrue(s.oznameni.volani.isEmpty(), "${s.oznameni.volani}")
+    }
+
+    /** O7 (K-D3): stejný termín lhůty se znovu nezadá (opakovaná dávka, odchod), jiný ano, po zrušení znovu. */
+    @Test
+    fun lhutaStejnyTerminZnovuNezada() {
+        val s = S(setOf(PROD), ted = ted)
+        val st = stavFronty(1, nejstarsi = ted - 3_600)
+        s.planovac.poDavce(PROD, st)
+        s.planovac.poDavce(PROD, st)
+        s.planovac.priOdchodu(PROD, st)
+        assertEquals(1, s.oznameni.naplanovano(DruhOznameni.LHUTA).size)
+        assertEquals(ted - 3_600 + 40 * 3_600L, s.oznameni.terminy.first(), "termín první (a jediné) lhůty")
+        s.planovac.poDavce(PROD, stavFronty(1, nejstarsi = ted - 1_800))
+        assertEquals(2, s.oznameni.naplanovano(DruhOznameni.LHUTA).size, "jiný termín")
+        s.planovac.poDavce(PROD, stavFronty(0))
+        s.planovac.poDavce(PROD, stavFronty(1, nejstarsi = ted - 1_800))
+        assertEquals(3, s.oznameni.naplanovano(DruhOznameni.LHUTA).size, "po zrušení stejný termín znovu")
+    }
+
+    /** Termín (s od epochy) se předává vrstvě oznámení (O7: kontrola čekajících a doručených i po restartu). */
+    @Test
+    fun terminOznameniSePredava() {
+        val s = S(setOf(PROD), ted = ted)
+        s.planovac.naplanujUpozorneni(PROD, ted + 3_600)
+        s.planovac.priOdchodu(PROD, stavFronty(1, nejstarsi = ted - 100))
+        val druhy = s.oznameni.volani.filterIsInstance<Volani.Naplanuj>().map { it.druh }
+        assertEquals(listOf(DruhOznameni.R7, DruhOznameni.PRIPOMINKA, DruhOznameni.LHUTA), druhy)
+        assertEquals(listOf(ted + 3_600, ted + 7_200, ted - 100 + 40 * 3_600L), s.oznameni.terminy)
+    }
+
+    /**
+     * O9: `naplanujNejvyse` nepřepíše kratší plán zadaný od začátku dávky; plán zadaný před dávkou (spotřebovaný
+     * touto úlohou) ano; delší plán z core kratší plán po dávce nezablokuje.
+     */
+    @Test
+    fun naplanujNejvyseNeprepiseKratsiPlan() {
+        var t = ted
+        val ulohy = ZaznamUloh()
+        val planovac = PlanovacBgTask(ulohy, ZaznamOznameni(), setOf(PG), { t }, { false }, null)
+        planovac.naplanuj(PG, 10.seconds) // před dávkou
+        t += 5
+        val zacatek = t
+        ulohy.odeslano.clear()
+        planovac.naplanujNejvyse(PG, 30.seconds, zacatek)
+        assertEquals(listOf(DruhUlohy.OBNOVA to 30L, DruhUlohy.ZPRACOVANI to 30L), ulohy.odeslano, "plán před dávkou")
+        ulohy.odeslano.clear()
+        planovac.naplanuj(PG, 5.seconds) // core během dávky
+        ulohy.odeslano.clear()
+        planovac.naplanujNejvyse(PG, 30.seconds, zacatek)
+        assertTrue(ulohy.odeslano.isEmpty(), "kratší plán core zůstane: ${ulohy.odeslano}")
+        planovac.naplanuj(PG, 5.minutes) // core během dávky, delší (jen OBNOVA)
+        ulohy.odeslano.clear()
+        planovac.naplanujNejvyse(PG, 30.seconds, zacatek)
+        assertEquals(listOf(DruhUlohy.OBNOVA to 30L), ulohy.odeslano, "OBNOVA zkrácena, ZPRACOVANI 5 s zůstane")
     }
 
     @Test
@@ -170,7 +247,8 @@ class PlanovacBgTaskTest {
         )
         assertEquals(1, s.oznameni.naplanovano(DruhOznameni.LHUTA).size)
         s.oznameni.volani.clear()
-        s.planovac.priOdchodu(PROD, stavFronty(1, nejstarsi = ted - 100, blokace = setOf(Blokace.PODPIS)))
+        // jiná nejstarší tržba = jiný termín lhůty (stejný by se znovu nezadal, O7)
+        s.planovac.priOdchodu(PROD, stavFronty(1, nejstarsi = ted - 200, blokace = setOf(Blokace.PODPIS)))
         assertTrue(s.oznameni.naplanovano(DruhOznameni.PRIPOMINKA).isEmpty(), "blokace: bez připomínky")
         assertEquals<List<Volani>>(
             listOf(Volani.Zrus(PROD, DruhOznameni.PRIPOMINKA)),

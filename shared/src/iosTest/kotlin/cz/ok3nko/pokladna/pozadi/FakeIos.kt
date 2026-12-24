@@ -59,12 +59,25 @@ internal class ZaznamOznameni : OznameniEvidenceIos {
 
     val volani = mutableListOf<Volani>()
 
-    override fun naplanuj(p: EetEnvironment, druh: DruhOznameni, zaS: Long) {
+    /** Termíny zadaných oznámení (s od epochy) v pořadí [Volani.Naplanuj]. */
+    val terminy = mutableListOf<Long>()
+
+    /** Brána [pockejNaZadane]: dokud ji test nedokončí, oznámení „se zadávají“; `null` = hned. */
+    var brana: CompletableDeferred<Unit>? = null
+    var pockano = 0
+
+    override fun naplanuj(p: EetEnvironment, druh: DruhOznameni, zaS: Long, terminS: Long) {
         volani += Volani.Naplanuj(p, druh, zaS)
+        terminy += terminS
     }
 
     override fun zrus(p: EetEnvironment, druh: DruhOznameni) {
         volani += Volani.Zrus(p, druh)
+    }
+
+    override suspend fun pockejNaZadane() {
+        brana?.await()
+        pockano++
     }
 
     fun naplanovano(druh: DruhOznameni) = volani.filterIsInstance<Volani.Naplanuj>().filter { it.druh == druh }
@@ -92,7 +105,11 @@ internal class FakeZdrojAplikace : ZdrojStavuAplikace {
     val pocet: Int get() = posluchaci.size
 }
 
-/** Falešná fronta: dávka čeká na [brana], dokud ji test nedokončí; zrušení volajícího se zaznamená. */
+/**
+ * Falešná fronta: dávka čeká na [brana], dokud ji test nedokončí; zrušení volajícího se zaznamená. [stavPoPrepoctu]
+ * = stav, který přinese až přepočet po dávce (`aktualniStav`): [stav] se do té doby nemění (asynchronní přepočet
+ * v `core`, O1).
+ */
 internal class FakeFronta(stav: StavFronty = stavFronty()) : EetFronta {
     override val stav: MutableStateFlow<StavFronty> = MutableStateFlow(stav)
     val volani = mutableListOf<Pair<Spoustec, Duration?>>()
@@ -101,9 +118,21 @@ internal class FakeFronta(stav: StavFronty = stavFronty()) : EetFronta {
     var vyjimka: Throwable? = null
     var zrusenaDavka = false
     var bezi = false
+    var stavPoPrepoctu: StavFronty? = null
+    var aktualnich = 0
+
+    override suspend fun aktualniStav(): StavFronty {
+        aktualnich++
+        stavPoPrepoctu?.let { stav.value = it }
+        return stav.value
+    }
+
+    /** Akce během dávky (např. plán, který zadá `core`). */
+    var priZpracuj: (() -> Unit)? = null
 
     override suspend fun zpracuj(spoustec: Spoustec, limit: Duration?): VysledekDavky {
         volani += spoustec to limit
+        priZpracuj?.invoke()
         vyjimka?.let { throw it }
         val b = brana ?: return vysledek
         bezi = true

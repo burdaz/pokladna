@@ -9,7 +9,9 @@ import cz.ok3nko.pokladna.core.fronta.EetFronta
 import cz.ok3nko.pokladna.core.model.Spoustec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import platform.UIKit.UIApplication
 import platform.UIKit.UIBackgroundTaskInvalid
 import kotlin.concurrent.atomics.AtomicBoolean
@@ -49,7 +51,8 @@ private val MAX_PO_ODCHODU: Duration = 25.seconds
  * čekajícími tržbami zahájí `beginBackgroundTask` a pustí dávku s rozpočtem `min(zbývá − 5 s, 25 s)`. Spouštěč je
  * `SIT` (ruší backoff) **jen po změně sítě od posledního pokusu**, jinak `PLAN` (O-3): `SIT` při každém odchodu by
  * rušil backoff, který chrání FS. Vypršení času dávku ani HTTP neruší (invariant 3): jen ukončí systémovou úlohu.
- * Při odchodu se přepočítají oznámení (připomínka 2 h, „lhůta končí“), při návratu se připomínka zruší.
+ * Při odchodu se přepočítají oznámení (připomínka 2 h, „lhůta končí“), při návratu se připomínka zruší. Po dávce
+ * rozhoduje čerstvý stav fronty a systémová úloha skončí až po zadání oznámení (nejvýš [STROP_OZNAMENI]).
  */
 internal class PokracovaniNaPozadi(
     private val system: SystemovePozadi,
@@ -80,10 +83,12 @@ internal class PokracovaniNaPozadi(
         // bez otevřené DB nebo před prvním přepočtem se o tržbách nic neví
         if (f == null || stav == null || !stav.prepocteno) return
         planovac.priOdchodu(p, stav)
-        if (stav.cekajici > 0 || stav.aktivni == AktivitaFronty.Bezi) pokracuj(p, f)
+        val davka = stav.cekajici > 0 || stav.aktivni == AktivitaFronty.Bezi
+        // i bez dávky: systémová úloha jen na dokončení zadaných oznámení (O1), jinak by je uspání procesu předběhlo
+        if (davka || planovac.oznamuje(p)) pokracuj(p, f, davka)
     }
 
-    private fun pokracuj(p: EetEnvironment, f: EetFronta) {
+    private fun pokracuj(p: EetEnvironment, f: EetFronta, davka: Boolean) {
         val skoncilo = AtomicBoolean(false)
         var id: ULong? = null
         val skonci = {
@@ -91,16 +96,26 @@ internal class PokracovaniNaPozadi(
         }
         id = system.zacni { skonci() } ?: return
         val limit = minOf((system.zbyvaS() - REZERVA_SYSTEMU.inWholeSeconds).seconds, MAX_PO_ODCHODU)
-        val spoustec = if (zmenaSite()) Spoustec.SIT else Spoustec.PLAN
+        // změna sítě se spotřebuje jen při skutečné dávce
+        val spoustec = when {
+            !davka -> null
+            zmenaSite() -> Spoustec.SIT
+            else -> Spoustec.PLAN
+        }
+        val zacatekS = planovac.ted()
         scope.launch {
             try {
-                if (limit.isPositive()) f.zpracuj(spoustec, limit)
-                planovac.poDavce(p, f.stav.value)
+                if (spoustec != null) {
+                    if (limit.isPositive()) f.zpracuj(spoustec, limit)
+                    // čerstvý stav po dávce (O1); N14 a konec backoffu tržby se naplánují i na pozadí (O2)
+                    planovac.poDavceNaPozadi(p, null, f.aktualniStav(), zacatekS)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 logger?.w(tag = TAG_POZADI) { "odchod.davka: ${e::class.simpleName}" }
             } finally {
+                withContext(NonCancellable) { planovac.pockejNaOznameni() }
                 skonci()
             }
         }

@@ -1,14 +1,15 @@
 package cz.ok3nko.pokladna.pozadi
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.fronta.VysledekDavky
-import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.pozadi.ZaznamOznameni.Volani
 import cz.ok3nko.pokladna.prostredi.PovolenaDb
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -178,9 +179,12 @@ class ObsluhaUlohyDoplnekTest {
         assertTrue(s.oznameni.zrusene(DruhOznameni.R7).isEmpty(), "R7 ruší jen core (odložené DB, R7)")
     }
 
-    /** Vypršení během otevírání DB: `dokonci(false)` hned, otevření se nezruší a dávka po něm proběhne (D1). */
+    /**
+     * Vypršení během otevírání DB: `dokonci(false)` hned, otevření se nezruší, ale **dávka se už nespustí** (systém
+     * čas vzal) – úloha se jen znovu naplánuje (O3, K1).
+     */
     @Test
-    fun vypreniBehemOtevreniNeruseOtevreniAniDavku() = runTest {
+    fun vypreniBehemOtevreniDavkuNespustiAZnovuNaplanuje() = runTest {
         val f = FakeFronta()
         val otevreno = CompletableDeferred<Unit>()
         val s = Sestava(ted = ted, otevreni = {
@@ -195,8 +199,73 @@ class ObsluhaUlohyDoplnekTest {
         assertTrue(job.isActive)
         otevreno.complete(Unit)
         advanceUntilIdle()
-        assertEquals(listOf<Pair<Spoustec, Duration?>>(Spoustec.PLAN to 25.seconds), f.volani)
+        assertTrue(f.volani.isEmpty(), "dávka se po vypršení nespustí: ${f.volani}")
+        assertEquals(listOf(DruhUlohy.OBNOVA to 900L, DruhUlohy.ZPRACOVANI to 900L), s.ulohy.odeslano)
         assertEquals(listOf(false), s.dokonceni.konce, "setTaskCompleted právě jednou")
+        assertTrue(job.isCompleted)
+    }
+
+    /**
+     * O1 (K-D1): po novém otevření DB nese `stav` ještě `POCATECNI` (`prepocteno = false`, `nejstarsiCeka = null`)
+     * a přepočet doběhne až po návratu ze `zpracuj`. Obsluha rozhoduje podle čerstvého stavu (`aktualniStav`): lhůta
+     * 40 h ani připomínka se nezruší, lhůta se naplánuje.
+     */
+    @Test
+    fun poDavceRozhodujeCerstvyStavLhutaSeNezrusi() = runTest {
+        val f = FakeFronta(StavFronty.POCATECNI)
+        f.stavPoPrepoctu = stavFronty(1, nejstarsi = ted - 3_600)
+        val s = Sestava(povolene = setOf(PROD), db = DB_PROD, ted = ted, otevreni = { OtevreniProUlohu.Ok(f) })
+        s.obsluha.obsluz(DruhUlohy.OBNOVA, s.dokonceni.uloha)
+        assertEquals(1, f.aktualnich)
+        assertTrue(s.oznameni.volani.none { it is Volani.Zrus }, "${s.oznameni.volani}")
+        assertEquals(
+            listOf(Volani.Naplanuj(PROD, DruhOznameni.LHUTA, 40L * 3_600 - 3_600)),
+            s.oznameni.naplanovano(DruhOznameni.LHUTA),
+        )
+        assertEquals(listOf(true), s.dokonceni.konce)
+    }
+
+    /** O1: přepočet po dávce neproběhl (`prepocteno = false`) → oznámení se neruší ani neplánují. */
+    @Test
+    fun bezPrepoctuPoDavceSeOznameniNemeni() = runTest {
+        val f = FakeFronta(StavFronty.POCATECNI)
+        val s = Sestava(povolene = setOf(PROD), db = DB_PROD, ted = ted, otevreni = { OtevreniProUlohu.Ok(f) })
+        s.obsluha.obsluz(DruhUlohy.OBNOVA, s.dokonceni.uloha)
+        assertTrue(s.oznameni.volani.isEmpty(), "${s.oznameni.volani}")
+        assertEquals(listOf(true), s.dokonceni.konce)
+    }
+
+    /** O1: `setTaskCompleted` až po zadání oznámení (jinak by systém proces uspal dřív). */
+    @Test
+    fun dokonceniCekaNaZadaniOznameni() = runTest {
+        val f = FakeFronta(stavFronty(1, nejstarsi = ted - 3_600))
+        val s = Sestava(povolene = setOf(PROD), db = DB_PROD, ted = ted, otevreni = { OtevreniProUlohu.Ok(f) })
+        val brana = CompletableDeferred<Unit>()
+        s.oznameni.brana = brana
+        val job = launch { s.obsluha.obsluz(DruhUlohy.OBNOVA, s.dokonceni.uloha) }
+        runCurrent()
+        assertTrue(s.dokonceni.konce.isEmpty(), "oznámení se ještě zadávají")
+        brana.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(true), s.dokonceni.konce)
+        assertEquals(1, s.oznameni.pockano)
+        assertTrue(job.isCompleted)
+    }
+
+    /** O1: systém oznámení neodpovídá → úloha se dokončí nejpozději po stropu. */
+    @Test
+    fun dokonceniNejpozdejiPoStropuOznameni() = runTest {
+        val f = FakeFronta(stavFronty(1, nejstarsi = ted - 3_600))
+        val s = Sestava(povolene = setOf(PROD), db = DB_PROD, ted = ted, otevreni = { OtevreniProUlohu.Ok(f) })
+        s.oznameni.brana = CompletableDeferred()
+        val job = launch { s.obsluha.obsluz(DruhUlohy.OBNOVA, s.dokonceni.uloha) }
+        advanceTimeBy(STROP_OZNAMENI.inWholeMilliseconds - 1)
+        runCurrent()
+        assertTrue(s.dokonceni.konce.isEmpty())
+        advanceTimeBy(2)
+        runCurrent()
+        assertEquals(listOf(true), s.dokonceni.konce)
+        assertTrue(job.isCompleted)
     }
 
     /** Pořadí kontrol: bez PLNY DB se úlohy zruší i při sondě `false` (ne znovu naplánují). */

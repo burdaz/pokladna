@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.pozadi
 
 import co.touchlab.kermit.Logger
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.Zalozeni
 import cz.ok3nko.pokladna.core.fronta.EetFronta
@@ -50,10 +51,14 @@ internal fun interface ZdrojKontextuUlohy {
  * - **Končí jen sonda `false`**; `null` pokračuje do otevření (O-2).
  * - Úloha, která DB neotevřela, se **znovu naplánuje** (OBNOVA i ZPRACOVANI za 15 min), jinak by iOS požadavek
  *   spotřeboval a doslání stálo do dalšího otevření aplikace (K1).
+ * - **Vypršení před dávkou** (před otevřením DB i před `zpracuj`): nic nespouštět, jen znovu naplánovat (O3).
  * - Blokace nebo nepovolená DB: `zrusVse()` + `dokonci(false)`, nic se neplánuje (E8).
+ * - **Po dávce** se rozhoduje podle **čerstvého stavu** (`aktualniStav`, O1), plán nepřepíše kratší plán `core`
+ *   (O9) a pokryje i časovače `core`, které běží jen v procesu (N14, konec backoffu tržby; O2). Před
+ *   `setTaskCompleted` se počká na zadání oznámení (O1).
  * - **Vypršení** dávku ani HTTP neruší (invariant 3 `FrontaEet`): `expirationHandler` jen ohlásí `dokonci(false)`
  *   (viz `BgTaskRegistrator`); korutina běží dál, rozběhnutá výměna se po probuzení dokončí.
- * - `finally`: právě jedno `setTaskCompleted` i po výjimce (K4).
+ * - Výjimka: znovu naplánovat (je-li známé prostředí, O4); `finally`: právě jedno `setTaskCompleted` (K4).
  */
 internal class ObsluhaUlohy(
     private val zdroj: ZdrojKontextuUlohy,
@@ -64,6 +69,8 @@ internal class ObsluhaUlohy(
 ) {
     @Suppress("ReturnCount", "CyclomaticComplexMethod") // kontroly v pevném pořadí, každá s vlastním koncem
     suspend fun obsluz(druh: DruhUlohy, uloha: DokonceniUlohy) {
+        var planovac: PlanovacBgTask? = null
+        var p: EetEnvironment? = null
         try {
             val zacatek = monoMs()
             val kontext = zdroj.kontext()
@@ -73,24 +80,29 @@ internal class ObsluhaUlohy(
                 uloha.dokonci(false)
                 return
             }
-            val planovac = kontext.planovac
-            val p = db.prostredi
-            if (sonda() == false) {
-                planovac.znovuPoNeotevreni(p)
+            val plan = kontext.planovac.also { planovac = it }
+            val prostredi = db.prostredi.also { p = it }
+            val zacatekS = plan.ted()
+            if (uloha.dokonceno || sonda() == false) {
+                plan.znovuPoNeotevreni(prostredi)
                 uloha.dokonci(true)
                 return
             }
             when (val v = kontext.otevri(db)) {
                 is OtevreniProUlohu.Ok -> {
+                    if (uloha.dokonceno) {
+                        plan.znovuPoNeotevreni(prostredi) // O3: systém čas vzal už během otevření
+                        return
+                    }
                     val zbyva = druh.limit - (monoMs() - zacatek).milliseconds
                     val r = v.fronta.zpracuj(druh.spoustec, zbyva)
-                    planPoDavce(r)?.let { planovac.naplanuj(p, it) }
-                    planovac.poDavce(p, v.fronta.stav.value)
+                    plan.poDavceNaPozadi(prostredi, r, v.fronta.aktualniStav(), zacatekS)
+                    plan.pockejNaOznameni()
                     uloha.dokonci(true)
                 }
 
                 OtevreniProUlohu.NedostupnaDoOdemceni, OtevreniProUlohu.ChybaIo -> {
-                    planovac.znovuPoNeotevreni(p)
+                    plan.znovuPoNeotevreni(prostredi)
                     uloha.dokonci(true)
                 }
 
@@ -100,6 +112,8 @@ internal class ObsluhaUlohy(
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             logger?.w(tag = TAG_POZADI) { "uloha ${druh.name}: ${e::class.simpleName}" }
+            // O4: iOS požadavek spotřeboval; bez nového plánu by doslání stálo do dalšího otevření aplikace
+            p?.let { planovac?.znovuPoNeotevreni(it) }
         } finally {
             uloha.dokonciPokudNe(true)
         }

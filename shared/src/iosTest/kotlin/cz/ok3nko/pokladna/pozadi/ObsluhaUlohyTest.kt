@@ -12,7 +12,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -177,25 +176,27 @@ class ObsluhaUlohyTest {
         assertTrue(s.ulohy.odeslano.isEmpty(), "plánuje jen core")
     }
 
-    /** K4: výjimka kdekoli uvnitř → `setTaskCompleted` právě jednou. */
+    /** K4: výjimka kdekoli uvnitř → `setTaskCompleted` právě jednou; O4: a úloha se znovu naplánuje. */
     @Test
-    fun vyjimkaPriOtevreniDokonciJednou() = runTest {
+    fun vyjimkaPriOtevreniDokonciJednouAZnovuNaplanuje() = runTest {
         val s = Sestava(otevreni = { throw IllegalStateException("x") })
         s.obsluha.obsluz(DruhUlohy.OBNOVA, s.dokonceni.uloha)
         assertEquals(listOf(true), s.dokonceni.konce)
+        assertTrue(s.znovuNaplanovano(), "O4: ${s.ulohy.odeslano}")
     }
 
     @Test
-    fun vyjimkaVDavceDokonciJednou() = runTest {
+    fun vyjimkaVDavceDokonciJednouAZnovuNaplanuje() = runTest {
         val f = FakeFronta()
         f.vyjimka = IllegalStateException("x")
         val s = Sestava(otevreni = { OtevreniProUlohu.Ok(f) })
         s.obsluha.obsluz(DruhUlohy.ZPRACOVANI, s.dokonceni.uloha)
         assertEquals(listOf(true), s.dokonceni.konce)
+        assertTrue(s.znovuNaplanovano(), "O4: ${s.ulohy.odeslano}")
     }
 
     @Test
-    fun vyjimkaVSondeDokonciJednou() = runTest {
+    fun vyjimkaVSondeDokonciJednouAZnovuNaplanuje() = runTest {
         val s = Sestava()
         val o = ObsluhaUlohy(
             zdroj = ZdrojKontextuUlohy { s.k },
@@ -206,11 +207,33 @@ class ObsluhaUlohyTest {
         )
         o.obsluz(DruhUlohy.OBNOVA, s.dokonceni.uloha)
         assertEquals(listOf(true), s.dokonceni.konce)
+        assertTrue(s.znovuNaplanovano(), "O4: ${s.ulohy.odeslano}")
+    }
+
+    /** Výjimka před určením prostředí (graf Koinu) se znovu neplánuje: nevíme pro které prostředí. */
+    @Test
+    fun vyjimkaPredUrcenimProstrediNeplanuje() = runTest {
+        val s = Sestava()
+        val o = ObsluhaUlohy(
+            zdroj = ZdrojKontextuUlohy { error("koin") },
+            ulohy = s.ulohy,
+            sonda = { true },
+            monoMs = { 0 },
+            logger = null,
+        )
+        o.obsluz(DruhUlohy.OBNOVA, s.dokonceni.uloha)
+        assertEquals(listOf(true), s.dokonceni.konce)
+        assertTrue(s.ulohy.odeslano.isEmpty())
     }
 
     /**
      * D1, invariant 3: vypršení úlohy dávku ani HTTP neruší. `expirationHandler` jen ohlásí `dokonci(false)`; dávka
      * běží dál, po jejím konci se `setTaskCompleted` podruhé nevolá a plánování po dávce proběhne.
+     *
+     * Co se stane s rozběhnutým pokusem (`PRERUSENO`, další pokus s novým `uuid_zpravy` a `prvni_zaslani = false`,
+     * stejná Data), ověřuje nad skutečnou `FrontaEet` test v `core`:
+     * `cz.ok3nko.pokladna.core.fronta.FrontaObnovaZavreniTest.preruseniBehemHttpDalsiPokusNoveUuidAPrvniZaslaniFalse`
+     * (O10).
      */
     @Test
     fun vypreniDokonciFalseJednouADavkuNerusi() = runTest {
@@ -237,14 +260,18 @@ class ObsluhaUlohyTest {
         assertTrue(job.isCompleted)
     }
 
+    /** O3: vypršení ještě před začátkem obsluhy → DB se neotevře, dávka nezačne, úloha se jen znovu naplánuje. */
     @Test
-    fun vypreniPredStartemDavkyDavkuNeprerusiAleOtevreniDobehne() = runTest {
+    fun vypreniPredStartemDavkyNicNespustiJenZnovuNaplanuje() = runTest {
         val f = FakeFronta()
         val s = Sestava(otevreni = { OtevreniProUlohu.Ok(f) })
         s.dokonceni.uloha.dokonci(false)
         s.obsluha.obsluz(DruhUlohy.OBNOVA, s.dokonceni.uloha)
         assertEquals(listOf(false), s.dokonceni.konce)
-        assertNotNull(f.volani.singleOrNull(), "dávka stejně proběhla (core rozhodne o limitu)")
+        assertEquals(0, s.k.otevrena, "DB se neotevírá")
+        assertTrue(f.volani.isEmpty(), "dávka nezačne")
+        assertTrue(s.sondaVolana.isEmpty())
+        assertTrue(s.znovuNaplanovano(), "${s.ulohy.odeslano}")
     }
 
     @Test
@@ -263,14 +290,56 @@ class ObsluhaUlohyTest {
         assertEquals(listOf(false, true), konce)
     }
 
+    /**
+     * O2: blokace `PODPIS` po dávce – automatický pokus N14 hlídá `core` jen časovačem v procesu, takže se úloha
+     * naplánuje na `podpisAutomatPo` (15 min → jen OBNOVA).
+     */
     @Test
-    fun blokovanaFrontaSeNeplanujeZnovuSamoAleDavkaBezi() = runTest {
-        // blokace není důvod úlohu rušit: core rozhodne (Blokovano) a plán po dávce nic nepřidá
-        val f = FakeFronta(stavFronty(blokace = setOf(Blokace.PODPIS)))
+    fun blokacePodpisNaplanujeUlohuNaN14() = runTest {
+        val f = FakeFronta(stavFronty(blokace = setOf(Blokace.PODPIS)).copy(podpisAutomatPo = TED + 900))
         f.vysledek = VysledekDavky.Blokovano(Blokace.PODPIS)
         val s = Sestava(otevreni = { OtevreniProUlohu.Ok(f) })
         s.obsluha.obsluz(DruhUlohy.OBNOVA, s.dokonceni.uloha)
         assertEquals(listOf(true), s.dokonceni.konce)
-        assertTrue(s.ulohy.odeslano.isEmpty())
+        assertEquals(listOf(DruhUlohy.OBNOVA to 900L), s.ulohy.odeslano)
+    }
+
+    /** O2: konec backoffu tržby (bez blokace) se naplánuje; do 60 s i se zpracováním se sítí. */
+    @Test
+    fun konecBackoffuTrzbyNaplanujeUlohu() = runTest {
+        val f = FakeFronta(stavFronty().copy(konecBackoffuTrzeb = TED + 45))
+        val s = Sestava(otevreni = { OtevreniProUlohu.Ok(f) })
+        s.obsluha.obsluz(DruhUlohy.OBNOVA, s.dokonceni.uloha)
+        assertEquals(listOf(DruhUlohy.OBNOVA to 45L, DruhUlohy.ZPRACOVANI to 45L), s.ulohy.odeslano)
+    }
+
+    /** Jiná blokace než samotná `PODPIS` (N14 se nevyhodnotí) ani prošlý termín se neplánuje. */
+    @Test
+    fun casovacJadraJenProBudouciTerminy() {
+        val n14 = stavFronty(blokace = setOf(Blokace.PODPIS)).copy(podpisAutomatPo = TED + 10)
+        assertEquals(10.seconds, casovacJadra(n14, TED))
+        assertEquals(null, casovacJadra(n14.copy(blokace = setOf(Blokace.PODPIS, Blokace.EIC)), TED))
+        assertEquals(null, casovacJadra(n14, TED + 10), "prošlý termín řeší dávka sama")
+        val backoff = stavFronty().copy(konecBackoffuTrzeb = TED + 100)
+        assertEquals(100.seconds, casovacJadra(backoff, TED))
+        assertEquals(null, casovacJadra(backoff.copy(blokace = setOf(Blokace.EIC)), TED))
+        assertEquals(null, casovacJadra(backoff.copy(prepocteno = false), TED), "bez přepočtu se nic neví")
+        assertEquals(5.seconds, casovacJadra(n14.copy(podpisAutomatPo = TED + 5, konecBackoffuTrzeb = TED + 9), TED))
+    }
+
+    /** O9: kratší plán, který `core` zadal během dávky, plán po dávce (Limit → 30 s) nepřepíše. */
+    @Test
+    fun planPoDavceNeprepiseKratsiPlanJadra() = runTest {
+        lateinit var s: Sestava
+        val f = FakeFronta()
+        f.vysledek = VysledekDavky.Limit
+        f.priZpracuj = { s.planovac.naplanuj(PG, 5.seconds) } // core během dávky (např. backoff)
+        s = Sestava(otevreni = { OtevreniProUlohu.Ok(f) })
+        s.obsluha.obsluz(DruhUlohy.OBNOVA, s.dokonceni.uloha)
+        assertEquals(listOf(DruhUlohy.OBNOVA to 5L, DruhUlohy.ZPRACOVANI to 5L), s.ulohy.odeslano)
+    }
+
+    private companion object {
+        const val TED = 1_000_000L
     }
 }

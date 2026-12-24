@@ -52,7 +52,7 @@ class PlanovacBgTaskDoplnekTest {
     private val hazeOznameni = object : OznameniEvidenceIos {
         var pokusy = 0
 
-        override fun naplanuj(p: EetEnvironment, druh: DruhOznameni, zaS: Long) {
+        override fun naplanuj(p: EetEnvironment, druh: DruhOznameni, zaS: Long, terminS: Long) {
             pokusy++
             error("add")
         }
@@ -61,6 +61,8 @@ class PlanovacBgTaskDoplnekTest {
             pokusy++
             error("remove")
         }
+
+        override suspend fun pockejNaZadane() = error("wait")
     }
 
     @Test
@@ -124,13 +126,17 @@ class PlanovacBgTaskDoplnekTest {
         }
     }
 
+    /** Na hranici 40 h hned, sekundu před za 1 s; po hranici 48 h se „lhůta končí“ už nezadává (O7, R7 zůstává). */
     @Test
     fun lhutaPresneNaHraniciASekunduPred() {
         val s = S(setOf(PROD), ted)
         s.planovac.poDavce(PROD, stavFronty(1, nejstarsi = ted - 40 * 3_600))
         s.planovac.poDavce(PROD, stavFronty(1, nejstarsi = ted - 40 * 3_600 + 1))
+        s.planovac.poDavce(PROD, stavFronty(1, nejstarsi = ted - 48 * 3_600 + 1))
+        s.planovac.poDavce(PROD, stavFronty(1, nejstarsi = ted - 48 * 3_600))
         s.planovac.poDavce(PROD, stavFronty(1, nejstarsi = ted - 48 * 3_600 - 1))
         assertEquals(listOf(0L, 1L, 0L), s.zaznamOznameni.naplanovano(DruhOznameni.LHUTA).map { it.zaS })
+        assertTrue(s.zaznamOznameni.volani.none { it is Volani.Zrus }, "po 48 h se nic neruší")
     }
 
     /** Tržba v budoucnosti (hodiny šly zpět): termín se posune o to, o co je tržba novější. */
