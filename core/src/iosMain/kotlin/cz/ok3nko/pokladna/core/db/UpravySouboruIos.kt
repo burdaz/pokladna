@@ -27,6 +27,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.cstr
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
@@ -49,13 +50,20 @@ import platform.Foundation.NSFileTypeRegular
 import platform.Foundation.NSNumber
 import platform.Foundation.create
 import platform.Foundation.writeToFile
+import platform.posix.EINTR
 import platform.posix.F_FULLFSYNC
+import platform.posix.O_CREAT
+import platform.posix.O_EXCL
+import platform.posix.O_NOFOLLOW
+import platform.posix.O_WRONLY
 import platform.posix.close
 import platform.posix.errno
 import platform.posix.fcntl
 import platform.posix.fsync
+import platform.posix.open
 import platform.posix.rename
 import platform.posix.unlink
+import platform.posix.write
 
 /**
  * [UpravySouboruDb] nad Foundation a POSIX (docs/22 kap. 6.2). Jediný produkční soubor iOS, kde smí
@@ -105,8 +113,46 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
     override fun ctiSmazatelny(n: NazevSouboru.Smazatelny.Cteny): ByteArray? =
         ctiRegularni(cesta(n), UpravySouboruDb.MAX_CTENI)
 
-    override fun <T> zapisProudove(n: NazevSouboru.Smazatelny.ObnovaTmp, blok: (ProudovyZapis) -> T): T =
-        throw UnsupportedOperationException("Obnova ze zálohy zatím není na iOS podporována")
+    /**
+     * Kopie DB ze zálohy (docs/53 kap. 4.2): `open(O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0600)` (existující soubor
+     * ani podstrčený odkaz se neotevře), hned třída ochrany `CompleteUntilFirstUserAuthentication` (přejmenování na DB
+     * ji zachová), `write` celého bloku s opakováním po `EINTR`, na konci `F_FULLFSYNC` (záložně `fsync`); `close`
+     * vždy. Při výjimce soubor zůstane (smaže ho volající).
+     */
+    override fun <T> zapisProudove(n: NazevSouboru.Smazatelny.ObnovaTmp, blok: (ProudovyZapis) -> T): T {
+        val c = cesta(n)
+        val fd = open(c, O_CREAT or O_EXCL or O_WRONLY or O_NOFOLLOW, PRAVA_0600)
+        if (fd < 0) throw posixChyba(errno)
+        try {
+            // společný helper iOS-A (docs/52 kap. 10.1): CUFUA hned po vytvoření, před prvním zápisem
+            OchranaSouboruIos.nastavTridu(c)
+            val v = blok { b, od, delka -> zapisCely(fd, b, od, delka) }
+            if (fcntl(fd, F_FULLFSYNC) != 0 && fsync(fd) != 0) throw posixChyba(errno)
+            return v
+        } finally {
+            close(fd)
+        }
+    }
+
+    /** `write` až do zapsání celého bloku (částečný zápis pokračuje, `EINTR` se opakuje). */
+    private fun zapisCely(fd: Int, b: ByteArray, od: Int, delka: Int) {
+        require(od >= 0 && delka >= 0 && od + delka <= b.size)
+        if (delka == 0) return
+        b.usePinned { pin ->
+            var i = 0
+            while (i < delka) {
+                val r = write(fd, pin.addressOf(od + i), (delka - i).convert()).toInt()
+                if (r < 0) {
+                    val e = errno
+                    if (e != EINTR) throw posixChyba(e)
+                } else {
+                    i += r
+                }
+            }
+        }
+    }
+
+    private fun posixChyba(e: Int) = ChybaSouboruException(e, ChybaSouboruException.POSIX, e in PRISTUP)
 
     override fun zapisNovy(n: NazevSouboru.Smazatelny, obsah: ByteArray) {
         val data = if (obsah.isEmpty()) {
@@ -213,6 +259,7 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
 
     private companion object {
         const val ENOTDIR = 20
+        const val PRAVA_0600 = 0x180 // 0600: jen vlastník, čtení a zápis
         val PRISTUP = setOf(ChybaSouboruException.EPERM, ChybaSouboruException.EACCES)
     }
 }

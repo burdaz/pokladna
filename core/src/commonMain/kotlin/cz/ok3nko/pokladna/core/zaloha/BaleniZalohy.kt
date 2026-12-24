@@ -17,8 +17,8 @@ internal class ObsahZip(val manifest: ByteArray, val db: OtiskSouboru)
 
 /**
  * Balení zálohy (docs/41 kap. 6.4): ZIP s položkami `manifest.txt` a `pokladna.db` (v tomto pořadí a právě
- * dvě). Implementace na JVM a Androidu v `jvmCommon` přes `java.util.zip` a `MessageDigest`, jinde
- * [Nepodporovano]. Paměť: DB se čte po blocích, v paměti je jen hotový ZIP.
+ * dvě). Implementace na JVM a Androidu v `jvmCommon` přes `java.util.zip` a `MessageDigest`, na iOS
+ * [BaleniZipKontejner] nad zlib a CommonCrypto. Paměť: DB se čte po blocích, v paměti je jen hotový ZIP.
  */
 internal interface BaleniZalohy {
     val podporovano: Boolean
@@ -59,7 +59,7 @@ internal interface BaleniZalohy {
      */
     fun prvniManifest(zip: ByteArray): ByteArray?
 
-    /** Platforma bez balení (iOS zatím): [podporovano] = `false`, ostatní volání jsou chyba programu. */
+    /** Platforma bez balení: [podporovano] = `false`, ostatní volání jsou chyba programu. */
     object Nepodporovano : BaleniZalohy {
         override val podporovano: Boolean = false
 
