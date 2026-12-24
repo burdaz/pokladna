@@ -206,9 +206,7 @@ Každý prodej na kandidátovi je skutečná tržba v PRODUKCI: zadávat 1 Kč a
 - [ ] Odolnost: pád aplikace, vybitá baterie, výpadek sítě uprostřed odeslání (`12` fáze 5).
 - [ ] Obnova zálohy ze starší verze (schéma v1) na telefonu nebo emulátoru bez tržeb.
 
-**Jiný telefon s prázdnou evidencí (na Motorole ne, má produkční tržby)**
-
-- [ ] Produkční první nastavení a volba čísla zařízení (klon, K1). `12` to vede jako bránu, `42` kap. 8 klon v produkci schválně vyvolávat nedoporučuje: rozhodne autor. Na obnovené kopii neprodávat.
+Produkční první nastavení s klonem a K1 už branou vydání není (rozhodnutí autora 24. 12. 2026, `42` kap. 8). Klon a K1 se ověřují jen na playgroundu a v testech.
 
 **Google Play** (podrobně `42` kap. 6)
 
