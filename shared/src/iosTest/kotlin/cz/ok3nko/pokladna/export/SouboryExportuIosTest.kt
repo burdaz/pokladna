@@ -52,7 +52,7 @@ class SouboryExportuIosTest {
     private val koren = "$zaklad/tmp"
     private val nazev = "pokladna_TEST_zaloha_20261224_1015_v1.zip"
 
-    private class FakeSystem(val vyprsi: Boolean = false) : cz.ok3nko.pokladna.pozadi.SystemovePozadi {
+    private class FakeSystem : cz.ok3nko.pokladna.pozadi.SystemovePozadi {
         var zacato = 0
         var skonceno = 0
         private var handler: (() -> Unit)? = null
@@ -468,6 +468,33 @@ class SouboryExportuIosTest {
             assertTrue(zruseno.load(), "Koordinator.cancel() musí být zavolán (zápis=$zapis)")
             // zrušená operace nezanechala v souboru nic jiného než původní obsah
             assertContentEquals(ByteArray(1000) { 1 }, prectiSoubor(soubor))
+        }
+    }
+
+    @Test
+    fun vyprseniCasuNaPozadiBehemZapisuAPrectiJeChybaACancel() = beh {
+        val soubor = "$vyber/vyprs.bin"
+        zapisSoubor(soubor, ByteArray(100) { 1 })
+        for (zapis in listOf(false, true)) {
+            val system = FakeSystem()
+            val uvnitr = AtomicBoolean(false)
+            val zruseno = AtomicBoolean(false)
+            val s = soubory(system = system, koordinace = { ZablokovanyKoordinator(uvnitr, zruseno) })
+            val prace = async(Dispatchers.Default) {
+                if (zapis) s.zapis(umisteni(soubor), byteArrayOf(1)) else s.precti(umisteni(soubor), 10_000)
+            }
+            withContext(Dispatchers.Default) { withTimeout(5_000) { while (!uvnitr.load()) delay(10) } }
+            system.vyprs()
+            val vysledek = withContext(Dispatchers.Default) { withTimeout(5_000) { prace.await() } }
+            val ocekavano: Any = if (zapis) {
+                VysledekSouboru.Chyba("VyprselCasNaPozadi")
+            } else {
+                CteniSouboru.Chyba("VyprselCasNaPozadi")
+            }
+            assertEquals(ocekavano, vysledek, "zápis=$zapis")
+            assertTrue(zruseno.load(), "Koordinator.cancel() po vypršení (zápis=$zapis)")
+            assertEquals(1, system.skonceno, "úloha skončí právě jednou (zápis=$zapis)")
+            assertContentEquals(ByteArray(100) { 1 }, prectiSoubor(soubor))
         }
     }
 

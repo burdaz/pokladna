@@ -70,6 +70,7 @@
     <string name="export_progress_writing">Ukládám…</string>
     <string name="export_progress_verifying">Ověřuji uložený soubor…</string>
     <string name="export_not_saved">Neuloženo.</string>
+    <string name="export_done_verified_ios">Export roku %1$d je uložený a ověřený (soubor je čitelný a shodný). Pokud jste ho uložili „Na mém iPhonu“, zkopírujte ho ještě mimo telefon.</string>
     <string name="export_done_verified">Export roku %1$d je uložený a ověřený (soubor je čitelný a shodný). Pokud jste ho uložili do Stažených, zkopírujte ho ještě mimo telefon.</string>
     <string name="export_done_saved">Soubor je uložený, jeho délka souhlasí.</string>
     <string name="export_done_shared">Soubor se předal ke sdílení.</string>

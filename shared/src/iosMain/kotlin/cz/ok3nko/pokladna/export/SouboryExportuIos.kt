@@ -63,7 +63,7 @@ internal class SouboryExportuIos(
     private val logger: Logger? = null,
     private val kontejner: String = PristupUrlIos.kontejnerAplikace() ?: "/",
     private val ted: () -> Long = { NSDate().timeIntervalSince1970.toLong() },
-    private val pozadi: SystemovePozadi = UIKitSystemovePozadi,
+    private val pozadi: SystemovePozadi = UIKitSystemovePozadi(UIKitSystemovePozadi.NAZEV_SOUBORY),
     private val koordinace: () -> Koordinator = ::SystemovyKoordinator,
 ) : SouboryExportu {
     companion object {
@@ -96,16 +96,20 @@ internal class SouboryExportuIos(
     }
 
     /** Neatomický zápis (zkrácení) do `newURL` z koordinace; nesmí vyhodit výjimku (běží v bloku Objective-C). */
-    private fun zapisDoUrl(url: NSURL, bajty: ByteArray): VysledekSouboru {
-        val data = if (bajty.isEmpty()) {
-            NSData()
-        } else {
-            bajty.usePinned { NSData.create(bytes = it.addressOf(0), length = bajty.size.toULong()) }
-        }
-        return memScoped {
+    private fun zapisDoUrl(url: NSURL, bajty: ByteArray): VysledekSouboru = sDaty(bajty) { data ->
+        memScoped {
             val nsChyba = alloc<ObjCObjectVar<NSError?>>()
             val ok = data.writeToURL(url, 0u, nsChyba.ptr)
             if (ok) VysledekSouboru.Ok() else VysledekSouboru.Chyba(PristupUrlIos.typ(nsChyba.value))
+        }
+    }
+
+    /** `NSData` nad polem **bez kopie** (špička paměti = jedno pole, R11); jen po dobu [blok] uvnitř `usePinned`. */
+    private fun <T> sDaty(bajty: ByteArray, blok: (NSData) -> T): T = if (bajty.isEmpty()) {
+        blok(NSData())
+    } else {
+        bajty.usePinned { p ->
+            blok(NSData.create(bytesNoCopy = p.addressOf(0), length = bajty.size.toULong(), freeWhenDone = false))
         }
     }
 
@@ -146,14 +150,10 @@ internal class SouboryExportuIos(
         return try {
             // zbytek po pádu: zápis s WithoutOverwriting by jinak selhal
             fm.removeItemAtPath(tmp, error = null)
-            val data = if (bajty.isEmpty()) {
-                NSData()
-            } else {
-                bajty.usePinned { NSData.create(bytes = it.addressOf(0), length = bajty.size.toULong()) }
-            }
             val volby = NSDataWritingFileProtectionComplete or NSDataWritingWithoutOverwriting
+            val zapsano = sDaty(bajty) { data -> data.writeToFile(tmp, volby, null) }
             when {
-                !data.writeToFile(tmp, volby, null) -> VysledekSouboru.Chyba("Zapis")
+                !zapsano -> VysledekSouboru.Chyba("Zapis")
                 rename(tmp, cil) != 0 -> VysledekSouboru.Chyba("Rename")
                 else -> VysledekSouboru.Ok(cil)
             }

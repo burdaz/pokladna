@@ -82,6 +82,7 @@ import cz.ok3nko.pokladna.resources.export_dialog_title_incomplete
 import cz.ok3nko.pokladna.resources.export_done_saved
 import cz.ok3nko.pokladna.resources.export_done_shared
 import cz.ok3nko.pokladna.resources.export_done_verified
+import cz.ok3nko.pokladna.resources.export_done_verified_ios
 import cz.ok3nko.pokladna.resources.export_empty
 import cz.ok3nko.pokladna.resources.export_go_eet
 import cz.ok3nko.pokladna.resources.export_go_sale
@@ -368,6 +369,9 @@ private fun Prekazky(karta: KartaRoku, akce: ExportAkce) {
 private fun textZalohaVTelefonu(): StringResource =
     if (jeIos()) Res.string.backup_dialog_downloads_ios else Res.string.backup_dialog_downloads
 
+private fun textExportOvereny(): StringResource =
+    if (jeIos()) Res.string.export_done_verified_ios else Res.string.export_done_verified
+
 private fun textExportVTelefonu(): StringResource =
     if (jeIos()) Res.string.export_dialog_downloads_ios else Res.string.export_dialog_downloads
 
@@ -529,7 +533,7 @@ private fun HotovoBlok(tok: StavToku.Hotovo, akce: ExportAkce) {
             UrovenStavu.OK,
             // text podle druhu příkazu; rok nese příkaz, ne výsledek
             if (rok != null && tok.prikaz?.druhTextu == DruhTextuExportu.ROCNI) {
-                stringResource(Res.string.export_done_verified, rok)
+                stringResource(textExportOvereny(), rok)
             } else {
                 stringResource(Res.string.export_done_saved)
             },

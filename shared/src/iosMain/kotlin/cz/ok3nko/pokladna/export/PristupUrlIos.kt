@@ -14,6 +14,7 @@ import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.awaitCancellation
@@ -88,12 +89,17 @@ internal object PristupUrlIos {
     }
 
     /** `start…`; `stop…` jen po úspěšném `start` (jako FileKit); `start == false` se toleruje (sandbox, simulátor). */
-    inline fun <T> sPristupem(url: NSURL, blok: () -> T): T {
-        val zahajeno = url.startAccessingSecurityScopedResource()
+    inline fun <T> sPristupem(
+        url: NSURL,
+        start: (NSURL) -> Boolean = { it.startAccessingSecurityScopedResource() },
+        stop: (NSURL) -> Unit = { it.stopAccessingSecurityScopedResource() },
+        blok: () -> T,
+    ): T {
+        val zahajeno = start(url)
         try {
             return blok()
         } finally {
-            if (zahajeno) url.stopAccessingSecurityScopedResource()
+            if (zahajeno) stop(url)
         }
     }
 
@@ -120,8 +126,9 @@ internal object PristupUrlIos {
         url: NSURL,
         koordinace: () -> Koordinator = ::SystemovyKoordinator,
         zapis: (NSURL) -> VysledekSouboru,
-    ): VysledekSouboru = koordinuj(koordinace, url, zapis = true, chyba = { VysledekSouboru.Chyba(it) }) { nova, _ ->
-        zapis(nova)
+    ): VysledekSouboru = koordinuj(koordinace, url, true, { VysledekSouboru.Chyba(it) }) { nova, zruseno ->
+        // zrušení během čekání na koordinaci: nezačínat zápis (zkrácení cíle)
+        if (zruseno()) VysledekSouboru.Chyba("Zruseno") else zapis(nova)
     }
 
     /**
@@ -139,7 +146,8 @@ internal object PristupUrlIos {
         val koordinator = novyKoordinator()
         val zruseno = AtomicBoolean(false)
         val hotovo = AtomicBoolean(false)
-        val hlidac = launch {
+        // UNDISPATCHED: hlídač je zaregistrovaný dřív, než se zruší volající
+        val hlidac = launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 awaitCancellation()
             } finally {
@@ -177,31 +185,68 @@ internal object PristupUrlIos {
         }
     }
 
-    /** Čte po blocích 64 KiB do pole, které roste podle skutečně přečtených bajtů; víc než [limit] = `PrilisVelky`. */
+    private fun ctiDoPole(proud: NSInputStream, pole: ByteArray, od: Int, delka: Int): Long =
+        pole.usePinned { p -> proud.read(p.addressOf(od).reinterpret<UByteVar>(), delka.toULong()) }
+
+    /**
+     * Čte po blocích 64 KiB. Při známé velikosti se pole alokuje přesně ([velikost], paměťová špička = soubor, R11);
+     * po zaplnění se zkusí přečíst 1 B: 0 = konec bez `copyOf`, jinak růst nejvýš do [limit] + 1. Víc než [limit] =
+     * `PrilisVelky`.
+     */
     private fun ctiProud(url: NSURL, limit: Int, zruseno: () -> Boolean): CteniSouboru {
-        val strop = limit.toLong() + 1
         val velikost = velikostSouboru(url)
         if (velikost != null && velikost > limit) return CteniSouboru.PrilisVelky
         val proud = NSInputStream.inputStreamWithURL(url) ?: return CteniSouboru.Chyba("NSInputStream:nil")
         proud.open()
         try {
-            var buffer = ByteArray((velikost?.plus(1) ?: POCATECNI_BUFFER.toLong()).coerceIn(1, strop).toInt())
-            var celkem = 0
-            while (true) {
-                if (zruseno()) return CteniSouboru.Chyba("Zruseno")
-                if (celkem == buffer.size) buffer = buffer.copyOf((buffer.size * 2L).coerceAtMost(strop).toInt())
-                val delka = minOf(BLOK, buffer.size - celkem)
-                val precteno = buffer.usePinned { p ->
-                    proud.read(p.addressOf(celkem).reinterpret<UByteVar>(), delka.toULong())
-                }
-                if (precteno < 0) return CteniSouboru.Chyba(typ(proud.streamError))
-                if (precteno == 0L) break
-                celkem += precteno.toInt()
-                if (celkem > limit) return CteniSouboru.PrilisVelky
+            val s = StavCteni(ByteArray(velikost?.toInt() ?: POCATECNI_BUFFER))
+            while (!s.konec) {
+                val chyba = if (zruseno()) CteniSouboru.Chyba("Zruseno") else dalsiKrok(proud, s, limit)
+                if (chyba != null) return chyba
             }
-            return CteniSouboru.Ok(if (celkem == buffer.size) buffer else buffer.copyOf(celkem))
+            return CteniSouboru.Ok(if (s.celkem == s.buffer.size) s.buffer else s.buffer.copyOf(s.celkem))
         } finally {
             proud.close()
+        }
+    }
+
+    private class StavCteni(var buffer: ByteArray) {
+        var celkem = 0
+        var konec = false
+    }
+
+    /** Jedno čtení; `null` = pokračovat (nebo [StavCteni.konec]), jinak výsledek se selháním. */
+    private fun dalsiKrok(proud: NSInputStream, s: StavCteni, limit: Int): CteniSouboru? {
+        if (s.celkem == s.buffer.size) return rozsir(proud, s, limit)
+        val precteno = ctiDoPole(proud, s.buffer, s.celkem, minOf(BLOK, s.buffer.size - s.celkem))
+        return when {
+            precteno < 0 -> CteniSouboru.Chyba(typ(proud.streamError))
+
+            precteno == 0L -> null.also { s.konec = true }
+
+            else -> {
+                s.celkem += precteno.toInt()
+                if (s.celkem > limit) CteniSouboru.PrilisVelky else null
+            }
+        }
+    }
+
+    /** Pole je plné: 1 B navíc. 0 = konec (bez `copyOf`), jinak růst nejvýš do [limit] + 1. */
+    private fun rozsir(proud: NSInputStream, s: StavCteni, limit: Int): CteniSouboru? {
+        val sonda = ByteArray(1)
+        val r = ctiDoPole(proud, sonda, 0, 1)
+        return when {
+            r < 0 -> CteniSouboru.Chyba(typ(proud.streamError))
+
+            r == 0L -> null.also { s.konec = true }
+
+            s.celkem + 1L > limit -> CteniSouboru.PrilisVelky
+
+            else -> {
+                s.buffer = s.buffer.copyOf((s.buffer.size * 2L).coerceIn(s.celkem + 1L, limit + 1L).toInt())
+                s.buffer[s.celkem++] = sonda[0]
+                null
+            }
         }
     }
 }

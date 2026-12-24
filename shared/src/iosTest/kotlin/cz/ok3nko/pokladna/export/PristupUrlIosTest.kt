@@ -257,6 +257,71 @@ class PristupUrlIosTest {
     }
 
     @Test
+    fun stopSeVolaJenPoUspesnemStart() {
+        val udalosti = mutableListOf<String>()
+        val u = url(vyber)
+        val startAno = { _: NSURL ->
+            udalosti += "start-ano"
+            true
+        }
+        val startNe = { _: NSURL ->
+            udalosti += "start-ne"
+            false
+        }
+        val stop = { _: NSURL -> udalosti += "stop" }
+        PristupUrlIos.sPristupem(u, startAno, stop) { udalosti += "blok" }
+        assertEquals(listOf("start-ano", "blok", "stop"), udalosti)
+        udalosti.clear()
+        PristupUrlIos.sPristupem(u, startNe, stop) { udalosti += "blok" }
+        assertEquals(listOf("start-ne", "blok"), udalosti, "po start == false se stop nevolá")
+        udalosti.clear()
+        runCatching { PristupUrlIos.sPristupem(u, startAno, stop) { error("x") } }
+        assertEquals(listOf("start-ano", "stop"), udalosti, "stop i při výjimce v bloku")
+    }
+
+    @Test
+    fun zapisSeNezacneKdyzBylaOperaceZrusenaPredSpustenimBloku() = runBlocking {
+        val uvnitr = AtomicBoolean(false)
+        val cancelVolan = AtomicInt(0)
+        val zapisSpusten = AtomicInt(0)
+        // koordinátor spustí blok teprve po cancel() (jako by koordinace dobíhala v okamžiku zrušení)
+        val k = object : Koordinator {
+            override fun koordinuj(url: NSURL, zapis: Boolean, blok: (NSURL) -> Unit): String? {
+                uvnitr.store(true)
+                while (cancelVolan.load() == 0) usleep(5_000u)
+                blok(url)
+                return null
+            }
+
+            override fun cancel() {
+                cancelVolan.fetchAndAdd(1)
+            }
+        }
+        val prace = async(Dispatchers.Default) {
+            PristupUrlIos.zapisKoordinovane(url("$vyber/z.bin"), { k }) {
+                zapisSpusten.fetchAndAdd(1)
+                VysledekSouboru.Ok()
+            }
+        }
+        withContext(Dispatchers.Default) { withTimeout(5_000) { while (!uvnitr.load()) delay(10) } }
+        prace.cancel()
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000) { runCatching { prace.await() } }
+        }
+        assertEquals(1, cancelVolan.load())
+        assertEquals(0, zapisSpusten.load(), "zrušený zápis se nesmí začít (zkrácení cíle)")
+    }
+
+    @Test
+    fun cteniZnameVelikostiVraciPresnePoleBezKopie() = runBlocking {
+        val bajty = ByteArray(70_000) { (it % 200).toByte() }
+        check(soubor("$vyber/presne.bin", bajty))
+        val c = PristupUrlIos.ctiKoordinovane(url("$vyber/presne.bin"), 1_000_000, ::PrimyKoordinator)
+        assertIs<CteniSouboru.Ok>(c)
+        assertTrue(bajty.contentEquals(c.bajty))
+    }
+
+    @Test
     fun verzeAplikaceIosOdpovidaInfoPlistNeboJeNula() {
         val text = NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String
         val ocekavana = cz.ok3nko.pokladna.di.kodVerze(text.orEmpty()) ?: 0
