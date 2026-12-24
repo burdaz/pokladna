@@ -216,7 +216,11 @@ class ObnovaCelyTokIosTest {
         assertNotSame(stare, nove)
         assertIs<StavRelace.Otevreno>(relace.stav.value)
         val p = assertIs<ProdejVysledek.Ok<*>>(nove.konfigurace.pokladna()).hodnota
-        assertNotNull(p)
+        val obnovena = assertIs<cz.ok3nko.pokladna.core.model.Pokladna>(p)
+        assertEquals(EIC, obnovena.eicPopl)
+        assertEquals(1, obnovena.idJednotky)
+        assertEquals("MOBIL-TEST", obnovena.idPokl)
+        assertEquals(2_000L, obnovena.mezniDobaMs)
         nove.zavri()
     }
 

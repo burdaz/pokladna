@@ -360,6 +360,31 @@ class SouboryExportuIosTest {
     }
 
     @Test
+    fun uklidKoreneIgnorujeAdresarAOdkazSPlatnymNazvem() = beh {
+        val adresarSNazvem = "$koren/pokladna_TEST_2026_e3_v1.csv"
+        val odkaz = "$koren/pokladna_TEST_2026_e4_v1.csv"
+        val cilOdkazu = "$vyber/cil-odkazu.csv"
+        fm.createDirectoryAtPath(adresarSNazvem, true, null, null)
+        zapisSoubor(cilOdkazu, ByteArray(0))
+        assertTrue(fm.createSymbolicLinkAtPath(odkaz, withDestinationPath = cilOdkazu, error = null))
+        val ted = NSDate().timeIntervalSince1970.toLong()
+        soubory({ ted + 48 * 3600 }).uklid()
+        assertTrue(fm.fileExistsAtPath(adresarSNazvem))
+        assertEquals(cilOdkazu, fm.destinationOfSymbolicLinkAtPath(odkaz, null))
+        assertTrue(fm.fileExistsAtPath(cilOdkazu))
+    }
+
+    @Test
+    fun uklidHraniceDvaceticteriHodin() = beh {
+        zapisSoubor("$adresar/$nazev", byteArrayOf(1))
+        val ted = NSDate().timeIntervalSince1970.toLong()
+        soubory({ ted + 24 * 3600 - 60 }).uklid()
+        assertTrue(fm.fileExistsAtPath("$adresar/$nazev"))
+        soubory({ ted + 24 * 3600 + 60 }).uklid()
+        assertFalse(fm.fileExistsAtPath("$adresar/$nazev"))
+    }
+
+    @Test
     fun uklidBezAdresareNehodiVyjimku() = beh {
         fm.removeItemAtPath(adresar, null)
         soubory().uklid()
