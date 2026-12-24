@@ -1,13 +1,13 @@
 # 52 – Návrh: platforma iOS (fáze „iOS release“)
 
-Stav 23. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A implementováno ve větvi `feat/ios-platforma` (23. 12. 2026), nesloučeno** (odchylky kap. 16); **PR B implementováno ve větvi `feat/ios-pozadi` (24. 12. 2026), nesloučeno; navazuje na PR A** (odchylky kap. 17); rozhodnutí v kap. 0.0 (po 2 kolech review: oponent, bezpecak, kontrolor-eet; vypořádání v kap. 15). Rozsah: fáze „iOS release“ (`12` ř. 144–148) **bez oblasti iOS-B** (import `.p12`, export, PDF, tisk, záloha a obnova; `53`). Produkční kód se tímto dokumentem nemění.
+Stav 24. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A v `main` (#166)** (odchylky kap. 16); **PR B implementováno ve větvi `feat/ios-pozadi` (24. 12. 2026), nesloučeno** (odchylky kap. 17); rozhodnutí v kap. 0.0 (po 2 kolech review: oponent, bezpecak, kontrolor-eet; vypořádání v kap. 15). Rozsah: fáze „iOS release“ (`12` ř. 144–148) **bez oblasti iOS-B** (import `.p12`, export, PDF, tisk, záloha a obnova; `53`). Produkční kód se tímto dokumentem nemění.
 
 **Vazby:** `16` kap. 3.5, 5.8, 5.12, O4, R15 · `24` kap. 2.2 (smlouva trezoru, K2, K5, K6) · `26` · `04` kap. 7.1 · `27` (P5) · `28` kap. 6.1 (invarianty fronty) · `29` · `31` kap. 4.3 (C2, C7) · `32` kap. 3.4, 3.7, 7, 8.2 · `42` B-D5 · `45` kap. 3.8 · `53` kap. 9 · `09` S8.
 
 **Cesty:** `CI/` = `core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/`, `CC/` = `core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/`, `EI/` = `eet/src/iosMain/kotlin/cz/ok3nko/eet/`, `EC/` = `eet/src/commonMain/kotlin/cz/ok3nko/eet/`, `SI/` = `shared/src/iosMain/kotlin/cz/ok3nko/pokladna/`, `SC/` = `shared/src/commonMain/kotlin/cz/ok3nko/pokladna/`, `SA/` = `shared/src/androidMain/kotlin/cz/ok3nko/pokladna/`, `CA/` = `core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/`, `A/` = `iosApp/`.
 **Značení:** **[neověřeno]** ověřit při realizaci (kap. 13) · **[D]** drobnost · **[ODCHYLKA]** odchylka od schváleného dokumentu · **[MERGE]** podmínka merge · **[v2]**, **[v3]** změna proti předchozí verzi.
 
-## 0.0 Rozhodnutí autora (23. 12. 2026)
+## 0.0 Rozhodnutí autora (23. a 24. 12. 2026)
 
 - **Doporučené varianty:**
   - samostatně: Q1 A, Q2 B, Q3 A, Q5 A, Q6 A, Q7 A, Q8 A, Q10 A, Q16 A, Q18 A, Q21 A;
@@ -26,6 +26,10 @@ Stav 23. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A implementován
   - Zbytkové riziko C7 a P5 (debugger ze spárovaného Macu u odemčeného telefonu) je přijaté.
 - **Pořadí PR (autor 23. 12. 2026):** A → B → D → C. D může běžet souběžně s B.
 - Text, který počítá s Q12 A nebo s blokací podle Q13 (kap. 0 bod 6, kap. 2.5, kap. 6.3, PR C v kap. 11), platí s výhradou kap. 0.0. Upraví se při přípravě PR C.
+- **K realizaci PR B (autor 24. 12. 2026):**
+  1. `tools/ci/kontrola-bgtask.sh` se zapojí do `.github/workflows/ci.yml` stejně jako ostatní `kontrola-*.sh`: samotest i ostrý běh v jobu `jvm-android` na ubuntu, nezávisle na `CI_IOS`.
+  2. Po 48 h zůstává jen upozornění R7, nový text se nepřidává.
+  3. Oznámení, které obsluha smaže, se po restartu procesu ozve znovu, nejvýš jednou za proces. Přijato; trvalý záznam v DB se nezavádí (kap. 4.8).
 
 ## 0. Shrnutí
 
@@ -835,9 +839,9 @@ Osobní iPhone 16 Pro autora, **jen nedestruktivně**: `cz.ok3nko.pokladna.debug
 | O-6 chyba `nastavTridu` u iOS-B | DROBNÉ | zapracováno: 10.1 ř. 2 |
 | — | — | **odmítnuto: nic** |
 
-## 16. Realizace PR A – odchylky (větev `feat/ios-platforma`, 23. 12. 2026)
+## 16. Realizace PR A – odchylky (#166, 23. 12. 2026)
 
-Nesloučeno; iPhone kroky 1–4, 9 a měření `fullfsync` čekají na ruční test.
+V `main`; iPhone kroky 1–4, 9 a měření `fullfsync` čekají na ruční test.
 
 1. `IosZarizeniTrezor` dostává funkci `existujeKlic` místo `KlicoveUloziste` (konstruktor `internal`).
 2. `OchranaSouboruIos` nastavuje `CompleteUntilFirstUserAuthentication` na všechny regulární soubory v adresáři DB; podadresáře a odkazy přeskakuje, zmizelý soubor také.
@@ -868,7 +872,7 @@ Nesloučeno; iPhone kroky 5–11, 15, 16 (včetně S8 a skutečných BGTask) če
 4. **`platformaPozadi(povolene)`** místo bezparametrové varianty.
 5. **`planPoDavce` a konstanty `PLAN_PO_*`** jsou kopie v `iosMain` (viz 4.5).
 6. **`priOdchodu` / `priNavratu`** v plánovači pro přechody popředí a pozadí.
-7. **Nový CI skript `tools/ci/kontrola-bgtask.sh`** (`--samotest`): id BGTask v `DruhUlohy` × Info.plist, `UIBackgroundModes` přesně `fetch` + `processing`, zápis `idleTimerDisabled` jen v `DrzakDispleje.kt`. **Není zapojený do `.github/workflows/ci.yml`, rozhodne autor.**
+7. **Nový CI skript `tools/ci/kontrola-bgtask.sh`** (`--samotest`): id BGTask v `DruhUlohy` × Info.plist, `UIBackgroundModes` přesně `fetch` + `processing`, zápis `idleTimerDisabled` jen v `DrzakDispleje.kt`. Zapojený v `.github/workflows/ci.yml`, job `jvm-android` (samotest i ostrý běh; autor 24. 12. 2026, kap. 0.0).
 8. **Core (aditivní, bez SQL):** `EetFronta.aktualniStav()`, `StavFronty.nejstarsiCeka`, `StavFronty.konecBackoffuTrzeb`, veřejná `REZERVA_DAVKY_MS`.
 9. **UI:** `PozadiViewModel`; pruh v Prodeji (pod pruhy EET); karta v Nastavení a v prvním nastavení (krok Odpovědnost); přepínač s varováním; texty v `strings_pozadi.xml`. **Ověřit na iPhonu přesný český název cesty „Nastavení › Obecné › Aktualizace na pozadí“** v textu karty.
 

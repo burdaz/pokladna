@@ -111,7 +111,7 @@ tools/ci/kontrola-sql.sh --samotest && tools/ci/kontrola-sql.sh   # kontrola SQL
 tools/ci/kontrola-site.sh --samotest && tools/ci/kontrola-site.sh # kontrola sítě (S1–S4, docs/20 kap. 8) jako v CI
 tools/ci/kontrola-prostredi.sh --samotest && tools/ci/kontrola-prostredi.sh   # kontrola míst vzniku prostředí (P1–P7, docs/27 kap. 4.3) jako v CI
 tools/ci/kontrola-zdroju.sh --samotest && tools/ci/kontrola-zdroju.sh   # symlinky, změny zdrojových sad, binárky (Z1–Z3) jako v CI
-tools/ci/kontrola-bgtask.sh --samotest && tools/ci/kontrola-bgtask.sh   # iOS pozadí (docs/52 kap. 17): id BGTask × Info.plist, UIBackgroundModes, zápis idleTimerDisabled jen v DrzakDispleje.kt; v CI zatím NENÍ (zapojení rozhodne autor)
+tools/ci/kontrola-bgtask.sh --samotest && tools/ci/kontrola-bgtask.sh   # iOS pozadí (docs/52 kap. 17): id BGTask × Info.plist, UIBackgroundModes, zápis idleTimerDisabled jen v DrzakDispleje.kt jako v CI
 # manifest a XML pravidla Androidu (M1–M10, docs/32 kap. 6.2); potřebuje aapt2 (AAPT2 nebo $ANDROID_HOME/build-tools) a python3
 tools/ci/kontrola-manifestu.sh --samotest                         # pravidla nad falešným aapt2 a bundletool
 tools/ci/kontrola-manifestu.sh                                    # debug i release APK podle androidApp/build/outputs/apk/*/output-metadata.json (jako v CI)
