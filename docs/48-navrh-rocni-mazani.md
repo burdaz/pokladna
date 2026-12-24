@@ -577,4 +577,4 @@ iOS: Export dat se tam nenabízí (`SouboryExportuIos` je stub), mazání tedy t
 
 **Celý tok nad skutečným `PokladnaCore`** (`MazaniCelyTok`, `shared/src/commonTest`): prodeje, přijetí FS surovým SQL, export přes `TokUlozeni`, kontrola kopie a smazání přes `MazaniViewModel`. Běží na **iOS simulátoru lokálně** (`:shared:iosSimulatorArm64Test`, `MazaniCelyTokIosTest`; v CI jen s `CI_IOS`) a na **Androidu jen na zařízení** (`:shared:connectedAndroidDeviceTest`, `MazaniCelyTokAndroidTest`); hostitelský test Androidu driver SQLite nemá. Kvůli tomu má iOS testovací binárka `shared` `linkerOpts("-lsqlite3")`, framework aplikace se nemění.
 
-**Zbývá:** spuštění `MazaniCelyTokAndroidTest` na zařízení, průchod mazáním v playgroundu po 1. 1. 2027 (kap. 10) a merge.
+**Zbývá:** spuštění `MazaniCelyTokAndroidTest` na zařízení, průchod mazáním v playgroundu po 1. 1. 2027 (kap. 10). PR 1–4 jsou v `main` (#144, #147, #153, #155).
