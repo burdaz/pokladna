@@ -4,12 +4,15 @@ package cz.ok3nko.pokladna.core.db
 
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
+import co.touchlab.kermit.Logger
 import co.touchlab.sqliter.DatabaseConfiguration
 import co.touchlab.sqliter.JournalMode
 import co.touchlab.sqliter.NO_VERSION_CHECK
 import co.touchlab.sqliter.SynchronousFlag
+import cz.ok3nko.pokladna.core.log.Tagy
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * iOS: `NativeSqliteDriver` nad SQLiter. SQLiter nastaví z [DatabaseConfiguration.Extended]
@@ -55,6 +58,21 @@ internal class IosDriverFactory(private val adresar: String) : DriverFactory {
             maxReaderConnections = 1,
         ).zavritPriChybe { d ->
             SpravaVerze.proved(d, sprava)
+            ochran()
             d
         }
+
+    /**
+     * Po každém otevření driveru (i hned po prvním založení adresáře): CUFUA na adresář a soubory DB, vyloučení
+     * ze zálohy (docs/52 kap. 5.2, Q11 A). Selhání otevření nezastaví (log a příznak pro sondu dělá ochrana).
+     */
+    private fun ochran() {
+        try {
+            OchranaSouboruIos.zajistiSoubory(adresar)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            Logger.withTag(Tagy.DB).w { "Ochrana souborů DB: výjimka ${e::class.simpleName}" }
+        }
+    }
 }

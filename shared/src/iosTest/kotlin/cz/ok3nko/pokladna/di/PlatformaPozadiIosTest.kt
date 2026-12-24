@@ -1,0 +1,98 @@
+package cz.ok3nko.pokladna.di
+
+import cz.ok3nko.pokladna.core.OtevreniVysledek
+import cz.ok3nko.pokladna.core.Zalozeni
+import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
+import cz.ok3nko.pokladna.pozadi.RelacePokladny
+import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
+import cz.ok3nko.pokladna.prostredi.OvereneProstredi
+import cz.ok3nko.pokladna.prostredi.VstupyPojistky
+import cz.ok3nko.pokladna.prostredi.modulyGrafu
+import kotlinx.coroutines.test.runTest
+import org.koin.dsl.koinApplication
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * Pojistka PRODUKCE na iOS (docs/52 kap. 6.1, B3; slib docs/32 ř. 780): od PR A je trezor iOS skutečný
+ * (`produkcni = true`), takže PRODUKCI drží zavřenou jen `produkcePovolena = false` skutečné platformy – relace
+ * vydané aplikace (PRODUKCE) DB neotevře (`NepovolenaDb`) a nesáhne na úložiště.
+ */
+class PlatformaPozadiIosTest {
+    @Test
+    fun produkceNaIosNeniPovolena() {
+        val p = platformaPozadi()
+        assertFalse(p.produkcePovolena, "PRODUKCI na iOS povolí až PR C (BZ-16)")
+        assertTrue(p.trezor().produkcni, "skutečný trezor v Keychainu")
+    }
+
+    @Test
+    fun relaceProdukceSeNaIosNeotevre() = runTest {
+        val overene = OvereneProstredi.vyhodnot(VstupyPojistky(ladiciBinarka = false, idAplikace = ID_PRODUKCE))
+        val app = koinApplication {
+            modules(modulyGrafu(overene) + platformniModulPovoleno(overene, platformaPozadi(), emptyList()))
+        }
+        try {
+            assertTrue(app.koin.get<ZarizeniTrezor>().produkcni)
+            val vysledek = app.koin.get<RelacePokladny>().otevri(Zalozeni.NEZAKLADAT)
+            assertEquals(OtevreniVysledek.NeocekavanaChyba("NepovolenaDb"), vysledek)
+        } finally {
+            app.close()
+        }
+    }
+
+    /**
+     * PRODUKCE se nezačne otevírat vůbec: skutečné vstupy platformy obalené počítadlem – úložiště DB, sonda ani
+     * verze aplikace (čte se až uvnitř otevření) se nezavolají, i když se otevření zkusí opakovaně a se založením.
+     */
+    @Test
+    fun produkceNesahaNaUlozisteANaSondu() = runTest {
+        val p = platformaPozadi()
+        var uloziste = 0
+        var sonda = 0
+        var verze = 0
+        val obalena = PlatformaPozadi(
+            ulozisteDb = {
+                uloziste++
+                p.ulozisteDb()
+            },
+            trezor = p.trezor,
+            hodiny = p.hodiny,
+            stavPopredi = p.stavPopredi,
+            pozadi = p.pozadi,
+            verzeAplikace = {
+                verze++
+                p.verzeAplikace()
+            },
+            produkcePovolena = p.produkcePovolena,
+            prepinacZkousky = p.prepinacZkousky,
+            chranenaDataDostupna = {
+                sonda++
+                p.chranenaDataDostupna()
+            },
+        )
+        val overene = OvereneProstredi.vyhodnot(VstupyPojistky(ladiciBinarka = false, idAplikace = ID_PRODUKCE))
+        val app = koinApplication {
+            modules(modulyGrafu(overene) + platformniModulPovoleno(overene, obalena, emptyList()))
+        }
+        try {
+            val relace = app.koin.get<RelacePokladny>()
+            for (z in listOf(Zalozeni.NEZAKLADAT, Zalozeni.ZALOZIT, Zalozeni.NEZAKLADAT)) {
+                assertEquals(OtevreniVysledek.NeocekavanaChyba("NepovolenaDb"), relace.otevri(z), "$z")
+            }
+            assertEquals(0, uloziste, "úložiště DB PRODUKCE")
+            assertEquals(0, sonda, "sonda")
+            assertEquals(0, verze, "otevření nezačalo")
+        } finally {
+            app.close()
+        }
+    }
+
+    /** Sonda chráněných dat je zapojená (ne výchozí `{ null }` Androidu): na simulátoru je čitelná. */
+    @Test
+    fun sondaJeZapojena() {
+        assertEquals(true, platformaPozadi().chranenaDataDostupna())
+    }
+}

@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.OutputStream
 
 // Doména a data pokladny (docs/16): SQLDelight (DB pro každé prostředí), fronta EET, číselná řada.
 // Bez Compose a Koinu; DI ručně. Cíl jvm() slouží pro rychlé DB testy (JdbcSqliteDriver).
@@ -11,7 +12,17 @@ plugins {
 
 kotlin {
     iosArm64()
-    iosSimulatorArm64()
+    // Trezor v Keychainu (docs/52 kap. 2.6, vzor eet): testovací binárka nese entitlements v sekci
+    // __TEXT,__entitlements a běží v nabootovaném simulátoru (níže); jinak Keychain vrací −34018.
+    iosSimulatorArm64 {
+        binaries.withType<org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable>().configureEach {
+            val entitlements = layout.projectDirectory.file("simulator-test.entitlements").asFile
+            linkerOpts("-sectcreate", "__TEXT", "__entitlements", entitlements.absolutePath)
+            linkTaskProvider.configure {
+                inputs.file(entitlements).withPathSensitivity(PathSensitivity.NONE).withPropertyName("entitlements")
+            }
+        }
+    }
     jvm()
 
     android {
@@ -117,4 +128,24 @@ tasks.named<Test>("jvmTest") {
             }
         },
     ).withPropertyName("produkcniZdroje").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// Keychain (trezor) funguje jen v nabootovaném simulátoru: `simctl spawn --standalone` nemá služby Security
+// (−25291). Simulátor (výchozí zařízení pluginu) se před testy nabootuje (`bootstatus -b`: běžící nechá být)
+// a zůstane běžet. Vzor eet/build.gradle.kts (docs/31 kap. 8.2, docs/52 kap. 2.6).
+interface SpousteniProcesuCore {
+    @get:Inject
+    val exec: ExecOperations
+}
+
+tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
+    standalone.set(false)
+    val procesy = objects.newInstance<SpousteniProcesuCore>()
+    val zarizeni = device
+    doFirst {
+        procesy.exec.exec {
+            commandLine("xcrun", "simctl", "bootstatus", zarizeni.get(), "-b")
+            standardOutput = OutputStream.nullOutputStream()
+        }
+    }
 }

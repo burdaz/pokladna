@@ -151,7 +151,7 @@ internal class AndroidZarizeniTrezor(
 
     override fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>> = try {
         when (val c = soubor(prostredi).cti()) {
-            is SouborTrezoru.Cteni.Ok -> Trezor.Nalezeno(c.obsah.polozky.sortedBy { it.poradi }.map(::stav))
+            is SouborTrezoru.Cteni.Ok -> Trezor.Nalezeno(c.obsah.stavy())
             SouborTrezoru.Cteni.Chybi -> Trezor.Nalezeno(emptyList())
             SouborTrezoru.Cteni.Vadny -> souborChyba("stavyRady", KOD_TREZOR_VADNY)
             SouborTrezoru.Cteni.Io -> souborChyba("stavyRady", KOD_TREZOR_IO)
@@ -161,8 +161,6 @@ internal class AndroidZarizeniTrezor(
         log.w { "Trezor stavyRady: výjimka ${e::class.simpleName}" }
         Trezor.Nedostupny(KOD_TREZOR_IO)
     }
-
-    private fun stav(p: SouborTrezoru.Polozka) = StavRady(p.rok, p.z, p.posledni)
 
     override fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean = bezVyjimky("zapisStavu") {
         soubor(prostredi).uprav { o -> o.sPolozkou(stav) }
@@ -182,7 +180,7 @@ internal class AndroidZarizeniTrezor(
     }
 
     override fun ulozCasFs(prostredi: EetEnvironment, cas: Long): Boolean = bezVyjimky("zapisCasu") {
-        SouborTrezoru.casPlatny(cas) && soubor(prostredi).uprav { o -> o.sCasem(cas) }
+        FormatTrezoru.casPlatny(cas) && soubor(prostredi).uprav { o -> o.sCasem(cas) }
     }
 
     override fun odlozVadnyStav(prostredi: EetEnvironment): Boolean = bezVyjimky("odlozVadnyStav") {

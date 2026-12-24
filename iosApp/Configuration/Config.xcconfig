@@ -18,3 +18,7 @@ EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64
 // v Xcode nevyplňovat – zapsalo by se do project.pbxproj a přebilo tuto hodnotu (hlídá check-version.sh).
 #include "../../version.properties"
 CURRENT_PROJECT_VERSION = $(MARKETING_VERSION)
+
+// Framework Shared je statický (shared/build.gradle.kts), takže linkerOpts z klibu SQLDelight nativního
+// driveru (-lsqlite3) se do aplikace nepřenesou; systémovou SQLite proto linkuje až aplikace.
+OTHER_LDFLAGS = $(inherited) -lsqlite3

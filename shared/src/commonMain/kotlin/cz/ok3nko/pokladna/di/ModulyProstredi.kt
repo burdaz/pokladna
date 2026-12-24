@@ -68,6 +68,11 @@ internal class PlatformaPozadi(
     val produkcePovolena: Boolean,
     /** Vstup do zkoušky a návrat; mimo ostrý provoz na Androidu [cz.ok3nko.pokladna.zkouska.PrepinacNedostupny]. */
     val prepinacZkousky: PrepinacZkousky,
+    /**
+     * Sonda chráněných dat pro otevření DB ([OtevreniParametry.chranenaDataDostupna], docs/52 kap. 3.4): iOS
+     * `chranenaDataDostupnaIos()`, Android `null` (nepoužije se).
+     */
+    val chranenaDataDostupna: () -> Boolean? = { null },
 )
 
 /**
@@ -126,6 +131,7 @@ internal fun modulProstredi(overene: OvereneProstredi): Module = module {
                     hodiny = get<Hodiny>(),
                     zalozeni = zalozeni,
                     eet = eet,
+                    chranenaDataDostupna = platforma.chranenaDataDostupna,
                     logger = getOrNull<Logger>(),
                     cistVzhled = cistVzhledUctenky(overene),
                 ),

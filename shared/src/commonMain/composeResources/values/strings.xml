@@ -10,6 +10,9 @@
     <string name="common_try_again">Zkusit znovu</string>
     <string name="common_send_now">Odeslat nyní</string>
     <string name="nav_diagnostics">Diagnostika</string>
+    <!-- Ladicí Diagnostika, jen iOS (docs/52 kap. 5.2): %1$s = technické tokeny druhů a počtů, nikdy cesta. -->
+    <string name="diag_file_protection_ok">Ochrana souborů DB: v pořádku</string>
+    <string name="diag_file_protection_problem">Ochrana souborů DB: problém (%1$s)</string>
     <string name="settings_title">Nastavení</string>
     <string name="playground_banner">TEST – PLAYGROUND</string>
 

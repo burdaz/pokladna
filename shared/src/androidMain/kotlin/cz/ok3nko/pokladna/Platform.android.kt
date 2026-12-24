@@ -4,3 +4,6 @@ import android.os.Build
 
 actual fun platformName(): String =
     "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}"
+
+/** Android ochranu souborů iOS nepoužívá (adresář DB chrání sandbox a `allowBackup=false`). */
+internal actual fun stavOchranySouboru(): String? = null
