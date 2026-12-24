@@ -63,6 +63,7 @@
     <string name="export_dialog_incomplete_reminder">Připomenutí ročního exportu tím nevypnete.</string>
     <string name="export_dialog_closures">Soubor obsahuje součty tržeb a hotovost. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
     <string name="export_dialog_downloads">Soubor ve složce Stažené (Downloads) zůstává v telefonu – při ztrátě telefonu přijdete i o export. Uložte ho mimo telefon: Disk, e-mail, počítač.</string>
+    <string name="export_dialog_downloads_ios">Soubor uložený „Na mém iPhonu“ zůstává v telefonu – při ztrátě telefonu přijdete i o export. Uložte ho mimo telefon: do cloudového úložiště, e-mailem nebo do počítače. V cloudu je soubor nešifrovaný.</string>
 
     <!-- Průběh a výsledek -->
     <string name="export_progress_preparing">Připravuji export…</string>
@@ -95,6 +96,7 @@
     <string name="export_err_db">Databáze je teď nedostupná.</string>
     <string name="export_err_unexpected">Neočekávaná chyba.</string>
     <string name="export_err_write">Zápis selhal; soubor v cíli může být neúplný – smažte ho a uložte znovu.</string>
+    <string name="export_err_write_ios">Zápis selhal. Nahrazovaný soubor už mohl být odstraněn a nový může chybět nebo být neúplný – uložte znovu, nejlépe pod novým názvem.</string>
     <string name="export_err_read">Soubor se možná uložil, ale nejde zpětně přečíst – ověření neproběhlo. Uložte jinam.</string>
     <string name="export_err_leftover">Soubor v cíli obsahuje zbytek starého obsahu – uložte do nového souboru.</string>
     <string name="export_err_timeout">Ověření trvalo příliš dlouho. Soubor se možná uložil – uložte jinam.</string>

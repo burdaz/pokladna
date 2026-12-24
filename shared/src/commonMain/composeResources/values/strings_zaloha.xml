@@ -25,6 +25,7 @@
     <string name="backup_dialog_personal">Obsahuje EIČ (u fyzické osoby často rodné číslo), jméno, adresu, číslo účtu a tržby s položkami. Kdo soubor získá, přečte ho. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
     <string name="backup_dialog_key">Klíč certifikátu v záloze není. Na novém telefonu budete potřebovat soubor .p12 s heslem, nebo nový certifikát.</string>
     <string name="backup_dialog_downloads">Soubor ve složce Stažené zůstává v telefonu – při ztrátě telefonu přijdete i o zálohu.</string>
+    <string name="backup_dialog_downloads_ios">Soubor uložený „Na mém iPhonu“ zůstává v telefonu – při ztrátě telefonu přijdete i o zálohu. Uložíte-li ho do cloudového úložiště (například iCloud Drive), uloží se tam nešifrovaný.</string>
 
     <!-- Výsledky (kap. 4.3) -->
     <string name="backup_done_saved">Soubor zkontrolován: úložiště vrátilo shodný obsah. Jestli se nahrál do cloudu, aplikace nepozná.</string>

@@ -581,6 +581,8 @@ Každé PR ve vlastním worktree, rebase na iOS-A po jeho sloučení.
 
 Úměrnost: pokladna, ne banka. Šifrování ani podpis zálohy se nepřidávají (`13`, `41`).
 
+**Poznámka k pragmatům kopie obnovy (B1b, 24. 12. 2026):** kontrola Z9 v `*DriverFactory.kt` povoluje i `foreign_keys=OFF` a `recursive_triggers=OFF` (tedy i pro driver kopie obnovy na iOS). Za běhu to hlídá `ZapisDb` zpětným čtením pragmat. Autor 24. 12. 2026 pravidlo Z9 nezpřísňuje.
+
 ---
 
 ## 11. Testy
