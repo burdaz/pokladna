@@ -15,7 +15,7 @@ internal object FormatZip {
     const val SIG_EOCD = 0x06054b50L
     const val SIG_DESKRIPTOR = 0x08074b50L
 
-    /** Pevná část lokální hlavičky, záznamu centrálního adresáře, konce adresáře a datového deskriptoru (s podpisem). */
+    /** Pevná část lokální hlavičky, záznamu adresáře, konce adresáře a datového deskriptoru (se signaturou). */
     const val LOKALNI_B = 30
     const val CD_B = 46
     const val EOCD_B = 22
@@ -33,7 +33,7 @@ internal object FormatZip {
     const val U32_MAX = 0xFFFFFFFFL
     const val EXTRA_ZIP64 = 0x0001
 
-    /** Rozšířený čas (Info-ZIP „UT“): `java.util.zip` ho zapíše u času mimo rozsah DOS; 1 B příznaků + nejvýš 3 časy. */
+    /** Rozšířený čas (Info-ZIP „UT“): `java.util.zip` ho zapíše u času před 1980; příznaky + nejvýš 3 časy. */
     const val EXTRA_CAS = 0x5455
     const val EXTRA_CAS_MAX = 13
     private const val TLV_B = 4
@@ -77,7 +77,8 @@ internal object FormatZip {
             val id = u16(b, i)
             val n = u16(b, i + 2)
             if (id == EXTRA_ZIP64) chyba("zip64")
-            if (id != EXTRA_CAS || n == 0 || n > EXTRA_CAS_MAX || n > konec - i - TLV_B) chyba("extra")
+            val delkaOk = n in 1..EXTRA_CAS_MAX && n <= konec - i - TLV_B
+            if (id != EXTRA_CAS || !delkaOk) chyba("extra")
             i += TLV_B + n
         }
     }

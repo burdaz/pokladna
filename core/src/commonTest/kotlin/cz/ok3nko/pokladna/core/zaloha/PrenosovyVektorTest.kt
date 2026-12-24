@@ -115,12 +115,9 @@ class PrenosovyVektorTest {
             assertTrue("dat_trzby=\"2027-01-15T09:00:00+01:00\"" in xml, xml)
         }
         // CEKA bez skutečného pokusu: jen umělý přerušený pokus z obnovy → první odeslání bude opakováním
-        val pokusy = dotaz(a, "SELECT t.stav_eet, p.stav, p.prvni_zaslani FROM pokus_odeslani p JOIN trzba t " +
-            "ON t.id = p.trzba_id WHERE t.stav_eet = 'CEKA' ORDER BY p.id", 3)
+        val pokusy = dotaz(a, POKUSY_CEKA, 3)
         assertTrue(pokusy.isNotEmpty() && pokusy.all { it.startsWith("CEKA|PRERUSENO|") }, "$pokusy")
-        val bezPokusu = dotaz(a, "SELECT count(*) FROM trzba t WHERE stav_eet = 'CEKA' AND NOT EXISTS " +
-            "(SELECT 1 FROM pokus_odeslani p WHERE p.trzba_id = t.id)", 1)
-        assertEquals(listOf("0"), bezPokusu)
+        assertEquals(listOf("0"), dotaz(a, CEKA_BEZ_POKUSU, 1))
         // otevřená QR rezervace → PROPADLO
         assertEquals(
             listOf("PROPADLO"),
@@ -129,6 +126,10 @@ class PrenosovyVektorTest {
     }
 
     private companion object {
+        const val POKUSY_CEKA = "SELECT t.stav_eet, p.stav, p.prvni_zaslani FROM pokus_odeslani p JOIN trzba t " +
+            "ON t.id = p.trzba_id WHERE t.stav_eet = 'CEKA' ORDER BY p.id"
+        const val CEKA_BEZ_POKUSU = "SELECT count(*) FROM trzba t WHERE stav_eet = 'CEKA' AND NOT EXISTS " +
+            "(SELECT 1 FROM pokus_odeslani p WHERE p.trzba_id = t.id)"
         const val TRZBY = "SELECT porad_cis, typ, stav_eet, pok, hex(data_xml), dat_trzby FROM trzba ORDER BY porad_cis"
         const val VAZBA = "SELECT s.porad_cis, p.porad_cis FROM trzba s JOIN trzba p ON s.puvodni_trzba_id = p.id " +
             "AND s.puvodni_porad_cis = p.porad_cis WHERE s.typ = 'STORNO'"

@@ -1,6 +1,6 @@
 package cz.ok3nko.pokladna.core.zaloha
 
-// GENEROVÁNO, NEUPRAVOVAT (PrenosovyVektorGeneratorTest, docs/53 kap. 5). Jen smyšlená data.
+// GENEROVÁNO, NEUPRAVOVAT (PrenosovyVektorGeneratorTest, docs/53 kap. 5). Smyšlená data.
 // Přenosový vektor: záloha PLAYGROUNDU z BaleniZip (JVM), aplikace = 300, pevné hodiny.
 internal object PrenosovyVektorV1 {
     /** Počet bajtů ZIPu (kontrola, že se Base64 nepoškodilo). */

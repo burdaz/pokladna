@@ -47,7 +47,8 @@ class ZipKontejnerJvmTest {
             }
             val soubor = File(adresar, "z.zip").apply { writeBytes(zip) }
             ZipFile(soubor).use { z ->
-                assertEquals(listOf(LimityZalohy.NAZEV_MANIFESTU, LimityZalohy.NAZEV_DB), z.entries().toList().map { it.name })
+                val nazvy = z.entries().toList().map { it.name }
+                assertEquals(listOf(LimityZalohy.NAZEV_MANIFESTU, LimityZalohy.NAZEV_DB), nazvy)
                 val e = z.getEntry(LimityZalohy.NAZEV_DB)
                 assertEquals(data.size.toLong(), e.size)
                 assertEquals(KompreseJavaZip.crcJava(data), e.crc)

@@ -49,15 +49,7 @@ internal object RozlozeniZip {
 
     fun precti(zip: ByteArray): Rozlozeni {
         val eocd = zip.size - EOCD_B
-        if (eocd < 0 || u32(zip, eocd) != SIG_EOCD) chyba("rozlozeni")
-        val cdB = u32(zip, eocd + 12)
-        val cdOd = u32(zip, eocd + 16)
-        val pocty = listOf(u16(zip, eocd + 4), u16(zip, eocd + 6), u16(zip, eocd + 8), u16(zip, eocd + 10))
-        if (pocty.any { it == U16_MAX } || cdB == U32_MAX || cdOd == U32_MAX) chyba("zip64")
-        // disk 0, adresář na disku 0, bez komentáře (EOCD přesně na konci souboru)
-        if (pocty[0] != 0 || pocty[1] != 0 || u16(zip, eocd + 20) != 0) chyba("rozlozeni")
-        if (pocty[2] != 2 || pocty[3] != 2) chyba("polozky")
-        if (cdOd + cdB != eocd.toLong()) chyba("rozlozeni")
+        val cdOd = zacatekAdresare(zip, eocd)
         val z1 = zaznamCd(zip, cdOd.toInt(), eocd, LimityZalohy.NAZEV_MANIFESTU)
         val z2 = zaznamCd(zip, z1.dalsi, eocd, LimityZalohy.NAZEV_DB)
         if (z2.dalsi != eocd || z1.lokalni != 0L) chyba("rozlozeni")
@@ -66,6 +58,22 @@ internal object RozlozeniZip {
         val (p2, konec2) = lokalni(zip, z2, cdOd.toInt())
         if (konec2.toLong() != cdOd) chyba("rozlozeni")
         return Rozlozeni(p1, p2)
+    }
+
+    /**
+     * EOCD na [eocd] (přesně na konci souboru): bez ZIP64, disk 0, adresář na disku 0, bez komentáře, právě 2 záznamy
+     * a adresář končí přesně před EOCD. Vrací začátek adresáře.
+     */
+    private fun zacatekAdresare(zip: ByteArray, eocd: Int): Long {
+        if (eocd < 0 || u32(zip, eocd) != SIG_EOCD) chyba("rozlozeni")
+        val cdB = u32(zip, eocd + 12)
+        val cdOd = u32(zip, eocd + 16)
+        val pocty = listOf(u16(zip, eocd + 4), u16(zip, eocd + 6), u16(zip, eocd + 8), u16(zip, eocd + 10))
+        if (pocty.any { it == U16_MAX } || cdB == U32_MAX || cdOd == U32_MAX) chyba("zip64")
+        if (pocty[0] != 0 || pocty[1] != 0 || u16(zip, eocd + 20) != 0) chyba("rozlozeni")
+        if (pocty[2] != 2 || pocty[3] != 2) chyba("polozky")
+        if (cdOd + cdB != eocd.toLong()) chyba("rozlozeni")
+        return cdOd
     }
 
     /** Záznam centrálního adresáře na [od] (celý před [mez]) s názvem přesně [nazev]. */
@@ -84,9 +92,7 @@ internal object RozlozeniZip {
             nazevB = nazevB,
             dalsi = od + CD_B + nazevB + extraB + komentarB,
         )
-        if (z.csize == U32_MAX || z.usize == U32_MAX || z.lokalni == U32_MAX || u16(zip, od + 34) == U16_MAX) {
-            chyba("zip64")
-        }
+        if (listOf(z.csize, z.usize, z.lokalni).any { it == U32_MAX } || u16(zip, od + 34) == U16_MAX) chyba("zip64")
         if (z.dalsi > mez) chyba("rozlozeni")
         if (!jeNazev(zip, z.nazevOd, nazevB, nazev)) chyba("nazev")
         overMetoduAPriznaky(u16(zip, od + 10), z.priznaky)
@@ -103,7 +109,8 @@ internal object RozlozeniZip {
     }
 
     /**
-     * Lokální hlavička záznamu [z] a data za ní (vše před [mez] = začátek adresáře). Název, metoda a příznaky = adresář;
+     * Lokální hlavička záznamu [z] a data za ní (vše před [mez] = začátek adresáře). Název, metoda a příznaky
+     * = adresář;
      * bez bitu 3 CRC a velikosti = adresář, s bitem 3 v hlavičce nuly a za daty deskriptor přesně 16 B se signaturou
      * a hodnotami adresáře. Vrací položku a konec záznamu (za daty, resp. deskriptorem).
      */

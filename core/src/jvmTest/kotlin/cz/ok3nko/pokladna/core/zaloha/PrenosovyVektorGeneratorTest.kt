@@ -31,7 +31,7 @@ class PrenosovyVektorGeneratorTest {
             val zdroj = buildString {
                 appendLine("package cz.ok3nko.pokladna.core.zaloha")
                 appendLine()
-                appendLine("// GENEROVÁNO, NEUPRAVOVAT (PrenosovyVektorGeneratorTest, docs/53 kap. 5). Jen smyšlená data.")
+                appendLine("// GENEROVÁNO, NEUPRAVOVAT (PrenosovyVektorGeneratorTest, docs/53 kap. 5). Smyšlená data.")
                 appendLine("// Přenosový vektor: záloha PLAYGROUNDU z BaleniZip (JVM), aplikace = 300, pevné hodiny.")
                 appendLine("internal object PrenosovyVektorV1 {")
                 appendLine("    /** Počet bajtů ZIPu (kontrola, že se Base64 nepoškodilo). */")

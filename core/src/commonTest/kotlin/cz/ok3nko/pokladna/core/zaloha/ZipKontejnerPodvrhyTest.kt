@@ -149,7 +149,8 @@ class ZipKontejnerPodvrhyTest {
             db.deskriptor = Bajty().u32(db.crc).u32(db.csizeCd).u32(db.usize).hotovo()
         }
         odmitne("rozlozeni", "deskriptor ≠ CD") { _, db, _ ->
-            db.deskriptor = Bajty().u32(FormatZip.SIG_DESKRIPTOR).u32(db.crc xor 1).u32(db.csizeCd).u32(db.usize).hotovo()
+            db.deskriptor =
+                Bajty().u32(FormatZip.SIG_DESKRIPTOR).u32(db.crc xor 1).u32(db.csizeCd).u32(db.usize).hotovo()
         }
         odmitne("rozlozeni", "s bitem 3 nenulové hodnoty v lokální") { _, db, _ ->
             db.lokalni = Triple(db.crc, db.csizeCd, db.usize)
@@ -211,7 +212,7 @@ class ZipKontejnerPodvrhyTest {
             m.usize = 10
         }
         assertFailsWith<ZalohaPrilisVelkaException> { k.zkontroluj(velkyManifest) }
-        val presne = PolozkaStavitele(LimityZalohy.NAZEV_MANIFESTU, ByteArray(LimityZalohy.MAX_MANIFEST) { 'a'.code.toByte() })
+        val presne = PolozkaStavitele(LimityZalohy.NAZEV_MANIFESTU, pismena(LimityZalohy.MAX_MANIFEST, 'a'))
         k.zkontroluj(StavitelZip(listOf(presne, polozkyZalohy().second)).sestav())
         // rozbalDb nad limitem
         val (m, d) = polozkyZalohy(db = ByteArray(1001) { 1 })
@@ -288,14 +289,24 @@ class ZipKontejnerPodvrhyTest {
         val useknuty = StavitelZip(listOf(m)).sestav().copyOf(LimityZalohy.NAZEV_MANIFESTU.length + 31)
         assertNull(k.prvniManifest(useknuty))
         // manifest delší než limit: prvních MAX_MANIFEST + 1 bajtů (verzi pozná parser)
-        val dlouhy = PolozkaStavitele(LimityZalohy.NAZEV_MANIFESTU, ByteArray(LimityZalohy.MAX_MANIFEST * 3) { 'b'.code.toByte() })
-        assertEquals(LimityZalohy.MAX_MANIFEST + 1, assertNotNull(k.prvniManifest(StavitelZip(listOf(dlouhy)).sestav())).size)
+        val dlouhy = PolozkaStavitele(LimityZalohy.NAZEV_MANIFESTU, pismena(LimityZalohy.MAX_MANIFEST * 3, 'b'))
+        val prvni = assertNotNull(k.prvniManifest(StavitelZip(listOf(dlouhy)).sestav()))
+        assertEquals(LimityZalohy.MAX_MANIFEST + 1, prvni.size)
+    }
+
+    private fun pismena(n: Int, c: Char) = ByteArray(n) { c.code.toByte() }
+
+    @Test
+    fun prvniManifestPresneNaLimitu() {
+        val presne = PolozkaStavitele(LimityZalohy.NAZEV_MANIFESTU, pismena(LimityZalohy.MAX_MANIFEST + 1, 'c'))
+        val prvni = assertNotNull(k.prvniManifest(StavitelZip(listOf(presne)).sestav()))
+        assertContentEquals(presne.data, prvni, "celý manifest o MAX + 1 B s ověřeným CRC")
     }
 
     /**
-     * (e) Fuzz s pevným seedem: mutace platného ZIPu (přepis, vložení, smazání, useknutí, přepis polí u16/u32) a náhodné
-     * bajty. Kontejner smí jen uspět, nebo hodit [ZalohaZipException] / [ZalohaPrilisVelkaException]; sada má časový
-     * limit (na pomalém simulátoru proběhne méně iterací, ne méně druhů mutací).
+     * (e) Fuzz s pevným seedem: mutace platného ZIPu (přepis, vložení, smazání, useknutí, přepis polí u16/u32)
+     * a náhodné bajty. Kontejner smí jen uspět, nebo hodit [ZalohaZipException] / [ZalohaPrilisVelkaException];
+     * sada má časový limit (na pomalém simulátoru proběhne méně iterací, ne méně druhů mutací).
      */
     @Test
     fun fuzzSPevnymSeedem() {
@@ -319,15 +330,20 @@ class ZipKontejnerPodvrhyTest {
         val z = vzor.copyOf()
         return when (i % 6) {
             0 -> z.also { repeat(1 + r.nextInt(4)) { _ -> z[r.nextInt(z.size)] = r.nextInt(256).toByte() } }
+
             1 -> z.copyOf(r.nextInt(z.size))
+
             2 -> r.nextInt(z.size).let { p -> z.copyOf(p) + r.nextBytes(1 + r.nextInt(8)) + z.copyOfRange(p, z.size) }
+
             3 -> r.nextInt(z.size).let { p -> z.copyOf(p) + z.copyOfRange(minOf(z.size, p + 1 + r.nextInt(8)), z.size) }
+
             4 -> z.also {
                 // pole hlavičky: hraniční hodnoty u16/u32
                 val p = r.nextInt(z.size - 4)
                 val v = listOf(0, 1, 0x7F, 0x80, 0xFF).random(r).toByte()
                 for (j in 0 until (if (r.nextBoolean()) 2 else 4)) z[p + j] = v
             }
+
             else -> r.nextBytes(r.nextInt(300))
         }
     }

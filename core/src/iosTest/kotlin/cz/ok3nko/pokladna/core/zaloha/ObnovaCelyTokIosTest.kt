@@ -16,7 +16,8 @@ import kotlin.test.assertTrue
 /**
  * Celý tok záloha → obnova na iOS (docs/53 kap. 11.1, vzor `ObnovaCelyTokAndroidTest`): skutečné `PokladnaCore` nad
  * produkčním úložištěm `ulozisteDbVAdresari` (ZIP kontejner nad systémovou zlib a CommonCrypto, proudový zápis
- * `ObnovaTmp`) a falešným trezorem. Obnovená DB má Data beze změny a třídu ochrany `CompleteUntilFirstUserAuthentication`.
+ * `ObnovaTmp`) a falešným trezorem. Obnovená DB má Data beze změny a třídu ochrany
+ * `CompleteUntilFirstUserAuthentication`.
  */
 class ObnovaCelyTokIosTest {
     private val pg = EetEnvironment.PLAYGROUND

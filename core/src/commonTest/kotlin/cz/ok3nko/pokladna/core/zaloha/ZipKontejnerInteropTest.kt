@@ -23,7 +23,8 @@ class ZipKontejnerInteropTest {
     /** (a) Commitnutá záloha z `BaleniZip` (s datovým deskriptorem) a její obsah podle manifestu. */
     private fun ctiCommitnutou(zip: ByteArray) = vAdresari { a ->
         val k = kontejnerProTest(a)
-        assertEquals(FormatZip.BIT_DESKRIPTOR, FormatZip.u16(zip, 6) and FormatZip.BIT_DESKRIPTOR, "vektor s deskriptorem")
+        val bit3 = FormatZip.u16(zip, 6) and FormatZip.BIT_DESKRIPTOR
+        assertEquals(FormatZip.BIT_DESKRIPTOR, bit3, "vektor s deskriptorem")
         val o = k.zkontroluj(zip)
         val m = ManifestZalohy.parse(o.manifest)
         assertEquals(m.dbSha256, o.db.sha256)
@@ -55,7 +56,8 @@ class ZipKontejnerInteropTest {
             val zip = p.zabal(manifest, db, cas)
             val ids = extraId(zip)
             // povolená ID odvozená z výstupu BaleniZip: běžný čas žádné, čas před 1980 jen rozšířený čas 0x5455
-            assertTrue(ids.all { it.first == FormatZip.EXTRA_CAS && it.second <= FormatZip.EXTRA_CAS_MAX }, "$cas: $ids")
+            val povolena = ids.all { it.first == FormatZip.EXTRA_CAS && it.second <= FormatZip.EXTRA_CAS_MAX }
+            assertTrue(povolena, "$cas: $ids")
             if (cas == CAS_ZALOHY) assertEquals(emptyList(), ids)
             val o = k.zkontroluj(zip)
             assertContentEquals(manifest, o.manifest, "čas $cas")
