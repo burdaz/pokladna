@@ -22,14 +22,14 @@ class ZmenaCasuIosTest {
     }
 
     @Test
-    fun zmenaCasuPrepocitaVsechnaProstredi() {
+    fun zmenaCasuPrepocitaPovolenaProstredi() {
         val oznameni = FakeOznameni()
         val prepocteno = mutableListOf<EetEnvironment>()
-        val odhlas = pozorujZmenuCasu({ prepocteno += it }, logger = null, pozoruj = oznameni::pozoruj)
+        val odhlas = pozorujZmenuCasu(setOf(PG, PROD), { prepocteno += it }, logger = null, pozoruj = oznameni::pozoruj)
         assertEquals(NSSystemClockDidChangeNotification, oznameni.jmeno)
         assertTrue(prepocteno.isEmpty())
         oznameni.akce()
-        assertEquals(EetEnvironment.entries.toList(), prepocteno)
+        assertEquals(listOf(PG, PROD), prepocteno)
         odhlas()
         assertTrue(oznameni.odhlaseno)
     }
@@ -39,6 +39,7 @@ class ZmenaCasuIosTest {
         val oznameni = FakeOznameni()
         val zkouseno = mutableListOf<EetEnvironment>()
         pozorujZmenuCasu(
+            setOf(PG, PROD),
             {
                 zkouseno += it
                 error("selhalo")
@@ -47,19 +48,19 @@ class ZmenaCasuIosTest {
             pozoruj = oznameni::pozoruj,
         )
         oznameni.akce()
-        assertEquals(EetEnvironment.entries.toList(), zkouseno)
+        assertEquals(listOf(PG, PROD), zkouseno)
     }
 
     @Test
     fun skutecneOznameniSystemuSeDoruci() {
         var pocet = 0
-        val odhlas = pozorujZmenuCasu({ pocet++ }, logger = null)
+        val odhlas = pozorujZmenuCasu(setOf(PG, PROD), { pocet++ }, logger = null)
         val centrum = NSNotificationCenter.defaultCenter
         // z hlavního vlákna na hlavní frontu se blok provede hned
         centrum.postNotificationName(NSSystemClockDidChangeNotification, `object` = null)
-        assertEquals(EetEnvironment.entries.size, pocet)
+        assertEquals(2, pocet)
         odhlas()
         centrum.postNotificationName(NSSystemClockDidChangeNotification, `object` = null)
-        assertEquals(EetEnvironment.entries.size, pocet)
+        assertEquals(2, pocet)
     }
 }

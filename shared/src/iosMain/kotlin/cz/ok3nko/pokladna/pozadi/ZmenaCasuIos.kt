@@ -5,15 +5,16 @@ import cz.ok3nko.eet.api.EetEnvironment
 import platform.Foundation.NSSystemClockDidChangeNotification
 
 /**
- * Změna systémového času (docs/52 kap. 8): [prepocitej] pro každé prostředí (bez otevřené DB nedělá nic). Výjimka
- * u jednoho prostředí nezastaví další a neprojde do bloku Objective-C. Vrací funkci pro odhlášení.
+ * Změna systémového času (docs/52 kap. 8): [prepocitej] pro každé z povolených [prostredi] (bez otevřené DB nedělá
+ * nic). Výjimka u jednoho prostředí nezastaví další a neprojde do bloku Objective-C. Vrací funkci pro odhlášení.
  */
 internal fun pozorujZmenuCasu(
+    prostredi: Set<EetEnvironment>,
     prepocitej: (EetEnvironment) -> Unit,
     logger: Logger?,
     pozoruj: (String?, () -> Unit) -> () -> Unit = ::pozorujOznameni,
 ): () -> Unit = pozoruj(NSSystemClockDidChangeNotification) {
-    for (p in EetEnvironment.entries) {
+    for (p in prostredi) {
         try {
             prepocitej(p)
         } catch (
