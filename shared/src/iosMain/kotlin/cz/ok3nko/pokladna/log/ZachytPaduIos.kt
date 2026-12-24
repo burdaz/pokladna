@@ -22,6 +22,9 @@ private const val MAX_RADKU = 1 + PuvodChyby.MAX_UROVNI
 private const val MAX_DELKA_RADKU = 4 * 1024
 private const val ZACATEK_SYMBOLU = "kfun:"
 
+/** Konstruktory výjimek stdlib na začátku zásobníku (`Throwable`, `Exception`, …): místo pádu neříkají. */
+private val KONSTRUKTOR_VYJIMKY = Regex("^kfun:kotlin\\.[A-Za-z.]*#<init>")
+
 /** Znaky symbolu Kotlin/Native; schválně bez `/` a mezery, aby se za symbol nedostala cesta ke zdroji. */
 private const val INTERPUNKCE_SYMBOLU = "_$<>.:-#(){};,?"
 
@@ -39,7 +42,8 @@ internal class ZachytPaduIos(
 
     fun zapis(vyjimka: Throwable) {
         try {
-            // pád ve více vláknech naráz: platí první, další by rozepsaný záznam přepsal
+            // pád ve více vláknech naráz: platí první, další by rozepsaný záznam přepsal; ukončení procesu z druhého
+            // vlákna může první zápis přerušit (přijato, start neúplný soubor zvládne)
             if (zapsano.compareAndSet(expectedValue = false, newValue = true)) {
                 zaznam.zapis(popisPaduIos(vyjimka, tedMs(), verze))
             }
@@ -59,8 +63,12 @@ internal fun popisPaduIos(vyjimka: Throwable, casMs: Long, verze: String): Strin
     append("cas=").append(Instant.fromEpochMilliseconds(casMs)).append(" verze=").append(verze)
     PuvodChyby.retez(vyjimka).forEachIndexed { i, e ->
         append('\n').append(if (i == 0) "vyjimka=" else "pricina=")
-        append(PuvodChyby.maska(e::class.qualifiedName ?: "?"))
-        e.getStackTrace().asSequence().mapNotNull(::ramecIos).take(MAX_RAMCU).forEach { append(" < ").append(it) }
+        append(PuvodChyby.maska(e::class.qualifiedName ?: e::class.simpleName ?: "Anonymni"))
+        e.getStackTrace().asSequence()
+            .mapNotNull(::ramecIos)
+            .dropWhile { KONSTRUKTOR_VYJIMKY.containsMatchIn(it) }
+            .take(MAX_RAMCU)
+            .forEach { append(" < ").append(it) }
     }
 }
 
@@ -79,7 +87,8 @@ private fun jeZnakSymbolu(c: Char): Boolean =
 
 /**
  * Přepíše záznam pádu z minulého běhu do logu (kopie `prevezmiPad` z Androidu). Chyba ani poškozený soubor start
- * neshodí.
+ * neshodí. Log je best-effort: soubor se smaže dřív, než asynchronní fronta logu řádky zapíše. Před prvním odemčením
+ * soubor přečíst nejde a zůstane na další start.
  */
 internal fun prevezmiPadIos(zaznam: ZaznamPadu, logger: Logger) {
     try {
@@ -104,11 +113,21 @@ internal fun zapniZachytPaduIos(adresarLogu: String, logger: Logger, verze: Stri
     val zachyt = ZachytPaduIos(zaznam, verze)
     var predchozi: ReportUnhandledExceptionHook? = null
     predchozi = setUnhandledExceptionHook { e ->
-        try {
-            zachyt.zapis(e)
-            predchozi?.invoke(e)
-        } finally {
-            terminateWithUnhandledException(e)
-        }
+        poPadu(e, zachyt, predchozi) { terminateWithUnhandledException(it) }
+    }
+}
+
+/** Tělo háčku: zápis → předchozí háček → [ukonci]; ukončení se zavolá vždy, i když předchozí háček vyhodí výjimku. */
+internal fun poPadu(
+    e: Throwable,
+    zachyt: ZachytPaduIos,
+    predchozi: ((Throwable) -> Unit)?,
+    ukonci: (Throwable) -> Unit,
+) {
+    try {
+        zachyt.zapis(e)
+        predchozi?.invoke(e)
+    } finally {
+        ukonci(e)
     }
 }

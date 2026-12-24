@@ -3,6 +3,8 @@
 package cz.ok3nko.pokladna.core.platform
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import platform.posix.CLOCK_MONOTONIC
+import platform.posix.clock_gettime_nsec_np
 import platform.posix.usleep
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -26,6 +28,14 @@ class SystemoveHodinyIosTest {
         val rozdil = h.monotonicMs() - pred
         // horní mez s rezervou na vytížený stroj; vylučuje mikrosekundy i nanosekundy
         assertTrue(rozdil in SPANEK_US / 1000 - 1..STROP_MS, "rozdíl $rozdil ms")
+    }
+
+    /** Záměna za `CLOCK_REALTIME` nebo `CLOCK_UPTIME_RAW`; druhou odhalí jen stroj, který od startu spal. */
+    @Test
+    fun zdrojJeClockMonotonic() {
+        val primo = (clock_gettime_nsec_np(CLOCK_MONOTONIC.toUInt()) / 1_000_000UL).toLong()
+        val rozdil = systemoveHodiny().monotonicMs() - primo
+        assertTrue(rozdil in 0..1_000, "rozdíl $rozdil ms")
     }
 
     @Test

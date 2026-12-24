@@ -22,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -142,6 +143,40 @@ class ZachytPaduIosTest {
     fun selhaniCasuNebudeVyjimkou() {
         ZachytPaduIos(zaznam, "1") { error("hodiny") }.zapis(citliva)
         assertNull(obsah())
+    }
+
+    /** Pořadí háčku: zápis → předchozí háček → ukončení; ukončení proběhne i po výjimce z předchozího háčku. */
+    @Test
+    fun poPaduSeProcesUkonciVzdyAzPoZapisu() {
+        val kroky = mutableListOf<String>()
+        val vysledek = runCatching {
+            poPadu(
+                e = citliva,
+                zachyt = ZachytPaduIos(zaznam, "1") { 0 },
+                predchozi = {
+                    kroky += "předchozí, zapsáno=${obsah() != null}"
+                    error("předchozí háček")
+                },
+                ukonci = {
+                    assertSame(citliva, it)
+                    kroky += "konec"
+                },
+            )
+        }
+        assertEquals(listOf("předchozí, zapsáno=true", "konec"), kroky)
+        assertTrue(vysledek.isFailure)
+    }
+
+    @Test
+    fun anonymniVyjimkaMaNeprazdnyDruh() {
+        val text = popisPaduIos(object : RuntimeException("tajne") {}, 0, "1")
+        assertContains(text, Regex("vyjimka=[A-Za-z]"))
+    }
+
+    @Test
+    fun konstruktoryVyjimekNezabirajiRamce() {
+        val radek = popisPaduIos(vyhozena(IllegalStateException("x")), 0, "1").lines()[1]
+        assertContains(radek, "vyjimka=kotlin.IllegalStateException < kfun:cz.ok3nko.pokladna.log.ZachytPaduIosTest")
     }
 
     @Test
