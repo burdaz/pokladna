@@ -9,6 +9,14 @@
     <string name="notif_reminder_text">Některé tržby se ještě neodeslaly. Otevřete Pokladnu, až budete mít signál.</string>
     <string name="notif_deadline_title">Lhůta pro odeslání tržeb</string>
     <string name="notif_deadline_text">Lhůta pro odeslání tržeb do EET brzy vyprší. Otevřete Pokladnu.</string>
+    <!-- iPhone (docs/52 kap. 4.6, 4.6a): pruh v Prodeji, karta v Nastavení a v prvním nastavení, přepínač displeje -->
+    <string name="bg_strip_text">Na pozadí se tržby neodesílají (vypnutá aktualizace na pozadí nebo úsporný režim). Nechte Pokladnu otevřenou, dokud se tržby neodešlou.</string>
+    <string name="bg_card_title">Odesílání tržeb na iPhonu</string>
+    <string name="bg_card_text">iPhone odesílá tržby hlavně tehdy, když je Pokladna otevřená. Nezavírejte ji švihnutím, nechte zapnutou aktualizaci na pozadí a po výpadku signálu Pokladnu otevřete. Lhůta 48 hodin pro odeslání tržeb do EET platí i tak a hlídáte ji vy.</string>
+    <string name="bg_card_restricted">Teď je aktualizace na pozadí vypnutá nebo je zapnutý úsporný režim, takže se tržby na pozadí neodešlou. Zapněte ji v Nastavení iPhonu › Obecné › Aktualizace na pozadí a vypněte úsporný režim.</string>
+    <string name="display_keep_title">Nezhasínat displej, dokud čekají tržby</string>
+    <string name="display_keep_warning">Telefon se mezitím sám nezamkne. Nenechávejte ho bez dozoru.</string>
+    <string name="display_keep_error">Volbu se nepodařilo uložit. Zkuste to znovu.</string>
     <string name="notif_stopped_title">Evidence neběží</string>
     <string name="notif_stopped_text">Evidence tržeb neběží – otevřete aplikaci.</string>
     <string name="notif_old_db_title">Starší databáze</string>

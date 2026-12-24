@@ -19,7 +19,10 @@ import cz.ok3nko.pokladna.nastaveni.uctenka.nactiTextyVzoru
 import cz.ok3nko.pokladna.onboarding.OnboardingViewModel
 import cz.ok3nko.pokladna.overeni.TestSpojeniViewModel
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniViewModel
+import cz.ok3nko.pokladna.pozadi.NezhasinaniNedostupne
+import cz.ok3nko.pokladna.pozadi.PozadiViewModel
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
+import cz.ok3nko.pokladna.pozadi.StavPozadiVzdyDostupne
 import cz.ok3nko.pokladna.predvolby.PredvolbyJadro
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
 import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyViewModel
@@ -80,8 +83,11 @@ internal val appModule = module {
             getOrNull(),
             true,
             { getString(Res.string.sale_default_description) },
+            stavPozadi = getOrNull() ?: StavPozadiVzdyDostupne,
         )
     }
+    // karta a přepínač práce na pozadí (iOS, docs/52 kap. 4.6); bez platformní služby se nic neukazuje
+    viewModel { PozadiViewModel(getOrNull() ?: StavPozadiVzdyDostupne, getOrNull() ?: NezhasinaniNedostupne) }
     viewModel { params -> QrPlatbaViewModel(params.get(), get(), get(), get(), getOrNull()) }
     viewModelOf(::ProdejceViewModel)
     viewModel { params -> PotvrzeniViewModel(params.get(), get(), get(), get(), get()) }
