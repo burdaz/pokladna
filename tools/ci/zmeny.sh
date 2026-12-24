@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Rozhodne, zda PR mění jen dokumentaci (docs/14 kap. 5, „Job `zmeny` a souhrn `ci-ok`“). Podle výsledku
+# Rozhodne, zda PR mění jen dokumentaci nebo web (docs/14 kap. 5, „Job `zmeny` a souhrn `ci-ok`“). Podle výsledku
 # CI přeskočí těžké joby (jvm-android, ios, lint); souhrnný job `ci-ok` přeskočení přijme jen při `true`.
 # FAIL-CLOSED: `true` jen když vše sedí; jakákoli nejasnost nebo chyba = `false` (= plné CI).
 #   - událost přesně `pull_request` (push do main, cokoli jiného i prázdná = false)
 #   - cílová větev PR přesně `main` (PR nad jiným PR přesměrovaný na main po smazání větve CI znovu nespustí)
 #   - base i head: 40 hex znaků (malá písmena)
-#   - `git diff --name-only -z --no-renames <base>...<head>`; selhání gitu nebo prázdný seznam = false
+#   - `git diff --raw -z --no-renames <base>...<head>`; selhání gitu nebo prázdný seznam = false
 #     (`--no-renames`: přejmenování `eet/X.kt` → `docs/x.md` by jinak ukázalo jen novou cestu)
+#   - starý i nový režim každé položky je běžný soubor (100644, 100755) nebo 000000 (přidání, smazání); symlink
+#     (120000) a submodul (160000) = false kdekoli (kontrola-zdroju Z1 je hlídá v celém repu)
 #   - každá cesta na ALLOWLISTU (vše ostatní = false):
 #       1. `*.md` v kořeni (přípona přesně `.md`), název jen tisknutelné ASCII, kromě `CLAUDE.md` (řídí agenty)
 #          a `PRIVACY.md` (aplikace nese jeho kopii, shodu hlídá `PribaleneTextyTest`), bez ohledu na velikost
@@ -16,9 +18,14 @@
 #          žádný segment `src` (bez ohledu na velikost; kontrola-site S3 `**/src/**`), přípona (bez ohledu
 #          na velikost) jen md, png, jpg, jpeg, svg, gif, pdf, txt (kontroly CI čtou `*.kt`, `*.sq`, `*.kts`,
 #          `gradle.properties`, `AndroidManifest.xml` kdekoli v repu)
+#       4. `web/…` (prefix přesně malými): celá cesta jen tisknutelné ASCII, žádný segment `src` (kontrola-site S3),
+#          `vyvoj` (kontrola-prostredi P8), `buildSrc` ani `build-logic` (kontrola-zdroju Z2) bez ohledu na velikost,
+#          přípona (bez ohledu na velikost) jen html, css, md, png, svg = co ve `web/` skutečně je. `web/.htaccess`
+#          (nastavuje CSP) záměrně chybí: jeho změna má projít plným CI a review. Stejné přípony ve `web/` vynechává
+#          kontrola-site S2; nová přípona patří na obě místa.
 #     Velikost písmen a ne-ASCII v adresářích: APFS na macOS nerozlišuje velikost a skládá Unicode
 #     (`shared/SRC`, `ſrc`, `docs/ZDROJE`), proto allowlist, ne denylist.
-#   PRAVIDLO: každá nová kontrola CI, která čte `.md` nebo `docs/`, musí upravit povolena() a samotest.
+#   PRAVIDLO: každá nová kontrola CI, která čte `.md`, `docs/` nebo `web/`, musí upravit povolena() a samotest.
 # Výstup: na stdout PŘESNĚ jeden řádek `jen_dokumentace=true|false`; diagnostika jen na stderr
 # (cesty přes `printf %q` za prefixem `zmeny:` – název souboru řídí autor PR, nesmí vzniknout `::` příkaz).
 # Exit: 0 = výsledek vypsán; 2 = špatné argumenty (vypíše i `false`); jiný nenulový = neočekávaná chyba
@@ -35,7 +42,7 @@ vysledek() {  # vysledek <true|false> [exit]
   exit "${2:-0}"
 }
 
-# povolena <cesta> – 0 = smí se změnit v PR „jen dokumentace“ (allowlist; v `case` `*` matchuje i `/`)
+# povolena <cesta> – 0 = smí se změnit v PR „jen dokumentace nebo web“ (allowlist; v `case` `*` matchuje i `/`)
 povolena() {
   local p=$1 zbytek adresar jmeno
   case $p in
@@ -53,6 +60,18 @@ povolena() {
     .github/ISSUE_TEMPLATE/*) zbytek=${p#.github/ISSUE_TEMPLATE/} ;;
     .github/*) zbytek=${p#.github/} ;;
     docs/*) zbytek='' ;;
+    web/*)  # 4. web/
+      case $p in
+        *[![:print:]]*) return 1 ;;
+      esac
+      case "$p/" in  # segmenty včetně jména souboru
+        */[sS][rR][cC]/* | */[vV][yY][vV][oO][jJ]/* | */[bB][uU][iI][lL][dD][sS][rR][cC]/* | \
+          */[bB][uU][iI][lL][dD]-[lL][oO][gG][iI][cC]/*) return 1 ;;
+      esac
+      case ${p##*/} in
+        *.[hH][tT][mM][lL] | *.[cC][sS][sS] | *.[mM][dD] | *.[pP][nN][gG] | *.[sS][vV][gG]) return 0 ;;
+      esac
+      return 1 ;;
     *) return 1 ;;
   esac
   if [ -n "$zbytek" ]; then  # 2. .github: jeden název bez dalšího adresáře
@@ -109,14 +128,25 @@ if [ "${1:-}" != "--samotest" ]; then
   trap 'rm -f "$seznam"' EXIT
   # do souboru, ne rourou: exit kód gitu se musí zkontrolovat (NUL v proměnné bash neudrží)
   rc=0
-  git diff --name-only -z --no-renames --no-relative --no-ext-diff "$base...$head" -- >"$seznam" 2>/dev/null || rc=$?
+  # --ignore-submodules=none: změnu submodulu nesmí skrýt .gitmodules ani config
+  git diff --raw -z --no-renames --no-relative --no-ext-diff --ignore-submodules=none "$base...$head" -- >"$seznam" 2>/dev/null || rc=$?
   if [ "$rc" -ne 0 ]; then
     echo "zmeny: git diff selhal ($rc; neznámý SHA nebo chybí merge-base) – plné CI" >&2
     vysledek false
   fi
   pocet=0
-  while IFS= read -r -d '' p || [ -n "$p" ]; do
+  # záznam --raw -z: „:<starý režim> <nový režim> <blob> <blob> <stav>“ NUL „<cesta>“ NUL
+  zaznam_re='^:(000000|100644|100755) (000000|100644|100755) [0-9a-f]+ [0-9a-f]+ [A-Z]$'
+  while IFS= read -r -d '' zaznam || [ -n "$zaznam" ]; do
     pocet=$((pocet + 1))
+    if ! IFS= read -r -d '' p || [ -z "$p" ]; then
+      echo "zmeny: nečekaný výstup git diff --raw (záznam č. $pocet) – plné CI" >&2
+      vysledek false
+    fi
+    if ! [[ $zaznam =~ $zaznam_re ]]; then
+      printf 'zmeny: nepovolený režim (soubor č. %d): %q %q – plné CI\n' "$pocet" "$p" "$zaznam" >&2
+      vysledek false
+    fi
     if ! povolena "$p"; then
       printf 'zmeny: nepovolená cesta (soubor č. %d): %q – plné CI\n' "$pocet" "$p" >&2
       vysledek false
@@ -126,7 +156,7 @@ if [ "${1:-}" != "--samotest" ]; then
     echo "zmeny: prázdný seznam změn – plné CI" >&2
     vysledek false
   fi
-  echo "zmeny: $pocet změněných souborů, jen dokumentace – těžké joby se přeskočí" >&2
+  echo "zmeny: $pocet změněných souborů, jen dokumentace nebo web – těžké joby se přeskočí" >&2
   vysledek true
 fi
 
@@ -197,6 +227,7 @@ pridej eet/A.kt "$(printf 'fun a() = 1\nfun b() = 2\nfun c() = 3\nfun d() = 4')"
 pridej eet/x.kt 'val x = 1'
 pridej docs/zaklad.md 'základ'
 pridej README.md '# Pokladna'
+pridej web/zaklad.html '<p>základ</p>'
 zaklad=$(uloz)
 
 nl=$'\n'
@@ -212,6 +243,40 @@ soubory true ".github/pull_request_template.md" .github/pull_request_template.md
 soubory true ".github/ISSUE_TEMPLATE/chyba.md" .github/ISSUE_TEMPLATE/chyba.md
 soubory true "docs/návrh s mezerou.md" "docs/návrh s mezerou.md"
 soubory true "docs/a\\nb.md (nový řádek v názvu)" "docs/a${nl}b.md"
+# web/
+soubory true "web/index.html" web/index.html
+soubory true "web/styl.css" web/styl.css
+soubory true "web/README.md" web/README.md
+soubory true "web/ikona.svg" web/ikona.svg
+soubory true "web/obrazky/x.png" web/obrazky/x.png
+soubory true "web/obrazky/x.PNG" web/obrazky/x.PNG
+soubory true "web/index.html + docs/a.md" web/index.html docs/a.md
+soubory false "web/index.html + eet/x.kt" web/index.html eet/x.kt
+soubory false "web/src/x.kt" web/src/x.kt
+soubory false "web/src/x.html" web/src/x.html
+soubory false "web/a/SRC/x.html" web/a/SRC/x.html
+soubory false "web/vyvoj/x.html" web/vyvoj/x.html
+soubory false "web/a/Vyvoj/x.html" web/a/Vyvoj/x.html
+soubory false "web/buildSrc/x.html" web/buildSrc/x.html
+soubory false "web/a/BUILDSRC/x.html" web/a/BUILDSRC/x.html
+soubory false "web/build-logic/x.html" web/build-logic/x.html
+soubory false "web/a/Build-Logic/x.html" web/a/Build-Logic/x.html
+soubory false "WEB/x.html" WEB/x.html
+soubory false "web2/x.html" web2/x.html
+soubory false "a/web/x.html" a/web/x.html
+soubory false "web/x.kt" web/x.kt
+soubory false "web/build.gradle.kts" web/build.gradle.kts
+soubory false "web/x.html.kt" web/x.html.kt
+soubory false "web/x.js" web/x.js
+soubory false "web/x.txt" web/x.txt
+soubory false "web/html (bez přípony)" web/html
+soubory false "web/.htaccess" web/.htaccess
+soubory false "web/obrazky/.htaccess" web/obrazky/.htaccess
+soubory false "web/index.html + web/.htaccess" web/index.html web/.htaccess
+soubory false "web/návod.html (ne-ASCII název)" "web/návod.html"
+soubory false "web/obrázky/x.png (ne-ASCII adresář)" "web/obrázky/x.png"
+soubory false "web/ſrc/x.html" "web/ſrc/x.html"
+soubory false "web/a\\nb.html (nový řádek v názvu)" "web/a${nl}b.html"
 # moduly a nástroje (kontroly CI čtou celé adresáře včetně .md)
 soubory false "eet/README.md" eet/README.md
 soubory false "core/README.md" core/README.md
@@ -293,6 +358,36 @@ zacni
 g update-index --force-remove docs/zaklad.md
 c=$(uloz "$zaklad")
 over true 0 "smazání docs/zaklad.md" pull_request main "$zaklad" "$c"
+zacni
+g update-index --force-remove web/zaklad.html
+c=$(uloz "$zaklad")
+over true 0 "smazání web/zaklad.html" pull_request main "$zaklad" "$c"
+# symlink a submodul: přidání nebo změna z běžného souboru, smazání, změna zpět na běžný soubor
+blob_odkaz=$(printf '../eet/x.kt' | g hash-object -w --stdin)
+for p in docs/odkaz.md web/odkaz.html docs/zaklad.md web/zaklad.html README.md; do
+  for druh in "120000,$blob_odkaz" "160000,$zaklad"; do
+    zacni
+    g update-index --add --cacheinfo "$druh,$p"
+    c=$(uloz "$zaklad")
+    over false 0 "režim ${druh%%,*} $p" pull_request main "$zaklad" "$c"
+    g update-index --force-remove "$p"
+    c2=$(uloz "$c")
+    over false 0 "smazání ${druh%%,*} $p" pull_request main "$c" "$c2"
+    pridej "$p"
+    c2=$(uloz "$c")
+    over false 0 "${druh%%,*} $p zpět na soubor" pull_request main "$c" "$c2"
+  done
+done
+# posun submodulu se nesmí skrýt ani přes diff.ignoreSubmodules (vedle platné změny v docs)
+zacni
+g update-index --add --cacheinfo "160000,$zaklad,docs/sub.md"
+c=$(uloz "$zaklad")
+g update-index --cacheinfo "160000,$c,docs/sub.md"
+pridej docs/a.md
+c2=$(uloz "$c")
+g config diff.ignoreSubmodules all
+over false 0 "posun submodulu s diff.ignoreSubmodules=all" pull_request main "$c" "$c2"
+g config --unset diff.ignoreSubmodules
 # prázdné diffy
 over false 0 "head == base" pull_request main "$zaklad" "$zaklad"
 zacni

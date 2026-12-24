@@ -5,7 +5,8 @@
 #       `libs.bundles.ktor…`, `ktor-client…` (závislost ani import / plně kvalifikované jméno)
 #   S1b `shared/`, `core/`, `androidApp/`, `iosApp/`: žádná síť přes API platformy (`java.net.`, `javax.net.`,
 #       `okhttp3`, `NSURLSession`, `NSURLConnection`, `URLSession`)
-#   S2  kdekoli mimo dokumentaci: žádný `ktor-client-logging` (katalog, build, verification-metadata,
+#   S2  kdekoli mimo dokumentaci a statické soubory webu (`web/**` jen html, css, md, png, svg: nesestavují se
+#       a PR jen s nimi tento krok přeskočí; přípony držet shodné s `povolena()` v tools/ci/zmeny.sh): žádný `ktor-client-logging` (katalog, build, verification-metadata,
 #       přístupový objekt `libs.ktor.client.logging`, import `io.ktor.client.plugins.logging`)
 #   S3  produkční zdroje (`src/**` kromě `<modul>/src/*Test`, `<modul>/src/test`, ukotveno ke kořeni modulu; i `src/debug`, `src/release`) a `iosApp`
 #       (`*.plist`, `*.swift`): žádné interceptory (`addInterceptor`, `interceptors()` …), cleartext
@@ -34,7 +35,9 @@ S1B_VZOR='java\.net\.|javax\.net\.|okhttp3|NSURLSession|NSURLConnection|URLSessi
 S2_VZOR='ktor-client-logging|ktor\.client\.logging|client\.plugins\.logging'
 S3_VZOR='addInterceptor|addNetworkInterceptor|[iI]nterceptors\(\)|CLEARTEXT|usesCleartextTraffic|cleartextTrafficPermitted|sslSocketFactory|hostnameVerifier|certificatePinner|X509TrustManager|credentialForTrust|URLCredential\(trust|debug-overrides|src=.user|overridePins|NSAppTransportSecurity'
 
-S2_CESTY=( '.' ':(exclude)docs/**' ':(exclude,glob)**/*.md' ':(exclude)tools/ci/kontrola-site.sh' )
+S2_CESTY=( '.' ':(exclude)docs/**' ':(exclude,glob)**/*.md' ':(exclude)tools/ci/kontrola-site.sh'
+  ':(exclude,glob)web/**/*.[hH][tT][mM][lL]' ':(exclude,glob)web/**/*.[cC][sS][sS]' ':(exclude,glob)web/**/*.[mM][dD]'
+  ':(exclude,glob)web/**/*.[pP][nN][gG]' ':(exclude,glob)web/**/*.[sS][vV][gG]' )
 # Jediný NSC aplikace (docs/32 kap. 6.1) nese `cleartextTrafficPermitted="false"`: u něj se atribut povolí jen
 # s hodnotou false (S3b), ostatní vzory S3 platí i tam; podrobná pravidla NSC dává M6 (kontrola-manifestu.sh).
 NSC=androidApp/src/main/res/xml/network_security_config.xml
@@ -129,7 +132,7 @@ pripad() {
     selhalo=$((selhalo + 1))
   fi
   git -C "$repo" rm -rq --cached . && rm -rf "$repo/shared" "$repo/core" "$repo/eet" "$repo/androidApp" \
-    "$repo/iosApp" "$repo/gradle" "$repo/docs" "$repo/x" "$repo/.gitattributes"
+    "$repo/iosApp" "$repo/gradle" "$repo/docs" "$repo/x" "$repo/web" "$repo/WEB" "$repo/.gitattributes"
   zaklad
 }
 
@@ -158,7 +161,15 @@ pripad 1 "S2 přístupový objekt v eet"        eet/build.gradle.kts 'dependenci
 pripad 1 "S2 import v eet testu"             eet/src/jvmTest/kotlin/C.kt 'import io.ktor.client.plugins.logging.Logging'
 pripad 1 "S2 verification-metadata"          gradle/verification-metadata.xml '<component group="io.ktor" name="ktor-client-logging" version="3.5.1">'
 pripad 0 "S2 v dokumentaci povolen"          x/README.md 'ktor-client-logging je zakázaný'
+for p in web/index.html web/a/navod.html web/styl.css web/README.MD web/ikona.svg web/obrazky/x.png web/obrazky/x.PNG; do
+  pripad 0 "S2 $p povolen"                   "$p" 'ktor-client-logging'
+done
+for p in web/build.gradle.kts web/x.kt web/libs.versions.toml web/x.js web/x.txt web/.htaccess web/x.html.kt \
+  WEB/x.html x/web/x.html x/index.html eet/x.html; do
+  pripad 1 "S2 $p"                           "$p" 'ktor-client-logging'
+done
 # S3
+pripad 1 "S3 platí i pro web/src"            web/src/x.html 'CLEARTEXT'
 pripad 1 "S3 addInterceptor v okhttpMain"    eet/src/okhttpMain/kotlin/C.kt 'engine { addInterceptor(i) }'
 pripad 1 "S3 addNetworkInterceptor"          eet/src/jvmMain/kotlin/C.kt 'b.addNetworkInterceptor(i)'
 pripad 1 "S3 ConnectionSpec.CLEARTEXT"       eet/src/okhttpMain/kotlin/C.kt 'connectionSpecs(listOf(ConnectionSpec.CLEARTEXT))'
