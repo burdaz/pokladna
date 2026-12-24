@@ -33,7 +33,7 @@ internal fun rozbalDoAdresare(u: UlozisteDb, zip: ByteArray, p: EetEnvironment):
     return platforma.uloziste(adresar) to adresar
 }
 
-/** `Ok` z [PokladnaCore.zaloha], na platformě bez balení (iOS) `null` (test se přeskočí). */
+/** `Ok` z [PokladnaCore.zaloha], na platformě bez balení `null` (test se přeskočí). */
 internal suspend fun PokladnaCore.vytvorNeboNull(): VytvorenaZaloha? {
     val v = zaloha.vytvor()
     if (v is ZalohaVysledek.Nepodporovano) return null

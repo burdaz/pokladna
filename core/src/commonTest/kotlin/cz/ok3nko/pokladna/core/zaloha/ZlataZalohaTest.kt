@@ -25,7 +25,6 @@ class ZlataZalohaTest {
     @Test
     fun zlataZalohaFormatuV1JdeObnovit() = sCore { _ ->
         val zip = zip()
-        // balení zatím jen JVM a Android; na iOS se vstup obnovy přeskočí
         val (v, novy) = nactiDoNovehoTelefonu(zip)
         try {
             if (v is ObnovaVysledek.Nepodporovano) return@sCore

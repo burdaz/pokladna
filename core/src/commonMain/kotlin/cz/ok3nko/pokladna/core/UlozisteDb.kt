@@ -43,7 +43,7 @@ abstract class UlozisteDb internal constructor() {
 
     internal abstract val jeIos: Boolean
 
-    /** Balení zálohy (docs/41 kap. 6.4): JVM a Android `java.util.zip`, iOS zatím [BaleniZalohy.Nepodporovano]. */
+    /** Balení zálohy (docs/41 kap. 6.4): JVM a Android `java.util.zip`, iOS ZIP kontejner nad zlib (docs/53). */
     internal abstract val baleni: BaleniZalohy
 
     override fun toString(): String = "UlozisteDb"
