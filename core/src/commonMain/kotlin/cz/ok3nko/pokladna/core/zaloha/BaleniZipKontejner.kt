@@ -5,9 +5,11 @@ import cz.ok3nko.pokladna.core.db.ProudovyZapis
 import cz.ok3nko.pokladna.core.zaloha.FormatZip.BIT_DESKRIPTOR
 import cz.ok3nko.pokladna.core.zaloha.FormatZip.BIT_UTF8
 import cz.ok3nko.pokladna.core.zaloha.FormatZip.DEFLATE
+import cz.ok3nko.pokladna.core.zaloha.FormatZip.DESKRIPTOR_B
 import cz.ok3nko.pokladna.core.zaloha.FormatZip.LOKALNI_B
 import cz.ok3nko.pokladna.core.zaloha.FormatZip.PRIZNAKY
 import cz.ok3nko.pokladna.core.zaloha.FormatZip.SIG_CD
+import cz.ok3nko.pokladna.core.zaloha.FormatZip.SIG_DESKRIPTOR
 import cz.ok3nko.pokladna.core.zaloha.FormatZip.SIG_EOCD
 import cz.ok3nko.pokladna.core.zaloha.FormatZip.SIG_LOKALNI
 import cz.ok3nko.pokladna.core.zaloha.FormatZip.VERZE
@@ -168,9 +170,12 @@ internal class BaleniZipKontejner(
 
     override fun rozbal(zip: ByteArray, db: ProudovyZapis): ObsahZip = projdi(zip, db)
 
-    override fun rozbalDb(zip: ByteArray): ByteArray {
-        val v = VystupZip(LimityZalohy.MAX_DB.toInt())
-        projdi(zip, v::bajty)
+    override fun rozbalDb(zip: ByteArray): ByteArray = rozbalDb(zip, LimityZalohy.MAX_DB)
+
+    /** [rozbalDb] s mezí [maxDb] skutečně rozbalených bajtů (testy limitu bez alokace [LimityZalohy.MAX_DB]). */
+    internal fun rozbalDb(zip: ByteArray, maxDb: Long): ByteArray {
+        val v = VystupZip(maxDb.toInt())
+        projdi(zip, v::bajty, maxDb)
         return v.hotovo()
     }
 
@@ -224,7 +229,8 @@ internal class BaleniZipKontejner(
     /**
      * Jen lokální hlavička na offsetu 0 (docs/53 kap. 4.2 bod 7): nevyžaduje právě dvě položky ani platný adresář, aby šla
      * poznat záloha z budoucí verze. Název `manifest.txt`, metoda DEFLATE, příznaky z výčtu; s bitem 3 se čte do konce
-     * proudu DEFLATE. Vrací nejvýš [LimityZalohy.MAX_MANIFEST] + 1 bajtů; chyba → `null`.
+     * proudu DEFLATE. Celý manifest musí sedět s CRC a velikostí (z hlavičky, s bitem 3 z deskriptoru za proudem, jako
+     * `ZipInputStream`). Vrací nejvýš [LimityZalohy.MAX_MANIFEST] + 1 bajtů; chyba → `null`.
      */
     override fun prvniManifest(zip: ByteArray): ByteArray? {
         if (zip.size > LimityZalohy.MAX_ZIP) return null
@@ -242,7 +248,8 @@ internal class BaleniZipKontejner(
         val data = LOKALNI_B.toLong() + nazevB + u16(zip, POS_NAZEV_B + 2)
         val deskriptor = priznaky and BIT_DESKRIPTOR != 0
         val konec = if (deskriptor) zip.size.toLong() else data + u32(zip, POS_CRC + 4)
-        if (konec > zip.size || !jeNazev(zip, LOKALNI_B, nazevB, LimityZalohy.NAZEV_MANIFESTU)) chyba("nazev")
+        if (konec > zip.size || data > konec) chyba("rozlozeni")
+        if (!jeNazev(zip, LOKALNI_B, nazevB, LimityZalohy.NAZEV_MANIFESTU)) chyba("nazev")
         if (u16(zip, POS_PRIZNAKY + 2) != DEFLATE || priznaky and PRIZNAKY.inv() != 0) chyba("metoda")
         val mez = LimityZalohy.MAX_MANIFEST + 1
         val ven = VystupZip(mez)
@@ -256,9 +263,14 @@ internal class BaleniZipKontejner(
                 val n = minOf(k.vyrobeno, mez - ven.delka)
                 crc = komprese.crc32(crc, buf, 0, n)
                 ven.bajty(buf, 0, n)
+                if (n < k.vyrobeno) break // nad limit: prvních MAX_MANIFEST + 1 bajtů bez kontroly celku
                 if (k.konec) {
-                    // bez deskriptoru jsou CRC a velikost v hlavičce: ověří se, když je manifest celý
-                    val sedi = deskriptor || (i.toLong() == konec && overHlavicku(zip, crc, ven.delka.toLong()))
+                    // celý manifest: CRC a velikost z hlavičky, s bitem 3 z deskriptoru hned za koncem proudu
+                    val sedi = if (deskriptor) {
+                        overDeskriptor(zip, i, crc, (i - data).toLong(), ven.delka.toLong())
+                    } else {
+                        i.toLong() == konec && overHodnoty(zip, POS_CRC, crc, null, ven.delka.toLong())
+                    }
                     if (!sedi) chyba("poskozeny")
                     break
                 }
@@ -268,8 +280,14 @@ internal class BaleniZipKontejner(
         return ven.hotovo()
     }
 
-    private fun overHlavicku(zip: ByteArray, crc: Long, usize: Long) =
-        u32(zip, POS_CRC) == crc && u32(zip, POS_CRC + 8) == usize
+    /** Deskriptor 16 B se signaturou na [od] s hodnotami [crc], [csize], [usize]. */
+    private fun overDeskriptor(zip: ByteArray, od: Int, crc: Long, csize: Long, usize: Long) =
+        od.toLong() + DESKRIPTOR_B <= zip.size && u32(zip, od) == SIG_DESKRIPTOR &&
+            overHodnoty(zip, od + 4, crc, csize, usize)
+
+    /** CRC, csize (`null` = nekontroluje se) a usize za sebou od [od]. */
+    private fun overHodnoty(zip: ByteArray, od: Int, crc: Long, csize: Long?, usize: Long) =
+        u32(zip, od) == crc && (csize == null || u32(zip, od + 4) == csize) && u32(zip, od + 8) == usize
 
     private companion object {
         const val BLOK = 64 * 1024
