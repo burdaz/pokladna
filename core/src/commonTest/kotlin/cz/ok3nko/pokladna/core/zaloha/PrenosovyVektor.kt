@@ -15,8 +15,9 @@ import kotlin.io.encoding.Base64
 
 /**
  * Přenosový vektor zálohy (docs/53 kap. 5, kontrolor EET): záloha PLAYGROUNDU z JVM přes `BaleniZip` s pevnými
- * hodinami ([CAS_ZALOHY]) a `aplikace = 300` (0.3.0), commitnutá jako Base64 v [PrenosovyVektorV1]. Ověřuje, že
- * záloha z Androidu jde obnovit na iPhonu a obráceně (stejný formát, stejná Data).
+ * hodinami ([CAS_ZALOHY]) a `aplikace = 300` (0.3.0), commitnutá jako Base64 v [PrenosovyVektorV1]. Ověřuje směr
+ * Android → iPhone: záloha z `BaleniZip` jde obnovit na iPhonu (stejný formát, stejná Data). Obrácený směr (záloha
+ * z iPhonu obnovená na Androidu) je ruční test (docs/53 kap. 11.2, 11.3).
  *
  * Obsah evidence ([napln]): (1) potvrzená tržba s POK, (2) storno s vazbou na ni (`CEKA`), (3) tržba `CEKA` **bez
  * pokusu** (`prvni_zaslani` ještě nebylo; po obnově odejde jako opakování), (4) rozpracovaná QR rezervace (po obnově
