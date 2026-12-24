@@ -81,6 +81,7 @@ ST=core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/platform/SouborTrezoru.an
 UT=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnySoubor.kt
 AZ=core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/platform/AndroidZarizeniTrezor.kt
 STI=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/SystemovyTisk.android.kt
+SO=core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/SondaOchranyIos.kt
 
 : > "$tmp/povoleno.txt"
 
@@ -254,6 +255,16 @@ ocekavej 1 "Z12b writeBytes v systémovém tisku" "$(vzorekCesta "$STI" 'soubor.
 ocekavej 1 "Z12 delete v systémovém tisku" "$(vzorekCesta "$STI" 'soubor.delete()')"
 ocekavej 1 "Z12b FileOutputStream(fd) v jiném souboru uctenka" "$(vzorekCesta "shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/Jiny.kt" 'FileOutputStream(fd)')"
 ocekavej 1 "Z12b FileOutputStream(fd) pod jiným kořenem" "$(vzorekCesta "x/$STI" 'FileOutputStream(fd)')"
+# iOS-A (docs/52 kap. 3.4): sonda chráněných dat – jen token writeToFile na přesné cestě
+ocekavej 0 "Z12b writeToFile v sondě ochrany" "$(vzorekCesta "$SO" 'val zapsano = data.writeToFile(cesta, options = o, error = e.ptr)')"
+ocekavej 0 "Z12b import writeToFile v sondě ochrany" "$(vzorekCesta "$SO" 'import platform.Foundation.writeToFile')"
+ocekavej 1 "Z12b writeToURL v sondě ochrany" "$(vzorekCesta "$SO" 'data.writeToURL(url, atomically = true)')"
+ocekavej 1 "Z12b moveItemAtPath v sondě ochrany" "$(vzorekCesta "$SO" 'fm.moveItemAtPath(a, toPath = b, error = null)')"
+ocekavej 1 "Z12b createFileAtPath v sondě ochrany" "$(vzorekCesta "$SO" 'fm.createFileAtPath(c, contents = d, attributes = null)')"
+ocekavej 1 "Z12 removeItemAtPath v sondě ochrany" "$(vzorekCesta "$SO" 'fm.removeItemAtPath(c, error = null)')"
+ocekavej 1 "Z12b writeToFile v jiném iOS souboru db" "$(vzorekCesta "core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/OchranaSouboruIos.kt" 'data.writeToFile(c, options = 0u, error = null)')"
+ocekavej 1 "Z12b import writeToFile v jiném iOS souboru" "$(vzorekCesta "shared/src/iosMain/kotlin/cz/ok3nko/pokladna/uctenka/Jiny.kt" 'import platform.Foundation.writeToFile')"
+ocekavej 1 "Z12b writeToFile v sondě pod jiným kořenem" "$(vzorekCesta "x/$SO" 'data.writeToFile(c, options = 0u, error = null)')"
 ocekavej 1 "Z12 REPLACE_EXISTING"        "$(vzorek A.kt 'Files.move(a, b, StandardCopyOption.REPLACE_EXISTING)')"
 ocekavej 1 "Z12 ATOMIC_MOVE"             "$(vzorek A.kt 'Files.move(a, b, ATOMIC_MOVE)')"
 ocekavej 1 "Z12 removeItemAtPath"        "$(vzorek A.kt 'fm.removeItemAtPath(c, null)')"

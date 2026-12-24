@@ -45,6 +45,9 @@ import cz.ok3nko.eet.odesilani.ktorEetOdesilacFactory
 import cz.ok3nko.eet.xml.EetXml
 import cz.ok3nko.pokladna.certifikat.DiagnostikaCertifikatuViewModel
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.diag_file_protection_ok
+import cz.ok3nko.pokladna.resources.diag_file_protection_problem
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
@@ -53,6 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.TimeSource
@@ -134,6 +138,16 @@ internal fun DiagnostikaScreen() {
     ) {
         Text("Stánková pokladna – diagnostika", style = MaterialTheme.typography.headlineSmall)
         Text(platformName(), style = MaterialTheme.typography.bodySmall)
+        stavOchranySouboru()?.let { s ->
+            Text(
+                if (s.isEmpty()) {
+                    stringResource(Res.string.diag_file_protection_ok)
+                } else {
+                    stringResource(Res.string.diag_file_protection_problem, s)
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
 
         Section("1. Pokladní certifikát (.p12)") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
