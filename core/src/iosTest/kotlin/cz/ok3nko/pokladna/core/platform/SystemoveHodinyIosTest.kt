@@ -30,12 +30,14 @@ class SystemoveHodinyIosTest {
         assertTrue(rozdil in SPANEK_US / 1000 - 1..STROP_MS, "rozdíl $rozdil ms")
     }
 
-    /** Záměna za `CLOCK_REALTIME` nebo `CLOCK_UPTIME_RAW`; druhou odhalí jen stroj, který od startu spal. */
+    /** Od `CLOCK_UPTIME_RAW` se liší o dobu spánku od startu; záměnu odhalí jen stroj, který už spal. */
     @Test
-    fun zdrojJeClockMonotonic() {
-        val primo = (clock_gettime_nsec_np(CLOCK_MONOTONIC.toUInt()) / 1_000_000UL).toLong()
-        val rozdil = systemoveHodiny().monotonicMs() - primo
-        assertTrue(rozdil in 0..1_000, "rozdíl $rozdil ms")
+    fun ctouSeHodinyZahrnujiciSpanek() {
+        val h = systemoveHodiny()
+        val pred = clock_gettime_nsec_np(CLOCK_MONOTONIC.toUInt()) / NS_NA_MS
+        val mono = h.monotonicMs()
+        val po = clock_gettime_nsec_np(CLOCK_MONOTONIC.toUInt()) / NS_NA_MS
+        assertTrue(mono in pred.toLong()..po.toLong(), "$mono mimo $pred..$po")
     }
 
     @Test
@@ -46,5 +48,6 @@ class SystemoveHodinyIosTest {
     private companion object {
         const val SPANEK_US = 50_000L
         const val STROP_MS = 10_000L
+        const val NS_NA_MS = 1_000_000UL
     }
 }

@@ -1,5 +1,9 @@
 package cz.ok3nko.pokladna.pozadi
 
+import co.touchlab.kermit.LogWriter
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
+import co.touchlab.kermit.StaticConfig
 import cz.ok3nko.eet.api.EetEnvironment
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSSystemClockDidChangeNotification
@@ -62,5 +66,30 @@ class ZmenaCasuIosTest {
         odhlas()
         centrum.postNotificationName(NSSystemClockDidChangeNotification, `object` = null)
         assertEquals(2, pocet)
+    }
+
+    @Test
+    fun chybaTypuErrorNeprojdeDoBlokuALogNemaTextVyjimky() {
+        val oznameni = FakeOznameni()
+        val zkouseno = mutableListOf<EetEnvironment>()
+        val zapsano = mutableListOf<String>()
+        val writer = object : LogWriter() {
+            override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
+                zapsano += "$severity $tag $message ${throwable ?: ""}"
+            }
+        }
+        pozorujZmenuCasu(
+            setOf(PG, PROD),
+            {
+                zkouseno += it
+                throw AssertionError("EIČ CZ1234567890")
+            },
+            logger = Logger(StaticConfig(logWriterList = listOf(writer))),
+            pozoruj = oznameni::pozoruj,
+        )
+        oznameni.akce()
+        assertEquals(listOf(PG, PROD), zkouseno)
+        assertEquals(2, zapsano.size, "$zapsano")
+        assertTrue(zapsano.all { "AssertionError" in it && "CZ1234567890" !in it }, "$zapsano")
     }
 }
