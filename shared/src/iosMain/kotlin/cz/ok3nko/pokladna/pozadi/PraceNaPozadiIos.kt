@@ -113,6 +113,7 @@ private fun sestavPosluchace(
             logger = logger,
         ),
     )
+    pozorujZmenuCasu({ relace.otevrena(it)?.prepocitejCas() }, logger)
     val nezhasinani = koin.get<NezhasinaniDispleje>()
     if (nezhasinani.dostupne) {
         val aktivita = AktivitaAplikaceIos()
