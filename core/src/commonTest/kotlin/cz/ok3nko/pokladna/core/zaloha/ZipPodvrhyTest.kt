@@ -100,6 +100,18 @@ class ZipPodvrhyTest {
 
     private fun podporovano(adresar: String) = platforma.uloziste(adresar).baleni.podporovano
 
+    /**
+     * Balení platformy je přísný ZIP kontejner (iOS, docs/53 kap. 4.2): přijme jen DEFLATE v souvislém rozložení
+     * s adresářem a EOCD na konci, takže podvrhy s metodou 0, bez adresáře nebo s daty navíc odmítne už jako ZIP
+     * (`format_zip`), kde `java.util.zip` čte lokální hlavičky postupně a rozhodne až otisk nebo obsah.
+     */
+    private fun prisny(adresar: String) = platforma.uloziste(adresar).baleni is BaleniZipKontejner
+
+    /** Tytéž položky jako DEFLATE s datovým deskriptorem (tvar `BaleniZip`), který přijme i přísný kontejner. */
+    private fun zipDeflate(v: Vstup) = StavitelZip(
+        listOf(PolozkaStavitele(v.manifest.nazev, v.manifest.data), PolozkaStavitele(v.db.nazev, v.db.data)),
+    ).sestav()
+
     @Test
     fun rucneSestavenyZipProjdeADbJeBajtoveStejna() = sCore { a ->
         if (!podporovano(a)) return@sCore
@@ -110,7 +122,11 @@ class ZipPodvrhyTest {
             EetEnvironment.PLAYGROUND,
             cz.ok3nko.pokladna.core.platform.FakeHodiny(CAS_ZALOHY),
         )
-        assertEquals("Ok", kodVysledku(o.nacti(zip(listOf(v.manifest, v.db)))))
+        if (prisny(a)) {
+            assertEquals("format_zip", kodVysledku(o.nacti(zip(listOf(v.manifest, v.db)))), "metoda 0")
+        }
+        val platny = if (prisny(a)) zipDeflate(v) else zip(listOf(v.manifest, v.db))
+        assertEquals("Ok", kodVysledku(o.nacti(platny)))
         val tmp = "$a/${SouborDb(EetEnvironment.PLAYGROUND).obnovaTmp.nazev}"
         assertContentEquals(v.db.data, platforma.cti(tmp))
     }
@@ -144,7 +160,8 @@ class ZipPodvrhyTest {
         val crcCelku = Polozka("pokladna.db", v.db.data, velikost = mene)
         odmitne(zip(listOf(v.manifest, crcCelku)), "format_zip", "CRC celé DB")
         val crcZkracene = Polozka("pokladna.db", v.db.data, mene, crc32(v.db.data.copyOf(mene)))
-        odmitne(zip(listOf(v.manifest, crcZkracene)), "format_sha", "CRC zkrácené DB")
+        // přísný kontejner: metoda 0 a data za položkou = neplatný ZIP; java.util.zip pozná až otisk z manifestu
+        odmitne(zip(listOf(v.manifest, crcZkracene)), if (prisny(a)) "format_zip" else "format_sha", "CRC zkrácené DB")
         val manifest = Polozka("manifest.txt", v.manifest.data, 10, crc32(v.manifest.data.copyOf(10)))
         odmitne(zip(listOf(manifest, v.db)), "format_zip", "zkrácený manifest")
     }
@@ -169,7 +186,7 @@ class ZipPodvrhyTest {
             it[19] = 2
         }
         val v = vstup(db)
-        odmitne(zip(listOf(v.manifest, v.db)), "wal", "hlavička WAL")
+        odmitne(if (prisny(a)) zipDeflate(v) else zip(listOf(v.manifest, v.db)), "wal", "hlavička WAL")
     }
 
     /** Useknutí kdekoli v datech položek; bez centrálního adresáře jsou data celá a ověřená otiskem. */
@@ -182,7 +199,9 @@ class ZipPodvrhyTest {
         for (delka in listOf(1, 20, 60, v.manifest.data.size, cely.size / 2, konecDat - 1)) {
             odmitne(cely.copyOf(delka), "format_zip", "useknuto na $delka B")
         }
-        assertEquals("Ok", nacti(cely.copyOf(konecDat)).first, "chybí jen centrální adresář")
+        // bez centrálního adresáře: java.util.zip data přečte (ověří je otisk), přísný kontejner adresář vyžaduje
+        val bezAdresare = if (prisny(a)) "format_zip" else "Ok"
+        assertEquals(bezAdresare, nacti(cely.copyOf(konecDat)).first, "chybí jen centrální adresář")
     }
 
     /**
@@ -195,9 +214,17 @@ class ZipPodvrhyTest {
         val v = vstup()
         val cely = zip(listOf(v.manifest, v.db))
         val navic = Polozka("dalsi.db", ByteArray(100) { 1 })
-        assertEquals("Ok", nacti(cely + ByteArray(5_000) { 9 }).first, "smetí za koncem")
-        assertEquals("Ok", nacti(cely + zip(listOf(navic))).first, "druhý ZIP za koncem")
-        assertEquals("Ok", nacti(zip(listOf(v.manifest, v.db), listOf(v.manifest, v.db, navic))).first, "adresář navíc")
+        // přísný kontejner (iOS) data navíc ani lživý adresář nepřijme vůbec (EOCD na konci, právě 2 záznamy)
+        val ocekavano = if (prisny(a)) "format_zip" else "Ok"
+        assertEquals(ocekavano, nacti(cely + ByteArray(5_000) { 9 }).first, "smetí za koncem")
+        assertEquals(ocekavano, nacti(cely + zip(listOf(navic))).first, "druhý ZIP za koncem")
+        val lzivy = zip(listOf(v.manifest, v.db), listOf(v.manifest, v.db, navic))
+        assertEquals(ocekavano, nacti(lzivy).first, "adresář navíc")
+        if (prisny(a)) {
+            val d = zipDeflate(v)
+            assertEquals("format_zip", nacti(d + ByteArray(5_000) { 9 }).first, "smetí za koncem DEFLATE")
+            assertEquals("Ok", nacti(d).first, "kontrola: platný DEFLATE projde")
+        }
     }
 
     private companion object {
