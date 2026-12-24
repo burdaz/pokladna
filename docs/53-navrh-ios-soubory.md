@@ -350,6 +350,16 @@ internal class CteniDbSouboruIos(adresar) : CteniDbSouboru  // open(O_RDONLY|O_N
 
 **Proudový zápis obnovy (`UpravySouboruIos.zapisProudove`):** `open(O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0600)`, cyklus `write` (celý blok, `EINTR`), `F_FULLFSYNC` (záložně `fsync`), `close` ve `finally`. Třída ochrany `CompleteUntilFirstUserAuthentication` (`fcntl(F_SETPROTECTIONCLASS)` nebo `setAttributes` hned po vytvoření, sladit s iOS-A). Třída přežije přejmenování na DB, test ji ověří po výměně. Chyby → `ChybaSouboruException`. Soubor má výjimku Z12/Z12b už dnes.
 
+**Driver kopie obnovy na iOS (doplněno při realizaci B1a, 24. 12. 2026):**
+
+- **Proč vlastní driver:** `IosDriverFactory.otevriObnovu` v návrhu chyběl. Kopie se proto otevírá vlastním `DriverObnovyIos` nad C API SQLite s **jediným spojením**. Čtecí pool `NativeSqliteDriver` drží soubor otevřený a `vratZurnalDoZakladu` pak končí `SQLITE_BUSY`.
+- **Nastavení:** stejné pragmy jako `otevri` (WAL kvůli `BranaDb`) a navíc `PRAGMY_NEDUVERYHODNE`. Otevírá se s `SQLITE_OPEN_NOFOLLOW` nad `kanonicky(adresar)`.
+- **Žurnál:** během kopie platí `locking_mode=EXCLUSIVE`, aby nevznikl `-shm`. Po `journal_mode=DELETE` se nastaví `locking_mode=NORMAL` a zámek uvolní čtení, aby nezůstal `-journal`.
+- **Rozhodnutí autora 24. 12. 2026 (varianta A):**
+  - driver je ve stejném souboru `IosDriverFactory.kt`, takže Z9 platí beze změny;
+  - pro Z16 je úzká dočasná výjimka jen na deklaraci `override fun newTransaction` v tomto souboru, stejně jako u Androidu, se samotestem (`11`);
+  - zruší se spolu s výjimkou pro Android (`12`).
+
 **Linkování (op, překryv s iOS-A):** framework `Shared` je statický (`shared/build.gradle.kts:25`), proto se `linkerOpts` platformní knihovny `zlib` do linkování aplikace v Xcode nepřenesou.
 
 - iOS-A přidává do `iosApp/Configuration/Config.xcconfig` `OTHER_LDFLAGS = $(inherited) -lsqlite3` (commit `8a366b5b`). **B1a rozšíří týž řádek na `$(inherited) -lsqlite3 -lz`.** Kdo slučuje druhý, udělá rebase. Nikdy dva řádky `OTHER_LDFLAGS`.

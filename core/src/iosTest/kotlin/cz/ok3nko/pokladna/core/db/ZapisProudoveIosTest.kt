@@ -90,21 +90,8 @@ class ZapisProudoveIosTest {
         assertTrue(!u.existuje(tmp))
     }
 
-    /**
-     * `ObnovaTmp` i DB po přejmenování leží v adresáři DB vyloučeném ze zálohy (iOS-A: `ulozisteDb` a každé otevření
-     * driveru adresář vylučují, `NSURLIsExcludedFromBackupKey` platí pro obsah adresáře).
-     */
-    @Test
-    fun kopieObnovyJeVAdresariVyloucenemZeZalohy() = vAdresari { a ->
-        OchranaSouboruIos.zajistiAdresar(a)
-        val u = UpravySouboruIos(a)
-        u.zapisProudove(tmp) { it.zapis(ByteArray(10), 0, 10) }
-        assertEquals(true, OchranaSouboruIos.SystemoveOperace.zalohaVyloucena(a))
-        assertTrue(platforma.vypis(a).contains(tmp.nazev))
-        assertTrue(u.presun(tmp, soubor.db))
-        assertEquals(true, OchranaSouboruIos.SystemoveOperace.zalohaVyloucena(a))
-        assertTrue(platforma.vypis(a).contains(soubor.nazev))
-    }
+    // Vyloučení ObnovaTmp a DB ze zálohy ověřuje ObnovaCelyTokIosTest na produkční cestě (adresář vylučuje úložiště,
+    // ne test); samostatný test tady by vylučoval adresář sám a ověřil jen sebe.
 
     /**
      * Třída ochrany po vytvoření a po přejmenování na DB (výměna při obnově, `presun`). Simulátor atribut nevrací,

@@ -108,6 +108,24 @@ class DriverObnovyIosTest {
         assertEquals(emptySet(), platforma.vypis(a))
     }
 
+    /**
+     * Na zařízení je `/var` odkaz na `/private/var` (simulátor ho v cestě nemá): továrna otevře kopii přes kanonickou
+     * cestu adresáře, přímé otevření přes cestu s odkazem `SQLITE_OPEN_NOFOLLOW` odmítne.
+     */
+    @Test
+    fun odkazVCesteAdresareTovarnaKanonizuje() = vAdresari { a ->
+        kopieObnovy(a)
+        val odkaz = "$a-odkaz"
+        assertEquals(0, platform.posix.symlink(a, odkaz))
+        try {
+            IosDriverFactory(odkaz).otevriObnovu(s, spravaObnovy()).close()
+            val e = assertFailsWith<SqliteKodException> { DriverObnovyIos.otevri(tmp(odkaz)) }
+            assertEquals(KodSqlite.CANTOPEN, e.kod and 0xFF)
+        } finally {
+            platform.posix.unlink(odkaz)
+        }
+    }
+
     /** Prázdný soubor (0 B) je pro SQLite prázdná DB: založení schématu je v obnově zakázané. */
     @Test
     fun prazdnySouborSeNezalozi() = vAdresari { a ->
@@ -315,6 +333,8 @@ class DriverObnovyIosTest {
             f.vratZurnalDoZakladu(d)
             assertEquals("delete", d.dotazString("PRAGMA journal_mode"))
             assertEquals("normal", d.dotazString("PRAGMA locking_mode"))
+            // hned po návratu (bez dalšího zápisu): zámek uvolnilo čtení v uvolniZamek, -journal je pryč
+            assertEquals(emptyList(), platforma.vypis(a).filter { it != tmpNazev }, "pomocné soubory po návratu")
             // zápis v režimu DELETE po uvolnění zámku: žurnál se po transakci smaže
             d.exec("INSERT INTO test_zurnal VALUES (1)")
             assertEquals(emptyList(), platforma.vypis(a).filter { it != tmpNazev }, "pomocné soubory před zavřením")
