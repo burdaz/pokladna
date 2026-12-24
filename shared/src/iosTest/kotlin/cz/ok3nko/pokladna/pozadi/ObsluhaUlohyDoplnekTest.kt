@@ -299,4 +299,43 @@ class ObsluhaUlohyDoplnekTest {
         assertEquals(listOf(false), s.dokonceni.konce)
         assertTrue(s.oznameni.volani.isEmpty())
     }
+
+    /** PRODUKCE: čeká se na oznámení (nejvýš `STROP_OZNAMENI`), rozpočet dávky je o něj kratší; PG ne. */
+    @Test
+    fun rozpocetDavkyVProdukciJeOStropOznameniKratsi() = runTest {
+        for ((druh, limit) in listOf(DruhUlohy.OBNOVA to 25.seconds, DruhUlohy.ZPRACOVANI to 180.seconds)) {
+            val fp = FakeFronta()
+            val prod = Sestava(povolene = setOf(PROD), db = DB_PROD, ted = ted, otevreni = { OtevreniProUlohu.Ok(fp) })
+            prod.obsluha.obsluz(druh, prod.dokonceni.uloha)
+            assertEquals(limit - STROP_OZNAMENI, fp.volani.single().second, "PRODUKCE ${druh.name}")
+
+            val fg = FakeFronta()
+            val pg = Sestava(ted = ted, otevreni = { OtevreniProUlohu.Ok(fg) })
+            pg.obsluha.obsluz(druh, pg.dokonceni.uloha)
+            assertEquals(limit, fg.volani.single().second, "PG ${druh.name}")
+        }
+    }
+
+    /** O4 + O9: výjimka po dávce nepřepíše kratší plán, který `core` zadal během dávky. */
+    @Test
+    fun vyjimkaPoDavceNeprepiseKratsiPlanJadra() = runTest {
+        lateinit var s: Sestava
+        val f = FakeFronta()
+        f.vyjimka = IllegalStateException("x")
+        f.priZpracuj = { s.planovac.naplanuj(PG, 5.seconds) }
+        s = Sestava(ted = ted, otevreni = { OtevreniProUlohu.Ok(f) })
+        s.obsluha.obsluz(DruhUlohy.OBNOVA, s.dokonceni.uloha)
+        assertEquals(listOf(true), s.dokonceni.konce)
+        assertEquals(listOf(DruhUlohy.OBNOVA to 5L, DruhUlohy.ZPRACOVANI to 5L), s.ulohy.odeslano)
+    }
+
+    /** Bez kratšího plánu `core` zůstává O4: obě úlohy za 15 min. */
+    @Test
+    fun vyjimkaPoDavceBezPlanuJadraNaplanujeObeZa15Min() = runTest {
+        val f = FakeFronta()
+        f.vyjimka = IllegalStateException("x")
+        val s = Sestava(ted = ted, otevreni = { OtevreniProUlohu.Ok(f) })
+        s.obsluha.obsluz(DruhUlohy.ZPRACOVANI, s.dokonceni.uloha)
+        assertEquals(listOf(DruhUlohy.OBNOVA to 900L, DruhUlohy.ZPRACOVANI to 900L), s.ulohy.odeslano)
+    }
 }

@@ -71,6 +71,7 @@ internal class ObsluhaUlohy(
     suspend fun obsluz(druh: DruhUlohy, uloha: DokonceniUlohy) {
         var planovac: PlanovacBgTask? = null
         var p: EetEnvironment? = null
+        var zacatekDavkyS: Long? = null
         try {
             val zacatek = monoMs()
             val kontext = zdroj.kontext()
@@ -82,7 +83,7 @@ internal class ObsluhaUlohy(
             }
             val plan = kontext.planovac.also { planovac = it }
             val prostredi = db.prostredi.also { p = it }
-            val zacatekS = plan.ted()
+            val zacatekS = plan.ted().also { zacatekDavkyS = it }
             if (uloha.dokonceno || sonda() == false) {
                 plan.znovuPoNeotevreni(prostredi)
                 uloha.dokonci(true)
@@ -94,7 +95,10 @@ internal class ObsluhaUlohy(
                         plan.znovuPoNeotevreni(prostredi) // O3: systém čas vzal už během otevření
                         return
                     }
-                    val zbyva = druh.limit - (monoMs() - zacatek).milliseconds
+                    // PRODUKCE: po dávce se ještě čeká na zadání oznámení (nejvýš STROP_OZNAMENI), do ~30 s úlohy
+                    // se musí vejít i `aktualniStav`, proto se rozpočet dávky o strop zkrátí
+                    val rezerva = if (plan.cekaNaOznameni(prostredi)) STROP_OZNAMENI else Duration.ZERO
+                    val zbyva = druh.limit - rezerva - (monoMs() - zacatek).milliseconds
                     val r = v.fronta.zpracuj(druh.spoustec, zbyva)
                     plan.poDavceNaPozadi(prostredi, r, v.fronta.aktualniStav(), zacatekS)
                     plan.pockejNaOznameni()
@@ -112,8 +116,10 @@ internal class ObsluhaUlohy(
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             logger?.w(tag = TAG_POZADI) { "uloha ${druh.name}: ${e::class.simpleName}" }
-            // O4: iOS požadavek spotřeboval; bez nového plánu by doslání stálo do dalšího otevření aplikace
-            p?.let { planovac?.znovuPoNeotevreni(it) }
+            // O4: iOS požadavek spotřeboval; bez nového plánu by doslání stálo do dalšího otevření aplikace.
+            // Po začátku dávky se nepřepíše kratší plán, který `core` zadal během ní (O9).
+            val s = zacatekDavkyS
+            if (p != null) if (s != null) planovac?.znovuPoVyjimce(p, s) else planovac?.znovuPoNeotevreni(p)
         } finally {
             uloha.dokonciPokudNe(true)
         }

@@ -80,13 +80,23 @@ internal class PlanovacBgTask(
      * zadal kratší (nebo stejný) termín, se nepřepíše (obdoba Android `naplanujNejvyse`, O9). `BGTaskScheduler`
      * nahrazuje čekající požadavek téhož identifikátoru, takže by delší plán kratší zrušil.
      */
-    fun naplanujNejvyse(p: EetEnvironment, nejdrive: Duration, zacatekS: Long) {
+    fun naplanujNejvyse(p: EetEnvironment, nejdrive: Duration, zacatekS: Long) =
+        nejvyse(p, nejdrive, zacatekS, "naplanujNejvyse", obaDruhy = false)
+
+    /**
+     * Výjimka po dávce (O4): obě úlohy za [ODSTUP_ZNOVU_PO_NEOTEVRENI] jako [znovuPoNeotevreni], ale druh, pro který
+     * `core` během dávky (od [zacatekS]) zadal kratší nebo stejný termín, se nepřepíše (O9).
+     */
+    fun znovuPoVyjimce(p: EetEnvironment, zacatekS: Long) =
+        nejvyse(p, ODSTUP_ZNOVU_PO_NEOTEVRENI, zacatekS, "znovuPoVyjimce", obaDruhy = true)
+
+    private fun nejvyse(p: EetEnvironment, nejdrive: Duration, zacatekS: Long, co: String, obaDruhy: Boolean) {
         if (p !in povolene) return
         val zaS = nejdrive.inWholeSeconds.coerceAtLeast(0)
         val termin = tedS() + zaS
-        bezpecne("naplanujNejvyse") {
+        bezpecne(co) {
             for (druh in DruhUlohy.entries) {
-                if (druh == DruhUlohy.ZPRACOVANI && nejdrive > PRAH_ZPRACOVANI_SIT) continue
+                if (!obaDruhy && druh == DruhUlohy.ZPRACOVANI && nejdrive > PRAH_ZPRACOVANI_SIT) continue
                 val kratsi = zamek.pod { naposledy[druh] }?.let { (zadano, t) -> zadano >= zacatekS && t <= termin }
                 if (kratsi != true) odesli(druh, zaS)
             }
@@ -228,6 +238,9 @@ internal class PlanovacBgTask(
     }
 
     private fun jeProdukce(p: EetEnvironment) = p == EetEnvironment.PRODUKCE && p in povolene
+
+    /** Po dávce se v [p] čeká na zadání oznámení ([pockejNaOznameni]): do rozpočtu dávky se musí vejít. */
+    fun cekaNaOznameni(p: EetEnvironment): Boolean = jeProdukce(p)
 
     @Suppress("TooGenericExceptionCaught") // plánovač nikdy nehází; log jen typ chyby
     private inline fun bezpecne(co: String, blok: () -> Unit) {
