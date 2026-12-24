@@ -5,6 +5,7 @@ import cz.ok3nko.pokladna.certifikat.KlicCertifikatuViewModel
 import cz.ok3nko.pokladna.core.platform.Hodiny
 import cz.ok3nko.pokladna.core.zaloha.ObnovaZalohy
 import cz.ok3nko.pokladna.obnova.CertifikatPoObnoveViewModel
+import cz.ok3nko.pokladna.obnova.DokonceniNaPozadi
 import cz.ok3nko.pokladna.obnova.ObnovaPristup
 import cz.ok3nko.pokladna.obnova.ObnovaPristupCore
 import cz.ok3nko.pokladna.obnova.ObnovaPristupNepodporovana
@@ -45,6 +46,7 @@ internal val obnovaModul = module {
             relace = get<RelaceDb>(),
             scope = get(NAZEV_SCOPE_APLIKACE),
             logger = getOrNull<Logger>(),
+            dokonceni = getOrNull<DokonceniNaPozadi>() ?: DokonceniNaPozadi.Zadne,
         )
     }
     viewModel { ObnovaViewModel(get(), get()) }

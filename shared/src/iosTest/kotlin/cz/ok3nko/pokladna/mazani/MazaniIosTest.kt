@@ -2,10 +2,10 @@ package cz.ok3nko.pokladna.mazani
 
 import cz.ok3nko.pokladna.export.exportDatDostupny
 import kotlin.test.Test
-import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class MazaniIosTest {
-    /** Mazání vyžaduje uloženou a zpětně přečtenou kopii: dokud iOS nemá soubory, není cesta na Export ani na ně. */
+    /** Soubory exportu (zápis, čtení zpět, kopie) na iOS jsou (docs/53, B1b): Export a mazání roku mají podklad. */
     @Test
-    fun bezExportuDatNeniMazani() = assertFalse(exportDatDostupny())
+    fun sExportemDatJeMazaniDostupne() = assertTrue(exportDatDostupny())
 }
