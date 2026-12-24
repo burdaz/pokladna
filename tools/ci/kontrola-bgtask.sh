@@ -2,7 +2,9 @@
 # Kontrola shody identifikátorů úloh BGTaskScheduler (docs/52 kap. 4.4, 4.9). Neznámý nebo neuvedený identifikátor
 # shodí iOS aplikaci při registraci, proto musí být identifikátory v `DruhUlohy` (Kotlin) a v klíči
 # `BGTaskSchedulerPermittedIdentifiers` v `iosApp/iosApp/Info.plist` stejná množina. Dále: `UIBackgroundModes`
-# obsahuje `fetch` a `processing`.
+# obsahuje `fetch` a `processing`. A: `idleTimerDisabled` (displej) **zapisuje** jen `pozadi/DrzakDispleje.kt`
+# (docs/52 kap. 4.6a, N1) – hledá se zápis (`[iI]dleTimerDisabled =`, `setIdleTimerDisabled`) v `shared/src`
+# a `iosApp`; zmínky v komentářích ani čtení nevadí.
 # Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (chybí soubor, prázdná množina).
 #
 # Použití:
@@ -12,6 +14,21 @@ set -euo pipefail
 
 KOD_VYCHOZI=shared/src/iosMain/kotlin/cz/ok3nko/pokladna/pozadi/UlohyPozadiIos.kt
 PLIST_VYCHOZI=iosApp/iosApp/Info.plist
+DISPLEJ_VYJIMKA=shared/src/iosMain/kotlin/cz/ok3nko/pokladna/pozadi/DrzakDispleje.kt
+# zápis vlastnosti (Kotlin `idleTimerDisabled = …`, Swift `isIdleTimerDisabled = …`, ObjC setter), ne `==`
+RE_DISPLEJ='[iI]dleTimerDisabled[[:space:]]*=([^=]|$)|setIdleTimerDisabled'
+
+# zapisy_displeje <kořen>: soubory se zápisem `idleTimerDisabled` mimo výjimku (cesty od kořene, jedna na řádek)
+zapisy_displeje() {
+  local koren=$1 d nalez=""
+  for d in shared/src iosApp; do
+    if [ -d "$koren/$d" ]; then
+      nalez="$nalez$(cd "$koren" && grep -rlE "$RE_DISPLEJ" "$d" || true)
+"
+    fi
+  done
+  printf '%s' "$nalez" | grep -v '^$' | grep -vxF "$DISPLEJ_VYJIMKA" || true
+}
 
 # Identifikátory z enumu: první řetězcový argument každé položky `NAZEV("cz.ok3nko…", …`.
 ids_z_kodu() {
@@ -62,33 +79,75 @@ internal enum class DruhUlohy(val id: String) {
     ZPRACOVANI("cz.ok3nko.pokladna.doslani-sit", Spoustec.SIT, 3.minutes),
 }
 EOF
-  plist() { # $1 = první id, $2 = druhé id, $3 = režimy (řetězce za <string>)
-    printf '<dict>\n<key>BGTaskSchedulerPermittedIdentifiers</key>\n<array>\n<string>%s</string>\n<string>%s</string>\n</array>\n<key>UIBackgroundModes</key>\n<array>\n%s</array>\n</dict>\n' "$1" "$2" "$3"
+  plist() { # $1 = režimy (řetězce za <string>), ostatní = identifikátory úloh
+    local rezimy=$1 id
+    shift
+    printf '<dict>\n<key>BGTaskSchedulerPermittedIdentifiers</key>\n<array>\n'
+    for id in "$@"; do printf '<string>%s</string>\n' "$id"; done
+    printf '</array>\n<key>UIBackgroundModes</key>\n<array>\n%s</array>\n</dict>\n' "$rezimy"
   }
   dobre='<string>fetch</string>
 <string>processing</string>
 '
   chyby=0
-  zkus() { # $1 = popis, $2 = očekávaný exit, ostatní = argumenty plist()
-    local popis=$1 ocek=$2 rc=0
-    shift 2
+  zkus() { # $1 = popis, $2 = očekávaný exit, $3 = soubor kódu, ostatní = argumenty plist()
+    local popis=$1 ocek=$2 kod=$3 rc=0
+    shift 3
     plist "$@" > "$tmp/Info.plist"
-    kontroluj "$tmp/kod.kt" "$tmp/Info.plist" 2>/dev/null || rc=$?
+    kontroluj "$kod" "$tmp/Info.plist" 2>/dev/null || rc=$?
     if [ "$rc" != "$ocek" ]; then
       echo "samotest ✖ $popis: exit $rc, čekáno $ocek" >&2
       chyby=1
     fi
   }
-  zkus "shoda" 0 cz.ok3nko.pokladna.doslani cz.ok3nko.pokladna.doslani-sit "$dobre"
-  zkus "jiné pořadí" 0 cz.ok3nko.pokladna.doslani-sit cz.ok3nko.pokladna.doslani "$dobre"
-  zkus "chybí id v plistu" 1 cz.ok3nko.pokladna.doslani cz.ok3nko.pokladna.jine "$dobre"
-  zkus "chybí režim processing" 1 cz.ok3nko.pokladna.doslani cz.ok3nko.pokladna.doslani-sit '<string>fetch</string>
-'
-  zkus "nadbytečný režim" 1 cz.ok3nko.pokladna.doslani cz.ok3nko.pokladna.doslani-sit "$dobre<string>audio</string>
-"
+  A=cz.ok3nko.pokladna.doslani
+  B=cz.ok3nko.pokladna.doslani-sit
+  zkus "shoda" 0 "$tmp/kod.kt" "$dobre" "$A" "$B"
+  zkus "jiné pořadí" 0 "$tmp/kod.kt" "$dobre" "$B" "$A"
+  zkus "chybí id v plistu" 1 "$tmp/kod.kt" "$dobre" "$A" cz.ok3nko.pokladna.jine
+  zkus "třetí id v plistu" 1 "$tmp/kod.kt" "$dobre" "$A" "$B" cz.ok3nko.pokladna.jine
+  zkus "duplicitní id v plistu" 1 "$tmp/kod.kt" "$dobre" "$A" "$B" "$A"
+  cat > "$tmp/kod-dup.kt" <<'EOF'
+internal enum class DruhUlohy(val id: String) {
+    OBNOVA("cz.ok3nko.pokladna.doslani", Spoustec.PLAN, 25.seconds),
+    ZPRACOVANI("cz.ok3nko.pokladna.doslani-sit", Spoustec.SIT, 3.minutes),
+    JINA("cz.ok3nko.pokladna.doslani", Spoustec.PLAN, 25.seconds),
+}
+EOF
+  zkus "duplicitní id v kódu" 1 "$tmp/kod-dup.kt" "$dobre" "$A" "$B"
+  zkus "chybí režim processing" 1 "$tmp/kod.kt" '<string>fetch</string>
+' "$A" "$B"
+  zkus "nadbytečný režim" 1 "$tmp/kod.kt" "$dobre<string>audio</string>
+" "$A" "$B"
   rc=0
   kontroluj "$tmp/nic.kt" "$tmp/Info.plist" 2>/dev/null || rc=$?
   [ "$rc" = 2 ] || { echo "samotest ✖ chybějící soubor: exit $rc, čekáno 2" >&2; chyby=1; }
+
+  # displej: zápis jen ve výjimce; komentáře a čtení nevadí
+  zkus_displej() { # $1 = popis, $2 = očekávaný počet nálezů, $3 = relativní cesta, $4 = obsah
+    local popis=$1 ocek=$2 r n
+    r="$tmp/repo-$RANDOM$RANDOM"
+    mkdir -p "$r/$(dirname "$DISPLEJ_VYJIMKA")" "$r/$(dirname "$3")"
+    printf '%s\n' 'UIApplication.sharedApplication.idleTimerDisabled = hodnota' > "$r/$DISPLEJ_VYJIMKA"
+    printf '%s\n' "$4" > "$r/$3"
+    n=$(zapisy_displeje "$r" | grep -c . || true)
+    if [ "$n" != "$ocek" ]; then
+      echo "samotest ✖ displej $popis: nálezů $n, čekáno $ocek" >&2
+      chyby=1
+    fi
+  }
+  zkus_displej "jen výjimka" 0 shared/src/commonMain/kotlin/A.kt 'val a = 1'
+  zkus_displej "komentář v Kotlinu" 0 shared/src/commonMain/kotlin/Q.kt \
+    ' * systémový jas se nemění); iOS: `idleTimerDisabled` + jas obrazovky.'
+  zkus_displej "komentář s odkazem" 0 shared/src/iosMain/kotlin/Q.ios.kt \
+    '        // `idleTimerDisabled` mění jen `IdleTimerIos` (docs/52 kap. 4.6a)'
+  zkus_displej "čtení (porovnání)" 0 shared/src/iosMain/kotlin/C.kt 'if (app.idleTimerDisabled == true) x()'
+  zkus_displej "zápis v Kotlinu jinde" 1 shared/src/iosMain/kotlin/Z.kt \
+    'UIApplication.sharedApplication.idleTimerDisabled = true'
+  zkus_displej "zápis bez mezer" 1 shared/src/iosMain/kotlin/Z.kt 'app.idleTimerDisabled=false'
+  zkus_displej "zápis ve Swiftu" 1 iosApp/iosApp/App.swift 'UIApplication.shared.isIdleTimerDisabled = true'
+  zkus_displej "setter" 1 iosApp/iosApp/A.m '[app setIdleTimerDisabled:YES];'
+  zkus_displej "zápis v testu" 1 shared/src/iosTest/kotlin/T.kt 'app.idleTimerDisabled = true'
   if [ "$chyby" = 0 ]; then echo "kontrola-bgtask: samotest v pořádku"; fi
   exit "$chyby"
 fi
@@ -101,9 +160,13 @@ cd "$top" || exit 2
 rc=0
 kontroluj "$KOD_VYCHOZI" "$PLIST_VYCHOZI" || rc=$?
 # `idleTimerDisabled` (displej) smí měnit jediný soubor (docs/52 kap. 4.6a, N1)
-cizi=$(git grep -l 'idleTimerDisabled' -- 'shared/src/*Main' 'iosApp' ':(exclude)shared/src/iosMain/kotlin/cz/ok3nko/pokladna/pozadi/DrzakDispleje.kt' || true)
+cizi=$(zapisy_displeje "$top")
 if [ -n "$cizi" ]; then
-  echo "✖ idleTimerDisabled se smí měnit jen v pozadi/DrzakDispleje.kt, nalezeno v: $cizi" >&2
+  echo "✖ idleTimerDisabled se smí měnit jen v pozadi/DrzakDispleje.kt, zápis nalezen v: $(echo "$cizi" | tr '\n' ' ')" >&2
+  rc=1
+fi
+if ! grep -qE "$RE_DISPLEJ" "$DISPLEJ_VYJIMKA"; then
+  echo "✖ v $DISPLEJ_VYJIMKA chybí zápis idleTimerDisabled (přesun? uprav DISPLEJ_VYJIMKA)" >&2
   rc=1
 fi
 if [ "$rc" = 0 ]; then echo "kontrola-bgtask: v pořádku"; fi
