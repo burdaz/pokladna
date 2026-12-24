@@ -460,7 +460,9 @@ ocekavej 0 "Z16 deklarace newTransaction v IosDriverFactory" "$(vzorekCesta $IDF
 ocekavej 1 "Z16 volání newTransaction() v IosDriverFactory" "$(vzorekCesta $IDF 'val t = newTransaction()')"
 ocekavej 1 "Z16 transaction { } v IosDriverFactory" "$(vzorekCesta $IDF 'db.transaction { x() }')"
 ocekavej 1 "Z16 deklarace a volání na jednom řádku v IosDriverFactory" "$(vzorekCesta $IDF "$NT = d.newTransaction()")"
+ocekavej 1 "Z16 ::transaction v IosDriverFactory" "$(vzorekCesta $IDF 'val f = db::transaction')"
 ocekavej 1 "Z16 deklarace v IosDriverFactory mimo iosMain" "$(vzorekCesta $K/db/IosDriverFactory.kt "$NT {")"
+ocekavej 1 "Z16 deklarace v IosDriverFactory v iosTest" "$(vzorekCesta core/src/iosTest/kotlin/cz/ok3nko/pokladna/core/db/IosDriverFactory.kt "$NT {")"
 ocekavej 1 "Z16 deklarace v jiném souboru iosMain/db" "$(vzorekCesta core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/DriverObnovyIos.kt "$NT {")"
 # Tester 5a: další tvary, které Z15c/Z15d/Z16 chytají (regrese)
 ocekavej 1 "Z15c identifikátor v uvozovkách" "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE \"ciselna_rada\" SET posledni = 0"')"
