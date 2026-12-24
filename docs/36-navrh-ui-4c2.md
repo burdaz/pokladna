@@ -15,7 +15,7 @@
 3. **Jeden automat operací s tržbou** (kap. 2.7): `StavProdeje` nese typ operace a původ; prodej, QR i storno sdílejí `Mutex`, ale žádná operace se tiše nezahodí a obrazovka reaguje jen na svou operaci.
 4. **PIN je jen vrstva UI**, ne hranice bezpečnosti (`core` ho nevynucuje). PIN lze zapnout jen se zámkem zařízení; data se nikdy nemažou (kap. 3, [Q 2]).
 5. **Nastavení v tabulce `nastaveni` a `prodejce` (DB) přes typované API `core`** ([REQ 15], [REQ 16]); žádný obecný zápis, allowlist klíčů; úložiště mimo DB (B) zamítnuto bezpečákem. PIN se do DB neukládá.
-6. **QR se zapne až s U8**, který vyžaduje U2 (PIN/dialog), U7 (prodejce, audit `ZMENA_PRODEJCE`), #75 a **[REQ 22]** (atomické „zrušit QR + prodat hotově“). Do U10a byl QR jen v PLAYGROUNDU; od 19. 12. 2026 je zapnutý i v PRODUKCI. **Atomické `zrusQrProdejHotove` (REQ 22) v kódu není** a zůstává podmínkou kombinované platby (QR + hotovost); QR na celou částku ho nepotřebuje. **Stav 22. 12. 2026:** REQ 22 implementováno ve větvi `feat/kombinovana-platba` (průchod na emulátoru hotov, bez PR; `50`).
+6. **QR se zapne až s U8**, který vyžaduje U2 (PIN/dialog), U7 (prodejce, audit `ZMENA_PRODEJCE`), #75 a **[REQ 22]** (atomické „zrušit QR + prodat hotově“). Do U10a byl QR jen v PLAYGROUNDU; od 19. 12. 2026 je zapnutý i v PRODUKCI. Atomické `zrusQrProdejHotove` (REQ 22) je podmínkou kombinované platby (QR + hotovost); QR na celou částku ho nepotřebuje. **Stav 22. 12. 2026:** REQ 22 je v `main` (#149, průchod na emulátoru hotov; `50`).
 7. **Odmítnuté tržby:** primárně „Zařadit znovu“ (REQ 7, podmínka ostrého provozu); storno jen sekundárně s varováním. Hromadné zařazení může spustit blokaci `SYSTEMOVA` – dialog to říká (kap. 4.3).
 8. **Haléře a doplněk (U9)** po REQ 2 a REQ 6; u storna a prodeje částkou bez položek jen celé Kč (kap. 4.2).
 9. **Produkční onboarding poslední** (U10a, U10b): 7d1, REQ 3, REQ 11; v PRODUKCI před fází 5 zůstává prodej zakázán (B-2, `PROSTREDI_NEPOVOLENO`).
@@ -31,7 +31,7 @@
 - **PIN (U2a) odložen**; rozpracovaná větev `feat/ui-u2a-pin` (hotová a zrevidovaná) čeká. Citlivé akce do té doby bez PINu (jen potvrzovací dialog tam, kde je uveden).
 - **Zámek orientace na výšku** (Android `screenOrientation`, iOS `Info.plist`) – #86.
 - **QR platba bez PINu a bez auditu `ZMENA_PRODEJCE`** – ruší se podmínka `34` U13 / bezpecak V1 a [REQ 20] (`UcetPoZmene`). Účet pro QR (IBAN nebo číslo účtu) se zadává v onboardingu i v Nastavení spolu se jménem a adresou prodejce (NOT NULL), obyčejné uložení se stávajícími CHECKy. Core API: `prodejce()`/`ulozProdejce()`, `qrOkamzita`/`nastavQrOkamzita`, volitelně [REQ 6] (core session „C-QR“). **První QR PR jen na celou částku**, kombinovaná platba ([REQ 22]) ve druhém kroku.
-- **Pořadí:** na výšku → úprava předvoleb (`core.predvolby`, #81) → QR (celá částka) → QR kombinovaná (REQ 22) → U2b potvrzení času (po C0; scénář kap. 2.1). Kombinovaná: 22. 12. 2026 implementována ve větvi (`50`).
+- **Pořadí:** na výšku → úprava předvoleb (`core.predvolby`, #81) → QR (celá částka) → QR kombinovaná (REQ 22) → U2b potvrzení času (po C0; scénář kap. 2.1). Kombinovaná: v `main` od 22. 12. 2026 (#149, `50`).
 - **`bezpecak`** jen u odesílání do EET a klíče certifikátu (pravidlo úměrnosti autora).
 
 ### 1.1 Doporučená varianta (A)
@@ -57,7 +57,7 @@
 | **7d1** (PR 7) | `RelaceDb`, skutečné služby, REQ 10, REQ 11; **jediný vlastník** `ModulyProstredi.kt`, `RelacePokladny.kt` | **7a** (`32` kap. 0.5); běží souběžně s U-PR (ty jeho soubory nemění) | PR 7 (`32`) | dle `32` |
 | **7d2** (PR 7) | pozadí Android | 7d1, 7c, 7b | PR 7 (`32`) | dle `32` |
 | **U8** QR | QR, kombinovaná, nedokončená a propadlá rezervace | U7, U2, C3, #75, REQ 21 | designer, **kontrolor-eet**, **bezpecak**, tester opus | 3,5 d |
-| **U9** haléře | haléřová částka, `Doplnek.Zaokrouhleni`. **Zaokrouhlení hotovosti hotovo ve větvi** `fix/zaokrouhleni-hotove` (schváleno 22. 12. 2026): `JadroCore` předává doplněk vždy, tlačítko Hotově a „Přijato → Vrátit“ počítají se zaokrouhlenou částkou, součet a QR zůstávají přesné; součet do 0,49 Kč jen QR. Zadávání haléřů v číselníku a předvolbách není | C0 (REQ 2, 6) | designer, **kontrolor-eet**, tester | 1,5 d |
+| **U9** haléře | haléřová částka, `Doplnek.Zaokrouhleni`. **Zaokrouhlení hotovosti v `main`** (#154, schváleno 22. 12. 2026): `JadroCore` předává doplněk vždy, tlačítko Hotově a „Přijato → Vrátit“ počítají se zaokrouhlenou částkou, součet a QR zůstávají přesné; součet do 0,49 Kč jen QR. Zadávání haléřů v číselníku a předvolbách není | C0 (REQ 2, 6) | designer, **kontrolor-eet**, tester | 1,5 d |
 | **U10a** onboarding – zařízení | volba Z, klon, `RESTART_RADY` + QR | **7a, 7c, 7d2** (U10a zakládá produkční DB; `22` kap. 15, `32` kap. 0.5), 7d1 (REQ 11), U2, U8, C1 (REQ 4) | designer, **kontrolor-eet**, **bezpecak**, tester opus | 3 d |
 | **U10b** onboarding – ověření | test ověřovacím módem, účet, prodejce, datum | U10a, C4, U7 | designer, **kontrolor-eet**, bezpecak (diff), tester | 2 d |
 
@@ -146,7 +146,7 @@ Start  ──► Onboarding(PRODUKCE: ODPOVEDNOST → ZARIZENI → CERTIFIKAT �
   - Krok „Potvrďte dnešní datum“ na konci onboardingu **vypuštěn** (řídicí session 16. 12., Q1 A): hodiny při prvním prodeji hlídá karta času z U2b (opsání data).
   - `Zmeneno(false)` / `ZnackaNezapsana`: onboarding má tlačítko „Zkusit zapsat značku“ (`true` → pokračovat, resp. znovu Založit; `false` → hláška, zápis se zopakuje i při dalším otevření); totéž na kartě Prodeje.
   - **Zbývá v `core`:** REQ-U10-5 `RezervaceQr` nese příznak zapsaného stisku (K1 se po vlastním „Zaplaceno“ na QR obrazovce nemá ptát znovu). REQ-U10-1 až 4 jsou hotové (#98).
-  - **Odloženo:** K1 u kombinované platby (titulek `castkaQr`, `odmitniPropadlouQrProdejHotove`, REQ 22) – až s kombinovanou platbou; varování při návratu `id_pokl` originálu v Nastavení po klonu (`25` kap. 17); `NOVA_DB` s prázdnou evidencí navrhne nové Z místo stávajícího (`25` kap. 6.1). **22. 12. 2026:** K1 u kombinované platby vyřešeno ve větvi `feat/kombinovana-platba` (`50` kap. 4.4).
+  - **Odloženo:** K1 u kombinované platby (titulek `castkaQr`, `odmitniPropadlouQrProdejHotove`, REQ 22) – až s kombinovanou platbou; varování při návratu `id_pokl` originálu v Nastavení po klonu (`25` kap. 17); `NOVA_DB` s prázdnou evidencí navrhne nové Z místo stávajícího (`25` kap. 6.1). **22. 12. 2026:** K1 u kombinované platby vyřešeno v #149 (`50` kap. 4.4).
   - **Nález (nízký, stávající, certifikát / U6):** pole hesla `.p12` (`BasicSecureTextField`) je na displeji maskované, ale v accessibility stromu (uiautomator dump) je heslo čitelné → služba přístupnosti ho přečte. U produkčního certifikátu řešit (sémantika hesla / `password()`), ověřit na zařízení.
   - **Ruční test U10b proti PG FS čeká na opravu importu `.p12` na Androidu 12** (`UlozeniSelhalo(typKlice)`, samostatná oprava v `eet`).
 
