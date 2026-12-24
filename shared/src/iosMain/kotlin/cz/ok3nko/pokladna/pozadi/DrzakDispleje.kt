@@ -1,7 +1,6 @@
 package cz.ok3nko.pokladna.pozadi
 
 import co.touchlab.kermit.Logger
-import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladny
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
@@ -16,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIApplication
@@ -212,30 +212,37 @@ internal fun Flow<StavRelace>.stavFronty(): Flow<StavFronty?> =
 
 /** Volba displeje uložená v `nastaveni` otevřeného jádra (klíč `displej.nezhasinat`); iOS. */
 internal class NezhasinaniDisplejeIos(
-    relace: RelacePokladny,
-    private val scope: CoroutineScope,
+    nastaveniJadra: Flow<NastaveniPokladny?>,
+    scope: CoroutineScope,
     private val logger: Logger? = null,
 ) : NezhasinaniDispleje {
+    constructor(relace: RelacePokladny, scope: CoroutineScope, logger: Logger? = null) : this(
+        relace.stav.map { s -> (s as? StavRelace.Otevreno)?.core?.nastaveni },
+        scope,
+        logger,
+    )
+
     private val hodnota = MutableStateFlow(false)
-    private val jadro = MutableStateFlow<PokladnaCore?>(null)
+    private val jadro = MutableStateFlow<NastaveniPokladny?>(null)
 
     override val dostupne: Boolean = true
     override val zapnuto: StateFlow<Boolean> = hodnota.asStateFlow()
 
     init {
         scope.launch {
-            relace.stav.collect { s ->
-                val core = (s as? StavRelace.Otevreno)?.core
-                if (core !== jadro.value) {
-                    jadro.value = core
-                    hodnota.value = core?.nastaveni?.nezhasinatDisplej() ?: false
+            nastaveniJadra.collect { n ->
+                if (n !== jadro.value) {
+                    jadro.value = n
+                    // Zavřené jádro (n == null) poslední hodnotu ponechá: `false` by při znovuotevření DB v popředí
+                    // vypadalo jako zapnutí volby a `DrzakDispleje` by vynuloval okno 60 min (S3).
+                    if (n != null) hodnota.value = n.nezhasinatDisplej()
                 }
             }
         }
     }
 
     override suspend fun nastav(zapnuto: Boolean): Boolean {
-        val n: NastaveniPokladny = jadro.value?.nastaveni ?: return false
+        val n: NastaveniPokladny = jadro.value ?: return false
         return try {
             val ok = n.nastavNezhasinatDisplej(zapnuto) is ProdejVysledek.Ok
             if (ok) hodnota.value = zapnuto
