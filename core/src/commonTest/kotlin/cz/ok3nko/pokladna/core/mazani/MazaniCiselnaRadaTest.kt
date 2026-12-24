@@ -39,8 +39,8 @@ class MazaniCiselnaRadaTest {
     private val y = 2027
     private val cas = zacatekRoku(2028) + 30 * DEN
 
-    /** 20. 12. smazaného a staršího roku (po datu vydání aplikace, jinak by zasáhlo dřívější pravidlo). */
-    private val vracene = listOf(zacatekRoku(2028) - 12 * DEN, zacatekRoku(2027) - 12 * DEN)
+    /** 31. 12. smazaného a staršího roku: po `MIN_CAS_KODU_S`, jinak by zasáhlo dřívější pravidlo. */
+    private val vracene = listOf(zacatekRoku(2028) - DEN, zacatekRoku(2027) - DEN)
 
     /** PRODUKCE se smazaným rokem [y]; trezor zná jeho řadu, pokud [sTrezorem]. */
     private suspend fun smazano(adresar: String, sTrezorem: Boolean = true): Pair<Otevirac, PokladnaCore> {
