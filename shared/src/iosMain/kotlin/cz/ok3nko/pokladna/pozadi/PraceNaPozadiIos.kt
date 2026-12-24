@@ -115,6 +115,8 @@ private fun sestavPosluchace(
     )
     val nezhasinani = koin.get<NezhasinaniDispleje>()
     if (nezhasinani.dostupne) {
+        val aktivita = AktivitaAplikaceIos()
+        zdroj.pripoj(aktivita)
         DrzakDispleje(
             nastaveni = nezhasinani.zapnuto,
             fronta = relace.stav.stavFronty().stateIn(scope, SharingStarted.Eagerly, null),
@@ -123,6 +125,7 @@ private fun sestavPosluchace(
             displej = IdleTimerIos,
             scope = scope,
             logger = logger,
+            aktivni = aktivita.aktivni,
         ).start()
     }
 }

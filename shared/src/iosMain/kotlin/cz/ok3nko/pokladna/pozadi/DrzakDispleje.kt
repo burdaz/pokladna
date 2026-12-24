@@ -32,11 +32,13 @@ internal fun interface ZapisDispleje {
 }
 
 /**
- * `UIApplication.idleTimerDisabled` na hlavním vlákně; **jediné místo v aplikaci**, které ho mění. Displej se
- * nezhasíná, když ho chce [DrzakDispleje] ([nezhasinat]) **nebo** QR obrazovka ([qrObrazovka], docs/36 U8), takže si
- * oba zdroje nepřepisují hodnotu.
+ * Složení dvou zdrojů „nezhasínat“: [DrzakDispleje] ([nezhasinat]) **nebo** QR obrazovka ([qrObrazovka], docs/36 U8),
+ * takže si nepřepisují hodnotu. Hodnota se čte **až v bloku na hlavním vlákně** (S2): bloky z různých vláken se
+ * mohou zařadit v jiném pořadí, než v jakém se stav měnil, a poslední zápis tak vždy odpovídá aktuálnímu stavu.
+ * [naHlavnim] a [zapis] jsou v testech náhrady.
  */
-internal object IdleTimerIos : ZapisDispleje {
+internal class SlozeniDispleje(private val naHlavnim: (() -> Unit) -> Unit, private val zapis: (Boolean) -> Unit) :
+    ZapisDispleje {
     private val zamek = ZamekIos()
     private var drzak = false
     private var qr = false
@@ -47,13 +49,43 @@ internal object IdleTimerIos : ZapisDispleje {
     fun qrObrazovka(ano: Boolean) = pouzij { qr = ano }
 
     private fun pouzij(zmena: () -> Unit) {
-        val hodnota = zamek.pod {
-            zmena()
-            drzak || qr
-        }
-        NSOperationQueue.mainQueue.addOperationWithBlock {
-            UIApplication.sharedApplication.idleTimerDisabled = hodnota
-        }
+        zamek.pod(zmena)
+        naHlavnim { zapis(zamek.pod { drzak || qr }) }
+    }
+}
+
+/**
+ * `UIApplication.idleTimerDisabled` na hlavním vlákně; **jediné místo v aplikaci**, které ho mění (složení zdrojů
+ * v [SlozeniDispleje]).
+ */
+internal object IdleTimerIos : ZapisDispleje {
+    private val slozeni = SlozeniDispleje(
+        naHlavnim = { blok -> NSOperationQueue.mainQueue.addOperationWithBlock(blok) },
+        zapis = { UIApplication.sharedApplication.idleTimerDisabled = it },
+    )
+
+    override fun nezhasinat(ano: Boolean) = slozeni.nezhasinat(ano)
+
+    /** QR obrazovka je zobrazená (`true`) / opuštěná (`false`). */
+    fun qrObrazovka(ano: Boolean) = slozeni.qrObrazovka(ano)
+}
+
+/**
+ * Aplikace je aktivní (O8): `willResignActive` (Ovládací centrum, hovor, systémový dialog, přepínač aplikací)
+ * → `false`, `didBecomeActive` → `true`. **Popředí nemění** (to určuje jen `didBecomeActive`/`didEnterBackground`,
+ * docs/52 kap. 4.3); slouží jen k vypnutí displeje v [DrzakDispleje], dokud aplikace není použitelná. Začíná `true`:
+ * vzniká až po startu grafu (mohla zmeškat první `didBecomeActive`) a popředí hlídá [Popredi.viditelne].
+ */
+internal class AktivitaAplikaceIos : PosluchacAplikace {
+    private val hodnota = MutableStateFlow(true)
+    val aktivni: StateFlow<Boolean> = hodnota.asStateFlow()
+
+    override fun poAktivaci(chranenaData: Boolean) {
+        hodnota.value = true
+    }
+
+    override fun predDeaktivaci() {
+        hodnota.value = false
     }
 }
 
@@ -66,10 +98,13 @@ internal object IdleTimerIos : ZapisDispleje {
  * - fronta není blokovaná,
  * - od zapnutí neuplynulo [MAX_DOBA_DISPLEJE].
  *
- * Jakmile kterákoli podmínka přestane platit, displej se vrátí systému. Po uplynutí 60 min se znovu zapne až další
- * prodej (přibude čekající tržba) nebo návrat do popředí. Na stánku bez dozoru je zámek telefonu jediná ochrana
- * (PIN aplikace je odložený), proto je strop i automatické vypnutí.
+ * Jakmile kterákoli podmínka přestane platit (nebo aplikace přestane být aktivní, [aktivni]: Ovládací centrum,
+ * hovor), displej se vrátí systému. **Okno 60 min začne znovu jen** při návratu do popředí (`viditelne`
+ * false → true), zapnutí volby a novém prodeji (přibude čekající tržba po stropu nebo do prázdné fronty). Blokace,
+ * dočasně zavřená fronta (`null`) ani neaktivní aplikace okno nevynulují, jen vypnou displej (S3). Na stánku bez
+ * dozoru je zámek telefonu jediná ochrana (PIN aplikace je odložený), proto je strop i automatické vypnutí.
  */
+@Suppress("LongParameterList") // vstupy hlídače (docs/52 kap. 4.3) + náhrady pro testy
 internal class DrzakDispleje(
     private val nastaveni: StateFlow<Boolean>,
     private val fronta: StateFlow<StavFronty?>,
@@ -78,6 +113,7 @@ internal class DrzakDispleje(
     private val displej: ZapisDispleje,
     private val scope: CoroutineScope,
     private val logger: Logger? = null,
+    private val aktivni: StateFlow<Boolean> = MutableStateFlow(true),
 ) {
     private val zamek = ZamekIos()
     private val ucinny = MutableStateFlow(false)
@@ -88,41 +124,36 @@ internal class DrzakDispleje(
     private var zapnutoOd: Long? = null
     private var vyprselo = false
     private var predchoziCekajici = 0
+    private var predchoziViditelne = false
+    private var predchoziNastaveni = false
     private var casovac: Job? = null
 
     /** Začne sledovat vstupy. Volat jednou po startu grafu; při zrušení [scope] se displej vrátí systému. */
     fun start(): Job = scope.launch {
         try {
-            combine(nastaveni, fronta, popredi) { n, f, p -> Vstup(n, f, p) }.collect { prepocti(it) }
+            combine(nastaveni, fronta, popredi, aktivni) { n, f, p, a -> Vstup(n, f, p, a) }.collect { prepocti(it) }
         } finally {
             ucinny.value = false
             displej.nezhasinat(false)
         }
     }
 
-    private data class Vstup(val nastaveni: Boolean, val fronta: StavFronty?, val popredi: Popredi)
+    private data class Vstup(
+        val nastaveni: Boolean,
+        val fronta: StavFronty?,
+        val popredi: Popredi,
+        val aktivni: Boolean,
+    )
 
     private fun prepocti(v: Vstup) = zamek.pod { prepoctiPodZamkem(v) }
 
     private fun prepoctiPodZamkem(v: Vstup) {
         casovac?.cancel()
         val f = v.fronta
-        val cekajici = f?.cekajici ?: 0
-        val podminky = v.nastaveni && v.popredi.viditelne && f != null && cekajici > 0 && f.blokace.isEmpty()
-        val nova = cekajici > predchoziCekajici
-        predchoziCekajici = cekajici
-        if (!podminky) {
-            zapnutoOd = null
-            vyprselo = false
-            nastav(false)
-            return
-        }
-        if (vyprselo && nova) {
-            // další prodej po uplynutí stropu: nové okno
-            vyprselo = false
-            zapnutoOd = null
-        }
-        if (vyprselo) {
+        novaOkna(v)
+        val podminky = v.nastaveni && v.popredi.viditelne && v.aktivni && f != null && f.cekajici > 0 &&
+            f.blokace.isEmpty()
+        if (!podminky || vyprselo) {
             nastav(false)
             return
         }
@@ -140,6 +171,25 @@ internal class DrzakDispleje(
                     nastav(false)
                 }
             }
+        }
+    }
+
+    /**
+     * Nové okno 60 min (S3) jen při návratu do popředí, zapnutí volby a novém prodeji: přibyla čekající tržba po
+     * uplynutí stropu nebo do prázdné fronty (prodej uvnitř běžícího okna strop neprodlouží). Zavřená fronta (`null`)
+     * počet čekajících nemění, takže její znovuotevření prodejem není.
+     */
+    private fun novaOkna(v: Vstup) {
+        val navrat = v.popredi.viditelne && !predchoziViditelne
+        val zapnuti = v.nastaveni && !predchoziNastaveni
+        val cekajici = v.fronta?.cekajici
+        val prodej = cekajici != null && cekajici > predchoziCekajici && (vyprselo || predchoziCekajici == 0)
+        predchoziViditelne = v.popredi.viditelne
+        predchoziNastaveni = v.nastaveni
+        if (cekajici != null) predchoziCekajici = cekajici
+        if (navrat || zapnuti || prodej) {
+            zapnutoOd = null
+            vyprselo = false
         }
     }
 

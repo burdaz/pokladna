@@ -20,13 +20,16 @@ class StavAplikaceIosTest {
         assertEquals(1, zdroj.pocet)
     }
 
+    /** O8 (docs/52 kap. 4.3): popředí mění jen `didBecomeActive` a `didEnterBackground`, ne `willResignActive`. */
     @Test
-    fun viditelnostMeniJenTriUdalosti() {
+    fun viditelnostMeniJenDveUdalosti() {
         val zdroj = FakeZdrojAplikace()
         val s = StavPoprediIos(zdroj)
         zdroj.aktivace(chranenaData = true)
         assertEquals(Popredi(true, true), s.stav.value)
         zdroj.deaktivace()
+        assertEquals(Popredi(true, true), s.stav.value, "Ovládací centrum, hovor: aplikace zůstává v popředí")
+        zdroj.naPozadi()
         assertEquals(Popredi(false, false), s.stav.value)
         zdroj.aktivace(chranenaData = false)
         assertEquals(Popredi(true, false), s.stav.value, "zamčeno: odemčeno = protectedDataAvailable")

@@ -7,9 +7,12 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Stav popředí na iOS (docs/52 kap. 4.3, O9). Začíná `(false, false)`: **nečte `applicationState`** při startu procesu,
  * protože proces spuštěný na pozadí (BGTask, oznámení) by se jinak vyhodnotil jako popředí a `PlanovacPopredi` by
- * zavolal `prvniPopredi`. Viditelnost mění jen tři události hlavního vlákna:
+ * zavolal `prvniPopredi`. Viditelnost mění jen dvě události hlavního vlákna (docs/52 kap. 4.3):
  * - `didBecomeActive` → `(true, protectedDataAvailable)`;
- * - `willResignActive` a `didEnterBackground` → `(false, false)`.
+ * - `didEnterBackground` → `(false, false)`.
+ *
+ * `willResignActive` (Ovládací centrum, hovor, systémový dialog) popředí **nemění** (O8): aplikace zůstává vidět
+ * a návrat z něj není návrat do popředí. Displej při něm vypíná jen `DrzakDispleje` přes [AktivitaAplikaceIos].
  */
 internal class StavPoprediIos(zdroj: ZdrojStavuAplikace = UIKitStavAplikace) :
     StavPopredi,
@@ -23,10 +26,6 @@ internal class StavPoprediIos(zdroj: ZdrojStavuAplikace = UIKitStavAplikace) :
 
     override fun poAktivaci(chranenaData: Boolean) {
         hodnota.value = Popredi(viditelne = true, odemceno = chranenaData)
-    }
-
-    override fun predDeaktivaci() {
-        hodnota.value = Popredi(viditelne = false, odemceno = false)
     }
 
     override fun poOdchoduNaPozadi() {
