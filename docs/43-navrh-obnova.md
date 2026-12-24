@@ -102,6 +102,8 @@ Soubor se otevře vlastním driverem až po kontrole otisku. Starší schéma se
 
 V PLAYGROUNDu (Z = 0) se nevolí a příznak se smaže při otevření.
 
+**Volba displeje** (`52` kap. 4.6a, 17): klíč `displej.nezhasinat` (iOS) je mezi známými klíči (`ZnameKliceNastaveni`, `PRESNE`) a jde zálohou; po obnově se tedy přenese na jiný telefon (přijato, varování pod přepínačem je trvale vidět).
+
 **Vzhled účtenky** (`51` kap. 10, 16): klíče a hodnoty ověřuje `ZnameKliceNastaveni.znamyKlic` / `platnaHodnota`. Neplatný `uctenka.text.konec` se při obnově **přepíše na `T1`** (výslovně prázdný konec; smazáním by se vrátila záložní `text_paticka`), jiný neplatný klíč vzhledu se smaže. Počet jde do `VysledekObnovy.zahozenyVzhled`; hlášku ukáže výsledek obnovy (UV1b), ne náhled.
 
 ### 2.5 Umělé pokusy a `prvni_zaslani`

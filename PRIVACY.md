@@ -58,7 +58,7 @@ Volba „Jen vyzkoušet“ otevře aplikaci ve zkušebním režimu, který **nic
 - neposílá autorovi hlášení o pádech;
 - sama nesdílí data s nikým kromě Finanční správy a tiskárny, kterou si vyberete.
 
-Oznámení, například že tržba čeká na odeslání, vytváří telefon sám. Neobsahují částky, čísla dokladů ani EIČ.
+Oznámení, například že tržba čeká na odeslání, vytváří telefon sám. Neobsahují částky, čísla dokladů ani EIČ. V iPhonu se místní oznámení ukazují jen v ostrém provozu (PRODUKCE). Volba „Nezhasínat displej“ v iPhonu se ukládá v databázi pokladny v telefonu a je součástí zálohy z aplikace.
 
 Nainstalujete-li aplikaci z obchodu Google Play, zpracovává Google údaje o instalaci podle vlastních zásad. Autorovi může ukázat souhrnné statistiky a technické údaje o pádech z telefonů, jejichž majitelé sdílení těchto údajů v Androidu povolili. Aplikace sama k tomu nic nepřidává.
 

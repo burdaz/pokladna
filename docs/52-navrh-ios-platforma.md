@@ -1,6 +1,6 @@
 # 52 – Návrh: platforma iOS (fáze „iOS release“)
 
-Stav 23. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A implementováno ve větvi `feat/ios-platforma` (23. 12. 2026), nesloučeno** (odchylky kap. 16); rozhodnutí v kap. 0.0 (po 2 kolech review: oponent, bezpecak, kontrolor-eet; vypořádání v kap. 15). Rozsah: fáze „iOS release“ (`12` ř. 144–148) **bez oblasti iOS-B** (import `.p12`, export, PDF, tisk, záloha a obnova; `53`). Produkční kód se tímto dokumentem nemění.
+Stav 23. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A implementováno ve větvi `feat/ios-platforma` (23. 12. 2026), nesloučeno** (odchylky kap. 16); **PR B implementováno ve větvi `feat/ios-pozadi` (24. 12. 2026), nesloučeno; navazuje na PR A** (odchylky kap. 17); rozhodnutí v kap. 0.0 (po 2 kolech review: oponent, bezpecak, kontrolor-eet; vypořádání v kap. 15). Rozsah: fáze „iOS release“ (`12` ř. 144–148) **bez oblasti iOS-B** (import `.p12`, export, PDF, tisk, záloha a obnova; `53`). Produkční kód se tímto dokumentem nemění.
 
 **Vazby:** `16` kap. 3.5, 5.8, 5.12, O4, R15 · `24` kap. 2.2 (smlouva trezoru, K2, K5, K6) · `26` · `04` kap. 7.1 · `27` (P5) · `28` kap. 6.1 (invarianty fronty) · `29` · `31` kap. 4.3 (C2, C7) · `32` kap. 3.4, 3.7, 7, 8.2 · `42` B-D5 · `45` kap. 3.8 · `53` kap. 9 · `09` S8.
 
@@ -301,6 +301,8 @@ fun chranenaDataDostupnaIos(): Boolean?   // true = sonda CUFUA čitelná; false
 internal class StavPoprediIos(zdroj: ZdrojStavuAplikace = UIKitStavAplikace) : StavPopredi
 // začíná (false, false) – nečte applicationState v iOSApp.init (spuštění na pozadí se nesmí vyhodnotit jako popředí);
 // didBecomeActive → (true, protectedDataAvailable); didEnterBackground → (false, false); pozorovatelé na hlavní frontě.
+// [PR B, O8] Popředí mění jen didBecomeActive a didEnterBackground. willResignActive (Ovládací centrum, hovor, přepínač aplikací)
+// jen vypne displej přes AktivitaAplikaceIos, bez změny popředí a bez nového 60min okna.
 
 // SI/pozadi/DruhUlohy.kt
 internal enum class DruhUlohy(val id: String, val spoustec: Spoustec, val limit: Duration) {
@@ -391,6 +393,13 @@ internal suspend fun obsluzUlohu(druh: DruhUlohy, uloha: DokonceniUlohy /* setTa
 // expirationHandler = { uloha.dokonci(false) }   – nic nerušit: invariant 3 (zrušení volajícího neruší dávku ani HTTP)
 ```
 
+- **[PR B] Čerstvý stav a pořadí v obsluze:**
+  - Po `zpracuj` se čte čerstvý stav `EetFronta.aktualniStav()` (core, aditivní), ne `stav.value`, které se přepočítává asynchronně (O1, K-D1). `poDavce`/`priOdchodu` při `!prepocteno` nic neruší.
+  - Obsluha počká na oznámení (strop 3 s) před `dokonci` / `endBackgroundTask`.
+  - `uloha.dokonceno` se kontroluje před sondou, otevřením DB i `zpracuj` (vypršení před začátkem dávky nic nespouští, O3); výjimka → znovu naplánovat (`znovuPoNeotevreni`, O4).
+  - `casovacJadra`: N14 (jen při blokaci PODPIS) a konec backoffu tržby (`StavFronty.konecBackoffuTrzeb`, jen bez blokace) se plánují i na pozadí (O2).
+  - `naplanujNejvyse`: kratší plán z core se nepřepíše (obdoba Androidu, O9).
+  - `REZERVA_DAVKY_MS` je veřejná konstanta v core (O11, K-D4).
 - **Znovu naplánovat bez DB (K1):** ve větvích sonda `false`, `NedostupnaDoOdemceni` a `ChybaIo` iOS požadavek spotřeboval a `core` bez otevřené DB nic nenaplánuje. Obsluha proto před `dokonci(true)` zadá OBNOVA i ZPRACOVANI za 15 min, jen pro povolenou PLNY DB. U trvalých stavů se znovu neplánuje (DB je třeba vyřešit v popředí).
 - **Pořadí kontrol:** nejdřív Koin a povolená DB (bez I/O), pak sonda. Při blokaci nebo `NepovolenaDb` se tak úlohy zruší, ne znovu naplánují.
 
@@ -412,6 +421,12 @@ internal suspend fun obsluzUlohu(druh: DruhUlohy, uloha: DokonceniUlohy /* setTa
 
 Oznámení nenesou částky ani čísla. Klepnutí otevře aplikaci a návrat do popředí spustí dávku.
 
+**[PR B] Upřesnění realizace:**
+- Termín oznámení je v `userInfo["termin"]`. Deduplikace platí pro čekající i doručená oznámení (R7 i lhůta), takže se stejný termín nezadává znovu (O7, K-D3).
+- Lhůta 40 h se zadává jen do `nejstarsiCeka + 48 h`; po 48 h zůstává jen R7.
+- Připomínka 2 h se ruší i při blokaci (K-D2).
+- V PRODUKCI běží při odchodu krátký `beginBackgroundTask` jen kvůli oznámením.
+
 ### 4.6a Přepínač „Nezhasínat displej“ (Q22 A) [v3, N1]
 
 - **Proč hlídaný:** dokud je displej zapnutý, telefon se sám nezamkne. Na stánku bez dozoru je zámek telefonu jediná ochrana, protože PIN aplikace je odložený.
@@ -424,6 +439,8 @@ Oznámení nenesou částky ani čísla. Klepnutí otevře aplikaci a návrat do
 - **Kdy se sám vypne:** jakmile kterákoli podmínka přestane platit, tedy při prázdné frontě, odchodu na pozadí, blokaci nebo po 60 min. Po 60 min se znovu zapne až dalším prodejem nebo návratem do popředí.
 - **Jediné místo:** `DrzakDispleje` (4.3) hodnotu nastavuje i obnovuje, jinde se `idleTimerDisabled` nesmí měnit (koder ověří grepem).
 - **Výchozí stav:** vypnuto.
+- **[PR B] Okno 60 min** se nuluje jen při návratu do popředí, zapnutí volby a novém prodeji (nárůst čekajících po stropu nebo z prázdné fronty). Blokace, zavřená fronta a `willResignActive` displej jen vypnou, okno nenulují (S3).
+- **[PR B] Úložiště volby:** `displej.nezhasinat` je v DB `nastaveni` (ne soubor; kvůli Z12b), platí pro každou DB zvlášť a obnoví se zálohou (`ZnameKliceNastaveni`, PRESNE). Přijato; varování pod přepínačem je trvale vidět (S4, O12).
 - **Testy:** `DrzakDisplejeTest` (fake `UIApplication`): každá podmínka zvlášť, prázdná fronta → `false`, blokace → `false`, pozadí → `false`, 60 min (virtuální čas) → `false`.
 
 ### 4.7 Pravidla EET (beze změny) [v2]
@@ -436,6 +453,11 @@ Dávku na pozadí dělá stejný `fronta.zpracuj`. `<v4:Data>` se nemění, opak
 - **Falešná blokace PODPIS po uspání [D1, přijato]:** když systém proces uspí během podpisu, `PodpisProcesu` po probuzení vyprší (10 s). Výsledkem je chyba podpisu, blokace `PODPIS` a automatický pokus N14 po 15 min (`VyhodnoceniBlokaci.kt:126`). Tržba čeká, pruh blokace se ukáže až do dalšího úspěchu. Přijímá se, protože podpis trvá milisekundy a okno je malé.
 - Zapomenuté `setTaskCompleted` nebo dvojí registrace: `DokonceniUlohy` „právě jednou“ a `AtomicBoolean`, obojí s testy.
 - Oznámení R7 se může doručit těsně po doslání (malé okno, ruší ho `core`).
+- **[PR B, jen zápis]** Smazané doručené oznámení se po restartu procesu ozve znovu nejvýš jednou za proces (termín nemá trvalou paměť).
+- **[PR B, jen zápis]** Koin kontext `null` = `zrusVse` (teoretické; `startPokladnaDi` běží v `App.init` synchronně).
+- **[PR B, přijato]** `ZPRACOVANI` (SIT) se zadává při každém `naplanuj(d ≤ 60 s)`, tedy zrušení backoffu bez změny sítě.
+- **[PR B]** Rozpočet `OBNOVA` (25 s) je těsný: `zpracuj` + čerstvý stav + oznámení proti ~30 s systému. Vypršení nic nerozbije (invariant 3), mohou se jen ztratit oznámení.
+- **[PR B]** Znovuotevření DB na pozadí a okno displeje: souběh se řídí stavem popředí a `DrzakDispleje`, viz 4.6a.
 - Teoretické (jen zápis): výpis `terminateWithUnhandledException` do stderr, snímek přepínače aplikací s UI, access group stejného týmu.
 
 ### 4.9 Testy
@@ -645,15 +667,16 @@ Volá se z `inicializujLogovani` (`SI/log/Logovani.ios.kt:53-65`). Neodchytí Ob
 - [x] `tools/claude/gradle.sh :eet:iosSimulatorArm64Test :core:iosSimulatorArm64Test :shared:iosSimulatorArm64Test --rerun`, `:core:jvmTest`, `:eet:jvmTest`, `:shared:testAndroidHostTest`, `:core:connectedAndroidDeviceTest` (API 31 a 35, Q2 B), `:androidApp:assembleDebug`; Xcode build pro simulátor; `tools/ci/kontrola-klice.sh [--samotest]`, `kontrola-prostredi.sh`, `kontrola-site.sh`, `kontrola-sql.sh`
 - [ ] iPhone: kroky 1–4, 9 (PG) – čeká ruční test
 
-**Checklist PR B**
+**Checklist PR B** (implementováno ve větvi `feat/ios-pozadi`, 24. 12. 2026, nesloučeno)
 
-- [ ] `StavPoprediIos` (start `(false, false)`), `StavPozadiIos`, `PlanovacUlohIos`, `PlanovacBgTask` (`povolene`, `znovuPoNeotevreni`, `poDavce`), `DruhUlohy` (25 s / 3 min, SIT), registrace, `obsluzUlohu` (pořadí kontrol, sonda končí jen `false`, K1, E8, vypršení bez rušení, `try/finally`), `DokonceniUlohy` (`dokonciPokudNe`)
-- [ ] `StavFronty.nejstarsiCeka` v `core` (kontrolor-eet), termín 40 h podle K2
-- [ ] `DrzakDispleje` jako jediné místo `idleTimerDisabled` (4.6a), volba přepínače, varování
-- [ ] `PokracovaniNaPozadi`, `SitIos` (jen popředí), pozorovatel `ProtectedDataDidBecomeAvailable` (P6)
-- [ ] `Oznameni.ios.kt`, `OznameniEvidenceIos` (R7 s `notif_late_*`, 2 h, 40 h, zrušení po prázdné frontě)
-- [ ] Info.plist, shoda id; texty, pruh a karta (Q8), přepínač displeje (Q22 A)
-- [ ] testy z 4.9; host testy Androidu zelené; iPhone kroky 5–11, 15, 16
+- [x] `StavPoprediIos` (start `(false, false)`), `StavPozadiIos`, `PlanovacUlohIos`, `PlanovacBgTask` (`povolene`, `znovuPoNeotevreni`, `poDavce`), `DruhUlohy` (25 s / 3 min, SIT), registrace, `obsluzUlohu` (pořadí kontrol, sonda končí jen `false`, K1, E8, vypršení bez rušení, `try/finally`), `DokonceniUlohy` (`dokonciPokudNe`)
+- [x] `StavFronty.nejstarsiCeka` v `core` (kontrolor-eet), termín 40 h podle K2
+- [x] `DrzakDispleje` jako jediné místo `idleTimerDisabled` (4.6a), volba přepínače, varování
+- [x] `PokracovaniNaPozadi`, `SitIos` (jen popředí), pozorovatel `ProtectedDataDidBecomeAvailable` (P6)
+- [x] `Oznameni.ios.kt`, `OznameniEvidenceIos` (R7 s `notif_late_*`, 2 h, 40 h, zrušení po prázdné frontě)
+- [x] Info.plist, shoda id; texty, pruh a karta (Q8), přepínač displeje (Q22 A)
+- [x] testy z 4.9; host testy Androidu zelené
+- [ ] iPhone kroky 5–11, 15, 16 (čekají na ruční test)
 
 **Checklist PR D**
 
@@ -673,6 +696,8 @@ Volá se z `inicializujLogovani` (`SI/log/Logovani.ios.kt:53-65`). Neodchytí Ob
 - [ ] `PrivacyInfo.xcprivacy` [B11, P10]
 - [ ] `PRIVACY.md`: klíč i DER certifikátu (DIČ, CN) přežijí odinstalaci, doporučit před odinstalací odebrat certifikát v aplikaci (ověřit, že akce existuje) [B10]
 - [ ] `produkcePovolena = true` (bezpecak)
+- [ ] **[z PR B]** `rememberOznameni` na iOS zůstává `NEPODPOROVANO`, dokud není `produkcePovolena = true`; zapne se v PR C
+- [ ] **[z PR B]** karta „Aktualizace na pozadí“ a přepínač displeje se v iOS release s `produkcePovolena = false` ukazují, i když se DB neotevře; posoudit v PR C (O13)
 
 ## 12. Ruční postup na iPhonu (osnova)
 
@@ -832,3 +857,19 @@ Nesloučeno; iPhone kroky 1–4, 9 a měření `fullfsync` čekají na ruční t
 - Vyklízení při plném trezoru a zápisu staršího roku zahodí i aktuální rok (tester); stejné jako Android (`25` kap. 2.2).
 - Keychain se volá v zápisové transakci DB (odchylka od požadavku Q4, `32`).
 - Návrat ke stavu ze zálohy: kap. 2.5, rozhodnutí před PR C.
+
+## 17. Realizace PR B – odchylky (větev `feat/ios-pozadi`, 24. 12. 2026)
+
+Nesloučeno; iPhone kroky 5–11, 15, 16 (včetně S8 a skutečných BGTask) čekají na ruční test.
+
+1. **Volba displeje v DB `nastaveni`** (klíč `displej.nezhasinat`), ne v souboru (kvůli Z12b). Platí pro každou DB zvlášť a jde zálohou (`ZnameKliceNastaveni`, PRESNE); přijato.
+2. **`QrObrazovkaRezim`** zapisuje přes `IdleTimerIos` / `SlozeniDispleje`; jediné místo zápisu `idleTimerDisabled` je `DrzakDispleje.kt`.
+3. **`rememberOznameni` na iOS zůstává `NEPODPOROVANO`** až do `produkcePovolena = true` (zapne PR C).
+4. **`platformaPozadi(povolene)`** místo bezparametrové varianty.
+5. **`planPoDavce` a konstanty `PLAN_PO_*`** jsou kopie v `iosMain` (viz 4.5).
+6. **`priOdchodu` / `priNavratu`** v plánovači pro přechody popředí a pozadí.
+7. **Nový CI skript `tools/ci/kontrola-bgtask.sh`** (`--samotest`): id BGTask v `DruhUlohy` × Info.plist, `UIBackgroundModes` přesně `fetch` + `processing`, zápis `idleTimerDisabled` jen v `DrzakDispleje.kt`. **Není zapojený do `.github/workflows/ci.yml`, rozhodne autor.**
+8. **Core (aditivní, bez SQL):** `EetFronta.aktualniStav()`, `StavFronty.nejstarsiCeka`, `StavFronty.konecBackoffuTrzeb`, veřejná `REZERVA_DAVKY_MS`.
+9. **UI:** `PozadiViewModel`; pruh v Prodeji (pod pruhy EET); karta v Nastavení a v prvním nastavení (krok Odpovědnost); přepínač s varováním; texty v `strings_pozadi.xml`. **Ověřit na iPhonu přesný český název cesty „Nastavení › Obecné › Aktualizace na pozadí“** v textu karty.
+
+**Ze review (zapsáno, beze změny kódu):** rizika viz 4.8 (opakované oznámení po restartu, Koin `null`, SIT bez změny sítě, těsný rozpočet OBNOVA); karta a přepínač při `produkcePovolena = false` → PR C.
