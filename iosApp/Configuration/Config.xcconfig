@@ -20,5 +20,6 @@ EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64
 CURRENT_PROJECT_VERSION = $(MARKETING_VERSION)
 
 // Framework Shared je statický (shared/build.gradle.kts), takže linkerOpts z klibu SQLDelight nativního
-// driveru (-lsqlite3) se do aplikace nepřenesou; systémovou SQLite proto linkuje až aplikace.
-OTHER_LDFLAGS = $(inherited) -lsqlite3
+// driveru (-lsqlite3) se do aplikace nepřenesou; systémovou SQLite proto linkuje až aplikace. Totéž zlib
+// (-lz) pro ZIP kontejner zálohy v core (platform.zlib, docs/53 kap. 4.2).
+OTHER_LDFLAGS = $(inherited) -lsqlite3 -lz
