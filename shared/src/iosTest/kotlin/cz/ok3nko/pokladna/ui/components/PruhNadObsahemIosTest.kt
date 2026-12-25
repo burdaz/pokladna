@@ -29,6 +29,7 @@ import kotlin.test.assertEquals
 /**
  * Obsah pod pruhem prostředí nesmí odsadit stavový řádek podruhé; ostatní okraje mu zůstávají. Měří skutečné
  * rozložení s podvrženými okraji telefonu (jen iOS: na hostiteli Androidu by to chtělo Robolectric).
+ * Okraje podvrhuje interním API Compose: když se po jeho aktualizaci nepřeloží, upravit test, ne aplikaci.
  */
 class PruhNadObsahemIosTest {
     /** Na výšku: stavový řádek i výřez nahoře, dole lišta. */
@@ -41,13 +42,13 @@ class PruhNadObsahemIosTest {
     @Test
     fun podPruhemSeStavovyRadekNeodsadiPodruhe() {
         val obsah = zmer(naVysku, pruh = { Pruh() })
-        assertEquals(Rect(0f, (STAVOVY_RADEK + PRUH).toFloat(), SIRKA.toFloat(), (VYSKA - SPODNI_LISTA).toFloat()), obsah)
+        assertEquals(oblast(STAVOVY_RADEK + PRUH), obsah)
     }
 
     @Test
     fun bezPruhuOdsadiStavovyRadekObsah() {
         val obsah = zmer(naVysku, pruh = null)
-        assertEquals(Rect(0f, STAVOVY_RADEK.toFloat(), SIRKA.toFloat(), (VYSKA - SPODNI_LISTA).toFloat()), obsah)
+        assertEquals(oblast(STAVOVY_RADEK), obsah)
     }
 
     @Test
@@ -63,6 +64,9 @@ class PruhNadObsahemIosTest {
             obsah,
         )
     }
+
+    /** Obsah na výšku přes celou šířku od [shora] po spodní lištu. */
+    private fun oblast(shora: Int) = Rect(0f, shora.toFloat(), SIRKA.toFloat(), (VYSKA - SPODNI_LISTA).toFloat())
 
     /** Stejné odsazení jako `PlaygroundPruh` a `ZkusebniPruh`, bez textu (resources v testovací binárce nejsou). */
     @Composable
