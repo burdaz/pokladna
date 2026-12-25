@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
-# Úklid worktrees v .claude/worktrees, aby nerostly na disku (docs/15, Pravidla a úskalí).
+# Úklid worktrees v .claude/worktrees a souborů sessions v /tmp, aby nerostly na disku (docs/15, Pravidla a úskalí).
 #
-#   tools/claude/uklid-worktrees.sh                            výpis, nic nemaže
-#   tools/claude/uklid-worktrees.sh buildy [--ano] [<název>…]  build, .gradle, .kotlin a <modul>/build
+#   tools/claude/uklid-worktrees.sh                            výpis, nic nemaže (na konci souhrn režimu tmp)
+#   tools/claude/uklid-worktrees.sh buildy [--ano] [<název>…]  build (i build/xcode-dd), .gradle, .kotlin a <modul>/build
 #   tools/claude/uklid-worktrees.sh worktrees                  výpis celých worktrees k odebrání
-#   tools/claude/uklid-worktrees.sh worktrees --ano <název>…   odebere jen vyjmenované; větve a commity zůstanou
-#   tools/claude/uklid-worktrees.sh --samotest                 ověří logiku na dočasném git repu
+#   tools/claude/uklid-worktrees.sh worktrees --ano <název>…   odebere jen vyjmenované i s /tmp/pokladna/<název>;
+#                                                              větve a commity zůstanou
+#   tools/claude/uklid-worktrees.sh tmp [--ano]                soubory sessions v /tmp (viz níže)
+#   tools/claude/uklid-worktrees.sh --samotest                 ověří logiku na dočasném git repu a dočasném /tmp
+#
+# Režim tmp maže jen: /tmp/pokladna/<x> bez worktree .claude/worktrees/<x>; v kořeni /tmp soubory zadani-*.md,
+# pr-*-body*.md, postup-*.md a složky *-dd s info.plist a Build/ (Xcode DerivedData) – to vše jen po DNI dnech
+# beze změny; /tmp/android-<uživatel>/emulator-* (ne emu-crash-*.db) jen bez běžícího qemu-system a po hodině
+# beze změny. Vždy ponechá: cizí vlastník (i uvnitř složky), symbolický odkaz (ani nadřazený), cokoli
+# otevřeného procesem nebo s jeho pracovní složkou (lsof), cokoli, co nejde zkontrolovat. /tmp se bere jako
+# /private/tmp bez sledování odkazů; vypisují se jen názvy, ne obsah.
 #
 # Bez --ano se vždy jen vypisuje. Nepotřebný worktree = vzdálená větev už neexistuje (GitHub ji maže
 # po sloučení PR; předem `git fetch --prune`), nebo se v něm DNI (výchozí 3) dní nic nezměnilo.
@@ -107,18 +116,180 @@ obsah() {
 
 chyba() { echo "uklid-worktrees: $1" >&2; }
 
+# --- Režim tmp ---
+TMP_KOREN="${TMP_KOREN:-/private/tmp}"   # jiný kořen jen v samotestu (vedle něj značka .samotest-uklid)
+TMP_P=(); TMP_M=(); TMP_E=(); TMP_D=()   # kandidáti: cesta, minimální stáří v minutách, emulátor (emu), důvod
+OTEVRENE=""; OTEVRENE_OK=0               # cesty pod kořenem otevřené procesy nebo jejich pracovní složky
+TICHO=0                                  # 1 = jen souhrn (výchozí výpis)
+
+# Zapisovatelné pro skupinu nebo ostatní; když find selže, bere se jako ano.
+cizi_zapis() {
+  local s
+  s="$(find "$1" -maxdepth 0 \( -perm -0020 -o -perm -0002 \) -print)" || return 0
+  [ -n "$s" ]
+}
+
+# Kořen musí být skutečná složka bez odkazu na cestě; zápis pro ostatní jen se sticky bitem (jako /tmp).
+tmp_koren() {
+  local k="$TMP_KOREN" s
+  if [ "$k" != /private/tmp ] && [ ! -f "${k%/*}/.samotest-uklid" ]; then chyba "TMP_KOREN se smí změnit jen v samotestu"; return 2; fi
+  if [ ! -d "$k" ] || [ -L "$k" ] || [ "$(cd "$k" 2>/dev/null && pwd -P)" != "$k" ]; then chyba "$k není skutečná složka"; return 1; fi
+  if cizi_zapis "$k" && { ! s="$(find "$k" -maxdepth 0 -perm -1000 -print)" || [ -z "$s" ]; }; then
+    chyba "do $k mohou zapisovat ostatní a nemá sticky bit"; return 1
+  fi
+}
+
+# Otevřené soubory a pracovní složky všech viditelných procesů pod kořenem; bez -n -P by lsof překládal adresy.
+nacti_otevrene() {
+  local s
+  OTEVRENE=""; OTEVRENE_OK=0
+  s="$(lsof -n -P -F pn 2>/dev/null)"   # nenulový kód vrací i při nečitelných cizích procesech
+  printf '%s\n' "$s" | grep -qx "p$$" || return 0   # musí vidět aspoň tento skript
+  OTEVRENE="$(printf '%s\n' "$s" | K="n$TMP_KOREN/" awk 'index($0, ENVIRON["K"])==1 {print substr($0, 2)}')"
+  OTEVRENE_OK=1
+}
+
+# Vrací 0 (a DUVOD), když běží emulátor nebo to nejde zjistit.
+bezi_emulator() {
+  local s
+  if ! s="$(ps -axo pid=,comm= 2>/dev/null)" || ! printf '%s\n' "$s" | P="$$" awk '$1==ENVIRON["P"] {n=1} END{exit !n}'; then
+    DUVOD="nejde zjistit běžící procesy (ps)"; return 0
+  fi
+  if printf '%s\n' "$s" | grep -q 'qemu-system'; then DUVOD="běží emulátor (qemu-system)"; return 0; fi
+  return 1
+}
+
+# Proč na položku v /tmp nesahat; prázdný DUVOD = v pořádku. $2 = minimální stáří v minutách, $3 = emu.
+zabrana_tmp() {
+  local p="$1" min="$2" s
+  DUVOD=""
+  if [ -L "$p" ]; then DUVOD="je to symbolický odkaz"; return; fi
+  if [ ! -f "$p" ] && [ ! -d "$p" ]; then DUVOD="není to soubor ani složka"; return; fi
+  if [ ! -O "$p" ]; then DUVOD="patří jinému uživateli"; return; fi
+  if ! s="$(find "$p" ! -user "$(id -u)" -print -quit)" || [ -n "$s" ]; then DUVOD="obsahuje cizí soubory nebo nejde prohledat"; return; fi
+  if [ $OTEVRENE_OK -ne 1 ]; then DUVOD="nejde zjistit otevřené soubory (lsof)"; return; fi
+  if printf '%s\n' "$OTEVRENE" | W="$p" awk '$0==ENVIRON["W"] || index($0, ENVIRON["W"] "/")==1 {n=1} END{exit !n}'; then
+    DUVOD="používá ho proces (otevřený soubor nebo pracovní složka)"; return
+  fi
+  if [ "$3" = emu ] && bezi_emulator; then return; fi
+  if ! s="$(find "$p" -mmin "-$min" -print -quit)"; then DUVOD="nejde prohledat"; return; fi
+  if [ -n "$s" ]; then
+    if [ "$min" -ge 1440 ]; then DUVOD="změna za posledních $((min / 1440)) dní"; else DUVOD="změna za poslední hodinu"; fi
+  fi
+}
+
+tmp_nazev() { printf '/tmp/%s' "${1#"$TMP_KOREN"/}"; }
+ponechat_tmp() { [ "$TICHO" = 1 ] || echo "ponechat   $(tmp_nazev "$1"): $2"; }
+kandidat() { TMP_P+=("$1"); TMP_M+=("$2"); TMP_E+=("$3"); TMP_D+=("$4"); }
+velikost() { awk -v k="$1" 'BEGIN{ if (k < 1024) printf "%d kB", k; else printf "%d MB", (k + 512) / 1024 }'; }
+
+# Složka v kořeni, ve které se maže (pokladna, android-<uživatel>): vlastní, bez odkazu, bez cizího zápisu.
+slozka_tmp() {
+  if [ -L "$1" ]; then ponechat_tmp "$1" "je to symbolický odkaz"; return 1; fi
+  [ -d "$1" ] || return 1
+  if [ ! -O "$1" ] || cizi_zapis "$1"; then ponechat_tmp "$1" "patří jinému uživateli nebo do ní mohou zapisovat ostatní"; return 1; fi
+}
+
+# Naplní TMP_* kandidáty; co do rozsahu patří, ale je to něco jiného, rovnou vypíše jako ponechat.
+sber_tmp() {
+  local k="$TMP_KOREN" p n d dni=$((DNI * 1440))
+  TMP_P=(); TMP_M=(); TMP_E=(); TMP_D=()
+  # Složky úkolů /tmp/pokladna/<oblast> bez worktree
+  if slozka_tmp "$k/pokladna"; then
+    for p in "$k"/pokladna/* "$k"/pokladna/.[!.]*; do
+      [ -e "$p" ] || [ -L "$p" ] || continue
+      n="${p##*/}"
+      case "$n" in *"$NL"*) ponechat_tmp "$k/pokladna/$(printf '%q' "$n")" "nový řádek v názvu"; continue ;; esac
+      if [ -e "$HLAVNI/.claude/worktrees/$n" ] || [ -L "$HLAVNI/.claude/worktrees/$n" ]; then ponechat_tmp "$p" "worktree existuje"; continue; fi
+      kandidat "$p" "$dni" "" "worktree neexistuje"
+    done
+  fi
+  # Volně ležící soubory sessions a DerivedData; jen přesné vzory
+  for p in "$k"/zadani-*.md "$k"/pr-*-body*.md "$k"/postup-*.md "$k"/*-dd; do
+    [ -e "$p" ] || [ -L "$p" ] || continue
+    n="${p##*/}"
+    case "$n" in *"$NL"*) ponechat_tmp "$k/$(printf '%q' "$n")" "nový řádek v názvu"; continue ;; esac
+    case "$n" in
+      *-dd)
+        if [ -L "$p" ] || [ ! -d "$p" ] || [ -L "$p/info.plist" ] || [ ! -f "$p/info.plist" ] || [ -L "$p/Build" ] || [ ! -d "$p/Build" ]; then
+          ponechat_tmp "$p" "není to Xcode DerivedData"; continue
+        fi
+        kandidat "$p" "$dni" "" "Xcode DerivedData" ;;
+      *)
+        if [ -L "$p" ] || [ ! -f "$p" ]; then ponechat_tmp "$p" "není to běžný soubor"; continue; fi
+        kandidat "$p" "$dni" "" "soubor session" ;;
+    esac
+  done
+  # Dočasné soubory emulátoru z běhů -read-only; emu-crash-*.db zůstávají
+  d="$k/android-$(id -un)"
+  if slozka_tmp "$d"; then
+    for p in "$d"/emulator-*; do
+      [ -e "$p" ] || [ -L "$p" ] || continue
+      case "${p##*/}" in *"$NL"*) ponechat_tmp "$d/$(printf '%q' "${p##*/}")" "nový řádek v názvu"; continue ;; esac
+      kandidat "$p" 60 emu "dočasný soubor emulátoru"
+    done
+  fi
+}
+
+# Režim tmp; $1 = 1 maže, $2 = 1 jen souhrn.
+uklid_tmp() {
+  local ano="$1" i=0 p kb celkem=0 pocet=0 chyby=0 a
+  TICHO="$2"
+  tmp_koren || return
+  sber_tmp
+  nacti_otevrene
+  while [ $i -lt ${#TMP_P[@]} ]; do
+    p="${TMP_P[$i]}"; i=$((i + 1))
+    zabrana_tmp "$p" "${TMP_M[$((i - 1))]}" "${TMP_E[$((i - 1))]}"
+    if [ -n "$DUVOD" ]; then ponechat_tmp "$p" "$DUVOD"; continue; fi
+    kb="$(du -sk "$p" | awk '{print $1+0}')"
+    a="ke smazání"
+    if [ "$ano" = 1 ]; then
+      # Znovu těsně před mazáním: mezitím mohl soubor někdo otevřít nebo změnit.
+      nacti_otevrene; zabrana_tmp "$p" "${TMP_M[$((i - 1))]}" "${TMP_E[$((i - 1))]}"
+      if [ -n "$DUVOD" ]; then ponechat_tmp "$p" "$DUVOD"; continue; fi
+      rm -rf -- "$p" || { echo "CHYBA      $(tmp_nazev "$p")"; chyby=$((chyby + 1)); continue; }
+      a="smazáno   "
+    fi
+    [ "$TICHO" = 1 ] || echo "$a $(tmp_nazev "$p"): $(velikost "$kb") (${TMP_D[$((i - 1))]})"
+    celkem=$((celkem + kb)); pocet=$((pocet + 1))
+  done
+  if [ "$TICHO" = 1 ]; then
+    echo "tmp: $pocet položek ke smazání, $(velikost "$celkem") (podrobně: tools/claude/uklid-worktrees.sh tmp)"
+  else
+    echo "celkem v /tmp: $pocet položek, $(velikost "$celkem"); volno na disku: $(df -Pk "$TMP_KOREN" | awk 'NR==2{print int($4/1048576)}') GB"
+    if [ "$ano" != 1 ]; then echo "Jen výpis, nic se nesmazalo."; fi
+  fi
+  [ $chyby -eq 0 ]
+}
+
+# Po odebrání worktree smaže i /tmp/pokladna/<název> se stejnými pojistkami (stáří aspoň hodina).
+smaz_oblast() {
+  local p="$TMP_KOREN/pokladna/$1"
+  TICHO=0
+  [ -e "$p" ] || [ -L "$p" ] || return 0
+  if ! tmp_koren 2>/dev/null || ! slozka_tmp "$TMP_KOREN/pokladna"; then echo "ponechat   $(tmp_nazev "$p"): nejde ověřit /tmp/pokladna"; return 0; fi
+  nacti_otevrene; zabrana_tmp "$p" 60 ""
+  if [ -n "$DUVOD" ]; then echo "ponechat   $(tmp_nazev "$p"): $DUVOD"; return 0; fi
+  rm -rf -- "$p" || { echo "CHYBA      $(tmp_nazev "$p")"; return 1; }
+  echo "smazáno    $(tmp_nazev "$p")"
+}
+
 uklid() {
   local rezim=vypis ano=0 jen="" a w n vetev duvod pozn mb celkem=0 pocet=0 chyby=0 vyber=""
   case "$DNI" in ""|*[!0-9]*|0*|?????*) chyba "DNI musí být celé číslo 1 až 9999"; return 2 ;; esac
   for a in "$@"; do
     case "$a" in
-      buildy|worktrees) rezim="$a" ;;
+      buildy|worktrees|tmp)
+        if [ "$rezim" != vypis ] && [ "$rezim" != "$a" ]; then chyba "jen jeden režim: buildy, worktrees nebo tmp"; return 2; fi
+        rezim="$a" ;;
       --ano) ano=1 ;;
       -*|*/*|.*|""|*"$NL"*) chyba "neplatný parametr nebo název: $(printf '%q' "$a")"; return 2 ;;
       *) jen="$jen$a$NL" ;;
     esac
   done
-  if [ $ano -eq 1 ] && [ "$rezim" = vypis ]; then chyba "k --ano patří buildy nebo worktrees"; return 2; fi
+  if [ $ano -eq 1 ] && [ "$rezim" = vypis ]; then chyba "k --ano patří buildy, worktrees nebo tmp"; return 2; fi
+  if [ "$rezim" = tmp ] && [ -n "$jen" ]; then chyba "režim tmp nebere názvy"; return 2; fi
   if [ $ano -eq 1 ] && [ "$rezim" = worktrees ] && [ -z "$jen" ]; then
     chyba "celé worktrees se odebírají jen podle názvů z odsouhlaseného výpisu"; return 2
   fi
@@ -131,6 +302,7 @@ uklid() {
   while IFS= read -r a; do
     if [ -n "$a" ] && [ ! -d "$HLAVNI/.claude/worktrees/$a" ]; then chyba "worktree $a neexistuje"; return 2; fi
   done <<< "$jen"
+  if [ "$rezim" = tmp ]; then uklid_tmp "$ano" 0; return; fi
   nacti_stav
 
   for w in "$HLAVNI"/.claude/worktrees/* "$HLAVNI"/.claude/worktrees/.[!.]*; do
@@ -164,11 +336,15 @@ uklid() {
       if [ -z "$DUVOD" ] && [ "$rezim" = worktrees ]; then obsah "$w"; fi
       if [ -n "$DUVOD" ]; then echo "ponechat   $n: $DUVOD"; continue; fi
       if [ "$rezim" = worktrees ]; then
-        git -C "$HLAVNI" worktree remove "$w"   # bez --force: git sám odmítne neuložené změny
+        # bez --force: git sám odmítne neuložené změny; pak i složka úkolu v /tmp
+        git -C "$HLAVNI" worktree remove "$w" && { smaz_oblast "$n" || chyby=$((chyby + 1)); }
       elif [ ${#SLOZKY[@]} -gt 0 ]; then
         rm -rf -- "${SLOZKY[@]}"
       fi || { echo "CHYBA      $n"; chyby=$((chyby + 1)); continue; }
       a="smazáno   "
+    fi
+    if [ "$rezim" = worktrees ] && [ $ano -eq 0 ] && { [ -e "$TMP_KOREN/pokladna/$n" ] || [ -L "$TMP_KOREN/pokladna/$n" ]; }; then
+      duvod="$duvod; i /tmp/pokladna/$n"
     fi
     echo "$a $n: $mb MB ($duvod)${pozn:+; jen build, celý ponechat: $pozn}"
     vyber="$vyber $(printf '%q' "$n")"; celkem=$((celkem + mb)); pocet=$((pocet + 1))
@@ -182,6 +358,7 @@ uklid() {
     done <<< "$(printf '%s\n' "$SEZNAM" | sed -n 's/^worktree //p')"
   fi
   echo "celkem: $pocet worktrees, $celkem MB; volno na disku: $(df -Pk "$HLAVNI" | awk 'NR==2{print int($4/1048576)}') GB"
+  if [ "$rezim" = vypis ]; then uklid_tmp 0 1 || echo "tmp: nejde zkontrolovat"; fi
   if [ $ano -eq 0 ]; then
     echo "Jen výpis, nic se nesmazalo."
     if [ "$rezim" = worktrees ] && [ $pocet -gt 0 ]; then echo "Po odsouhlasení: tools/claude/uklid-worktrees.sh worktrees --ano$vyber"; fi
@@ -190,13 +367,15 @@ uklid() {
 }
 
 samotest() {
-  local puvodni t s w n p v selhalo=0
+  local puvodni t s w n p v k e c p2 p3 selhalo=0
   puvodni="$(cd "$(dirname "$0")" && pwd -P)/${0##*/}" || return 1
   t="$(mktemp -d)" && [ -n "$t" ] && t="$(cd "$t" && pwd -P)" || { chyba "nejde vytvořit dočasnou složku"; return 1; }
   if [ "$t" = / ] || [ "$t" = "$HOME" ] || [ -n "$(ls -A "$t")" ] || git -C "$t" rev-parse --git-dir >/dev/null 2>&1; then
     chyba "dočasná složka $t není prázdná nebo leží uvnitř repa"; return 1
   fi
   : > "$t/.samotest-uklid" || return 1
+  k="$t/tmp"; e="$k/android-$(id -un)"
+  mkdir "$k" && export TMP_KOREN="$k" || return 1   # skutečného /tmp se samotest nedotkne
   over() { if eval "$2"; then echo "ok    $1"; else echo "CHYBA $1"; selhalo=1; fi; }
 
   mkdir "$t/repo" "$t/jinde" "$t/bin" "$t/venku" "$t/venku/build" && cd "$t/repo" && git init -q -b main || return 1
@@ -226,6 +405,24 @@ samotest() {
   touch novy/core/k sloucony/core/k cerstvy/core/build/b   # novy a sloucony: zdrojáky z dneška, build starý
   git worktree lock zamceny
   (cd proces && exec sleep 300) & p=$!
+
+  # Dočasný /tmp: složky úkolů, soubory sessions (i cizí vzory), DerivedData, odkazy, emulátor
+  mkdir -p "$k/pokladna/stary" "$k/pokladna/novy" "$k/pokladna/sirotek/pod" "$k/pokladna/sirotek-novy" "$k/stary-dd/Build" \
+    "$k/cwd-dd/Build" "$k/spatny-dd/Build" "$k/zadani-adresar.md" "$e/emulator-adr" "$t/bez-emu" "$t/s-emu" || return 1
+  for n in pokladna/stary/zadani.md pokladna/novy/zadani.md pokladna/sirotek/pod/pr-body.md pokladna/sirotek-novy/zadani.md \
+      zadani-stare.md zadani-nove.md pr-x-body.md pr-y-body-2.md postup-z.md postup-otevreny.md jiny-vzor.md zadani-x.txt \
+      xpr-x-body.md stary-dd/info.plist cwd-dd/info.plist "${e##*/}/emulator-a.qcow2" "${e##*/}/emulator-novy.qcow2" \
+      "${e##*/}/emu-crash-1.db" "${e##*/}/emulator-adr/x"; do
+    echo x > "$k/$n" || return 1
+  done
+  ln -s "$t/venku" "$k/pokladna/odkazem"; ln -s "$t/venku/build/venku" "$k/zadani-odkaz.md"; ln -s "$t/venku" "$k/odkaz-dd"
+  find "$k" -exec touch -h -t 202001010000 {} +
+  touch "$k/zadani-nove.md" "$k/pokladna/sirotek-novy/zadani.md" "$e/emulator-novy.qcow2"
+  sleep 300 < "$k/postup-otevreny.md" & p2=$!
+  (cd "$k/cwd-dd/Build" && exec sleep 300) & p3=$!
+  printf '#!/bin/sh\n/bin/ps "$@" | grep -v qemu-system\n' > "$t/bez-emu/ps"
+  printf '#!/bin/sh\n/bin/ps "$@"; echo "99999 /opt/qemu-system-aarch64-headless"\n' > "$t/s-emu/ps"
+  chmod +x "$t/bez-emu/ps" "$t/s-emu/ps"
   cd "$t/jinde" || return 1   # skript si repo musí najít podle svého umístění
   w="$t/repo/.claude/worktrees"
   pocet_buildu() { find "$w" -path '*/core/build/b' | wc -l | tr -d ' '; }
@@ -267,7 +464,52 @@ samotest() {
   "$s" buildy --ano navic zamceny proces cerstvy odkaz verzovany >/dev/null
   over "vyjmenované: smazány jen povolené buildy" '[ ! -e "$w/navic/core/build" ] && [ ! -e "$w/odkaz/core/build" ] && [ "$(pocet_buildu)" = 14 ]'
   over "build za symbolickým odkazem zůstal" '[ -f "$t/venku/build/venku" ]'
+  # Režim tmp nad dočasným /tmp
+  pocet_tmp() { find "$k" | wc -l | tr -d ' '; }
+  c="$(pocet_tmp)"
+  v="$(PATH="$t/bez-emu:$PATH" "$s" tmp)"
+  over "tmp: výpis nic nemaže" '[ "$(pocet_tmp)" = "$c" ]'
+  over "tmp: výpis nabízí právě kandidáty" '[ "$(echo "$v" | sed -n "s/^ke smazání \([^:]*\):.*/\1/p" | tr "\n" " ")" = "/tmp/pokladna/sirotek /tmp/zadani-stare.md /tmp/pr-x-body.md /tmp/pr-y-body-2.md /tmp/postup-z.md /tmp/stary-dd /tmp/${e##*/}/emulator-a.qcow2 /tmp/${e##*/}/emulator-adr " ] || { echo "$v"; false; }'
+  over "tmp: důvody ponechání" 'echo "$v" | grep -q "^ponechat   /tmp/pokladna/novy: worktree existuje" && echo "$v" | grep -q "^ponechat   /tmp/pokladna/sirotek-novy: změna" \
+    && echo "$v" | grep -q "^ponechat   /tmp/pokladna/odkazem: je to symbolický odkaz" && echo "$v" | grep -q "^ponechat   /tmp/zadani-odkaz.md: není to běžný" \
+    && echo "$v" | grep -q "^ponechat   /tmp/postup-otevreny.md: používá ho proces" && echo "$v" | grep -q "^ponechat   /tmp/cwd-dd: používá ho proces" \
+    && echo "$v" | grep -q "^ponechat   /tmp/spatny-dd: není to Xcode" && echo "$v" | grep -q "^ponechat   /tmp/odkaz-dd: není to Xcode" \
+    && echo "$v" | grep -q "^ponechat   /tmp/zadani-adresar.md: není to běžný" && echo "$v" | grep -q "^ponechat   /tmp/${e##*/}/emulator-novy.qcow2: změna za poslední hodinu"'
+  over "tmp: cizí vzory a emu-crash se nevypisují" '! echo "$v" | grep -qE "jiny-vzor|zadani-x.txt|xpr-x|emu-crash|^x$"'
+  v="$(PATH="$t/bez-emu:$PATH" "$s")"
+  over "výchozí výpis: souhrn tmp" 'echo "$v" | grep -q "^tmp: 8 položek ke smazání, [0-9]* kB"'
+  "$s" tmp jmeno >/dev/null 2>&1; over "tmp s názvem odmítnut" "[ $? -eq 2 ]"
+  "$s" tmp buildy >/dev/null 2>&1; over "dva režimy odmítnuty" "[ $? -eq 2 ]"
+  TMP_KOREN="$k/pokladna" "$s" tmp >/dev/null 2>&1; over "TMP_KOREN mimo samotest odmítnut" "[ $? -eq 2 ]"
+  ln -s "$k" "$t/tmp-odkaz"; TMP_KOREN="$t/tmp-odkaz" "$s" tmp --ano >/dev/null 2>&1
+  over "kořen přes odkaz: odmítnuto" "[ $? -eq 1 ] && [ \"\$(pocet_tmp)\" = $c ]"
+  mkdir "$t/tmp2"; ln -s "$k/pokladna" "$t/tmp2/pokladna"; v="$(TMP_KOREN="$t/tmp2" "$s" tmp --ano)"
+  over "pokladna jako odkaz: nic smazáno" 'echo "$v" | grep -q "^ponechat   /tmp/pokladna: je to symbolický odkaz" && [ "$(pocet_tmp)" = "$c" ]'
+  chmod 777 "$k"; TMP_KOREN="$k" "$s" tmp --ano >/dev/null 2>&1; over "kořen bez sticky bitu: odmítnuto" "[ $? -eq 1 ] && [ \"\$(pocet_tmp)\" = $c ]"; chmod 700 "$k"
+  printf '#!/bin/sh\nexit 0\n' > "$t/bin/lsof"; chmod +x "$t/bin/lsof"
+  PATH="$t/bin:$t/bez-emu:$PATH" "$s" tmp --ano >/dev/null 2>&1; rm "$t/bin/lsof"
+  over "tmp: prázdný lsof: vše zůstává" '[ "$(pocet_tmp)" = "$c" ]'
+  printf '#!/bin/sh\n[ "$1" = -u ] && { echo 12345; exit 0; }\nexec /usr/bin/id "$@"\n' > "$t/bin/id"; chmod +x "$t/bin/id"
+  v="$(PATH="$t/bin:$t/bez-emu:$PATH" "$s" tmp --ano 2>&1)"; rm "$t/bin/id"
+  over "tmp: cizí vlastník: vše zůstává" '[ "$(pocet_tmp)" = "$c" ] && echo "$v" | grep -q "^ponechat   /tmp/stary-dd: obsahuje cizí"'
+  # du běží mezi první kontrolou a mazáním: změna souboru těsně před smazáním
+  printf '#!/bin/sh\ntouch "%s/pr-y-body-2.md"\nexec /usr/bin/du "$@"\n' "$k" > "$t/bin/du"; chmod +x "$t/bin/du"
+  v="$(PATH="$t/bin:$t/s-emu:$PATH" "$s" tmp --ano)"; rm "$t/bin/du"
+  over "tmp --ano: smazáni jen kandidáti" '[ ! -e "$k/pokladna/sirotek" ] && [ ! -e "$k/zadani-stare.md" ] && [ ! -e "$k/pr-x-body.md" ] && [ ! -e "$k/postup-z.md" ] && [ ! -e "$k/stary-dd" ] \
+    && echo "$v" | grep -q "^smazáno    /tmp/stary-dd: "'
+  over "tmp --ano: změna těsně před mazáním" '[ -f "$k/pr-y-body-2.md" ] && echo "$v" | grep -q "^ponechat   /tmp/pr-y-body-2.md: změna"'
+  over "tmp --ano: běžící emulátor: emulator-* zůstávají" '[ -f "$e/emulator-a.qcow2" ] && [ -d "$e/emulator-adr" ] && echo "$v" | grep -q "emulator-a.qcow2: běží emulátor"'
+  over "tmp --ano: ostatní zůstalo" '(for n in pokladna/stary pokladna/novy pokladna/sirotek-novy pokladna/odkazem zadani-nove.md postup-otevreny.md jiny-vzor.md \
+    zadani-x.txt xpr-x-body.md zadani-adresar.md zadani-odkaz.md odkaz-dd cwd-dd/Build spatny-dd; do [ -e "$k/$n" ] || [ -L "$k/$n" ] || { echo "chybí $n"; exit 1; }; done) \
+    && [ -f "$t/venku/build/venku" ]'
+  printf '#!/bin/sh\nexit 1\n' > "$t/bin/ps"; chmod +x "$t/bin/ps"
+  v="$(PATH="$t/bin:$PATH" "$s" tmp --ano)"; rm "$t/bin/ps"
+  over "tmp --ano: selhání ps: emulator-* zůstávají" '[ -f "$e/emulator-a.qcow2" ] && echo "$v" | grep -q "emulator-a.qcow2: nejde zjistit běžící procesy"'
+  PATH="$t/bez-emu:$PATH" "$s" tmp --ano >/dev/null
+  over "tmp --ano bez emulátoru: smazány jen staré emulator-*" '[ ! -e "$e/emulator-a.qcow2" ] && [ ! -e "$e/emulator-adr" ] && [ -f "$e/emulator-novy.qcow2" ] && [ -f "$e/emu-crash-1.db" ]'
+
   "$s" worktrees > "$t/vypis"
+  over "výpis celých: zmíní i složku úkolu" 'grep -q "^ke smazání stary: .*; i /tmp/pokladna/stary)" "$t/vypis"'
   over "výpis celých nabízí jen čisté" 'grep -q "worktrees --ano prazdny shodny sloucony stary zavod$" "$t/vypis"'
   over "odlišný local.properties: ponechat, bez výpisu obsahu" \
     'grep -q "^ponechat   odlisny: ignorované soubory navíc: $LP" "$t/vypis" && ! grep -q tajne "$t/vypis"'
@@ -278,7 +520,8 @@ samotest() {
   over "local.properties v hlavní kopii je odkaz do worktree: ponechat" 'echo "$v" | grep -q "^ponechat   shodny: ignorované"'
   mv "$w/shodny/$LP" "$t/lp"; ln -s "$t/repo/$LP" "$w/shodny/$LP"; v="$("$s" worktrees shodny 2>&1)"; rm "$w/shodny/$LP"; mv "$t/lp" "$w/shodny/$LP"
   over "local.properties ve worktree je odkaz: ponechat" 'echo "$v" | grep -q "^ponechat   shodny: ignorované"'
-  "$s" worktrees --ano $(ls "$w" | grep -vE '^(cizi|novy)$') >/dev/null
+  v="$("$s" worktrees --ano $(ls "$w" | grep -vE '^(cizi|novy)$'))"
+  over "s worktree odebrána i jeho složka úkolu" '[ ! -e "$k/pokladna/stary" ] && [ -d "$k/pokladna/novy" ] && echo "$v" | grep -q "^smazáno    /tmp/pokladna/stary$"'
   over "celé odebrány jen čisté" '[ "$(ls "$w" | tr "\n" " ")" = "cerstvy cizi navic novy odkaz odlisny odpojeny proces verzovany zamceny zdroje zdrojenovy zmeneny " ] || { ls "$w"; false; }'
   over "podklad jen ve worktree zůstal" '[ -f "$w/zdrojenovy/docs/zdroje/muj" ]'
   over "větev odebraného zůstala" 'git -C "$t/repo" rev-parse -q --verify v/sloucony >/dev/null'
@@ -286,6 +529,15 @@ samotest() {
   over "buildy: zůstal nový, čerstvý, zamčený, s procesem a verzovaný" \
     '[ "$(cd "$w" && find . -path "*/core/build/b" | cut -d/ -f2 | sort | tr "\n" " ")" = "cerstvy novy proces verzovany zamceny " ]'
   over "zdrojáky a ignorované soubory zůstaly" '[ -f "$w/navic/local.properties" ] && [ -f "$w/odlisny/$LP" ] && [ -f "$t/repo/$LP" ] && [ -f "$w/zdroje/docs/zdroje/z" ] && [ "$(tail -1 "$w/zmeneny/core/k")" = x ] && [ -f "$t/repo/docs/zdroje/navic" ]'
+
+  # Xcode DerivedData ve worktree (build/xcode-dd) uklízí buildy, i s ochranou čerstvého buildu
+  git -C "$t/repo" worktree add -q -b v/xcode "$w/xcode" && mkdir -p "$w/xcode/build/xcode-dd/Build/Products" || return 1
+  echo x > "$w/xcode/build/xcode-dd/info.plist"; echo x > "$w/xcode/build/xcode-dd/Build/Products/a"
+  v="$("$s" buildy --ano xcode)"
+  over "build/xcode-dd mladší než hodina zůstává" '[ -f "$w/xcode/build/xcode-dd/info.plist" ] && echo "$v" | grep -q "^ponechat   xcode: build mladší než hodina"'
+  find "$w/xcode/build" -exec touch -h -t 202001010000 {} +
+  v="$("$s" buildy --ano xcode)"
+  over "starý build/xcode-dd smazán" '[ ! -e "$w/xcode/build" ] && echo "$v" | grep -q "^smazáno    xcode: "'
 
   # Selhání mktemp: samotest musí skončit a v aktuální složce nic nesmazat
   printf '#!/bin/sh\nexit 1\n' > "$t/bin/mktemp"; chmod +x "$t/bin/mktemp"
@@ -295,7 +547,7 @@ samotest() {
   printf '#!/bin/sh\nmkdir "%s/repo/vnitrni"; echo "%s/repo/vnitrni"\n' "$t" "$t" > "$t/bin/mktemp"
   (cd "$t/repo" && PATH="$t/bin:$PATH" "$s" --samotest >/dev/null 2>&1); over "dočasná složka uvnitř repa odmítnuta" "[ $? -eq 1 ] && [ -d '$t/repo/vnitrni' ]"
 
-  kill "$p" 2>/dev/null; wait "$p" 2>/dev/null
+  kill "$p" "$p2" "$p3" 2>/dev/null; wait "$p" "$p2" "$p3" 2>/dev/null
   if [ -n "$t" ] && [ "$t" != / ] && [ -f "$t/.samotest-uklid" ]; then cd / && rm -rf -- "$t"; fi
   if [ $selhalo -eq 0 ]; then echo "samotest v pořádku"; else echo "samotest SELHAL"; return 1; fi
 }

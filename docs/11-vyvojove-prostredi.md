@@ -127,6 +127,9 @@ POKLADNA_MERENI=1 tools/claude/gradle.sh :core:jvmTest --tests '*MereniCteniOdlo
 ./gradlew :androidApp:assembleDebug          # sestavení Android aplikace (jako CI)
 ./gradlew :androidApp:installDebug           # instalace na připojený telefon / emulátor
 open iosApp/iosApp.xcodeproj                 # iOS: tým jen přes TEAM_ID v iosApp/Configuration/Config.xcconfig
+# iOS build z příkazové řádky jako CI; DerivedData vždy do build/xcode-dd ve worktree (smaže ho uklid-worktrees.sh buildy, docs/15)
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath build/xcode-dd CODE_SIGNING_ALLOWED=NO build
 tools/release/check-bundle-id.sh             # iOS: bundle ID (Release cz.ok3nko.pokladna, Debug …pokladna.debug), konfigurace, tým (jako CI)
 ```
 
@@ -352,7 +355,7 @@ Podrobný postup, Keychain a pravidla: `21`. Release skript spouští **jen auto
 ```bash
 tools/release/check-version.sh               # jen version.properties a project.pbxproj
 tools/release/check-version.sh --android androidApp/build/outputs/apk/release/output-metadata.json
-tools/release/check-version.sh --ios <DerivedData>/Build/Products/Debug-iphonesimulator/Pokladna.app
+tools/release/check-version.sh --ios build/xcode-dd/Build/Products/Debug-iphonesimulator/Pokladna.app   # po xcodebuild výše
 tools/release/check-apk-prostredi.sh --samotest        # logika nad falešným aapt2
 tools/release/check-apk-prostredi.sh --debug-metadata androidApp/build/outputs/apk/debug/output-metadata.json --release-metadata androidApp/build/outputs/apk/release/output-metadata.json   # ID + debuggable (docs/27 kap. 4.4); i cesta k APK; potřebuje aapt2
 tools/release/build-release.sh               # jen autor: build/release/pokladna-X.Y.Z.aab/.apk, tag vX.Y.Z na HEAD
