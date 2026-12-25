@@ -44,6 +44,12 @@ interface PeriferieBle {
     /** Připojí se a projde služby. [mtu] = vyžádat větší MTU (`null` = nechat výchozí 23). */
     suspend fun pripoj(mtu: Int?)
 
+    /**
+     * `false` = spojení se rozpadlo. Jen pro platformu, kde zápis po odpojení nehlásí chybu (iOS); jinde `true`,
+     * chybu nese sám [zapis].
+     */
+    val spojena: Boolean get() = true
+
     fun charakteristiky(): List<GattCharakteristika>
 
     /** Nejdelší zápis daného typu (Android: MTU − 3). */
@@ -168,6 +174,8 @@ class BleTransport(private val platforma: PlatformaBle, logger: Logger? = null) 
 
     /** Otevřené spojení; z tiskárny se nečte ([prijem] `null`, docs/47 kap. 13.4). */
     private inner class PripojeniBle(private val periferie: PeriferieBle, private val cil: BleCil) : PripojeniTisku {
+        override val spojeno: Boolean get() = periferie.spojena
+
         override suspend fun zapis(blok: ByteArray) {
             val chyba = try {
                 // bez odezvy se čeká jen na předání do zásobníku; s odezvou nejvýš 5 s (docs/47 kap. 5.1)
@@ -204,7 +212,9 @@ class BleTransport(private val platforma: PlatformaBle, logger: Logger? = null) 
 
         /** Hledání ve výběru tiskárny (docs/47 kap. 5.3). */
         const val HLEDANI_MS = 8_000L
-        private const val ZAPIS_MS = 5_000L
+
+        /** Nejdelší čekání na jeden zápis; limit knihovny na platformě musí být delší, aby rozhodl tento. */
+        internal const val ZAPIS_MS = 5_000L
         private const val ZAVRENI_MS = 5_000L
         private const val MS_NA_S = 1_000L
     }

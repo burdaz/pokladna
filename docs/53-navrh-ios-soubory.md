@@ -3,7 +3,8 @@
 Verze v2, 24. 12. 2026, architekt. Zapracované posudky kontrolora EET, oponenta a bezpecaka (kolo 1 ze 2, kap. 0.1). **Stav: schváleno autorem 24. 12. 2026, Q1–Q12 a Q14 varianta A.** U Q13 změna: opravu verze udělá iOS-B v B1b, protože iOS-A skončilo. Výjimka Z12/Z12b pro `SouboryExportuIos.kt` a `UlozisteTiskarnyIos.kt` je schválená na přesné cesty se samotestem. Stav PR:
 - B0 sloučené (#169).
 - B1a sloučené (#173).
-- B1b hotové ve větvi `feat/ios-soubory` 25. 12. 2026. Jen návrh (rozhraní, toky, chyby, testy), žádný produkční kód.
+- B1b hotové ve větvi `feat/ios-soubory` 25. 12. 2026.
+- B2 (tisk BLE, kap. 6) hotové ve větvi `wip/ios-tisk-ble` 25. 12. 2026. Ověřeno na simulátoru; na iPhonu (11.3/7) zatím ne.
 
 **Zadání (řídicí session, fáze „iOS release“ v `12`):** na iPhonu dotáhnout import `.p12` ze souboru, export CSV a zálohu, obnovu ze zálohy, sdílení PDF účtenky, tisk přes BLE a licence knihoven jen v iOS binárce. Souběžně běží iOS-A (`52`, větev `feat/ios-platforma`): trezor v Keychainu, klíč certifikátu, BGTaskScheduler, ochrana souborů DB, pojistka prostředí, pád do logu. Do jeho oblasti tento návrh nesahá, překryvy jsou v kap. 9.
 
@@ -430,11 +431,12 @@ Kable 0.46 je v `commonMain` modulu `shared`, na Apple jde přes CoreBluetooth. 
 
 | Soubor | Obsah |
 |---|---|
-| `PlatformaBleIos.kt` | `PlatformaBle` nad Kable. `inzeraty()`: `Scanner {}` bez filtru služby, `InzeratBle(identifier.toString(), name, rssi, uuids)`. `periferie(p)`: `adresa` musí být UUID (`FormatProfilu.reUuid`) → `Peripheral(Uuid.parse(adresa))` (`retrievePeripherals(withIdentifiers:)`). Když systém periferii nezná, následuje krátké hledání (5 s) se stejným `identifier`, jinak `null`. `vysokaPriorita() = false`, `mtu = null`, `maxZapis` = `maximumWriteValueLengthForType` |
+| `PlatformaBleIos.kt` | `PlatformaBle` nad Kable. `inzeraty()`: `Scanner {}` bez filtru služby, `InzeratBle(identifier.toString(), name, rssi, uuids)`. `periferie(p)`: `adresa` musí být UUID, jinak `null`. **Nejdřív 5 s hledá** se stejným `identifier` (zapne centrál Kable), bez inzerátu `Peripheral(Uuid)` (`retrievePeripherals`); neznámé UUID selže až při připojení → „nedostupná“. `vysokaPriorita() = false`, `mtu = null`, `maxZapis` = `maximumWriteValueLengthForType` |
+| `PeriferieIos.kt` | Jedna periferie nad `PeriferieKable` (seam pro testy). Limit Kable na místo pro zápis bez odezvy 10 s (delší než 5 s v `BleTransport`, takže rozhodne ten a zápis skončí chybou). Stav `Connected` se ověřuje před zápisem, po něm a na konci dotisku (`PripojeniTisku.spojeno`), protože Kable po odpojení spojení nenuluje a zápis bez odezvy se tiše zahodí |
 | `BluetoothIos.kt` | `BluetoothPlatformy` + `PodminkyTisku` (kap. 6.3). `actual rememberBluetooth()` obnovuje stav při `UIApplicationDidBecomeActiveNotification`; pozorovatel se registruje a odebírá v `DisposableEffect`, blok nehází |
 | `KreslicRastruIos.kt` | `podporovano = true`. Rozvržení jako PDF (`Rozvrzeni`, `RozmeryVystupu.rastr`, měřidlo `sizeWithAttributes`, systémové písmo). Pruh: `CGBitmapContextCreate` (RGBA 8 bit, bílé pozadí), převrácení osy a posun o `odY`, `UIGraphicsPushContext` + `drawAtPoint`, čáry přes `CGContext`. Pixely → ARGB `IntArray` → společné `Rastr.zArgb` (`commonMain` beze změny). Paměť nezávisí na délce účtenky |
 | `UlozisteTiskarnyIos.kt` | `47` U-A (Q7): `Application Support/tiskarna.cfg`, `FormatProfilu`, `.tmp` → `rename(2)`, `NSURLIsExcludedFromBackupKey`, `CompleteUntilFirstUserAuthentication`. Poškozený obsah = `null`. Z12/Z12b výjimka (Q5) |
-| `ZamekTiskuIos.kt` | `Mutex.tryLock` (jeden proces) |
+| `ZamekTiskuIos.kt` | `Mutex.tryLock` (jeden proces). Po dobu zámku se nezhasíná displej (`IdleTimerIos.tisk`, počítání držitelů; skládá se s volbou „Nezhasínat displej“ a QR obrazovkou), jinak by automatické zamčení tisk přerušilo |
 | `di/ModulTiskuIos.kt` | `single { TiskPlatformy(…) }` jen v grafu `Povoleno`; `textyStranky` s verzí z `CFBundleShortVersionString` |
 
 **`EngineKable` (Q10):** doporučeno přesunout z `PlatformaBleAndroid.kt` do `commonMain` (`printing/LogKable.kt`), aby obě platformy měly jednu redakci logu. Chování Androidu se nemění.
@@ -443,8 +445,8 @@ Kable 0.46 je v `commonMain` modulu `shared`, na Apple jde přes CoreBluetooth. 
 
 | `BluetoothPlatformy` | iOS |
 |---|---|
-| `stav()` | `CBManager.authorization` (třídní vlastnost, **dialog nevyvolá**): `notDetermined`/`denied` → `CHYBI_OPRAVNENI`; **`restricted` → nový stav `OMEZENY`** (rodičovská kontrola nebo správa zařízení, obsluha ho v aplikaci nezmění; text „Bluetooth je v tomto telefonu omezený správcem nebo rodičovskou kontrolou“); `allowedAlways` → poslední známý `CBManagerState` (kap. 6.4): `poweredOff` → `VYPNUTY`, `unsupported` → `NEDOSTUPNY`, jinak `ZAPNUTY` (přesně ověří `over`) |
-| `zadejOpravneni()` | první použití centrálu (Kable). iOS ukáže dialog s `NSBluetoothAlwaysUsageDescription`; po první změně stavu → `BluetoothStav.poZadosti` |
+| `stav()` | `CBManager.authorization` (třídní vlastnost, **dialog nevyvolá**): `notDetermined`/`denied` → `CHYBI_OPRAVNENI`; **`restricted` → nový stav `OMEZENY`** (rodičovská kontrola nebo správa zařízení, obsluha ho v aplikaci nezmění; text „Bluetooth je v tomto telefonu omezený správcem nebo rodičovskou kontrolou“); `allowedAlways` → poslední známý `CBManagerState` (kap. 6.4): `poweredOff` → `VYPNUTY`, `unsupported` → `NEDOSTUPNY`, jinak `ZAPNUTY` (přesně ověří `over`). Stav rádia `unauthorized` se při `allowedAlways` bere jako zastaralý (jinak by po povolení bliklo „zamítnuté“) |
+| `zadejOpravneni()` | vytvoří vlastní centrál aplikace (`CentralBluetooth`, ne centrál Kable). iOS ukáže dialog s `NSBluetoothAlwaysUsageDescription`; po rozhodnutí (delegát nebo návrat do popředí) → `BluetoothStav.poZadosti`. Už zamítnuté oprávnění → `poZadosti` hned |
 | `zapni()` | `false` → slovní návod (Ovládací centrum) |
 | `otevriParovani()` | `false` → slovní návod (veřejná URL na Nastavení › Bluetooth neexistuje) |
 | `otevriNastaveniAplikace()` | `UIApplication.openURL(UIApplicationOpenSettingsURLString)` |
@@ -465,6 +467,28 @@ Kable 0.46 je v `commonMain` modulu `shared`, na Apple jde přes CoreBluetooth. 
 5. `writeWithoutResponse`: čeká Kable na `canSendWriteWithoutResponse`? Jinak dál brzdí `prodlevaMs`.
 6. `maximumWriteValueLengthForType` na Apple.
 7. Logování Kable na Apple: `Logging.Level.Warnings` a bez identifikátoru periferie.
+
+**Zjištěno (25. 12. 2026, zdroje `kable-core` 0.46.0):**
+
+1. `Peripheral(identifier)` při prázdném `retrievePeripheralsWithIdentifiers` vyhodí `NoSuchElementException`.
+2. `CentralManager.Default` je `lazy` a `CBCentralManager` vzniká už při konstrukci `Scanner {}` (`ScannerBuilder.build`) nebo `Peripheral(…)`, ne až při sběru.
+3. Stav centrálu Kable nezveřejňuje (`CentralManager.Default` i delegát jsou `internal`, `Bluetooth.availability` je zrušené). Aplikace má vlastní `CBCentralManager` jen pro stav (`CentralBluetooth`), který vzniká po akci obsluhy.
+4. `CBCentralManagerOptionShowPowerAlertKey` není potřeba předávat: Kable ho má vždy `false`.
+5. `writeWithoutResponse` čeká na `canSendWriteWithoutResponse`, ale po `writeWithoutResponseTimeout` (výchozí **30 ms**) zapíše i tak (iOS blok z plné fronty zahodí). iOS adaptér nastavuje 10 s, tedy víc než limit zápisu `BleTransport` (5 s). Když limit 5 s vyprší dřív, Kable zaloguje „proceeding with write attempt“, ale zápis už neproběhne (čekání je zrušené).
+6. `maximumWriteValueLengthForType` vrací hodnotu `CBPeripheral` pro daný typ zápisu.
+7. Vlastní `LogEngine` a `identifier` nahradí UUID ve všech hlášeních Kable. `Peripheral.toString` a text `NoSuchElementException` UUID obsahují, proto se loguje jen typ výjimky.
+8. Navíc: `connect()` vyžaduje už zapnutý centrál (`checkBluetoothIsOn`) a veřejné čekání na zapnutí má jen hledání.
+9. Po odpojení Kable nenuluje spojení ani služby a `writeValue` bez odezvy nehází; odpojení se pozná jen ze stavu `Peripheral.state`. Varování o hledání bez filtru služeb se do logu nepropouští.
+
+**Meze:** rozpad spojení ohlásí CoreBluetooth až po chvíli (supervision timeout). Vypne-li se tiskárna těsně po posledním bloku a kratší dotisk tuto dobu nepokryje, může výsledek být „Hotovo“; ověří 11.3/7.
+
+**Odchylky realizace:**
+
+- `periferie` **nejdřív 5 s hledá** a teprve bez inzerátu použije `Peripheral(identifier)` (opačné pořadí než v 6.2, stejné jako na Androidu), kvůli bodu 8.
+- Neznámá a neinzerující tiskárna není `null` (hlásilo by „nekompatibilní“), připojení selže a hlásí se „nedostupná“.
+- Oprávnění se žádá vytvořením vlastního centrálu (ne centrálu Kable), aby přišla odpověď delegátu.
+- Stav centrálu se sleduje delegátem, takže zapnutí a vypnutí Bluetooth v Ovládacím centru obrazovku obnoví.
+- Texty s názvem oprávnění, párováním a krokem „Zapnout Bluetooth“ mají variantu pro iPhone.
 
 ### 6.5 Rozsah UI
 
@@ -665,6 +689,12 @@ Kroky 1–5 jsou nedestruktivní: soubory jdou do nové složky `Pokladna-test` 
 5. **Klávesnice u hesla `.p12`** (podmínka sloučení B1b): bez QuickType, bez učení, zabezpečené pole.
 6. **Obnova na iPhonu – jen s předchozím souhlasem autora.** Obnova jde jen na telefonu bez tržeb, takže je nutné smazat ladicí aplikaci, a to je destruktivní pro data ladicí aplikace. Dialog se zeptá před krokem. **Alternativa bez souhlasu: jen simulátor (11.2/3, 4).** Po souhlasu: záloha ladicí aplikace → smazání ladicí aplikace → instalace → obnova → data sedí → aplikace chce nový import `.p12` (klíč z Keychainu se kvůli změně instalace nepoužije, kap. 5) → po importu fronta posílá.
 7. B2: dialog Bluetooth až po „Povolit“, zamítnutí → Nastavení, Bluetooth vypnutý, hledání PT-210, zkušební tisk, účtenka, tisk po restartu aplikace (`retrievePeripherals`), přechod na pozadí během tisku → `PRERUSENO`. Výsledky do `09` S5 (iOS) a `10`.
+
+**Podmínka sloučení B2** (hlavně pro zápis **bez odezvy**):
+- během tisku: vypnutí tiskárny uprostřed, odchod z dosahu, tlačítko Domů na 10 s a zpět, zamčení telefonu; pokaždé `PRERUSENO` (nikdy „Hotovo“ u neúplného výtisku) a další výtisk vyjde čistý;
+- dlouhý tisk bez dotyku: displej nezhasne;
+- první tisk po startu aplikace s vypnutým Bluetooth;
+- tisk po restartu aplikace s tiskárnou, která neinzeruje.
 
 ---
 

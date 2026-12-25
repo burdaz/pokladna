@@ -68,6 +68,12 @@ interface PripojeniTisku {
     val prijem: PrijemTisku? get() = null
 
     /**
+     * `false` = spojení se rozpadlo; služba se ptá na konci dotisku, aby odpojení po posledním bloku nedalo „Hotovo“.
+     * Transport, který to hlásí jen výjimkou zápisu nebo čtení, nechává `true`.
+     */
+    val spojeno: Boolean get() = true
+
+    /**
      * Zapíše jeden blok (nejvýš `maxZapisB`). **Musí jít zrušit:** blokující transport při zrušení korutiny zavře
      * socket, jinak by watchdog (10 s) neměl účinek.
      *

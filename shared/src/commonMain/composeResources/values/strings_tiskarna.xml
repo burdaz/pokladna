@@ -30,6 +30,15 @@
     <string name="printer_bt_denied">Oprávnění je zamítnuté. Povolte „Zařízení v okolí“ v nastavení aplikace.</string>
     <string name="printer_bt_app_settings">Otevřít nastavení aplikace</string>
     <string name="printer_bt_off">Bluetooth je vypnutý.</string>
+    <string name="printer_bt_restricted">Bluetooth je v tomto telefonu omezený správcem nebo rodičovskou kontrolou.</string>
+    <!-- iPhone (docs/53 kap. 6.3): jiný název oprávnění, žádné párování; texty s „_ios“ se zobrazí jen tam. -->
+    <string name="printer_bt_permission_ios">Aby aplikace tiskárnu našla a připojila se k ní, potřebuje oprávnění „Bluetooth“.</string>
+    <string name="printer_bt_denied_ios">Oprávnění je zamítnuté. Povolte „Bluetooth“ v nastavení aplikace.</string>
+    <string name="printer_bt_off_hint_ios">Zapněte Bluetooth v Ovládacím centru nebo v Nastavení › Bluetooth.</string>
+    <string name="printer_err_permission_ios">Chybí oprávnění „Bluetooth“.</string>
+    <string name="printer_err_incompatible_ios">Tiskárna spojení nebo zápis odmítla. Vyberte jiné zařízení.</string>
+    <string name="printer_nearby_hint_ios">Tiskárna musí umět Bluetooth LE. Tiskárnu jen s klasickým Bluetooth iPhone neumí.</string>
+    <string name="printer_forget_text_ios">Nastavení tiskárny se smaže.</string>
     <string name="printer_bt_on">Zapnout Bluetooth</string>
     <string name="printer_bt_settings">Otevřít nastavení Bluetooth</string>
     <string name="printer_bt_settings_hint">Novou tiskárnu nejdřív spárujte v nastavení Bluetooth. PIN bývá 0000 nebo 1234. Stav „Připojit“ nebo „nespojeno“ je u tiskárny normální, aplikace se připojí sama při tisku.</string>

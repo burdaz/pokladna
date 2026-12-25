@@ -424,6 +424,11 @@ class TiskovaSluzba(
             ?: return chyba(u, ChybaTisku.PRERUSENO)
         val dal = konec != KonecUlohy.UKONCENO_OBSLUHOU && !zruseno() && !cekani.socketZavren
         if (dal) delay(p.dotiskNavicMs.toLong())
+        // příznak rozpracování zůstane, další úloha začne výplní
+        if (!spojeni.spojeno) {
+            log?.w { "Tisk: spojení se rozpadlo během dotisku" }
+            return chyba(u, ChybaTisku.PRERUSENO)
+        }
         // až po dotisku: do té doby mohou být data v bufferu a konec procesu by je utrhl
         if (p.druh == DruhPripojeni.BLE) uprav(p) { it.copy(mozneRozpracovano = false) }
         nauc(p, konec)

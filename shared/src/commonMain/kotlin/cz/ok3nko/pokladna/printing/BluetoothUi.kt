@@ -14,6 +14,9 @@ internal enum class StavBluetoothUi {
     CHYBI_OPRAVNENI,
     VYPNUTY,
     ZAPNUTY,
+
+    /** Omezený správcem telefonu nebo rodičovskou kontrolou (jen iOS); v aplikaci to obsluha nezmění. */
+    OMEZENY,
 }
 
 /**
@@ -23,11 +26,15 @@ internal enum class StavBluetoothUi {
 internal fun ChybaTisku.pominula(bluetooth: StavBluetoothUi): Boolean = when (this) {
     ChybaTisku.CHYBI_OPRAVNENI -> bluetooth != StavBluetoothUi.CHYBI_OPRAVNENI
     ChybaTisku.BT_VYPNUTY -> bluetooth == StavBluetoothUi.ZAPNUTY
+    ChybaTisku.BT_OMEZENY -> bluetooth != StavBluetoothUi.OMEZENY
     else -> false
 }
 
 /** Co umí platforma. */
 internal interface BluetoothPlatformy {
+    /** iPhone: jiné názvy oprávnění a kroky v textech (docs/53 kap. 6.3); SPP ani párování tam nejsou. */
+    val ios: Boolean get() = false
+
     fun stav(): StavBluetoothUi
 
     /** Systémová žádost o oprávnění; po jejím skončení platforma zavolá [BluetoothStav.poZadosti]. */
@@ -54,6 +61,8 @@ internal interface BluetoothPlatformy {
  * výsledek žádosti: skončí-li bez povolení, přibude cesta do nastavení aplikace.
  */
 internal class BluetoothStav(private val platforma: BluetoothPlatformy) {
+    val ios: Boolean get() = platforma.ios
+
     var stav by mutableStateOf(platforma.stav())
         private set
     var odmitnuto by mutableStateOf(false)

@@ -156,9 +156,9 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] Přehled licencí (Android i iPhone): doplnit **ThreeTenBP** (BSD 3-Clause, Stephen Colebourne & Michael Nascimento Santos; kód `kotlin.time` ve stdlib Kotlinu na všech platformách) s plným zněním (`53` kap. 7, nález oponenta B0)
 - [ ] Soubory a sdílení na iPhonu (iOS-B, `53`):
   - B0 licence (#169) a B1a ZIP a obnova v `core` (#173) jsou v `main`.
+  - B2 tisk přes BLE (`53` kap. 6) je hotové ve větvi `feat/ios-tisk-ble` 25. 12. 2026; zbývá dialog a tisk na iPhonu (`53` 11.2/6 a 11.3/7, výsledky do `09` S5 a `10`).
   - B1b (import `.p12`, export CSV, záloha a obnova přes `SouboryExportuIos`, sdílení, `kodVerze`, zapnutí exportu) je v `main` (#176).
-  - Vlastní výběr souboru na iOS (oprava pádu pickeru) je hotový ve větvi `fix/ios-vyber-souboru`, ruční průchod v simulátoru prošel 25. 12. 2026 (`09` kap. 12a). Zbývá průchod na iPhonu (`53` 11.3).
-  - Dál následuje B2 tisk BLE a B3 logo přes ImageIO (UV2 je v `main`).
+  - Vlastní výběr souboru na iOS (oprava pádu pickeru) je v `main` (#187), ruční průchod v simulátoru prošel 25. 12. 2026 (`09` kap. 12a). Zbývá průchod na iPhonu (`53` 11.3).
 - [ ] (B0 v `main` #169, `53` kap. 7; zbývá ruční ověření odkazů na iPhonu) O aplikaci na iPhonu: do `licence-knihoven.md` doplnit knihovny, které jsou jen v iOS binárce (Skia, ICU, HarfBuzz, libpng a další ze `skiko`), s plnými texty licencí; odkaz, který telefon nemá čím otevřít, iOS neohlásí
 - [x] (25. 12. 2026, `feat/ios-ikona`) Ikona na iPhonu z vektorů Androidu: Release `AppIcon`, Debug `AppIconTest` (červená); generátor `tools/ikony/` (`11`)
 - [ ] Ikona na iPhonu, později: vlastní tmavá a tónovaná varianta (iOS 18+); v tónovaném vzhledu systém barvy nahradí, takže test a produkci barva neodliší

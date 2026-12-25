@@ -98,9 +98,23 @@ class BluetoothStavTest {
         assertTrue(ChybaTisku.CHYBI_OPRAVNENI.pominula(StavBluetoothUi.VYPNUTY))
         assertTrue(ChybaTisku.CHYBI_OPRAVNENI.pominula(StavBluetoothUi.ZAPNUTY))
         assertFalse(ChybaTisku.CHYBI_OPRAVNENI.pominula(StavBluetoothUi.CHYBI_OPRAVNENI))
-        for (druh in ChybaTisku.entries - setOf(ChybaTisku.BT_VYPNUTY, ChybaTisku.CHYBI_OPRAVNENI)) {
+        val mizejici = setOf(ChybaTisku.BT_VYPNUTY, ChybaTisku.CHYBI_OPRAVNENI, ChybaTisku.BT_OMEZENY)
+        for (druh in ChybaTisku.entries - mizejici) {
             for (stav in StavBluetoothUi.entries) assertFalse(druh.pominula(stav), "$druh $stav")
         }
+    }
+
+    /** Omezení (iOS: Čas u obrazovky, správa telefonu) obsluha v aplikaci nezmění; chyba zmizí až s ním. */
+    @Test
+    fun omezenyBluetoothNeniZamitnutiAChybaPomineSOmezenim() {
+        assertFalse(ChybaTisku.BT_OMEZENY.pominula(StavBluetoothUi.OMEZENY))
+        assertTrue(ChybaTisku.BT_OMEZENY.pominula(StavBluetoothUi.ZAPNUTY))
+        val p = Platforma(StavBluetoothUi.OMEZENY)
+        val b = BluetoothStav(p)
+        b.povolit()
+        b.poZadosti()
+        assertFalse(b.odmitnuto)
+        assertFalse(b.ios, "výchozí platforma je Android")
     }
 
     @Test

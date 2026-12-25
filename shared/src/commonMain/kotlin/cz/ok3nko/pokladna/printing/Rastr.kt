@@ -2,7 +2,7 @@ package cz.ok3nko.pokladna.printing
 
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
 
-/** Platformní kreslení účtenky do rastru (PT2a; iOS do „iOS release“ nepodporuje). */
+/** Platformní kreslení účtenky do rastru (Android: PT2a, iOS: docs/53 kap. 6.2). */
 interface KreslicRastru {
     val podporovano: Boolean
 
