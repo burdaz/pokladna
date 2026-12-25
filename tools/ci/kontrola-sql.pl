@@ -31,8 +31,9 @@
 #                                          a soubor.delete(), Z12b jen FileOutputStream(tmp)
 # iOS-B B2 (docs/53 kap. 6.2, Q5 A, autor 24. 12. 2026) – tentýž profil na iPhonu (Application Support/tiskarna.cfg,
 #   .tmp → rename, „Zapomenout tiskárnu“), jen tyto tokeny:
-#   shared/src/iosMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnyIos.kt   Z12 jen removeItemAtPath a rename
-#                                          (i import platform.posix.rename), Z12b jen writeToFile (i import)
+#   shared/src/iosMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnyIos.kt   Z12 jen removeItemAtPath a přesně
+#                                          rename(tmp, soubor) (i import platform.posix.rename), Z12b jen writeToFile
+#                                          (i import)
 # PT4 (docs/47 kap. 13.5, autor 23. 12. 2026) – systémový tisk: zápis PDF do deskriptoru tiskové fronty (ne soubor):
 #   shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/SystemovyTisk.android.kt   Z12b jen FileOutputStream(fd)
 # iOS-A (docs/52 kap. 3.4, autor 23. 12. 2026) – sonda chráněných dat Application Support/sonda-ochrany (1 B, mimo
@@ -207,7 +208,7 @@ my @ZAKAZY = (
     #      (smaz, zápis příznaku); jen .kt (SQL DELETE v .sq řeší triggery). Výjimky: viz hlavička.
     #      PR 4b (docs/31 kap. 4.2): KeyStore.deleteEntry( (mazání klíče v AndroidKeyStore, ne souboru) jen
     #      v eet/…/crypto/AndroidKlice.kt
-    { id => 'Z12', re => qr/\b\w+\s*\.\s*(?:delete\w*|renameTo)\s*\(\s*\w*\s*\)|\bdelete\w*\s*\(|\bREPLACE_EXISTING\b|\bATOMIC_MOVE\b|\bremoveItemAt(?:Path|URL)\b|\breplaceItemAt\w*|\brenameTo\s*\(|\b(?:rename|renameat|unlink|unlinkat|rmdir)\s*\(|\bplatform\.posix\.(?:rename\w*|unlink\w*|remove|rmdir|\*)|\bOs\.(?:remove|unlink|rename|rmdir)\b/,
+    { id => 'Z12', re => qr/\b\w+\s*\.\s*(?:delete\w*|renameTo)\s*\(\s*\w*\s*\)|\bdelete\w*\s*\(|\bREPLACE_EXISTING\b|\bATOMIC_MOVE\b|\bremoveItemAt(?:Path|URL)\b|\breplaceItemAt\w*|\brenameTo\s*\(|\brename\s*\(\s*tmp\s*,\s*soubor\s*\)|\b(?:rename|renameat|unlink|unlinkat|rmdir)\s*\(|\bplatform\.posix\.(?:rename\w*|unlink\w*|remove|rmdir|\*)|\bOs\.(?:remove|unlink|rename|rmdir)\b/,
       povoleno => sub {
           my ($f, $m) = @_;
           vyjimka_souboru($f)
@@ -224,7 +225,7 @@ my @ZAKAZY = (
                   && $m =~ /^(?:tmp\s*\.\s*renameTo\s*\(\s*soubor\s*\)|soubor\s*\.\s*delete\s*\(\s*\))$/)
               # B2 (docs/53 kap. 6.2): profil tiskárny na iPhonu
               || (relativni($f) eq $PROFIL_TISKARNY_IOS
-                  && $m =~ /^(?:removeItemAtPath|platform\.posix\.rename|rename\s*\()$/);
+                  && $m =~ /^(?:removeItemAtPath|platform\.posix\.rename|rename\s*\(\s*tmp\s*,\s*soubor\s*\))$/);
       } },
     # Z12b: přepis obsahu, zkrácení, kopie a přesun souborů (bz 1); stejné výjimky jako Z12.
     #       appendText záměrně ne (koliduje s MiniXml / StringBuilder).

@@ -250,6 +250,8 @@ ocekavej 0 "Z12 tokeny v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'import pl
 fm.removeItemAtPath(tmp, e); rename(tmp, soubor)')"
 ocekavej 0 "Z12b writeToFile v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'import platform.Foundation.writeToFile
 data.writeToFile(tmp, v, null)')"
+ocekavej 1 "Z12 rename(soubor, tmp) v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'rename(soubor, tmp)')"
+ocekavej 1 "Z12 rename(tmp, jiny) v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'rename(tmp, jiny)')"
 ocekavej 1 "Z12 removeItemAtURL v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'fm.removeItemAtURL(u, e)')"
 ocekavej 1 "Z12 unlink v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'unlink(c)')"
 ocekavej 1 "Z12 import platform.posix.unlink v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'import platform.posix.unlink')"
