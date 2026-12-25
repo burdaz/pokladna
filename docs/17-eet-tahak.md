@@ -68,7 +68,7 @@ Stav 14. 12. 2026. **Rejstřík, ne zdroj pravdy.** Výklad nejasností a rozhod
 - `debug` = playground, `release` = produkce; tržba se nikdy neodešle do jiného prostředí, než ve kterém vznikla; každé prostředí má vlastní DB (R1) → `13` bod 3, `16` kap. 7
 - Zkušební režim v release (R22, realizuje se) = oddělený proces, vlastní DB PG/`PLNY`, prodej bez certifikátu, **nic se neodesílá ani nepodepisuje** → `45`, `13` bod 3, `16` kap. 7
 - Prostředí certifikátu podle vydavatele (otisk rootu/SubCA z řetězce `.p12`), OID jen doplňkově; produkční OID neověřené (O8) → `02` kap. 2.1–2.2, `16` kap. 5.10
-- Pojistka prostředí (vrstva 0, `27`): typ binárky × ID aplikace; blokace = žádná evidence ani doslání, lhůta 48 h běží; každý proces smí jedinou DB (`PovolenaDb`, R22) → `27`, `45`, `16` kap. 7
+- Pojistka prostředí (vrstva 0, `27`): typ binárky × ID aplikace, na iPhonu navíc původ instalace (PRODUKCE jen z TestFlightu nebo App Storu, P9–P12, `54` kap. 4); blokace = žádná evidence ani doslání, lhůta 48 h běží; každý proces smí jedinou DB (`PovolenaDb`, R22) → `27`, `45`, `16` kap. 7
 - Číslo zařízení Z v `porad_cis`: 0 = playground, 1–9 = produkce (R8) → `06` kap. 6, `16` kap. 6.1
 
 ## 7. Storno

@@ -358,7 +358,7 @@ Skripty: `tools/ci/kontrola-prostredi.sh [--samotest]` (zdroje, P1–P7) a `tool
   - Android: debug APK → Domů s diagnostikou; release APK → Domů bez diagnostiky.
   - **P5** (dočasná lokální větev, nikdy merge): Android release s `isDebuggable = true` / iOS release s `-g` ve `freeCompilerArgs` a Run v Release → chybová obrazovka. Ověřit: sdílení logu na zařízení funguje a log obsahuje řádek pojistky, **nežádá se BLE oprávnění**, **nevznikne DB** (Android `adb shell run-as <id> ls no_backup`/`files`, iOS Xcode → Download Container).
   - **P6** (dočasně): Android natvrdo přepsaný vstup adaptéru (`ladiciBinarka = false` v debug); iOS `kotlin.envOverride.CONFIGURATION=Release` při Debug nebo přepsaný vstup adaptéru → chybová obrazovka, bez DB.
-  - iOS: Run (Debug) → Domů; Run se schématem Release → Domů (produkce); TestFlight build → Domů.
+  - iOS: Run (Debug) → Domů; Run se schématem Release → chybová obrazovka P11 na iPhonu, P9 na simulátoru, bez DB (`54` kap. 4.3); TestFlight build → Domů, v logu `instalace=OBCHOD`.
 - **Kontrola zálohy na počítači** (`41` kap. 4.2; záloha je nešifrovaný ZIP, dočasný adresář obsahuje data, proto ho nakonec smazat):
 
   ```bash

@@ -61,6 +61,7 @@ Dnes `shared` čte jen typ binárky, a to dvakrát nezávisle (`SestaveniInfo` a
 internal const val ID_PRODUKCE = "cz.ok3nko.pokladna"        // napevno, NE z Gradlu/xcconfig (jinak by chybu buildu převzala)
 internal const val ID_LADICI = "cz.ok3nko.pokladna.debug"
 
+// Od v2 přibyly povinné vstupy `druhProcesu` (`45`) a `instalace` (`54`) a důvody P7–P12; platí kód.
 /** Surové vstupy; null = nezjištěno. [chybaCteni] = jen simpleName výjimky (bez zprávy, jako `22` Q10 A). */
 internal class VstupyPojistky(val ladiciBinarka: Boolean?, val idAplikace: String?, val chybaCteni: String? = null)
 
@@ -204,9 +205,9 @@ internal fun provedStart(
     - „Neodeslané tržby se teď neodesílají a zákonná lhůta pro jejich doslání běží. Řešte to hned.“
   - „Kód: PROSTŘEDÍ-P5“ a tlačítko „Sdílet log“ (jen když existuje logování).
 - **Záměrně bez tlačítka k obejití** (pokračovat, přepnout prostředí, smazat data). Bez typu binárky a ID na obrazovce.
-- **ViewModel** `ChybaProstrediViewModel(duvod, logovani: Logovani?)`: `uiState(kod, sdileniDostupne, sdileniBezi, chybaSdileni)`, akce `sdilejLog()`.
+- **ViewModel** `ChybaProstrediViewModel(duvod, logovani: Logovani?)`: `uiState(duvod, sdileniDostupne, sdileniBezi, chybaSdileni)`, akce `sdilejLog()`.
 - **Nic jiného:** žádná navigace, DB, `ZarizeniTrezor`, `P12Loader`, odesílač, BLE oprávnění ani plánování. **Evidence a DB zůstanou beze změny.** Zapisuje se jen log.
-- **Log** (Warn, jeden řádek, tag `Prostredi` jako lokální konstanta v `shared` [D]): `pojistka: ZABLOKOVANO kod=P5 binarka=debug|release|? id=<ID>|[nezjisteno]|[neplatne, delka N] chyba=<simpleName>?`. ID se zapíše doslova, jen pokud odpovídá `[A-Za-z0-9._-]{1,100}`. Žádné zprávy výjimek ani cesty.
+- **Log** (Warn, jeden řádek, tag `Prostredi` jako lokální konstanta v `shared` [D]): `pojistka: ZABLOKOVANO kod=P5 binarka=debug|release|? id=<ID>|[nezjisteno]|[neplatne, delka N] chyba=<simpleName>? instalace=<InstalaceIos>` (instalace od 25. 12. 2026, i v řádku `start:`). ID se zapíše doslova, jen pokud odpovídá `[A-Za-z0-9._-]{1,100}`. Žádné zprávy výjimek ani cesty.
 
 ## 3. Rozhodovací tabulka
 
@@ -215,7 +216,7 @@ Pořadí vyhodnocení: `chybaCteni` → typ null → ID null → ID mimo {produk
 | # | `chybaCteni` | `ladiciBinarka` | `idAplikace` | Výsledek |
 |---|---|---|---|---|
 | 1 | – | `true` | `cz.ok3nko.pokladna.debug` | **Povoleno(PLAYGROUND)**, logy ladicí |
-| 2 | – | `false` | `cz.ok3nko.pokladna` | **Povoleno(PRODUKCE)**, logy release |
+| 2 | – | `false` | `cz.ok3nko.pokladna` | **Povoleno(PRODUKCE)**, logy release; na iPhonu jen z obchodu (tabulka instalace níže) |
 | 3 | – | `true` | `cz.ok3nko.pokladna` | Zablokovano P5 |
 | 4 | – | `false` | `cz.ok3nko.pokladna.debug` | Zablokovano P6 |
 | 5 | – | `true`/`false` | jiné (`""`, `….debug.test`, `….shared.test`, velká písmena, mezery, homoglyf, `\u0000`, fork) | Zablokovano P4 |
@@ -273,6 +274,7 @@ Obrazovka blokace má pro P9–P12 vlastní text (`54` kap. 4.3) místo textu o 
 
 ### 4.2 Platformní
 
+- `iosTest` `InstalaceIosTest`: skutečný adaptér na simulátoru hlásí `SIMULATOR` (release vstupy → P9), pořadí simulátor → Mac → profil, výjimka → `NEZJISTENO`, profil nad dočasnou složkou. Kartézský součin v `PojistkaProstrediTest` zahrnuje i `InstalaceIos`.
 - `iosTest` `VstupyPojistkyIosTest` tvrdí jen dvě věci: skutečný adaptér má `ladiciBinarka == true` a výsledek je `Zablokovano` (P3 nebo P4). Skutečné `bundleIdentifier` zapíše koder do `11`.
 - Android adaptér se ověří ručně (kap. 4.5) a artefaktem (kap. 4.4).
 
@@ -293,7 +295,7 @@ Shell podle `kontrola-sql.sh`: `set -euo pipefail`, `git grep`, bez `eval`, prá
    - v `**/*.kts` a manifestech žádné `"-g"` ani `debuggable`/`isDebuggable`; v `**/gradle.properties` navíc ani volné `-g`.
 7. **P7 shoda ID:** `ID_PRODUKCE`/`ID_LADICI` (`OvereneProstredi.kt`) = `applicationId` + `applicationIdSuffix` v `androidApp/build.gradle.kts` = `release_id` (a `.debug`) v `check-bundle-id.sh`. Ten už ověřuje vyhodnocené iOS ID.
 
-8. **P9 instalace na iPhonu** (`54` kap. 4.1): zjišťování (profil, Mac, simulátor) jen v `prostredi/InstalaceIos.kt`, iOS adaptéru a v dvou souborech s hodnotou simulátoru při kompilaci (`iosSimulatorArm64Main`, `iosArm64Main`); hodnoty `InstalaceIos` jen v pojistce a adaptérech; `NEPOUZIVA_SE` jen v `OvereneProstredi.kt` a v Android adaptéru. (Číslo P8 ve skriptu hlídá vývojové náhrady, `32` kap. 8a.2.)
+- **P9 instalace na iPhonu** (`54` kap. 4.1, stejný rozsah jako P1–P5; alias a import členů `InstalaceIos` hlídá P4): zjišťování (profil, Mac, simulátor) jen v `prostredi/InstalaceIos.kt`, iOS adaptéru a v dvou souborech s hodnotou simulátoru při kompilaci (`iosSimulatorArm64Main`, `iosArm64Main`); hodnoty `InstalaceIos` jen v pojistce a adaptérech; `NEPOUZIVA_SE` jen v `OvereneProstredi.kt` a v Android adaptéru. (Číslo P8 ve skriptu hlídá vývojové náhrady, `32` kap. 8a.2.)
 
 Literály `EetEnvironment.PRODUKCE`/`PLAYGROUND` v porovnáních (UI, B-2, pruh TEST) jsou legitimní a nehlídají se. `--samotest` ověří pravidla na dočasném git repu.
 
@@ -322,11 +324,11 @@ Release se ručně testuje **jen na zařízení bez produkčního onboardingu a 
   - **P5:** dočasná lokální větev (nikdy merge) s release `isDebuggable = true` → chybová obrazovka. Ověřit, že nepřišel dotaz na BLE, že `run-as … ls files no_backup` neukazuje novou DB, že log obsahuje řádek a že sdílení funguje;
   - **P6:** dočasně natvrdo přepsaný vstup adaptéru (`ladiciBinarka = false` v debug).
 - **iOS:**
-  - Run (Debug) → Domů; Run se schématem Release → Domů (produkce);
+  - Run (Debug) → Domů; Run se schématem Release → blokace P11 na iPhonu, P9 na simulátoru, bez DB;
   - **P5:** dočasná větev s `-g` ve `freeCompilerArgs` release frameworku a Run v Release (zároveň ověří vliv `-g`);
   - **P6:** dočasně `kotlin.envOverride.CONFIGURATION=Release` při Debug, nebo přepsaný vstup adaptéru;
   - v kontejneru (Xcode → Download Container) nevznikne DB;
-  - TestFlight build → Domů.
+  - TestFlight build → Domů, v logu `instalace=OBCHOD` (`54` B-iOS-9).
 
 ## 5. Model hrozeb
 
