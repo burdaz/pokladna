@@ -483,6 +483,16 @@ code {
   margin: 0;
 }
 
+/* Návod: skupiny tučně, jejich části odsazené */
+.obsah li:has(> ol) > a {
+  font-weight: 700;
+}
+
+.obsah ol ol {
+  margin-bottom: 0.5rem;
+  padding-left: 0.9rem;
+}
+
 .obsah a {
   display: inline-block;
   padding-block: 0.4rem;
@@ -568,6 +578,11 @@ code {
   display: inline-block;
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+
+.prehled tbody tr > * {
+  background: var(--plocha);
+  color: var(--text);
 }
 
 .prehled tr.ok > * {

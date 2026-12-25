@@ -89,20 +89,40 @@
   <nav class="obsah" aria-labelledby="obsah-nadpis">
     <h2 id="obsah-nadpis">Obsah návodu</h2>
     <ol>
-      <li><a href="#pripravte-si">Co si připravit</a></li>
-      <li><a href="#instalace">Instalace</a></li>
-      <li><a href="#nastaveni">První nastavení</a></li>
-      <li><a href="#hotove">Prodej hotově</a></li>
-      <li><a href="#qr">Prodej přes QR</a></li>
-      <li><a href="#uctenka">Účtenka pro zákazníka</a></li>
-      <li><a href="#stavy">Co znamenají stavy</a></li>
-      <li><a href="#bez-signalu">Prodej bez signálu</a></li>
-      <li><a href="#storno">Storno a vrácení peněz</a></li>
-      <li><a href="#uzaverka">Uzávěrka, export, záloha</a></li>
-      <li><a href="#tiskarna">Půjde vaše tiskárna?</a></li>
-      <li><a href="#certifikat">Výměna certifikátu</a></li>
-      <li><a href="#telefon">Nový nebo ztracený telefon</a></li>
-      <li><a href="#potize">Časté potíže</a></li>
+      <li><a href="#doma">Než začnete</a>
+        <ol>
+          <li><a href="#pripravte-si">Co si připravit</a></li>
+          <li><a href="#instalace">Instalace</a></li>
+          <li><a href="#nastaveni">První nastavení</a></li>
+          <li><a href="#predvolby">Tlačítka zboží</a></li>
+          <li><a href="#tiskarna">Půjde vaše tiskárna?</a></li>
+        </ol>
+      </li>
+      <li><a href="#na-stanku">Na stánku</a>
+        <ol>
+          <li><a href="#hotove">Prodej hotově</a></li>
+          <li><a href="#qr">Prodej přes QR</a></li>
+          <li><a href="#uctenka">Účtenka pro zákazníka</a></li>
+          <li><a href="#stavy">Co znamenají stavy</a></li>
+          <li><a href="#bez-signalu">Prodej bez signálu</a></li>
+        </ol>
+      </li>
+      <li><a href="#pokazi">Když se něco pokazí</a>
+        <ol>
+          <li><a href="#qr-potize">QR platba se nepovedla</a></li>
+          <li><a href="#storno">Storno a vrácení peněz</a></li>
+          <li><a href="#odmitnuta">Finanční správa tržbu odmítla</a></li>
+          <li><a href="#potize">Časté potíže</a></li>
+          <li><a href="#napsat">Kam napsat</a></li>
+        </ol>
+      </li>
+      <li><a href="#obcas">Občas</a>
+        <ol>
+          <li><a href="#uzaverka">Uzávěrka, export, záloha</a></li>
+          <li><a href="#certifikat">Výměna certifikátu</a></li>
+          <li><a href="#telefon">Nový nebo ztracený telefon</a></li>
+        </ol>
+      </li>
     </ol>
   </nav>
 
@@ -110,386 +130,533 @@
     <h1>Návod</h1>
     <p class="perex">Od certifikátu po první prodej a co dělat, když se něco nepovede.</p>
     <p>Evidence tržeb EET 2.0 je povinná od 1. ledna 2027. Jestli a které tržby musíte evidovat, zjistíte na <a href="https://eet.gov.cz/">eet.gov.cz</a> nebo u svého finančního úřadu.</p>
+    <ul class="rozcestnik">
+      <li><a href="#doma">Prodávám poprvé</a></li>
+      <li><a href="#pokazi">Něco nejde</a></li>
+      <li><a href="#telefon">Nový telefon</a></li>
+    </ul>
 
-    <section id="pripravte-si">
-      <h2>Co si připravit</h2>
-      <p>Tři věci vyřídíte v <strong>DIS+</strong>, tedy v daňové schránce na portálu <a href="https://mojedane.gov.cz/">MOJE daně</a>. Nejlíp doma na počítači a v tomto pořadí:</p>
-      <ol>
-        <li><strong>Aktivace EET.</strong> Teprve po ní se v DIS+ objeví část Evidence tržeb.</li>
-        <li><strong>Evidenční jednotka.</strong> Tak se v EET 2.0 říká místu nebo druhu prodeje, třeba vašemu stánku. Oznamte <strong>všechna</strong> místa, kde přijímáte platby, například stánek i e-shop s výdejnou. Každé dostane číslo, zapište si ho. Když se něco změní, oznamte to před dalším prodejem, nejpozději do 15 dnů.</li>
-        <li><strong>Pokladní certifikát.</strong> Je to soubor s příponou <code>.p12</code>, kterým se pokladna Finanční správě prokazuje. Vytvoříte ho ve Správě pokladních certifikátů EET. Vyplňte při tom e-mail, portál vás na něj upozorní před koncem platnosti a později ho doplnit nejde. Stáhněte si soubor, zapište si <strong>heslo</strong> a teprve potom potvrďte převzetí. Pak už je portál znovu nevydá.</li>
-      </ol>
-      <p>Z certifikátu si aplikace přečte vaše <strong>EIČ</strong>, evidenční číslo začínající písmeny CZ. Pokud chcete přijímat platby přes QR kód, připravte si ještě <strong>číslo českého účtu</strong>.</p>
-      <div class="pozor">
-        <p><strong>Certifikát a heslo nikomu nedávejte.</strong> Soubor <code>.p12</code> si uložte na bezpečné místo mimo telefon, třeba na flash disk doma, a heslo odděleně. Budete je potřebovat při výměně telefonu.</p>
-      </div>
-      <p>Certifikát platí zhruba rok. Datum konce platnosti si poznamenejte do kalendáře.</p>
-      <p>Telefon si zamykejte kódem nebo otiskem prstu. Aplikace vlastní heslo nemá.</p>
-    </section>
+    <!-- ============================== 1. NEŽ ZAČNETE ============================== -->
+    <section class="skupina" id="doma">
+      <h2>Než začnete (doma, jednou)</h2>
 
-    <section id="instalace">
-      <h2>Instalace</h2>
-      <p>Kde aplikaci získáte a jak ji nainstalovat mimo Google Play, je na <a href="index.html#stazeni">úvodní stránce</a>. Potřebujete Android 12 nebo novější.</p>
-      <p>Před prvním spuštěním zkontrolujte v nastavení telefonu, že je zapnuté <strong>automatické datum a čas</strong>. Když hodiny nesedí, aplikace prodej zastaví.</p>
-    </section>
-
-    <section id="nastaveni">
-      <h2>První nastavení</h2>
-      <p>Soubor s certifikátem si předem zkopírujte do telefonu, třeba kabelem z počítače. Na první obrazovce ťukněte na <span class="ui">Ano, začít naostro</span>, dál vás vede průvodce s pěti kroky. Máte-li zálohu z předchozího telefonu, zvolte <span class="ui">Mám zálohu</span> a pokračujte podle části <a href="#telefon">Nový nebo ztracený telefon</a>.</p>
-      <h3>Nejdřív si to chcete zkusit</h3>
-      <p>Ťukněte na <span class="ui">Jen vyzkoušet (bez certifikátu)</span>. Zkušební prodeje se nikam neodesílají a <strong>nejsou zaevidované</strong>, pro skutečný prodej je nepoužívejte a nezadávejte v nich skutečné údaje. Zkoušku ukončíte v horním pruhu tlačítkem <span class="ui">Ukončit</span>. Později ji spustíte v Nastavení v řádku <span class="ui">Zkušební režim</span>.</p>
-
-      <h3>1. Než začnete</h3>
-      <p>Přečtěte si upozornění, zaškrtněte <span class="ui">Rozumím</span> a ťukněte na <span class="ui">Pokračovat</span>. Od této chvíle pracujete naostro, každá tržba se opravdu eviduje.</p>
-
-      <h3>2. Certifikát</h3>
-      <ol>
-        <li>Ťukněte na <span class="ui">Vybrat soubor .p12</span> a soubor najděte.</li>
-        <li>Do pole <span class="ui">Heslo</span> opište heslo z DIS+ a ťukněte na <span class="ui">Načíst certifikát</span>.</li>
-        <li>Zkontrolujte platnost a EIČ a ťukněte na <span class="ui">ULOŽIT A AKTIVOVAT</span>.</li>
-        <li>Soubor <code>.p12</code> potom z telefonu smažte, i ze složky Stažené. Aplikace už ho nepotřebuje.</li>
-      </ol>
-
-      <h3>3. Údaje pokladny</h3>
-      <ol>
-        <li><span class="ui">EIČ</span> je převzaté z certifikátu.</li>
-        <li>Do pole <span class="ui">Evidenční jednotka</span> napište číslo z DIS+ a <strong>dvakrát ho zkontrolujte</strong>. Musí patřit místu, kde prodáváte. Test spojení pozná jen číslo ve špatném tvaru, záměnu za jiné ne. Opravit ho jde i později v Nastavení, v řádku <span class="ui">Údaje pokladny</span>, oprava ale platí jen pro další tržby.</li>
-        <li><span class="ui">ID pokladny</span> je označení tohoto telefonu. Můžete nechat navržené. Máte-li víc telefonů, každý musí mít jiné.</li>
-        <li>Ťukněte na <span class="ui">DÁLE: ZAŘÍZENÍ</span>.</li>
-        <li>Na otázku <span class="ui">Používali jste aplikaci dříve?</span> odpovězte podle pravdy. Poprvé je to <span class="ui">Ne, na tomto telefonu poprvé</span>. Pokud ano, pokračujte podle části <a href="#telefon">Nový nebo ztracený telefon</a>.</li>
-        <li>Ťukněte na <span class="ui">POKRAČOVAT NA VOLBU Z</span>. Z je číslo zařízení, které je součástí čísla každého dokladu. Nechte navržené a ťukněte na <span class="ui">ZALOŽIT POKLADNU</span>.</li>
-        <li>Číslo Z a ID pokladny si zapište i mimo telefon. Budete je potřebovat, kdyby se telefon ztratil.</li>
-      </ol>
-
-      <h3>4. Prodejce a účet pro QR</h3>
-      <p>Vyplňte jméno, IČO a sídlo. Jsou povinné, protože patří na účtenku. Číslo účtu zadejte, jen pokud chcete brát platby přes QR, jinak zvolte <span class="ui">Přeskočit účet</span>. Dokončíte tlačítkem <span class="ui">Uložit a pokračovat</span>. Údaje jdou kdykoli změnit: na obrazovce prodeje otevřete vpravo nahoře menu ☰, ťukněte na <span class="ui">Nastavení</span> a na řádek <span class="ui">Údaje prodejce a účet pro QR</span>.</p>
-
-      <h3>5. Test spojení</h3>
-      <p>Ťukněte na <span class="ui">Otestovat spojení</span>. Aplikace pošle Finanční správě zkušební zprávu, která se nikam nezaeviduje. Když je všechno v pořádku, uvidíte <span class="ui">Spojení navázáno.</span> Pokud hláška mluví o EIČ nebo evidenční jednotce, opravte je hned.</p>
-      <p>Je-li pod testem pruh <span class="ui">Oznámení jsou vypnutá</span>, ťukněte na <span class="ui">Povolit</span>. Aplikace vás pak upozorní, že nějaká tržba čeká na odeslání déle než 24 hodin nebo že evidence neběží. Povolit je můžete i později v Nastavení, v řádku <span class="ui">Oznámení</span>. Nakonec ťukněte na <span class="ui">DOKONČIT</span>.</p>
-      <p>Test můžete kdykoli zopakovat v Nastavení. Hodí se ráno před otevřením stánku.</p>
-
-      <h3>Tlačítka zboží</h3>
-      <p>V Nastavení otevřete <span class="ui">Předvolby</span> a přes <span class="ui">Přidat předvolbu</span> zadejte název a cenu. Při prodeji pak stačí na zboží ťuknout.</p>
-    </section>
-
-    <section id="hotove">
-      <h2>Prodej hotově</h2>
-      <ol>
-        <li>Naťukejte částku na číselníku, nebo ťukejte na tlačítka zboží. Víc kusů přidáte dalším ťuknutím, kus uberete tlačítkem −.</li>
-        <li>Vezměte si od zákazníka peníze.</li>
-        <li>Ťukněte na <span class="ui">HOTOVĚ</span>. Na tlačítku je i celková částka.</li>
-        <li>Objeví se <span class="ui">Prodáno</span>, číslo dokladu a stav EET. Další prodej začnete tlačítkem <span class="ui">NOVÝ PRODEJ</span>.</li>
-      </ol>
-      <div class="pozor">
-        <p><strong>Tlačítko HOTOVĚ prodej rovnou uloží.</strong> Na nic dalšího se neptá a tržbu odešle. Ťukněte na něj, až když máte peníze v ruce.</p>
-      </div>
-      <h3>Spletli jste částku</h3>
-      <p>Udělejte <a href="#storno">storno</a> celého prodeje a hned ho zadejte znovu se správnou částkou.</p>
-      <h3>Zákazník vám nechá drobné</h3>
-      <p>Peníze, které si necháte, patří do tržby. Stojí-li zboží 93 Kč a zákazník řekne „to je dobrý“ a dá stovku, zadejte 100 Kč.</p>
-      <h3>Další zákazník</h3>
-      <p>Na odpověď Finanční správy nemusíte čekat, můžete hned obsloužit dalšího zákazníka.</p>
-    </section>
-
-    <section id="qr">
-      <h2>Prodej přes QR</h2>
-      <p>Zákazník zaplatí převodem ze své bankovní aplikace na váš účet. <strong>Než začnete QR platby používat, vyzkoušejte kód vlastní bankovní aplikací:</strong> načtěte ho, zkontrolujte číslo účtu a částku, platbu neodesílejte a v pokladně QR platbu zrušte. Máte-li zálohu z předchozího telefonu, nejdřív ji obnovte, po zobrazení QR kódu už to nepůjde.</p>
-      <ol>
-        <li>Zadejte částku a ťukněte na <span class="ui">QR</span>.</li>
-        <li>Ukažte zákazníkovi kód. Částka i variabilní symbol jsou v něm vyplněné.</li>
-        <li>Počkejte, až zákazník platbu odešle, a nechte si ukázat potvrzení v jeho telefonu.</li>
-        <li>Hned ťukněte na <span class="ui">Zaplaceno</span> a potvrďte <span class="ui">Ano, zaplatil</span>. Teprve teď vznikne tržba a odešle se do EET.</li>
-      </ol>
-      <p>Aplikace do vaší banky nevidí. Jestli peníze opravdu přišly, si ověřte v bankovnictví, třeba podle variabilního symbolu. Je stejný jako číslo dokladu.</p>
-      <h3>Část hotově, zbytek přes QR</h3>
-      <ol>
-        <li>Zadejte celou částku a ťukněte na <span class="ui">Část hotově</span>.</li>
-        <li>Napište, kolik zákazník dá v hotovosti (v celých korunách), a ťukněte na <span class="ui">Zobrazit QR</span>. Kód je jen na zbytek.</li>
-        <li>Až zákazník platbu odešle, převezměte hotovost. Teprve potom ťukněte na <span class="ui">Zaplaceno</span>. Vznikne jedna tržba na celou částku.</li>
-      </ol>
-      <p>Platba přišla, ale zákazník nemá hotovost: nerušte ji. Ťukněte na <span class="ui">Zaplaceno</span> a hotovou část hned <a href="#storno">stornujte</a>.</p>
-      <p>Hotovost máte, ale QR platba nepřišla: nejdřív ověřte v telefonu zákazníka, že ji opravdu neodeslal. Pak ťukněte na <span class="ui">Zrušit</span> a vyberte jedno z toho:</p>
-      <ul>
-        <li><strong>Prodat jen za převzatou hotovost.</strong> Tržba tím vznikne, nic dalšího nezadávejte.</li>
-        <li><span class="ui">Jen zrušit QR</span>. Tržba nevznikne. Hotovost vraťte, nebo prodejte celý nákup hotově.</li>
-      </ul>
-      <h3>Peníze nepřišly, i když jste potvrdili Zaplaceno</h3>
-      <p>Pokud platba neproběhla, udělejte bez odkladu <a href="#storno">storno</a> a vyberte způsob <span class="ui">Převodem</span>. Nikomu při tom nic neposílejte.</p>
-      <h3>Zákazník nakonec nezaplatí</h3>
-      <p>Ťukněte na <span class="ui">Zrušit</span> a potvrďte <span class="ui">Zrušit platbu</span>. Žádná tržba nevznikne. Číslo dokladu se přeskočí a znovu se nepoužije, to je v pořádku.</p>
-      <p>Pokud už zákazník platbu odeslal, nerušte ji a ťukněte na <span class="ui">Zaplaceno</span>.</p>
-      <h3>Platba přišla, i když jste QR zrušili</h3>
-      <p>Bez odkladu založte nový QR prodej na částku, která vám přišla na účet, kód už nikomu neukazujte a rovnou ťukněte na <span class="ui">Zaplaceno</span>. Variabilní symbol v bance se bude od čísla dokladu lišit, proto si obě čísla poznamenejte k sobě.</p>
-      <p>Pokud jste nákup po zrušení už prodali jinak, celou částku znovu nezadávejte. Prodali jste jen část za hotovost: nový QR prodej udělejte jen na částku, která přišla přes QR. Prodali jste celý nákup hotově: zákazník zaplatil dvakrát, přeplatek mu vraťte a novou tržbu nezakládejte.</p>
-    </section>
-
-    <!-- Názvy porovnat se strings_uctenka.xml, strings_uctenka_texty.xml a strings_uctenka_logo.xml. -->
-    <section id="uctenka">
-      <h2>Účtenka pro zákazníka</h2>
-      <p>Když si zákazník o doklad řekne, vydat mu ho musíte. Aplikace ho sama nenabízí ani neposílá.</p>
-      <ol>
-        <li>Po prodeji ťukněte na <span class="ui">Účtenka</span>. U staršího prodeje ji najdete v Historii v jeho detailu.</li>
-        <li>Pokud jste zadali jen částku, aplikace se může zeptat, co se prodalo. Popis se uloží na účtenku.</li>
-        <li>Ťukněte na <span class="ui">Vytisknout</span>, nebo na <span class="ui">Poslat nebo uložit PDF</span>. Tiskárnu nastavíte podle části <a href="#tiskarna">Půjde vaše tiskárna?</a></li>
-      </ol>
-      <p>Další výtisk nebo PDF stejného dokladu má označení KOPIE. Na účtenku patří jméno, IČO a sídlo prodejce. Když chybí, aplikace vás upozorní, doplníte je v Nastavení v řádku <span class="ui">Údaje prodejce a účet pro QR</span>. Pokud ještě nepřišlo potvrzení Finanční správy, je na účtence „EET: čeká na potvrzení“.</p>
-      <h3>Vlastní text a logo</h3>
-      <p>V Nastavení otevřete řádek <span class="ui">Účtenka</span>. Přes <span class="ui">+ Přidat odstavec</span> napíšete text na konec účtenky, třeba poděkování, kontakt nebo zápis v živnostenském rejstříku. U každého odstavce zvolíte velikost, tučné písmo a zarovnání. Přes <span class="ui">Vybrat obrázek</span> přidáte logo ve formátu PNG nebo JPEG, vytiskne se černobíle. Jak bude účtenka vypadat, ukáže <span class="ui">Náhled vzoru</span>.</p>
-      <p>Změna se projeví i na kopiích dřívějších účtenek. Logo prodlouží tisk na pomalé tiskárně. <span class="ui">Rychlý tisk bez diakritiky</span> logo ani formát textu netiskne.</p>
-    </section>
-
-    <section id="stavy">
-      <h2>Co znamenají stavy</h2>
-      <p>Stav vidíte po každém prodeji a u každé tržby v Historii. Souhrn je vpravo nahoře na obrazovce prodeje, ťuknutím otevřete <span class="ui">Stav EET</span>.</p>
-
-      <div class="stavy">
-        <div class="stav ok">
-          <h3>Potvrzeno FS</h3>
-          <p>Finanční správa tržbu přijala a přidělila jí potvrzovací kód (POK). Nic dělat nemusíte.</p>
-          <p>Může se přidat upozornění, třeba že nesedí číslo evidenční jednotky. Tržba je i tak přijatá, údaj ale opravte.</p>
+      <section id="pripravte-si">
+        <h3>Co si připravit</h3>
+        <p>Tři věci vyřídíte v <strong>DIS+</strong>, tedy v daňové schránce na portálu <a href="https://mojedane.gov.cz/">MOJE daně</a>. Nejlíp doma na počítači a v tomto pořadí:</p>
+        <ol>
+          <li><strong>Aktivace EET.</strong> Po přihlášení do DIS+ ťukněte na tlačítko nebo pruh <strong>Aktivace EET</strong>. Teprve potom se v DIS+ objeví část Evidence tržeb. Kdyby tam nebyla, poradí <a href="https://eet.gov.cz/cs/podpora">podpora EET</a>.</li>
+          <li><strong>Evidenční jednotka.</strong> Tak se v EET 2.0 říká místu nebo druhu prodeje, třeba vašemu stánku. Oznamte <strong>všechna</strong> místa, kde přijímáte platby, například stánek i e-shop s výdejnou. Každé dostane číslo, zapište si ho. Když se něco změní, oznamte to před dalším prodejem, nejpozději do 15 dnů.</li>
+          <li><strong>Pokladní certifikát.</strong> Je to soubor s příponou <code>.p12</code>, kterým se pokladna Finanční správě prokazuje. Vytvoříte ho ve Správě pokladních certifikátů EET (<a href="https://podpora.mojedane.gov.cz/cs/seznam-okruhu/elektronicka-evidence-trzeb-2-0/pokladni-certifikaty/jak-vygeneruji-pokladni-certifikat_-2-4771">postup Finanční správy</a>). Vyplňte při tom e-mail, portál vás na něj upozorní před koncem platnosti a později ho doplnit nejde.
+            <div class="pozor vazne">
+              <p><strong>Převzetí nepotvrzujte, dokud nemáte soubor i heslo uložené.</strong> Potom už je portál znovu nevydá.</p>
+            </div>
+          </li>
+        </ol>
+        <p>Z certifikátu si aplikace přečte vaše <strong>EIČ</strong>, evidenční číslo začínající písmeny CZ. Pokud chcete přijímat platby přes QR kód, připravte si ještě <strong>číslo českého účtu</strong>.</p>
+        <div class="pozor">
+          <p><strong>Certifikát a heslo nikomu nedávejte.</strong> Soubor <code>.p12</code> si uložte na bezpečné místo mimo telefon, třeba na flash disk doma, a heslo odděleně. Budete je potřebovat při výměně telefonu.</p>
         </div>
-        <div class="stav ceka">
-          <h3>Čeká ve frontě</h3>
-          <p>Prodej je uložený v telefonu, jen zatím nepřišlo potvrzení. Nejčastěji vypadl internet. Aplikace to zkouší znovu sama.</p>
-          <p><strong>Prodej nezadávejte podruhé.</strong> Připojte telefon k internetu. Když to trvá, otevřete Stav EET a ťukněte na Odeslat nyní. Pokud tam tlačítko není, aplikace možná právě odesílá, chvíli počkejte. Je-li tam karta, řiďte se jí.</p>
-          <p>Když je ve Stavu EET karta „Blokace“, internetem to není. Řiďte se textem karty a do vyřešení neprodávejte. U karty „FS tržbu opakovaně nezpracovala“ prodávat můžete, dokud se ostatní tržby potvrzují. Když je nahoře „Odesílání vypnuto“, aplikace nic neodesílá. Restartujte telefon, aplikaci znovu otevřete a do té doby neprodávejte. „Zásah nutný“ znamená, že ve Stavu EET najdete blokaci, odmítnutou tržbu nebo tržbu čekající přes 48 hodin.</p>
+        <div class="zapiste" id="zapiste">
+          <p><strong>Zapište si na papír a uložte doma</strong></p>
+          <ul>
+            <li>EIČ (začíná CZ)</li>
+            <li>číslo evidenční jednotky</li>
+            <li>heslo k certifikátu, odděleně od souboru</li>
+            <li>konec platnosti certifikátu, také do kalendáře (platí zhruba rok)</li>
+            <li>ID pokladny a číslo zařízení, obojí uvidíte při prvním nastavení</li>
+            <li>kde máte uložený soubor <code>.p12</code> a zálohu</li>
+          </ul>
         </div>
-        <div class="stav chyba">
-          <h3>Tržba NENÍ zaevidovaná</h3>
-          <p>Finanční správa tržbu odmítla. V Historii má značku Odmítnuto. <strong>Řešte to hned</strong>, lhůta 48 hodin pro výpadek se na ni nevztahuje.</p>
-          <p>Postup je v části <a href="#odmitnuta">Finanční správa tržbu odmítla</a>.</p>
-        </div>
-      </div>
-      <p>Kontrolujte si občas tržby i v DIS+. Tam je vidět, co má Finanční správa skutečně zaevidované.</p>
-    </section>
+        <p>Telefon si zamykejte kódem nebo otiskem prstu. Aplikace vlastní heslo nemá.</p>
+      </section>
 
-    <section id="bez-signalu">
-      <h2>Prodej bez signálu</h2>
-      <p>Prodávejte normálně dál. Aplikace se každou tržbu pokusí odeslat hned. Když to nejde, uloží ji a pošle ji znovu, jakmile se telefon připojí.</p>
-      <ul>
-        <li>Zákon chce tržbu doslat <strong>hned, jak to jde, nejpozději do 48 hodin</strong> od prodeje. Připojte telefon, jakmile máte signál nebo Wi-Fi.</li>
-        <li>Nechte telefon zapnutý a aplikaci otevřenou, dokud u stavu nezmizí <span class="ui">Čeká</span>.</li>
-        <li>Po 24 hodinách aplikace upozorní, že tržby čekají dlouho. Když uplyne i 48 hodin, odesílá se dál, protože povinnost tržbu poslat trvá.</li>
-        <li>Nevypínejte aplikaci násilně přes nastavení telefonu (Vynutit zastavení). Neodeslané tržby by čekaly, dokud ji zase neotevřete.</li>
-      </ul>
-      <p>QR kód ukážete i bez signálu. Internet ale potřebuje zákazník, aby mohl zaplatit.</p>
-      <div class="pozor vazne" id="neprodavejte">
-        <p><strong>Kdy neprodávat.</strong> Lhůta 48 hodin platí, jen když aplikace tržbu zkusila odeslat a nedostala potvrzení. Neprodávejte, dokud to nevyřešíte, když:</p>
+      <section id="instalace">
+        <h3>Instalace</h3>
+        <p>Potřebujete telefon s Androidem 12 nebo novějším. Dokud aplikace není v Google Play, instaluje se ze souboru:</p>
+        <ol>
+          <li>V telefonu otevřete <a href="index.html#stazeni">úvodní stránku</a>, ťukněte na <strong>Stáhnout APK</strong> a stažený soubor otevřete.</li>
+          <li>Telefon upozorní, že instalace z tohoto zdroje není povolená. Ťukněte na <strong>Nastavení</strong>, u svého prohlížeče zapněte <strong>Povolit z tohoto zdroje</strong> a vraťte se zpět.</li>
+          <li>Ťukněte na <strong>Instalovat</strong>.
+            <!-- K OVĚŘENÍ: přesné znění okna Google Play Protect (Motorola, Android 15+). -->
+            Když se objeví okno <strong>Google Play Protect</strong>, že aplikace je od neznámého vývojáře nebo je zablokovaná, ťukněte na <strong>Další podrobnosti</strong> a pak na <strong>Přesto nainstalovat</strong>.</li>
+          <li>Povolení pro prohlížeč potom zase vypněte.</li>
+        </ol>
+        <p>Názvy se podle výrobce telefonu mohou trochu lišit. Jak ověřit, že je soubor pravý, je také na <a href="index.html#stazeni">úvodní stránce</a>. Novou verzi instalujte přes starou, <strong>aplikaci kvůli aktualizaci nikdy neodinstalovávejte</strong>.</p>
+        <p>Před prvním spuštěním zkontrolujte v nastavení telefonu, že je zapnuté <strong>automatické datum a čas</strong>. Když hodiny nesedí, aplikace prodej zastaví.</p>
+      </section>
+
+      <section id="nastaveni">
+        <h3>První nastavení</h3>
+        <p>Soubor s certifikátem si předem zkopírujte do telefonu, třeba kabelem z počítače. Na první obrazovce ťukněte na <span class="ui">Ano, začít naostro</span>, dál vás vede průvodce s pěti kroky. Máte-li zálohu z předchozího telefonu, zvolte <span class="ui">Mám zálohu</span> a pokračujte podle části <a href="#obnova">Obnova ze zálohy</a>.</p>
+        <h4>Nejdřív si to chcete zkusit</h4>
+        <p>Ťukněte na <span class="ui">Jen vyzkoušet (bez certifikátu)</span>. Zkušební prodeje se nikam neodesílají a <strong>nejsou zaevidované</strong>, pro skutečný prodej je nepoužívejte a nezadávejte v nich skutečné údaje. Zkoušku ukončíte v horním pruhu tlačítkem <span class="ui">Ukončit</span>. Později ji spustíte v Nastavení v řádku <span class="ui">Zkušební režim</span>.</p>
+
+        <h4>1. Než začnete</h4>
+        <p>Přečtěte si upozornění, zaškrtněte <span class="ui">Rozumím</span> a ťukněte na <span class="ui">Pokračovat</span>. Od této chvíle pracujete naostro, každá tržba se opravdu eviduje.</p>
+
+        <h4>2. Certifikát</h4>
+        <ol>
+          <li>Ťukněte na <span class="ui">Vybrat soubor .p12</span> a soubor najděte.</li>
+          <li>Do pole <span class="ui">Heslo</span> opište heslo z DIS+ a ťukněte na <span class="ui">Načíst certifikát</span>.</li>
+          <li>Zkontrolujte platnost a EIČ a ťukněte na <span class="ui">ULOŽIT A AKTIVOVAT</span>.</li>
+        </ol>
+        <p>Soubor <code>.p12</code> zatím v telefonu nechte, smažete ho až po testu spojení.</p>
+
+        <h4>3. Údaje pokladny</h4>
+        <ol>
+          <li><span class="ui">EIČ</span> je převzaté z certifikátu.</li>
+          <li>Do pole <span class="ui">Evidenční jednotka</span> napište číslo z DIS+ a <strong>dvakrát ho zkontrolujte</strong>. Musí patřit místu, kde prodáváte. Test spojení pozná jen číslo ve špatném tvaru, záměnu za jiné ne. Opravit ho jde i později v Nastavení, v řádku <span class="ui">Údaje pokladny</span>, oprava ale platí jen pro další tržby.</li>
+          <li><span class="ui">ID pokladny</span> je označení tohoto telefonu. Můžete nechat navržené. Máte-li víc telefonů, každý musí mít jiné.</li>
+          <li>Ťukněte na <span class="ui">DÁLE: ZAŘÍZENÍ</span>.</li>
+          <li>Na otázku <span class="ui">Používali jste aplikaci dříve?</span> odpovězte podle pravdy. Poprvé je to <span class="ui">Ne, na tomto telefonu poprvé</span>. Pokud ano, pokračujte podle části <a href="#telefon">Nový nebo ztracený telefon</a>.</li>
+          <li>Ťukněte na <span class="ui">POKRAČOVAT NA VOLBU Z</span>. Aplikace navrhne číslo zařízení (v aplikaci „Z“). Nechte ho a ťukněte na <span class="ui">ZALOŽIT POKLADNU</span>.</li>
+          <li>ID pokladny a číslo zařízení si zapište (viz <a href="#zapiste">Zapište si</a>).</li>
+        </ol>
+
+        <h4>4. Prodejce a účet pro QR</h4>
+        <p>Vyplňte jméno, IČO a sídlo. Jsou povinné, protože patří na účtenku. Číslo účtu zadejte, jen pokud chcete brát platby přes QR, jinak zvolte <span class="ui">Přeskočit účet</span>. Dokončíte tlačítkem <span class="ui">Uložit a pokračovat</span>. Údaje jdou kdykoli změnit: na obrazovce prodeje otevřete vpravo nahoře menu ☰, ťukněte na <span class="ui">Nastavení</span> a na řádek <span class="ui">Údaje prodejce a účet pro QR</span>.</p>
+
+        <h4>5. Test spojení</h4>
+        <p>Ťukněte na <span class="ui">Otestovat spojení</span>. Aplikace pošle Finanční správě zkušební zprávu, která se nikam nezaeviduje. Když je všechno v pořádku, uvidíte <span class="ui">Spojení navázáno.</span> Pokud hláška mluví o EIČ nebo evidenční jednotce, opravte je hned.</p>
+        <p>Je-li pod testem pruh <span class="ui">Oznámení jsou vypnutá</span>, ťukněte na <span class="ui">Povolit</span>. Aplikace vás pak upozorní, že nějaká tržba čeká na odeslání déle než 24 hodin nebo že evidence neběží. Povolit je můžete i později v Nastavení, v řádku <span class="ui">Oznámení</span>. Nakonec ťukněte na <span class="ui">DOKONČIT</span>.</p>
+        <p><strong>Když test spojení prošel</strong>, smažte soubor <code>.p12</code> z telefonu, i ze složky Stažené. Aplikace ho už nepotřebuje, kopii máte doma.</p>
+        <p>Test můžete kdykoli zopakovat v Nastavení. Hodí se ráno před otevřením stánku.</p>
+      </section>
+
+      <section id="predvolby">
+        <h3>Tlačítka zboží</h3>
+        <p>V Nastavení otevřete <span class="ui">Předvolby</span> a přes <span class="ui">Přidat předvolbu</span> zadejte název a cenu. Při prodeji pak stačí na zboží ťuknout.</p>
+      </section>
+
+      <!-- docs/47 kap. 12.2; odkazuje na ni Nastavení › Tiskárna (URL_NAVODU_TISKARNY). Kotvu „tiskarna“ neměnit. Názvy porovnat se strings_tiskarna.xml. -->
+      <section id="tiskarna">
+        <h3>Půjde vaše tiskárna?</h3>
+        <p><strong>Kupte tiskárnu účtenek 58 mm s Bluetooth, u které prodejce uvádí „ESC/POS“.</strong> Půjde i širší, 80 mm. Tiskárnu nastavíte v Nastavení v řádku <span class="ui">Tiskárna</span>.</p>
+        <p>Nepůjdou takzvané „cat printer“ a tiskárny, které tisknou jen přes vlastní aplikaci (PeriPage, Phomemo apod.).</p>
+        <details>
+          <summary>Podrobnosti pro výběr</summary>
+          <ul>
+            <li><strong>ESC/POS:</strong> v popisu bývá „ESC/POS“ nebo „kompatibilní s Epson“.</li>
+            <li><strong>Připojení:</strong> klasický Bluetooth, nebo Bluetooth LE (úsporný, novější typ; v popisu „BT 4.0“ nebo „dual“). Aplikace umí obojí.</li>
+            <li><strong>Šířka:</strong> 58 mm (384 bodů) nebo 80 mm (576 bodů). Jiné šířky jdou nastavit v Pokročilých.</li>
+          </ul>
+        </details>
+        <h4>Self-test tiskárny</h4>
+        <p>Podržte při zapínání tlačítko FEED. Vytiskne se stránka s PINem a typem Bluetooth.</p>
+        <h4>Zkouška</h4>
+        <ol>
+          <li>Tiskárnu spárujte v Nastavení telefonu › Bluetooth. PIN bývá 0000 nebo 1234. Tiskárnu, která se nepáruje, najdete v aplikaci přes <span class="ui">Hledat v okolí</span>.</li>
+          <li>V aplikaci otevřete Nastavení › <span class="ui">Tiskárna</span>, ťukněte na <span class="ui">Vybrat tiskárnu</span> a pak na <span class="ui">Zkušební tisk</span>. Aplikace ukáže, jak dlouho tisk trval.</li>
+          <li>Odpovězte na otázku <span class="ui">Jak zkušební stránka vypadá?</span> Když není v pořádku, aplikace zkusí jiné nastavení a vytiskne ji znovu.</li>
+        </ol>
+        <h4>Tiskne pomalu</h4>
+        <p>Přes Bluetooth LE bývá tisk pomalý. Po zkušebním tisku zkuste <span class="ui">Zrychlit tisk</span>. Když to nestačí, zapněte <span class="ui">Rychlý tisk bez diakritiky</span>, logo se s ním ale netiskne.</p>
+        <h4>Nejde to</h4>
+        <p>Projděte otázky po zkušebním tisku až do konce. Když nic nepomůže, zbývají ještě dvě cesty:</p>
         <ul>
-          <li>aplikace neběží, telefon je vybitý nebo aplikace prodej zastavila,</li>
-          <li>nemáte platný certifikát,</li>
-          <li>Finanční správa tržby odmítá.</li>
+          <li>Na obrazovce Účtenka ťukněte na <span class="ui">Vytisknout přes systém…</span>. Účtenka se vytiskne přes tiskovou službu Androidu, například Mopria, aplikaci výrobce tiskárny nebo RawBT. Uložit ji tak jde i jako PDF.</li>
+          <li>Ťukněte na <span class="ui">Poslat nebo uložit PDF</span> a PDF pošlete do tiskové aplikace (např. RawBT).</li>
         </ul>
-      </div>
+        <p>V obou případech už je vydání účtenky zapsané. Další výtisk proto bude označený KOPIE, i když se tisk nepovede.</p>
+      </section>
     </section>
 
-    <section id="storno">
-      <h2>Storno a vrácení peněz</h2>
-      <p>Stornem opravíte omyl nebo vrátíte peníze zákazníkovi. Původní prodej se nemaže. Vznikne nový doklad se zápornou částkou, který se také odešle do EET. <strong>Storno nejde vzít zpět.</strong></p>
-      <ol>
-        <li>Na obrazovce prodeje otevřete menu ☰, ťukněte na <span class="ui">Historie</span> a vyberte prodej.</li>
-        <li>V detailu ťukněte na <span class="ui">Storno</span>.</li>
-        <li>Zkontrolujte částku v poli <span class="ui">Vrátit (Kč)</span>. Pokud vracíte jen část, přepište ji.</li>
-        <li>Vyberte, jak peníze vracíte: <span class="ui">Z pokladny (hotově)</span>, nebo <span class="ui">Převodem</span>. U převodu nejdřív pošlete peníze ze svého bankovnictví.</li>
-        <li>Ťukněte na tlačítko <span class="ui">Vrátit</span> s částkou a potvrďte <span class="ui">Stornovat</span>.</li>
-      </ol>
-      <p>Prodej, který Finanční správa odmítla, stornem nenapravíte. Postupujte podle části <a href="#odmitnuta">Finanční správa tržbu odmítla</a>.</p>
-      <h3>Prodej v telefonu není</h3>
-      <p>Když vracíte peníze za prodej z jiného telefonu, použijte v Historii tlačítko <span class="ui">Vratka bez dokladu</span>. Zadejte částku a důvod, a pokud ho zákazník má, i číslo původního dokladu.</p>
+    <!-- ============================== 2. NA STÁNKU ============================== -->
+    <section class="skupina" id="na-stanku">
+      <h2>Na stánku (každý den)</h2>
+
+      <section id="hotove">
+        <h3>Prodej hotově</h3>
+        <ol>
+          <li>Naťukejte částku na číselníku, nebo ťukejte na tlačítka zboží. Víc kusů přidáte dalším ťuknutím, kus uberete tlačítkem −.</li>
+          <li>Vezměte si od zákazníka peníze.</li>
+          <li>Ťukněte na <span class="ui">HOTOVĚ</span>. Na tlačítku je i celková částka.</li>
+          <li>Objeví se <span class="ui">Prodáno</span>, číslo dokladu a stav EET. Další prodej začnete tlačítkem <span class="ui">NOVÝ PRODEJ</span>.</li>
+        </ol>
+        <div class="pozor">
+          <p><strong>Tlačítko HOTOVĚ prodej rovnou uloží.</strong> Na nic dalšího se neptá a tržbu odešle. Ťukněte na něj, až když máte peníze v ruce.</p>
+        </div>
+        <h4>Spletli jste částku</h4>
+        <p>Udělejte storno celého prodeje podle části <a href="#storno">Storno a vrácení peněz</a> a hned prodej zadejte znovu se správnou částkou. Storno je také doklad, odešle se do EET.</p>
+        <h4>Zákazník vám nechá drobné</h4>
+        <p>Peníze, které si necháte, patří do tržby. Stojí-li zboží 93 Kč a zákazník řekne „to je dobrý“ a dá stovku, zadejte 100 Kč.</p>
+        <h4>Další zákazník</h4>
+        <p>Na odpověď Finanční správy nemusíte čekat, můžete hned obsloužit dalšího zákazníka.</p>
+      </section>
+
+      <section id="qr">
+        <h3>Prodej přes QR</h3>
+        <p>Zákazník zaplatí převodem ze své bankovní aplikace na váš účet. <strong>Aplikace do vaší banky nevidí.</strong> Jestli peníze opravdu přišly, si ověřte v bankovnictví, třeba podle variabilního symbolu. Je stejný jako číslo dokladu.</p>
+        <p><strong>Než začnete QR platby používat, vyzkoušejte kód vlastní bankovní aplikací:</strong> načtěte ho, zkontrolujte číslo účtu a částku, platbu neodesílejte a v pokladně QR platbu zrušte. Máte-li zálohu z předchozího telefonu, přečtěte si nejdřív <a href="#dve-pravidla">dvě pravidla pro nový telefon</a>.</p>
+        <ol>
+          <li>Zadejte částku a ťukněte na <span class="ui">QR</span>.</li>
+          <li>Ukažte zákazníkovi kód. Částka i variabilní symbol jsou v něm vyplněné.</li>
+          <li><span class="ui">Zaplaceno</span> ťukněte, až uvidíte potvrzení platby v telefonu zákazníka, a potvrďte <span class="ui">Ano, zaplatil</span>. Teprve teď vznikne tržba a odešle se do EET.</li>
+        </ol>
+        <h4>Část hotově, zbytek přes QR</h4>
+        <ol>
+          <li>Zadejte celou částku a ťukněte na <span class="ui">Část hotově</span>.</li>
+          <li>Napište, kolik zákazník dá v hotovosti (v celých korunách), a ťukněte na <span class="ui">Zobrazit QR</span>. Kód je jen na zbytek.</li>
+          <li>Až zákazník platbu odešle, převezměte hotovost. Teprve potom ťukněte na <span class="ui">Zaplaceno</span>. Vznikne jedna tržba na celou částku.</li>
+        </ol>
+        <p>Zákazník nezaplatil, platba nepřišla nebo přišla pozdě: postup je v části <a href="#qr-potize">QR platba se nepovedla</a>.</p>
+      </section>
+
+      <!-- Názvy porovnat se strings_uctenka.xml, strings_uctenka_texty.xml a strings_uctenka_logo.xml. -->
+      <section id="uctenka">
+        <h3>Účtenka pro zákazníka</h3>
+        <p>Když si zákazník o doklad řekne, vydat mu ho musíte. Aplikace ho sama nenabízí ani neposílá.</p>
+        <ol>
+          <li>Po prodeji ťukněte na <span class="ui">Účtenka</span>. U staršího prodeje ji najdete v Historii v jeho detailu.</li>
+          <li>Pokud jste zadali jen částku, aplikace se může zeptat, co se prodalo. Popis se uloží na účtenku.</li>
+          <li>Ťukněte na <span class="ui">Vytisknout</span>, nebo na <span class="ui">Poslat nebo uložit PDF</span>. Tiskárnu nastavíte podle části <a href="#tiskarna">Půjde vaše tiskárna?</a></li>
+        </ol>
+        <p>Pro případ, že tiskárna nepůjde, mějte u sebe účtenkový blok.</p>
+        <p>Další výtisk nebo PDF stejného dokladu má označení KOPIE. Na účtenku patří jméno, IČO a sídlo prodejce. Když chybí, aplikace vás upozorní, doplníte je v Nastavení v řádku <span class="ui">Údaje prodejce a účet pro QR</span>. Pokud ještě nepřišlo potvrzení Finanční správy, je na účtence „EET: čeká na potvrzení“.</p>
+        <h4>Vlastní text a logo</h4>
+        <p>V Nastavení otevřete řádek <span class="ui">Účtenka</span>. Přes <span class="ui">+ Přidat odstavec</span> napíšete text na konec účtenky, třeba poděkování, kontakt nebo zápis v živnostenském rejstříku. U každého odstavce zvolíte velikost, tučné písmo a zarovnání. Přes <span class="ui">Vybrat obrázek</span> přidáte logo ve formátu PNG nebo JPEG, vytiskne se černobíle. Jak bude účtenka vypadat, ukáže <span class="ui">Náhled vzoru</span>.</p>
+        <p>Změna se projeví i na kopiích dřívějších účtenek. Logo prodlouží tisk na pomalé tiskárně. <span class="ui">Rychlý tisk bez diakritiky</span> logo ani formát textu netiskne.</p>
+      </section>
+
+      <!-- Štítky v Historii: history_eet_* (strings_historie.xml); souhrn vpravo nahoře: chip_* (strings.xml). -->
+      <section id="stavy">
+        <h3>Co znamenají stavy</h3>
+        <p>Stav vidíte po každém prodeji a u každé tržby v <strong>Historii</strong>. Souhrn je <strong>vpravo nahoře</strong> na obrazovce prodeje, ťuknutím na něj otevřete <span class="ui">Stav EET</span>. Číslo v souhrnu je počet tržeb. „FS“ v hláškách aplikace znamená Finanční správa.</p>
+        <div class="tabulka">
+          <table class="prehled">
+            <thead>
+              <tr><th scope="col">Vidíte</th><th scope="col">Můžete prodávat?</th><th scope="col">Co udělat</th></tr>
+            </thead>
+            <tbody>
+              <tr class="ok">
+                <th scope="row"><span class="ui">✔ Potvrzeno</span>, nahoře <span class="ui">Vše evidováno</span> nebo <span class="ui">Nic nečeká</span></th>
+                <td data-popis="Můžete prodávat?">Ano</td>
+                <td data-popis="Co udělat">Nic. Finanční správa tržbu přijala. Když se přidá upozornění, třeba že nesedí číslo evidenční jednotky, tržba je i tak přijatá, údaj ale opravte.</td>
+              </tr>
+              <tr class="ceka">
+                <th scope="row"><span class="ui">● Čeká</span>, nahoře <span class="ui">Čeká: 3</span></th>
+                <td data-popis="Můžete prodávat?">Ano</td>
+                <td data-popis="Co udělat"><strong>Prodej nezadávejte podruhé.</strong> Připojte telefon k internetu, aplikace to zkouší sama. Když to trvá, otevřete Stav EET a ťukněte na <span class="ui">Odeslat nyní</span>. Pokud tam tlačítko není, aplikace možná právě odesílá, chvíli počkejte.</td>
+              </tr>
+              <tr class="ceka">
+                <th scope="row"><span class="ui">⚠ Čeká přes 24 h</span>, nahoře <span class="ui">Přes 24 h: 2</span></th>
+                <td data-popis="Můžete prodávat?">Ano</td>
+                <td data-popis="Co udělat">Ještě dnes zajistěte internet. Do 48 hodin od prodeje má tržba odejít. Je-li ve Stavu EET karta <span class="ui">FS tržbu opakovaně nezpracovala</span>, postupujte podle <a href="#opakovane">této části</a>.</td>
+              </tr>
+              <tr class="ceka">
+                <th scope="row"><span class="ui">⚠ Čas v budoucnosti</span></th>
+                <td data-popis="Můžete prodávat?">Ano</td>
+                <td data-popis="Co udělat">Tržba vznikla, když hodiny telefonu šly napřed. Zapněte automatické datum a čas. Tržbu nezadávejte znovu ani nestornujte, odešle se jako ostatní.</td>
+              </tr>
+              <tr class="chyba">
+                <th scope="row"><span class="ui">⛔ Čeká přes 48 h</span></th>
+                <td data-popis="Můžete prodávat?">Ano, ale řešte to hned</td>
+                <td data-popis="Co udělat">Lhůta uplynula, aplikace odesílá dál. Připojte telefon k internetu. Když tržba neodejde, volejte <a href="#opakovane">podporu EET</a>.</td>
+              </tr>
+              <tr class="chyba">
+                <th scope="row"><span class="ui">⛔ Odmítnuto</span></th>
+                <td data-popis="Můžete prodávat?"><strong>Ne</strong>, dokud neprojde test spojení</td>
+                <td data-popis="Co udělat">Tržba není zaevidovaná. Postupujte podle části <a href="#odmitnuta">Finanční správa tržbu odmítla</a>.</td>
+              </tr>
+              <tr class="chyba">
+                <th scope="row">ve Stavu EET karta <span class="ui">Blokace</span></th>
+                <td data-popis="Můžete prodávat?"><strong>Ne</strong></td>
+                <td data-popis="Co udělat">Internetem to není. Řiďte se textem karty.</td>
+              </tr>
+              <tr class="chyba">
+                <th scope="row">nahoře <span class="ui">Odesílání vypnuto</span></th>
+                <td data-popis="Můžete prodávat?"><strong>Ne</strong></td>
+                <td data-popis="Co udělat">Aplikace nic neodesílá. Restartujte telefon a aplikaci znovu otevřete.</td>
+              </tr>
+              <tr class="chyba">
+                <th scope="row">nahoře <span class="ui">Zásah nutný</span></th>
+                <td data-popis="Můžete prodávat?">Podle toho, co najdete</td>
+                <td data-popis="Co udělat">Ťukněte na souhrn. Ve Stavu EET najdete blokaci, odmítnutou tržbu nebo tržbu čekající přes 48 hodin. Řiďte se příslušným řádkem této tabulky.</td>
+              </tr>
+              <tr>
+                <th scope="row">nahoře <span class="ui">Stav EET neznámý</span> nebo <span class="ui">Zjišťuji stav…</span></th>
+                <td data-popis="Můžete prodávat?">Až zmizí</td>
+                <td data-popis="Co udělat">Chvíli počkejte. Když zůstane, aplikaci zavřete a znovu otevřete (viz <a href="#p-evidence">Evidence neběží</a>).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pozor vazne" id="neprodavejte">
+          <p><strong>Neprodávejte, když:</strong></p>
+          <ul>
+            <li>aplikace prodej zastavila nebo neběží, třeba je telefon vybitý,</li>
+            <li>nemáte platný certifikát,</li>
+            <li>Finanční správa tržby odmítá,</li>
+            <li>ve Stavu EET je karta <span class="ui">Blokace</span> nebo je nahoře <span class="ui">Odesílání vypnuto</span>.</li>
+          </ul>
+          <p>Výpadek internetu důvod nepřestat prodávat není.</p>
+        </div>
+        <p>Kontrolujte si občas tržby i v DIS+. Tam je vidět, co má Finanční správa skutečně zaevidované.</p>
+      </section>
+
+      <section id="bez-signalu">
+        <h3>Prodej bez signálu</h3>
+        <p>Prodávejte normálně dál. Aplikace se každou tržbu pokusí odeslat hned. Když to nejde, uloží ji a pošle ji znovu, jakmile se telefon připojí. Zákon chce tržbu doslat <strong>hned, jak to jde, nejpozději do 48 hodin</strong> od prodeje.</p>
+        <ul>
+          <li>Připojte telefon, jakmile máte signál nebo Wi-Fi.</li>
+          <li>Nechte telefon zapnutý. Aplikaci nemusíte mít na obrazovce, tržby se odesílají i na pozadí. Jen ji nevypínejte násilně přes nastavení telefonu (Vynutit zastavení), neodeslané tržby by pak čekaly, dokud ji zase neotevřete.</li>
+          <li>Po 24 hodinách aplikace upozorní, že tržby čekají dlouho. Když uplyne i 48 hodin, odesílá se dál, protože povinnost tržbu poslat trvá.</li>
+        </ul>
+        <p>QR kód ukážete i bez signálu. Internet ale potřebuje zákazník, aby mohl zaplatit.</p>
+      </section>
     </section>
 
-    <!-- Názvy porovnat se strings_export.xml, strings_zaloha.xml, strings_obnova.xml a strings_mazani.xml. -->
-    <section id="uzaverka">
-      <h2>Uzávěrka, export, záloha</h2>
-      <p>Všechno najdete na obrazovce prodeje v menu ☰.</p>
-      <h3>Uzávěrka směny</h3>
-      <p>Ukáže, kolik jste od minulé uzávěrky prodali hotově a kolik přes QR, kolik bylo storen a jestli jsou všechny tržby potvrzené.</p>
-      <ol>
-        <li>V menu ☰ ťukněte na <span class="ui">Uzávěrka</span>.</li>
-        <li>Chcete-li, zadejte počáteční a konečnou hotovost v pokladně. Aplikace spočítá, jestli sedí.</li>
-        <li>Ťukněte na <span class="ui">Uzavřít směnu</span> a potvrďte <span class="ui">Uzavřít</span>.</li>
-      </ol>
-      <p>Uložená uzávěrka se nedá změnit ani smazat. Storno jde udělat i po ní a započítá se do té další. Pokud čeká QR platba, nejdřív ji dokončete, nebo zrušte.</p>
-      <h3>Export tržeb</h3>
-      <p>V menu ☰ ťukněte na <span class="ui">Export a záloha</span> a u roku vyberte, jestli soubor CSV uložíte, nebo pošlete. Otevřete ho v Excelu nebo ho předáte účetní. Úplný export jde vytvořit až po skončení roku, když jsou všechny tržby potvrzené. Během roku uložíte neúplný přehled. Účetní posílejte export, ne zálohu. V záloze je víc údajů, než potřebuje. Uzávěrky uložíte zvlášť tlačítkem <span class="ui">Exportovat uzávěrky</span>.</p>
-      <h3>Smazání starého roku</h3>
-      <p>Aplikace sama žádné prodeje nemaže. Ukončený rok můžete smazat vy, tlačítkem <span class="ui">Smazat tržby roku</span> u tohoto roku na obrazovce Export a záloha. Jde to, jen když:</p>
-      <ul>
-        <li>je uložený a ověřený úplný export toho roku,</li>
-        <li>Finanční správa potvrdila všechny jeho tržby a potvrdila už i nějaký letošní prodej,</li>
-        <li>v aplikaci není žádný starší rok.</li>
-      </ul>
-      <p>Kvůli mazání žádný prodej nezadávejte, počkejte na skutečný. Další překážky ukáže aplikace, třeba nevyřízenou QR platbu.</p>
-      <p>Aplikace si před smazáním vyžádá čerstvou kopii exportu a zkontroluje ji. <strong>Smazání nejde vrátit.</strong> Podrobné údaje pak máte jen v exportu a ve starších zálohách, proto je uložte mimo telefon. Zboží z toho roku půjde vrátit jen přes vratku bez dokladu. Uzávěrky a záznam událostí zůstanou. Jak dlouho doklady uchovávat, určují daňové předpisy. Nejste-li si jistí, nemažte.</p>
-      <h3>Záloha</h3>
-      <p>Na stejné obrazovce ťukněte na <span class="ui">Uložit zálohu</span>, nebo <span class="ui">Poslat nebo sdílet</span>, a potvrďte upozornění. Po uložení počkejte na hlášku <span class="ui">Soubor zkontrolován</span>. Když zálohu posíláte, ověřte si, že dorazila, aplikace to nepozná. Záloha je jeden soubor se všemi tržbami, předvolbami a nastavením. Aplikace ji nabídne i po každé uzávěrce.</p>
-      <ul>
-        <li><strong>Obnovit zálohu jde jen před prvním prodejem</strong> a před prvním zobrazením QR kódu, i zrušeného, tedy v novém telefonu nebo v čerstvě nainstalované aplikaci. Postup je v části <a href="#telefon">Nový nebo ztracený telefon</a>. Co jste prodali až po záloze, v ní není. Aplikaci proto neodinstalovávejte a nemažte její data, ani když zálohu máte.</li>
-        <li>Uložením zálohy se tržby neodešlou. Co čeká na odeslání, odešle tento telefon, nebo telefon, ve kterém zálohu obnovíte.</li>
-        <li>Klíč certifikátu v ní není. Soubor <code>.p12</code> a heslo si uložte zvlášť.</li>
-      </ul>
-      <div class="pozor">
-        <p><strong>Export ani záloha nejsou chráněné heslem.</strong> Je v nich vaše EIČ a jednotlivé prodeje, v záloze i jméno, adresa a číslo účtu. Ukládejte je mimo telefon (Disk, počítač) a jen tam, kam nemají přístup cizí lidé. Soubor ve Stažených by se ztratil i s telefonem. Do zálohy telefonu na Disk Google se evidence sama neukládá.</p>
-      </div>
-    </section>
+    <!-- ============================== 3. KDYŽ SE NĚCO POKAZÍ ============================== -->
+    <section class="skupina" id="pokazi">
+      <h2>Když se něco pokazí</h2>
 
-    <!-- docs/47 kap. 12.2; odkazuje na ni Nastavení › Tiskárna (URL_NAVODU_TISKARNY). Názvy porovnat se strings_tiskarna.xml. -->
-    <section id="tiskarna">
-      <h2>Půjde vaše tiskárna?</h2>
-      <p>Účtenku vytisknete na malé tiskárně účtenek (58 nebo 80 mm) přes Bluetooth. Tiskárnu nastavíte v Nastavení v řádku <span class="ui">Tiskárna</span>. Než nějakou koupíte, zkontrolujte:</p>
-      <ul>
-        <li><strong>Musí umět ESC/POS.</strong> V popisu je „ESC/POS“ nebo „kompatibilní s Epson“. Takzvané „cat printer“ a tiskárny, které tisknou jen přes vlastní aplikaci (PeriPage, Phomemo apod.), nepůjdou.</li>
-        <li><strong>Připojení:</strong> na Androidu klasický Bluetooth, nebo Bluetooth LE (BT 4.0, „dual“). Na iPhonu jen Bluetooth LE, v popisu bývá „iOS“. Tiskárna „jen pro Android“ na iPhonu nepůjde. <span class="stitek">Připravuje se</span> Na iPhonu aplikace zatím netiskne.</li>
-        <li><strong>Šířka:</strong> 58 mm (384 bodů) nebo 80 mm (576 bodů). Jiné šířky jdou nastavit v Pokročilých.</li>
-      </ul>
-      <h3>Self-test tiskárny</h3>
-      <p>Obvykle ho vytisknete tak, že při zapínání podržíte tlačítko FEED. Ukáže, jestli tiskárna umí Bluetooth nebo Bluetooth LE, její PIN, výchozí písmo (12×24 bodů = 32 znaků na 58 mm), kódovou stránku (pro tisk z aplikace nevadí) a někdy i rychlost rozhraní.</p>
-      <h3>Zkouška</h3>
-      <ol>
-        <li>Na Androidu tiskárnu spárujte v Nastavení telefonu › Bluetooth. PIN bývá 0000 nebo 1234. Tiskárnu, která se nepáruje, najdete v aplikaci přes <span class="ui">Hledat v okolí</span>.</li>
-        <li>V aplikaci otevřete Nastavení › <span class="ui">Tiskárna</span>, ťukněte na <span class="ui">Vybrat tiskárnu</span> a pak na <span class="ui">Zkušební tisk</span>. Aplikace ukáže, jak dlouho tisk trval.</li>
-        <li>Odpovězte na otázku <span class="ui">Jak zkušební stránka vypadá?</span> Když není v pořádku, aplikace zkusí jiné nastavení a vytiskne ji znovu.</li>
-      </ol>
-      <h3>Tiskne pomalu</h3>
-      <p>Přes Bluetooth LE bývá tisk pomalý. Po zkušebním tisku zkuste <span class="ui">Zrychlit tisk</span>. Když to nestačí, zapněte <span class="ui">Rychlý tisk bez diakritiky</span>, logo se s ním ale netiskne.</p>
-      <h3>Nejde to</h3>
-      <p>Projděte otázky po zkušebním tisku až do konce. Když nic nepomůže, na Androidu zbývají ještě dvě cesty:</p>
-      <ul>
-        <li>Na obrazovce Účtenka ťukněte na <span class="ui">Vytisknout přes systém…</span>. Účtenka se vytiskne přes tiskovou službu Androidu, například Mopria, aplikaci výrobce tiskárny nebo RawBT. Uložit ji tak jde i jako PDF.</li>
-        <li>Ťukněte na <span class="ui">Poslat nebo uložit PDF</span> a PDF pošlete do tiskové aplikace (např. RawBT).</li>
-      </ul>
-      <p>V obou případech už je vydání účtenky zapsané. Další výtisk proto bude označený KOPIE, i když se tisk nepovede.</p>
-    </section>
+      <section id="qr-potize">
+        <h3>QR platba se nepovedla</h3>
+        <h4>Zákazník nakonec nezaplatí</h4>
+        <p>Ťukněte na <span class="ui">Zrušit</span> a potvrďte <span class="ui">Zrušit platbu</span>. Žádná tržba nevznikne. Číslo dokladu se přeskočí a znovu se nepoužije, to je v pořádku. Pokud už zákazník platbu odeslal, nerušte ji a ťukněte na <span class="ui">Zaplaceno</span>.</p>
 
-    <section id="certifikat">
-      <h2>Výměna certifikátu</h2>
-      <p>Certifikát platí zhruba rok. Měsíc před koncem vás aplikace začne upozorňovat v Prodeji, ve Stavu EET a v Nastavení. Doporučujeme vyměnit ho aspoň dva až tři týdny předem.</p>
-      <p>Nový vytvoříte v <a href="https://mojedane.gov.cz/pmd/home/prihlaseni-do-dis">DIS+</a> ve Správě pokladních certifikátů EET (<a href="https://podpora.mojedane.gov.cz/cs/seznam-okruhu/elektronicka-evidence-trzeb-2-0/pokladni-certifikaty/jak-vygeneruji-pokladni-certifikat_-2-4771">postup Finanční správy</a>). Obvykle je hotový do 30 sekund, někdy to trvá déle. Vyplňte při tom e-mail, portál vás na něj upozorní před koncem platnosti a později ho doplnit nejde. Soubor i heslo si uložte dřív, než na portálu potvrdíte převzetí. Potom už je znovu nestáhnete. Bez potvrzení tam zůstanou nejdéle 30 dní.</p>
-      <p>Kdy certifikát končí, vidíte v Nastavení v řádku <span class="ui">Certifikát</span>. Vyměnit ho můžete kdykoli, nečekejte na poslední den:</p>
-      <ol>
-        <li>Nový soubor <code>.p12</code> zkopírujte do telefonu a v Nastavení otevřete <span class="ui">Certifikát</span>.</li>
-        <li>Ťukněte na <span class="ui">Vybrat soubor .p12</span>, opište heslo a ťukněte na <span class="ui">Načíst certifikát</span>.</li>
-        <li>Zkontrolujte EIČ a platnost, ťukněte na <span class="ui">VYMĚNIT CERTIFIKÁT</span> a potvrďte <span class="ui">Vyměnit</span>. Do té chvíle se používá dosavadní.</li>
-        <li>Ťukněte na <span class="ui">Otestovat spojení</span>. Dokud test neprojde, starý soubor si nechte.</li>
-        <li>Soubor z telefonu smažte, uložený ho mějte jinde.</li>
-      </ol>
-      <p>Tržby, které zrovna čekají, se odešlou s novým certifikátem. Certifikát s jiným EIČ aplikace nepřijme. Pokud se vám EIČ změnilo, opravte ho nejdřív v Nastavení v řádku <span class="ui">Údaje pokladny</span>. Do výměny se tržby podepisují dosavadním certifikátem a Finanční správa je přijme s upozorněním.</p>
-      <p>Dostal-li se starý soubor k někomu cizímu, hned po výměně ho v DIS+ zneplatněte. Výměna v aplikaci ho nezneplatní.</p>
-      <div class="pozor vazne">
-        <p><strong>Bez platného certifikátu neprodávejte.</strong> Aplikace by tržbu uložila, ale neodeslala. Není to výpadek spojení, takže se na ni lhůta 48 hodin nevztahuje. Tržby, které takhle přece jen vzniknou, se odešlou hned po nahrání nového certifikátu. Když už certifikát vypršel, vytvořte si nový stejným postupem.</p>
-      </div>
-    </section>
+        <h4>Peníze nepřišly, i když jste potvrdili Zaplaceno</h4>
+        <p>Udělejte bez odkladu <a href="#storno">storno</a> a jako způsob vyberte <span class="ui">Převodem</span>. Storno jen opraví evidenci, žádné peníze nikam neposíláte.</p>
 
-    <section id="telefon">
-      <h2>Nový nebo ztracený telefon</h2>
-      <h3>Přecházíte na nový telefon</h3>
-      <ol>
-        <li>Na starém telefonu přestaňte prodávat a počkejte, až nic nečeká na odeslání a žádná QR platba není otevřená.</li>
-        <li>Uložte <a href="#uzaverka">zálohu</a> mimo starý telefon a opište si číslo posledního dokladu. Má deset číslic, třetí z nich je číslo zařízení Z.</li>
-        <li>Na novém telefonu aplikaci nainstalujte a pokračujte podle části <a href="#obnova">Obnova ze zálohy</a>. <strong>Obnovit jde jen před prvním prodejem</strong> a před prvním zobrazením QR kódu.</li>
-        <li>Starý telefon si nechte, dokud v novém nezkontrolujete Historii. Prodávejte už jen na novém.</li>
-      </ol>
+        <h4>Část hotově: hotovost máte, ale QR platba nepřišla</h4>
+        <p>Nejdřív ověřte v telefonu zákazníka, že platbu opravdu neodeslal. Pak ťukněte na <span class="ui">Zrušit</span> a vyberte:</p>
+        <ul>
+          <li><strong>Prodat jen za převzatou hotovost.</strong> Tržba tím vznikne, nic dalšího nezadávejte.</li>
+          <li><span class="ui">Jen zrušit QR</span>. Tržba nevznikne. Hotovost vraťte, nebo prodejte celý nákup hotově.</li>
+        </ul>
 
-      <h3 id="obnova">Obnova ze zálohy</h3>
-      <ol>
-        <li>Na první obrazovce ťukněte na <span class="ui">Mám zálohu</span>. Pokud už máte pokladnu nastavenou, ale nic jste neprodali ani nezobrazili QR kód, najdete <span class="ui">Obnovit ze zálohy</span> v menu ☰ na obrazovce <span class="ui">Export a záloha</span>.</li>
-        <li>Ťukněte na <span class="ui">Vybrat soubor zálohy</span>. Aplikace ho zkontroluje a ukáže, co v něm je. Zatím se nic nezměnilo.</li>
-        <li>Zkontrolujte prodejce, EIČ, číslo účtu a poslední tržbu, potvrďte je a ťukněte na <span class="ui">Obnovit</span>.</li>
-        <li>Zvolte <strong>číslo zařízení, které letos nepoužíval žádný jiný telefon</strong>. Do té doby prodej stojí. Na starém telefonu už neprodávejte. Pokud na něm výjimečně prodávat budete dál, změňte v novém ještě před prvním prodejem ID pokladny: v Nastavení v řádku <span class="ui">Údaje pokladny</span>.</li>
-        <li>Nahrajte soubor <code>.p12</code> s heslem, v záloze klíč certifikátu není. Můžete použít stejný, nebo si v DIS+ vytvořit nový.</li>
-        <li>Projděte Historii a stav EET. Tržby, které v záloze čekaly na odeslání, odešle nový telefon sám. Lhůta 48 hodin běží od prodeje, ne od obnovy.</li>
-      </ol>
-      <div class="pozor">
-        <p><strong>Prodeje, které vznikly až po záloze, v Historii nebudou</strong>, i když je Finanční správa má. Nezadávejte je znovu, dokud si neověříte v DIS+ nebo na starém telefonu, že opravdu zaevidované nejsou.</p>
-      </div>
-      <p>Tutéž zálohu neobnovujte na dvou telefonech, aplikace to nepozná.</p>
+        <h4>Část hotově: platba přišla, ale zákazník nemá hotovost</h4>
+        <p>QR platbu nerušte. Ťukněte na <span class="ui">Zaplaceno</span> a hotovou část hned <a href="#storno">stornujte</a>.</p>
 
-      <h3>Nový telefon bez zálohy</h3>
-      <ol>
-        <li>Na starém telefonu, pokud funguje, počkejte, až nic nečeká na odeslání. Nový telefon za něj tržby bez zálohy neodešle.</li>
-        <li>Na novém telefonu projděte <a href="#nastaveni">první nastavení</a>. Nahrajte stejný soubor <code>.p12</code>, nebo si v DIS+ vytvořte nový certifikát.</li>
-        <li>Zadejte <strong>jiné ID pokladny</strong>, než měl starý telefon.</li>
-        <li>Na otázku <span class="ui">Používali jste aplikaci dříve?</span> zvolte <span class="ui">Ano, dříve jsem ji používal(a)</span> a vyplňte dřívější číslo zařízení a číslo posledního dokladu.</li>
-        <li>Starý telefon si i s aplikací nechte. Je v něm vaše dosavadní evidence.</li>
-      </ol>
+        <h4>Platba přišla, i když jste QR zrušili</h4>
+        <p>Co jste mezitím udělali?</p>
+        <ul>
+          <li><strong>Nic.</strong> Založte nový QR prodej na částku, která přišla na účet, kód nikomu neukazujte a <strong>ťukněte na <span class="ui">Zaplaceno</span></strong>.</li>
+          <li><strong>Prodali jste část za hotovost.</strong> <strong>Nový QR prodej udělejte jen na částku, která přišla na účet.</strong></li>
+          <li><strong>Prodali jste celý nákup hotově.</strong> Zákazník zaplatil dvakrát. <strong>Přeplatek vraťte, novou tržbu nezakládejte.</strong></li>
+        </ul>
+        <p>Variabilní symbol v bance se pak bude lišit od čísla dokladu. Obě čísla si poznamenejte k sobě.</p>
+      </section>
 
-      <h3>Telefon se ztratil nebo ho někdo ukradl</h3>
-      <ol>
-        <li>V DIS+ hned <strong>zneplatněte certifikát</strong>, který v něm byl. Zneplatnění nejde vrátit. Pokud stejný certifikát používáte i v jiném telefonu, přestane fungovat i tam a musíte do něj nahrát nový.</li>
-        <li>Ztrátu bez odkladu <strong>oznamte finančnímu úřadu</strong>.</li>
-        <li>Vytvořte si nový certifikát. Máte-li zálohu, obnovte ji na jiném telefonu podle části <a href="#obnova">Obnova ze zálohy</a>. Jinak postupujte podle části Nový telefon bez zálohy. Číslo posledního dokladu zkuste najít v bance, u QR plateb je to variabilní symbol.</li>
-        <li>V DIS+ si vyžádejte detailní výpis tržeb a zkontrolujte, co Finanční správa má. Prodeje, které vznikly až po záloze a neodeslaly se, v ní nejsou. Pokud v telefonu takové tržby zůstaly, obraťte se bez odkladu na finanční úřad nebo daňového poradce.</li>
-      </ol>
-    </section>
+      <section id="storno">
+        <h3>Storno a vrácení peněz</h3>
+        <p>Stornem opravíte omyl nebo vrátíte peníze zákazníkovi. Původní prodej se nemaže. Vznikne nový doklad se zápornou částkou, který se také odešle do EET. <strong>Storno nejde vzít zpět.</strong></p>
+        <ol>
+          <li>Na obrazovce prodeje otevřete menu ☰, ťukněte na <span class="ui">Historie</span> a vyberte prodej.</li>
+          <li>V detailu ťukněte na <span class="ui">Storno</span>.</li>
+          <li>Zkontrolujte částku v poli <span class="ui">Vrátit (Kč)</span>. Pokud vracíte jen část, přepište ji.</li>
+          <li>Vyberte, jak peníze vracíte: <span class="ui">Z pokladny (hotově)</span>, nebo <span class="ui">Převodem</span>. U převodu nejdřív pošlete peníze ze svého bankovnictví.</li>
+          <li>Ťukněte na tlačítko <span class="ui">Vrátit</span> s částkou a potvrďte <span class="ui">Stornovat</span>.</li>
+        </ol>
+        <p>Prodej, který Finanční správa odmítla, stornem nenapravíte. Postupujte podle části <a href="#odmitnuta">Finanční správa tržbu odmítla</a>.</p>
+        <h4>Prodej v telefonu není</h4>
+        <p>Když vracíte peníze za prodej z jiného telefonu, použijte v Historii tlačítko <span class="ui">Vratka bez dokladu</span>. Zadejte částku a důvod, a pokud ho zákazník má, i číslo původního dokladu.</p>
+      </section>
 
-    <section id="potize">
-      <h2>Časté potíže</h2>
+      <section id="odmitnuta">
+        <h3>Finanční správa tržbu odmítla</h3>
+        <p><strong>Tržba není zaevidovaná. Řešte to ještě dnes.</strong> Lhůta 48 hodin pro výpadek spojení se na ni nevztahuje.</p>
+        <ol>
+          <li>Nestornujte ji. V Historii otevřete její detail a opište si kód chyby a číslo transakce.</li>
+          <li>V Nastavení ťukněte na <span class="ui">Otestovat spojení</span>. Pokud hláška ukáže na EIČ, evidenční jednotku nebo certifikát, opravte je.
+            <ul>
+              <li>Když test neprojde, <strong>neprodávejte</strong>.</li>
+              <li>Když projde, ale odmítnutá je i další tržba, také <strong>neprodávejte</strong>.</li>
+              <li>Když projde a další tržby se potvrzují, prodávat můžete.</li>
+            </ul>
+          </li>
+          <li>V detailu zkuste <strong>jednou</strong> <span class="ui">Zařadit znovu</span>. Pošlou se stejné údaje, takže to často nepomůže. Opakované odmítnutí navíc zastaví odesílání i ostatních čekajících tržeb. Znovu ho spustíte ve Stavu EET tlačítkem <span class="ui">Zkusit znovu</span>.</li>
+          <li>Když tržba zůstane odmítnutá, aplikace ji zatím opravit neumí. Bez odkladu volejte <a href="https://eet.gov.cz/cs/podpora">podporu EET</a> (953 109 109, Po–Čt 9–17, Pá 9–14). Chybu <a href="https://github.com/burdaz/pokladna/issues">nahlaste i nám</a>, bez EIČ a čísel dokladů.</li>
+        </ol>
+      </section>
 
-      <h3 id="odmitnuta">Finanční správa tržbu odmítla</h3>
-      <ol>
-        <li>Nestornujte ji. V Historii otevřete její detail a opište si kód chyby a číslo transakce.</li>
-        <li>V Nastavení ťukněte na <span class="ui">Otestovat spojení</span>. Pokud hláška ukáže na EIČ, evidenční jednotku nebo certifikát, opravte je. Dokud test neprojde nebo se odmítají i další tržby, neprodávejte.</li>
-        <li>V detailu zkuste <strong>jednou</strong> <span class="ui">Zařadit znovu</span>. Pošlou se stejné údaje, takže to často nepomůže. Opakované odmítnutí navíc zastaví odesílání i ostatních čekajících tržeb. Znovu ho spustíte ve Stavu EET tlačítkem <span class="ui">Zkusit znovu</span>.</li>
-        <li>Když tržba zůstane odmítnutá, aplikace ji zatím opravit neumí. Bez odkladu se obraťte na Finanční správu a chybu <a href="https://github.com/burdaz/pokladna/issues">nahlaste i nám</a>, bez EIČ a čísel dokladů.</li>
-      </ol>
+      <section id="potize">
+        <h3>Časté potíže</h3>
+        <p>Najděte hlášku, kterou vidíte v aplikaci:</p>
+        <ul class="rejstrik">
+          <li><a href="#opakovane">„FS tržbu opakovaně nezpracovala“</a></li>
+          <li><a href="#p-cas">„Čas telefonu nevypadá správně“</a></li>
+          <li><a href="#p-heslo">„Špatné heslo, nebo soubor není certifikát .p12“</a></li>
+          <li><a href="#p-jednotka">„FS hlásí neplatnou evidenční jednotku“</a></li>
+          <li><a href="#p-podpis">„FS odmítla podpis zprávy (kód 4)“</a></li>
+          <li><a href="#p-qr">Tlačítko QR nereaguje nebo hlásí chybějící účet</a></li>
+          <li><a href="#p-overit">„Nejde ověřit, zda se prodej uložil“</a></li>
+          <li><a href="#p-evidence">„Evidence neběží“ nebo „Databáze není dostupná“</a></li>
+          <li><a href="#p-tisk">Tiskárna netiskne, nebo na účtence chybí konec</a></li>
+          <li><a href="#uctenka">Zákazník chce účtenku</a></li>
+        </ul>
 
-      <h3>„FS tržbu opakovaně nezpracovala“</h3>
-      <p>Finanční správa tržbu zatím nepotvrdila. Je uložená a aplikace ji zkouší odeslat dál sama. Řešte to ještě dnes, tržba má být zaevidovaná do 48 hodin od prodeje. Odesílá se i potom. Prodávat můžete dál, dokud se ostatní tržby potvrzují.</p>
-      <ol>
-        <li>Tržbu nezadávejte znovu a kvůli této chybě ji nestornujte. Storno udělejte, jen když zákazníkovi opravdu vracíte peníze.</li>
-        <li>Nechte telefon zapnutý a připojený k internetu.</li>
-        <li>V Nastavení ťukněte na <span class="ui">Otestovat spojení</span>. Ukáže-li chybu v údajích nebo certifikátu, opravte ji. Oprava údajů platí jen pro další tržby.</li>
-        <li>Když tržba čeká dál, i když test prošel nebo hlásí dočasnou chybu, opište si z jejího detailu číslo dokladu a u pokusu s kódem 8 čas a ID. Obraťte se na <a href="https://eet.gov.cz/cs/podpora">podporu EET</a> (953 109 109, Po–Čt 9–17, Pá 9–14). Chybu <a href="https://github.com/burdaz/pokladna/issues">nahlaste i nám</a>, bez EIČ a čísel dokladů.</li>
-      </ol>
+        <h4 id="opakovane">„FS tržbu opakovaně nezpracovala“</h4>
+        <p>Finanční správa tržbu zatím nepotvrdila. Je uložená a aplikace ji zkouší odeslat dál sama. Řešte to ještě dnes, tržba má být zaevidovaná do 48 hodin od prodeje. Odesílá se i potom. Prodávat můžete dál, dokud se ostatní tržby potvrzují.</p>
+        <ol>
+          <li>Tržbu nezadávejte znovu a kvůli této chybě ji nestornujte. Storno udělejte, jen když zákazníkovi opravdu vracíte peníze.</li>
+          <li>Nechte telefon zapnutý a připojený k internetu.</li>
+          <li>V Nastavení ťukněte na <span class="ui">Otestovat spojení</span>. Ukáže-li chybu v údajích nebo certifikátu, opravte ji. Oprava údajů platí jen pro další tržby.</li>
+          <li>Když tržba čeká dál, i když test prošel nebo hlásí dočasnou chybu, opište si z jejího detailu číslo dokladu a u pokusu s kódem 8 čas a ID. Obraťte se na <a href="https://eet.gov.cz/cs/podpora">podporu EET</a> (953 109 109, Po–Čt 9–17, Pá 9–14). Chybu <a href="https://github.com/burdaz/pokladna/issues">nahlaste i nám</a>, bez EIČ a čísel dokladů.</li>
+        </ol>
 
-      <details>
-        <summary>„Čas telefonu nevypadá správně“ a nejde prodávat</summary>
+        <h4 id="p-cas">„Čas telefonu nevypadá správně“ a nejde prodávat</h4>
         <p>Zapněte v telefonu automatické datum a čas. Když jsou hodiny v pořádku a hláška zůstala, ťukněte na <span class="ui">Hodiny jsou správné</span> a opište dnešní datum. Pokud aplikace toto tlačítko nenabídne, je potřeba hodiny opravit.</p>
-      </details>
-      <details>
-        <summary>„Špatné heslo, nebo soubor není certifikát .p12“</summary>
-        <p>Heslo má osm znaků a záleží v něm na velkých a malých písmenech. Zkontrolujte záměnu nuly a písmene O nebo jedničky a malého l. Ověřte, že vybíráte soubor s příponou <code>.p12</code> z DIS+.</p>
-      </details>
-      <details>
-        <summary>„FS hlásí neplatnou evidenční jednotku“</summary>
+
+        <h4 id="p-heslo">„Špatné heslo, nebo soubor není certifikát .p12“</h4>
+        <p>Heslo má osm znaků, písmena a číslice, a záleží v něm na velkých a malých písmenech. Zkontrolujte záměnu nuly a písmene O nebo jedničky a malého l. Ověřte, že vybíráte soubor s příponou <code>.p12</code> z DIS+.</p>
+
+        <h4 id="p-jednotka">„FS hlásí neplatnou evidenční jednotku“</h4>
         <p>Číslo evidenční jednotky neodpovídá tomu, co přiděluje DIS+. Ťukněte pod hláškou na <span class="ui">Údaje pokladny</span> a opište číslo znovu.</p>
-      </details>
-      <details>
-        <summary>„FS odmítla podpis zprávy (kód 4)“</summary>
+
+        <h4 id="p-podpis">„FS odmítla podpis zprávy (kód 4)“</h4>
         <p>Nejčastěji je certifikát zneplatněný nebo vypršel. Neprodávejte, v DIS+ zkontrolujte jeho stav a případně nahrajte nový podle části <a href="#certifikat">Výměna certifikátu</a>. Čekající tržby se pak odešlou samy.</p>
-      </details>
-      <details>
-        <summary>Tlačítko QR nereaguje nebo hlásí chybějící účet</summary>
+
+        <h4 id="p-qr">Tlačítko QR nereaguje nebo hlásí chybějící účet</h4>
         <p>V Nastavení otevřete <span class="ui">Údaje prodejce a účet pro QR</span> a doplňte číslo účtu, například ve tvaru 19-2000145399/0800. Pokud aplikace píše, že jedna QR platba už čeká na dokončení, nejdřív ji dokončete, nebo zrušte.</p>
-      </details>
-      <details>
-        <summary>„Nejde ověřit, zda se prodej uložil“</summary>
+
+        <h4 id="p-overit">„Nejde ověřit, zda se prodej uložil“</h4>
         <p>Neprodávejte znovu. Ťukněte na <span class="ui">Ověřit znovu</span> a podívejte se do Historie, jestli tam prodej je. Zadejte ho znovu, jen když tam opravdu není.</p>
-      </details>
-      <details>
-        <summary>„Evidence neběží“ nebo „Databáze není dostupná“</summary>
-        <p>Odemkněte telefon a aplikaci zavřete a znovu otevřete. <strong>Neodinstalovávejte ji a nemažte její data</strong>, mohou v ní být neodeslané tržby. Dokud se to nespraví, neprodávejte. Když to nepomůže, napište nám.</p>
-      </details>
-      <details>
-        <summary>Zákazník chce účtenku</summary>
-        <p>Na požádání mu doklad vydat musíte. Postup je v části <a href="#uctenka">Účtenka pro zákazníka</a>. Pro případ, že tiskárna nepůjde, mějte u sebe účtenkový blok.</p>
-      </details>
-      <details>
-        <summary>Tiskárna netiskne, nebo na účtence chybí konec</summary>
+
+        <h4 id="p-evidence">„Evidence neběží“ nebo „Databáze není dostupná“</h4>
+        <p>Odemkněte telefon a aplikaci zavřete a znovu otevřete. <strong>Neodinstalovávejte ji a nemažte její data</strong>, mohou v ní být neodeslané tržby. Dokud se to nespraví, neprodávejte. Když to nepomůže, <a href="#napsat">napište nám</a>.</p>
+
+        <h4 id="p-tisk">Tiskárna netiskne, nebo na účtence chybí konec</h4>
         <p>Prodej je uložený i bez účtenky a do EET se odesílá nezávisle na tisku, <strong>nezadávejte ho znovu</strong>. Jeho stav vidíte v Historii. Zkontrolujte, že je tiskárna zapnutá, blízko a že má telefon zapnutý Bluetooth, a tisk zopakujte. Nereaguje-li, vypněte ji a zapněte. Chybí-li konec opakovaně, spusťte v Nastavení › <span class="ui">Tiskárna</span> <span class="ui">Zkušební tisk</span> a zvolte <span class="ui">Useknuté, chybí konec</span>.</p>
-      </details>
+      </section>
 
-      <h3>Záznam pro hledání chyb (log)</h3>
-      <p>Aplikace si v telefonu vede technický záznam. Sama ho nikam neposílá. U chyby, kterou nevyřešíte sami, ho můžete předat tlačítkem <span class="ui">Sdílet log</span>. Jsou v něm čísla dokladů a časy, pošlete ho proto jen člověku, kterému věříte, a nikdy ho nevkládejte do veřejného hlášení. Podrobnosti jsou v <a href="soukromi.html#log">zásadách</a>.</p>
+      <section id="napsat">
+        <h3>Kam napsat</h3>
+        <p>Chyby a dotazy pište do <a href="https://github.com/burdaz/pokladna/issues">hlášení na GitHubu</a>. Jiná podpora není. Potřebujete bezplatný účet na GitHubu. Po přihlášení ťukněte na <strong>New issue</strong> a popište, co se stalo a co jste dělali.</p>
+        <div class="pozor vazne">
+          <p><strong>Hlášení si může přečíst kdokoli.</strong> Nevkládejte do něj EIČ, číslo účtu, doklady, heslo k certifikátu ani log aplikace. Nic z toho nesmí být vidět ani na snímku obrazovky.</p>
+          <p>Bezpečnostní chybu nahlaste neveřejně podle <a href="https://github.com/burdaz/pokladna/blob/main/SECURITY.md">těchto pokynů</a>.</p>
+        </div>
+        <h4>Záznam pro hledání chyb (log)</h4>
+        <p>Aplikace si v telefonu vede technický záznam. Sama ho nikam neposílá. U chyby, kterou nevyřešíte sami, ho můžete předat tlačítkem <span class="ui">Sdílet log</span>. Jsou v něm čísla dokladů a časy, pošlete ho proto jen člověku, kterému věříte, a nikdy ho nevkládejte do veřejného hlášení. Podrobnosti jsou v <a href="soukromi.html#log">zásadách</a>.</p>
+        <p>Na dotazy k zákonu a k DIS+ odpovídá Finanční správa, my za ni mluvit nemůžeme.</p>
+      </section>
+    </section>
 
-      <h3>Kam napsat</h3>
-      <p>Chyby a dotazy pište do <a href="https://github.com/burdaz/pokladna/issues">hlášení na GitHubu</a>. Jiná podpora není.</p>
-      <div class="pozor vazne">
-        <p><strong>Hlášení si může přečíst kdokoli.</strong> Nevkládejte do něj EIČ, číslo účtu, doklady, heslo k certifikátu ani log aplikace. Nic z toho nesmí být vidět ani na snímku obrazovky.</p>
-        <p>Bezpečnostní chybu nahlaste neveřejně podle <a href="https://github.com/burdaz/pokladna/blob/main/SECURITY.md">těchto pokynů</a>.</p>
-      </div>
-      <p>Na dotazy k zákonu a k DIS+ odpovídá Finanční správa, my za ni mluvit nemůžeme.</p>
+    <!-- ============================== 4. OBČAS ============================== -->
+    <section class="skupina" id="obcas">
+      <h2>Občas</h2>
+
+      <!-- Názvy porovnat se strings_export.xml, strings_zaloha.xml, strings_obnova.xml a strings_mazani.xml. -->
+      <section id="uzaverka">
+        <h3>Uzávěrka, export, záloha</h3>
+        <p>Všechno najdete na obrazovce prodeje v menu ☰.</p>
+        <h4>Uzávěrka směny</h4>
+        <p>Ukáže, kolik jste od minulé uzávěrky prodali hotově a kolik přes QR, kolik bylo storen a jestli jsou všechny tržby potvrzené.</p>
+        <ol>
+          <li>V menu ☰ ťukněte na <span class="ui">Uzávěrka</span>.</li>
+          <li>Chcete-li, zadejte počáteční a konečnou hotovost v pokladně. Aplikace spočítá, jestli sedí.</li>
+          <li>Ťukněte na <span class="ui">Uzavřít směnu</span> a potvrďte <span class="ui">Uzavřít</span>.</li>
+        </ol>
+        <p>Uložená uzávěrka se nedá změnit ani smazat. Storno jde udělat i po ní a započítá se do té další. Pokud čeká QR platba, nejdřív ji dokončete, nebo zrušte.</p>
+
+        <h4 id="zaloha">Záloha</h4>
+        <p>Zálohu si ukládejte <strong>po každé uzávěrce</strong>, aplikace to nabídne sama. Záloha je jeden soubor se všemi tržbami, předvolbami a nastavením.</p>
+        <ol>
+          <li>V menu ☰ ťukněte na <span class="ui">Export a záloha</span>.</li>
+          <li>Ťukněte na <span class="ui">Uložit zálohu</span>, nebo <span class="ui">Poslat nebo sdílet</span>, a potvrďte upozornění. Po uložení počkejte na hlášku <span class="ui">Soubor zkontrolován</span>.</li>
+          <li>Nejjednodušší je přes <span class="ui">Poslat nebo sdílet</span> poslat si zálohu e-mailem sobě, nebo ji uložit na Disk Google. Pak ověřte, že tam opravdu je, aplikace to nepozná.</li>
+        </ol>
+        <ul>
+          <li>Obnovit zálohu jde jen v novém telefonu nebo v čerstvě nainstalované aplikaci, viz <a href="#dve-pravidla">dvě pravidla</a>. Co jste prodali až po záloze, v ní není. Aplikaci proto neodinstalovávejte a nemažte její data, ani když zálohu máte.</li>
+          <li>Uložením zálohy se tržby neodešlou. Co čeká na odeslání, odešle tento telefon, nebo telefon, ve kterém zálohu obnovíte.</li>
+          <li>Klíč certifikátu v ní není. Soubor <code>.p12</code> a heslo si uložte zvlášť.</li>
+        </ul>
+        <div class="pozor">
+          <p><strong>Export ani záloha nejsou chráněné heslem.</strong> Je v nich vaše EIČ a jednotlivé prodeje, v záloze i jméno, adresa a číslo účtu. Ukládejte je jen tam, kam nemají přístup cizí lidé. Soubor ve Stažených by se ztratil i s telefonem. Do zálohy telefonu na Disk Google se evidence sama neukládá.</p>
+        </div>
+
+        <h4>Export tržeb</h4>
+        <p>V menu ☰ ťukněte na <span class="ui">Export a záloha</span> a u roku vyberte, jestli soubor CSV uložíte, nebo pošlete. Otevřete ho v Excelu nebo ho předáte účetní. Úplný export jde vytvořit až po skončení roku, když jsou všechny tržby potvrzené. Během roku uložíte neúplný přehled. Účetní posílejte export, ne zálohu. V záloze je víc údajů, než potřebuje. Uzávěrky uložíte zvlášť tlačítkem <span class="ui">Exportovat uzávěrky</span>.</p>
+
+        <h4>Smazání starého roku</h4>
+        <p>Mazat nemusíte. Aplikace data drží bez omezení a sama žádné prodeje nemaže.</p>
+        <details>
+          <summary>Chci smazat ukončený rok</summary>
+          <p>Ukončený rok smažete tlačítkem <span class="ui">Smazat tržby roku</span> u tohoto roku na obrazovce Export a záloha. Jde to, jen když:</p>
+          <ul>
+            <li>je uložený a ověřený úplný export toho roku,</li>
+            <li>Finanční správa potvrdila všechny jeho tržby a potvrdila už i nějaký letošní prodej,</li>
+            <li>v aplikaci není žádný starší rok.</li>
+          </ul>
+          <p>Kvůli mazání žádný prodej nezadávejte, počkejte na skutečný. Další překážky ukáže aplikace, třeba nevyřízenou QR platbu.</p>
+          <p>Aplikace si před smazáním vyžádá čerstvou kopii exportu a zkontroluje ji. <strong>Smazání nejde vrátit.</strong> Podrobné údaje pak máte jen v exportu a ve starších zálohách, proto je uložte mimo telefon. Zboží z toho roku půjde vrátit jen přes vratku bez dokladu. Uzávěrky a záznam událostí zůstanou. Jak dlouho doklady uchovávat, určují daňové předpisy. Nejste-li si jistí, nemažte.</p>
+        </details>
+      </section>
+
+      <section id="certifikat">
+        <h3>Výměna certifikátu</h3>
+        <p>Certifikát platí zhruba rok. Měsíc před koncem vás aplikace začne upozorňovat v Prodeji, ve Stavu EET a v Nastavení. Doporučujeme vyměnit ho aspoň dva až tři týdny předem.</p>
+        <p>Nový vytvoříte v <a href="https://mojedane.gov.cz/pmd/home/prihlaseni-do-dis">DIS+</a> ve Správě pokladních certifikátů EET (<a href="https://podpora.mojedane.gov.cz/cs/seznam-okruhu/elektronicka-evidence-trzeb-2-0/pokladni-certifikaty/jak-vygeneruji-pokladni-certifikat_-2-4771">postup Finanční správy</a>). Obvykle je hotový do 30 sekund, někdy to trvá déle. Vyplňte při tom e-mail, portál vás na něj upozorní před koncem platnosti a později ho doplnit nejde. Bez potvrzení převzetí tam soubor zůstane nejdéle 30 dní.</p>
+        <div class="pozor vazne">
+          <p><strong>Převzetí nepotvrzujte, dokud nemáte soubor i heslo uložené.</strong> Potom už je portál znovu nevydá.</p>
+        </div>
+        <p>Kdy certifikát končí, vidíte v Nastavení v řádku <span class="ui">Certifikát</span>. Vyměnit ho můžete kdykoli, nečekejte na poslední den:</p>
+        <ol>
+          <li>Nový soubor <code>.p12</code> zkopírujte do telefonu a v Nastavení otevřete <span class="ui">Certifikát</span>.</li>
+          <li>Ťukněte na <span class="ui">Vybrat soubor .p12</span>, opište heslo a ťukněte na <span class="ui">Načíst certifikát</span>.</li>
+          <li>Zkontrolujte EIČ a platnost, ťukněte na <span class="ui">VYMĚNIT CERTIFIKÁT</span> a potvrďte <span class="ui">Vyměnit</span>. Do té chvíle se používá dosavadní.</li>
+          <li>Ťukněte na <span class="ui">Otestovat spojení</span>. Dokud test neprojde, starý soubor si nechte.</li>
+          <li>Když test prošel, nový soubor z telefonu smažte, uložený ho mějte jinde.</li>
+        </ol>
+        <p>Tržby, které zrovna čekají, se odešlou s novým certifikátem.</p>
+        <p>Certifikát s jiným EIČ aplikace nepřijme. Pokud se vám EIČ změnilo, opravte ho nejdřív v Nastavení v řádku <span class="ui">Údaje pokladny</span>. Než pak nahrajete nový certifikát, Finanční správa tržby přijme, ale upozorní, že EIČ nesedí s certifikátem.</p>
+        <p>Dostal-li se starý soubor k někomu cizímu, hned po výměně ho v DIS+ zneplatněte. Výměna v aplikaci ho nezneplatní.</p>
+        <div class="pozor vazne">
+          <p><strong>Bez platného certifikátu neprodávejte.</strong> Aplikace by tržbu uložila, ale neodeslala. Není to výpadek spojení, takže se na ni lhůta 48 hodin nevztahuje. Tržby, které takhle přece jen vzniknou, se odešlou hned po nahrání nového certifikátu. Když už certifikát vypršel, vytvořte si nový stejným postupem.</p>
+        </div>
+      </section>
+
+      <section id="telefon">
+        <h3>Nový nebo ztracený telefon</h3>
+        <div class="pozor vazne" id="dve-pravidla">
+          <p><strong>Dvě pravidla</strong></p>
+          <ol>
+            <li><strong>Zálohu obnovte dřív, než na novém telefonu cokoli prodáte nebo ukážete QR kód</strong>, i zrušený. Potom už to nepůjde.</li>
+            <li><strong>Prodávejte vždy jen na jednom telefonu.</strong></li>
+          </ol>
+        </div>
+
+        <h4>Přecházíte na nový telefon</h4>
+        <ol>
+          <li>Na starém telefonu přestaňte prodávat a počkejte, až nic nečeká na odeslání a žádná QR platba není otevřená.</li>
+          <li>Uložte <a href="#zaloha">zálohu</a> mimo starý telefon a opište si číslo posledního dokladu. Má deset číslic, třetí z nich je číslo zařízení.</li>
+          <li>Na novém telefonu aplikaci nainstalujte a pokračujte podle části <a href="#obnova">Obnova ze zálohy</a>.</li>
+          <li>Starý telefon si nechte, dokud v novém nezkontrolujete Historii. Prodávejte už jen na novém.</li>
+        </ol>
+
+        <h4 id="obnova">Obnova ze zálohy</h4>
+        <ol>
+          <li>Na první obrazovce ťukněte na <span class="ui">Mám zálohu</span>. Pokud už máte pokladnu nastavenou, ale nic jste neprodali ani nezobrazili QR kód, najdete <span class="ui">Obnovit ze zálohy</span> v menu ☰ na obrazovce <span class="ui">Export a záloha</span>.</li>
+          <li>Ťukněte na <span class="ui">Vybrat soubor zálohy</span>. Aplikace ho zkontroluje a ukáže, co v něm je. Zatím se nic nezměnilo.</li>
+          <li>Zkontrolujte prodejce, EIČ, číslo účtu a poslední tržbu, potvrďte je a ťukněte na <span class="ui">Obnovit</span>.</li>
+          <li>Ťukněte na <span class="ui">Zvolit číslo zařízení</span>. Aplikace navrhne číslo zařízení. Musí být jiné, než měl starý telefon (třetí číslice čísla dokladu). Potvrďte ho. Do té doby prodej stojí.</li>
+          <li>Nahrajte soubor <code>.p12</code> s heslem, v záloze klíč certifikátu není. Můžete použít stejný, nebo si v DIS+ vytvořit nový.</li>
+          <li>Projděte Historii a stav EET. Tržby, které v záloze čekaly na odeslání, odešle nový telefon sám. Lhůta 48 hodin běží od prodeje, ne od obnovy.</li>
+        </ol>
+        <p>Budete-li výjimečně prodávat i na starém telefonu, změňte v novém ještě před prvním prodejem ID pokladny: v Nastavení v řádku <span class="ui">Údaje pokladny</span>.</p>
+        <div class="pozor">
+          <p><strong>Prodeje, které vznikly až po záloze, v Historii nebudou</strong>, i když je Finanční správa má. Nezadávejte je znovu, dokud si neověříte v DIS+ nebo na starém telefonu, že opravdu zaevidované nejsou.</p>
+        </div>
+        <p>Tutéž zálohu neobnovujte na dvou telefonech, aplikace to nepozná.</p>
+
+        <h4>Nový telefon bez zálohy</h4>
+        <ol>
+          <li>Na starém telefonu, pokud funguje, počkejte, až nic nečeká na odeslání. Nový telefon za něj tržby bez zálohy neodešle.</li>
+          <li>Na novém telefonu projděte <a href="#nastaveni">první nastavení</a>. Nahrajte stejný soubor <code>.p12</code>, nebo si v DIS+ vytvořte nový certifikát.</li>
+          <li>Zadejte <strong>jiné ID pokladny</strong>, než měl starý telefon.</li>
+          <li>Na otázku <span class="ui">Používali jste aplikaci dříve?</span> zvolte <span class="ui">Ano, dříve jsem ji používal(a)</span> a vyplňte dřívější číslo zařízení a číslo posledního dokladu.</li>
+          <li>Starý telefon si i s aplikací nechte. Je v něm vaše dosavadní evidence.</li>
+        </ol>
+
+        <h4 id="ztraceny">Telefon se ztratil nebo ho někdo ukradl</h4>
+        <ol>
+          <li>V DIS+ hned <strong>zneplatněte certifikát</strong>, který v něm byl. Zneplatnění nejde vrátit. Pokud stejný certifikát používáte i v jiném telefonu, přestane fungovat i tam a musíte do něj nahrát nový.</li>
+          <li>Ztrátu bez odkladu <strong>oznamte finančnímu úřadu</strong>.</li>
+          <li>Vytvořte si nový certifikát. Máte-li zálohu, obnovte ji na jiném telefonu podle části <a href="#obnova">Obnova ze zálohy</a>. Jinak postupujte podle části Nový telefon bez zálohy. Číslo posledního dokladu zkuste najít v bance, u QR plateb je to variabilní symbol. Pomůže i to, co jste si <a href="#zapiste">zapsali</a>.</li>
+          <li>V DIS+ si vyžádejte detailní výpis tržeb a zkontrolujte, co Finanční správa má. Prodeje, které vznikly až po záloze a neodeslaly se, v ní nejsou. Pokud v telefonu takové tržby zůstaly, obraťte se bez odkladu na finanční úřad nebo daňového poradce.</li>
+        </ol>
+      </section>
     </section>
   </main>
 </div>
