@@ -1,6 +1,6 @@
 # 54 – Návrh: ostrý provoz (PRODUKCE) na iPhonu (PR C)
 
-Stav 25. 12. 2026: **v2.1 po 2. (posledním) kole posudků** (oponent, bezpecak, kontrolor-eet; vypořádání kap. 14), čeká na rozhodnutí autora (kap. 0.2). Navazuje na `52` (PR A #166, B #170, D) a `53` (iOS-B, #176, #187, #189). Produkční kód se tímto dokumentem nemění.
+Stav 25. 12. 2026: **v2.1 schválena autorem 25. 12. 2026** (všechny otázky varianta A, kap. 0.2a) po 2. (posledním) kole posudků (oponent, bezpecak, kontrolor-eet; vypořádání kap. 14). Navazuje na `52` (PR A #166, B #170, D) a `53` (iOS-B, #176, #187, #189). Produkční kód se tímto dokumentem nemění.
 
 **Vazby:** `52` kap. 0.0, 2.4, 2.5, 3.3, 4, 6, 11, 12, 13 · `53` kap. 5, 9, 11 · `27` (P5, kap. 2.3, 2.5, 3, 4.3) · `24` kap. 2.2, 4, 5, 13 · `25` kap. 6.1, 6.2 · `43` kap. 2.3, 2.4 · `32` kap. 3.7 · `19` kap. 0b, `20`, `37` kap. 13 (B-2) · `16` R7, R15, R17, R22, kap. 6.6.1 · `17` kap. 6 · `26` · `04` kap. 3.5, 7.1 · `45` kap. 3.8 · `39` (první ostrý test) · `21` (vydání) · `09` · `12` fáze „iOS release“.
 
@@ -64,6 +64,13 @@ Stav 25. 12. 2026: **v2.1 po 2. (posledním) kole posudků** (oponent, bezpecak,
 | Q14 | Co uvést ve štítku soukromí v App Store Connect? | **A „Data Not Collected“** · B „Finanční údaje / Nákupy“ jako sbírané, nepropojené, ne ke sledování | |
 | Q15 | Jak ověřit podpis produkční odpovědi FS na iPhonu před ostrým provozem? | **A podpis PG odpovědí na iPhonu + první ostrá tržba jako brána s postupem při `PODPIS_NEOVEREN`** · B nejdřív zachytit podepsanou produkční odpověď jako testovací vektor · C jen syntetické vektory | |
 | Q16 | Kdy ověřit ochranu produkční DB, která vznikne až s otevřenou PRODUKCÍ? | **A na buildu z TestFlightu z větve C4 po review, před merge, jen krok Odpovědnost (bez certifikátu, volby Z a tržby), po merge build zneplatnit** · B po merge C4 na buildu z `main` | |
+
+### 0.2a Rozhodnutí autora (25. 12. 2026)
+
+- **Schváleno, všechny doporučené varianty:** Q1 A, Q2 A, Q3 A, Q4 A, Q5 A, Q6 A, Q8 A, Q9 A, Q11 A, Q12 A, Q13 A, Q14 A, Q15 A, Q16 A (Q7 a Q10 zrušeny).
+- **Q1 A:** PRODUKCE na iPhonu jen z buildu z TestFlightu nebo App Storu. Nahrazuje `52` Q12 B a upravené Q13 (kap. 0.0, změna vstupu: ADP).
+- **Q8 A:** autor souhlasí se smazáním obou aplikací Personal Team (Release i Debug) na svém iPhonu v okamžiku přechodu na placený tým, před ostrými daty. Provede se až po ohlášení autorovi; jinak na iPhonu autora dál platí jen nedestruktivní postupy.
+- Pořadí PR podle kap. 10: C0, C1, C2 nezávisle → C3 → ruční brány na buildu z TestFlightu (Q16 A: build z větve C4 před merge) → C4.
 
 ### 0.3 Varianty podrobně
 
