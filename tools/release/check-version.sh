@@ -4,7 +4,8 @@
 # Použití:
 #   tools/release/check-version.sh                                   # jen version.properties a project.pbxproj
 #   tools/release/check-version.sh --android androidApp/build/outputs/apk/release/output-metadata.json
-#   tools/release/check-version.sh --ios <DerivedData>/Build/Products/Debug-iphonesimulator/Pokladna.app
+#   tools/release/check-version.sh --ios build/xcode-dd/Build/Products/Debug-iphonesimulator/Pokladna.app
+#     (po xcodebuild … -derivedDataPath build/xcode-dd, docs/11)
 # Přepínače lze opakovat a kombinovat.
 #
 # Pravidla verze (stejná jako kořenový build.gradle.kts): soubor je přesně „MARKETING_VERSION=X.Y.Z“
