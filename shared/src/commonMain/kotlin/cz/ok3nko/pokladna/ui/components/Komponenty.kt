@@ -79,7 +79,10 @@ private fun barvy(u: UrovenStavu): BarvyStavu {
     }
 }
 
-/** Pruh „TEST – PLAYGROUND“ nad celou aplikací (jen ladicí sestavení, nejde zavřít). */
+/**
+ * Pruh „TEST – PLAYGROUND“ nad celou aplikací (jen ladicí sestavení, nejde zavřít). Stavový řádek si odsadí sám,
+ * [PruhNadObsahem] s tím počítá.
+ */
 @Composable
 fun PlaygroundPruh(modifier: Modifier = Modifier) {
     val s = PokladnaTheme.stavy
@@ -103,6 +106,7 @@ fun PlaygroundPruh(modifier: Modifier = Modifier) {
 /**
  * Velký pruh „ZKUŠEBNÍ REŽIM – tržby se neevidují“ nad celou aplikací místo pruhu playgroundu (docs/45 kap. 3.4):
  * tmavý pruh s bílým tučným textem, může se zalomit (písmo 200 %), nejde zavřít; [onUkoncit] = konec zkoušky.
+ * Stavový řádek si odsadí sám, [PruhNadObsahem] s tím počítá.
  */
 @Composable
 fun ZkusebniPruh(modifier: Modifier = Modifier, onUkoncit: () -> Unit = {}) {
