@@ -28,7 +28,7 @@ Hlavičky do samostatného souboru, protože `add_header` v bloku `location` zru
 `/etc/nginx/snippets/pokladna-hlavicky.conf`:
 
 ```nginx
-add_header Content-Security-Policy "default-src 'none'; script-src 'sha256-Whr+yzY8TwIsXFJCO2f6LA+vSIfuIwXDEob3b1iFyFU='; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" always;
+add_header Content-Security-Policy "default-src 'none'; script-src 'sha256-sODF/OO19Dn7vkBoDlIljQOP69rq5IB0ixRhB48YFwA='; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" always;
 add_header Strict-Transport-Security "max-age=31536000" always;
 add_header X-Content-Type-Options "nosniff" always;
 add_header Referrer-Policy "no-referrer" always;
@@ -93,15 +93,16 @@ CSP povoluje jen vlastní CSS, obrázky a jeden skript podle otisku. Vložený `
 
 ## Přepínač den/noc a otisk v CSP
 
-Skript v `<head>` čte a ukládá volbu režimu v `localStorage` (klíč `pokladna-rezim`, hodnoty `svetly`/`tmavy`), nastaví atribut `data-rezim` na `<html>` a odkryje tlačítko v hlavičce. Bez skriptu (vypnutý JavaScript, chybějící nebo špatný otisk v CSP) zůstane tlačítko skryté a barvy se řídí systémem.
+Skript v `<head>` čte a ukládá volbu režimu v `localStorage` (klíč `pokladna-rezim`, hodnoty `svetly`/`tmavy`), nastaví atribut `data-rezim` na `<html>` a odkryje tlačítko v hlavičce. Bez skriptu (vypnutý JavaScript, chybějící nebo špatný otisk v CSP) zůstane tlačítko skryté a barvy se řídí systémem. Kdo jednou přepne, má volbu uloženou trvale; k řízení podle systému se vrátí jen smazáním dat webu v prohlížeči.
 
 **Otisk se mění s každou změnou skriptu**, i o mezeru nebo konec řádku. Skript musí být na všech stránkách bajtově stejný. Po změně z kořene repozitáře přepočítat (otisk obsahu mezi `<script>` a `</script>`, bez značek):
 
 ```bash
+grep -c '<script' web/*.html    # na každé stránce právě 1
 for f in web/*.html; do perl -0777 -ne 'print $1 if /<script>(.*?)<\/script>/s' "$f" | openssl dgst -sha256 -binary | base64; done
 ```
 
-Všechny řádky musí vyjít stejně. Výsledek zapsat do řádku CSP výše jako `script-src 'sha256-…'`, nasadit spolu s webem a po `systemctl reload nginx` ověřit:
+Všechny řádky musí vyjít stejně. Otisk `47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=` je otisk prázdného textu: skript se nenašel (chybí, nebo má `<script>` atribut). Výsledek zapsat do řádku CSP výše jako `script-src 'sha256-…'` a shodu ověřit `grep -c "sha256-<otisk>" web/README.md` (musí vyjít 1). Řádek CSP pak přenést do `pokladna-hlavicky.conf` na serveru, nasadit spolu s webem a po `systemctl reload nginx` ověřit:
 
 ```bash
 curl -sI https://pokladna.ok3nko.cz/navod.html | grep -io "script-src '[^']*'"

@@ -585,10 +585,6 @@ code {
   line-height: 1.9;
 }
 
-.prehled tbody th .ui {
-  white-space: nowrap;
-}
-
 .prehled thead th:first-child {
   width: 34%;
 }
@@ -692,52 +688,7 @@ code {
   padding-block: 0.4rem;
 }
 
-/* Stavy evidence */
-.stavy {
-  display: grid;
-  gap: 1rem;
-  max-width: 42rem;
-  margin: 1.25rem 0;
-}
-
-.stav {
-  padding: 1rem 1.25rem;
-  border-radius: 0.75rem;
-}
-
-.stav h3 {
-  margin: 0 0 0.4rem;
-  color: inherit;
-}
-
-.stav p {
-  margin-bottom: 0.5rem;
-}
-
-.stav p:last-child {
-  margin-bottom: 0;
-}
-
-.stav a {
-  color: inherit;
-}
-
-.stav.ok {
-  background: var(--ok);
-  color: var(--ok-text);
-}
-
-.stav.ceka {
-  background: var(--ceka);
-  color: var(--ceka-text);
-}
-
-.stav.chyba {
-  background: var(--chyba);
-  color: var(--chyba-text);
-}
-
-/* Rozbalovací potíže a postupy */
+/* Rozbalovací podrobnosti */
 details {
   max-width: 42rem;
   border-bottom: 1px solid var(--linka);

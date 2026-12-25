@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script>
-    // Volba režimu den/noc: uložená hodnota svetly/tmavy přepíše systém; bez ní se řídí systémem.
+    // Rezim den/noc: ulozena volba (svetly/tmavy) prepise system, bez ni plati system.
     (function () {
       var KLIC = "pokladna-rezim";
       var BARVY = { svetly: "#fffcf5", tmavy: "#28221b" };
@@ -78,7 +78,7 @@
       <a href="navod.html">Návod</a>
       <a href="soukromi.html">Soukromí</a>
     </nav>
-    <button type="button" class="prepinac" id="prepinac" aria-pressed="false" hidden>☾ Tmavý režim</button>
+    <button type="button" class="prepinac" id="prepinac" aria-pressed="false" hidden><span aria-hidden="true">☾</span> Tmavý režim</button>
   </div>
 </header>
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script>
-    // Volba režimu den/noc: uložená hodnota svetly/tmavy přepíše systém; bez ní se řídí systémem.
+    // Rezim den/noc: ulozena volba (svetly/tmavy) prepise system, bez ni plati system.
     (function () {
       var KLIC = "pokladna-rezim";
       var BARVY = { svetly: "#fffcf5", tmavy: "#28221b" };
@@ -80,7 +80,7 @@
       <a href="navod.html" aria-current="page">Návod</a>
       <a href="soukromi.html">Soukromí</a>
     </nav>
-    <button type="button" class="prepinac" id="prepinac" aria-pressed="false" hidden>☾ Tmavý režim</button>
+    <button type="button" class="prepinac" id="prepinac" aria-pressed="false" hidden><span aria-hidden="true">☾</span> Tmavý režim</button>
   </div>
 </header>
 
@@ -144,7 +144,7 @@
         <h3>Co si připravit</h3>
         <p>Tři věci vyřídíte v <strong>DIS+</strong>, tedy v daňové schránce na portálu <a href="https://mojedane.gov.cz/">MOJE daně</a>. Nejlíp doma na počítači a v tomto pořadí:</p>
         <ol>
-          <li><strong>Aktivace EET.</strong> Po přihlášení do DIS+ ťukněte na tlačítko nebo pruh <strong>Aktivace EET</strong>. Teprve potom se v DIS+ objeví část Evidence tržeb. Kdyby tam nebyla, poradí <a href="https://eet.gov.cz/cs/podpora">podpora EET</a>.</li>
+          <li><strong>Aktivace EET.</strong> Po přihlášení do DIS+ klikněte na tlačítko nebo pruh <strong>Aktivace EET</strong>. Teprve potom se v DIS+ objeví část Evidence tržeb. Kdyby tam nebyla, poradí <a href="https://eet.gov.cz/cs/podpora">podpora EET</a>.</li>
           <li><strong>Evidenční jednotka.</strong> Tak se v EET 2.0 říká místu nebo druhu prodeje, třeba vašemu stánku. Oznamte <strong>všechna</strong> místa, kde přijímáte platby, například stánek i e-shop s výdejnou. Každé dostane číslo, zapište si ho. Když se něco změní, oznamte to před dalším prodejem, nejpozději do 15 dnů.</li>
           <li><strong>Pokladní certifikát.</strong> Je to soubor s příponou <code>.p12</code>, kterým se pokladna Finanční správě prokazuje. Vytvoříte ho ve Správě pokladních certifikátů EET (<a href="https://podpora.mojedane.gov.cz/cs/seznam-okruhu/elektronicka-evidence-trzeb-2-0/pokladni-certifikaty/jak-vygeneruji-pokladni-certifikat_-2-4771">postup Finanční správy</a>). Vyplňte při tom e-mail, portál vás na něj upozorní před koncem platnosti a později ho doplnit nejde.
             <div class="pozor vazne">
@@ -163,7 +163,7 @@
             <li>číslo evidenční jednotky</li>
             <li>heslo k certifikátu, odděleně od souboru</li>
             <li>konec platnosti certifikátu, také do kalendáře (platí zhruba rok)</li>
-            <li>ID pokladny a číslo zařízení, obojí uvidíte při prvním nastavení</li>
+            <li>ID pokladny a číslo zařízení, obojí uvidíte při prvním nastavení (po obnově ze zálohy si zapište nové číslo zařízení)</li>
             <li>kde máte uložený soubor <code>.p12</code> a zálohu</li>
           </ul>
         </div>
@@ -174,10 +174,11 @@
         <h3>Instalace</h3>
         <p>Potřebujete telefon s Androidem 12 nebo novějším. Dokud aplikace není v Google Play, instaluje se ze souboru:</p>
         <ol>
-          <li>V telefonu otevřete <a href="index.html#stazeni">úvodní stránku</a>, ťukněte na <strong>Stáhnout APK</strong> a stažený soubor otevřete.</li>
+          <li>V telefonu otevřete <a href="index.html#stazeni">úvodní stránku</a>, ťukněte na <strong>Stáhnout APK</strong> a stažený soubor otevřete. Aplikaci stahujte jen odtud.</li>
           <li>Telefon upozorní, že instalace z tohoto zdroje není povolená. Ťukněte na <strong>Nastavení</strong>, u svého prohlížeče zapněte <strong>Povolit z tohoto zdroje</strong> a vraťte se zpět.</li>
           <li>Ťukněte na <strong>Instalovat</strong>.
-            <!-- K OVĚŘENÍ: přesné znění okna Google Play Protect (Motorola, Android 15+). -->
+            <!-- K OVĚŘENÍ: přesné znění okna Google Play Protect (Motorola, Android 15+). Stejný text je v index.html, měnit oba.
+                 Google zavádí ověřování vývojářů pro aplikace mimo Play, okno se může kolem roku 2027 změnit. -->
             Když se objeví okno <strong>Google Play Protect</strong>, že aplikace je od neznámého vývojáře nebo je zablokovaná, ťukněte na <strong>Další podrobnosti</strong> a pak na <strong>Přesto nainstalovat</strong>.</li>
           <li>Povolení pro prohlížeč potom zase vypněte.</li>
         </ol>
@@ -329,17 +330,17 @@
             </thead>
             <tbody>
               <tr class="ok">
-                <th scope="row"><span class="ui">✔ Potvrzeno</span>, nahoře <span class="ui">Vše evidováno</span> nebo <span class="ui">Nic nečeká</span></th>
+                <th scope="row"><span class="ui">✔ Potvrzeno</span><br>po prodeji a v detailu <span class="ui">Potvrzeno FS</span><br>nahoře <span class="ui">Vše evidováno</span> nebo <span class="ui">Nic nečeká</span></th>
                 <td data-popis="Můžete prodávat?">Ano</td>
-                <td data-popis="Co udělat">Nic. Finanční správa tržbu přijala. Když se přidá upozornění, třeba že nesedí číslo evidenční jednotky, tržba je i tak přijatá, údaj ale opravte.</td>
+                <td data-popis="Co udělat">Nic. Finanční správa tržbu přijala a přidělila jí potvrzovací kód (POK), ten je v závorce. Když se přidá upozornění, třeba že nesedí číslo evidenční jednotky, tržba je i tak přijatá, údaj ale opravte.</td>
               </tr>
               <tr class="ceka">
-                <th scope="row"><span class="ui">● Čeká</span>, nahoře <span class="ui">Čeká: 3</span></th>
+                <th scope="row"><span class="ui">● Čeká</span><br>po prodeji a v detailu <span class="ui">Čeká ve frontě</span> nebo <span class="ui">Odesílá se…</span><br>nahoře <span class="ui">Čeká: 3</span></th>
                 <td data-popis="Můžete prodávat?">Ano</td>
                 <td data-popis="Co udělat"><strong>Prodej nezadávejte podruhé.</strong> Připojte telefon k internetu, aplikace to zkouší sama. Když to trvá, otevřete Stav EET a ťukněte na <span class="ui">Odeslat nyní</span>. Pokud tam tlačítko není, aplikace možná právě odesílá, chvíli počkejte.</td>
               </tr>
               <tr class="ceka">
-                <th scope="row"><span class="ui">⚠ Čeká přes 24 h</span>, nahoře <span class="ui">Přes 24 h: 2</span></th>
+                <th scope="row"><span class="ui">⚠ Čeká přes 24 h</span><br>po prodeji <span class="ui">Neodesláno přes 24 hodin.</span><br>nahoře <span class="ui">Přes 24 h: 2</span></th>
                 <td data-popis="Můžete prodávat?">Ano</td>
                 <td data-popis="Co udělat">Ještě dnes zajistěte internet. Do 48 hodin od prodeje má tržba odejít. Je-li ve Stavu EET karta <span class="ui">FS tržbu opakovaně nezpracovala</span>, postupujte podle <a href="#opakovane">této části</a>.</td>
               </tr>
@@ -349,14 +350,14 @@
                 <td data-popis="Co udělat">Tržba vznikla, když hodiny telefonu šly napřed. Zapněte automatické datum a čas. Tržbu nezadávejte znovu ani nestornujte, odešle se jako ostatní.</td>
               </tr>
               <tr class="chyba">
-                <th scope="row"><span class="ui">⛔ Čeká přes 48 h</span></th>
+                <th scope="row"><span class="ui">⛔ Čeká přes 48 h</span><br>po prodeji <span class="ui">Neodesláno přes 48 hodin</span></th>
                 <td data-popis="Můžete prodávat?">Ano, ale řešte to hned</td>
-                <td data-popis="Co udělat">Lhůta uplynula, aplikace odesílá dál. Připojte telefon k internetu. Když tržba neodejde, volejte <a href="#opakovane">podporu EET</a>.</td>
+                <td data-popis="Co udělat">Lhůta uplynula, aplikace odesílá dál. Připojte telefon k internetu. Když tržba neodejde, volejte <a href="https://eet.gov.cz/cs/podpora">podporu EET</a> (953 109 109). Stojí-li odesílání, je ve Stavu EET karta <span class="ui">Blokace</span>, řiďte se jí.</td>
               </tr>
               <tr class="chyba">
-                <th scope="row"><span class="ui">⛔ Odmítnuto</span></th>
+                <th scope="row"><span class="ui">⛔ Odmítnuto</span><br>po prodeji a v detailu <span class="ui">Tržba NENÍ zaevidovaná.</span></th>
                 <td data-popis="Můžete prodávat?"><strong>Ne</strong>, dokud neprojde test spojení</td>
-                <td data-popis="Co udělat">Tržba není zaevidovaná. Postupujte podle části <a href="#odmitnuta">Finanční správa tržbu odmítla</a>.</td>
+                <td data-popis="Co udělat">Postupujte podle části <a href="#odmitnuta">Finanční správa tržbu odmítla</a>. Když test projde, prodávat můžete. Odmítne-li Finanční správa i další tržbu, zase přestaňte. Štítek i <span class="ui">Zásah nutný</span> nahoře zůstanou, dokud tržbu nevyřešíte s podporou EET.</td>
               </tr>
               <tr class="chyba">
                 <th scope="row">ve Stavu EET karta <span class="ui">Blokace</span></th>
@@ -366,12 +367,12 @@
               <tr class="chyba">
                 <th scope="row">nahoře <span class="ui">Odesílání vypnuto</span></th>
                 <td data-popis="Můžete prodávat?"><strong>Ne</strong></td>
-                <td data-popis="Co udělat">Aplikace nic neodesílá. Restartujte telefon a aplikaci znovu otevřete.</td>
+                <td data-popis="Co udělat">Aplikace nic neodesílá. Restartujte telefon a aplikaci znovu otevřete. Když to nepomůže, viz <a href="#p-evidence">Evidence neběží</a>.</td>
               </tr>
               <tr class="chyba">
                 <th scope="row">nahoře <span class="ui">Zásah nutný</span></th>
                 <td data-popis="Můžete prodávat?">Podle toho, co najdete</td>
-                <td data-popis="Co udělat">Ťukněte na souhrn. Ve Stavu EET najdete blokaci, odmítnutou tržbu nebo tržbu čekající přes 48 hodin. Řiďte se příslušným řádkem této tabulky.</td>
+                <td data-popis="Co udělat">Ťukněte na souhrn. Ve Stavu EET najdete blokaci, odmítnutou tržbu nebo tržbu čekající přes 48 hodin. Řiďte se příslušným řádkem této tabulky. Je-li tam místo toho hláška o databázi, viz <a href="#p-evidence">Evidence neběží</a>.</td>
               </tr>
               <tr>
                 <th scope="row">nahoře <span class="ui">Stav EET neznámý</span> nebo <span class="ui">Zjišťuji stav…</span></th>
@@ -461,8 +462,7 @@
           <li>V Nastavení ťukněte na <span class="ui">Otestovat spojení</span>. Pokud hláška ukáže na EIČ, evidenční jednotku nebo certifikát, opravte je.
             <ul>
               <li>Když test neprojde, <strong>neprodávejte</strong>.</li>
-              <li>Když projde, ale odmítnutá je i další tržba, také <strong>neprodávejte</strong>.</li>
-              <li>Když projde a další tržby se potvrzují, prodávat můžete.</li>
+              <li>Když projde, prodávat můžete. Odmítne-li Finanční správa i další tržbu, <strong>neprodávejte</strong>.</li>
             </ul>
           </li>
           <li>V detailu zkuste <strong>jednou</strong> <span class="ui">Zařadit znovu</span>. Pošlou se stejné údaje, takže to často nepomůže. Opakované odmítnutí navíc zastaví odesílání i ostatních čekajících tržeb. Znovu ho spustíte ve Stavu EET tlačítkem <span class="ui">Zkusit znovu</span>.</li>
@@ -554,8 +554,8 @@
         <p>Zálohu si ukládejte <strong>po každé uzávěrce</strong>, aplikace to nabídne sama. Záloha je jeden soubor se všemi tržbami, předvolbami a nastavením.</p>
         <ol>
           <li>V menu ☰ ťukněte na <span class="ui">Export a záloha</span>.</li>
-          <li>Ťukněte na <span class="ui">Uložit zálohu</span>, nebo <span class="ui">Poslat nebo sdílet</span>, a potvrďte upozornění. Po uložení počkejte na hlášku <span class="ui">Soubor zkontrolován</span>.</li>
-          <li>Nejjednodušší je přes <span class="ui">Poslat nebo sdílet</span> poslat si zálohu e-mailem sobě, nebo ji uložit na Disk Google. Pak ověřte, že tam opravdu je, aplikace to nepozná.</li>
+          <li>Ťukněte na <span class="ui">Poslat nebo sdílet</span>, potvrďte upozornění a pošlete si zálohu e-mailem sobě, nebo ji uložte na Disk Google. Pak ověřte, že tam opravdu je, aplikace to nepozná.</li>
+          <li>Ukládáte-li přes <span class="ui">Uložit zálohu</span>, vyberte místo <strong>mimo telefon</strong> a počkejte na hlášku <span class="ui">Soubor zkontrolován</span>. Soubor ve Stažených by se ztratil i s telefonem.</li>
         </ol>
         <ul>
           <li>Obnovit zálohu jde jen v novém telefonu nebo v čerstvě nainstalované aplikaci, viz <a href="#dve-pravidla">dvě pravidla</a>. Co jste prodali až po záloze, v ní není. Aplikaci proto neodinstalovávejte a nemažte její data, ani když zálohu máte.</li>
@@ -563,7 +563,7 @@
           <li>Klíč certifikátu v ní není. Soubor <code>.p12</code> a heslo si uložte zvlášť.</li>
         </ul>
         <div class="pozor">
-          <p><strong>Export ani záloha nejsou chráněné heslem.</strong> Je v nich vaše EIČ a jednotlivé prodeje, v záloze i jméno, adresa a číslo účtu. Ukládejte je jen tam, kam nemají přístup cizí lidé. Soubor ve Stažených by se ztratil i s telefonem. Do zálohy telefonu na Disk Google se evidence sama neukládá.</p>
+          <p><strong>Export ani záloha nejsou chráněné heslem.</strong> Je v nich vaše EIČ a jednotlivé prodeje, v záloze i jméno, adresa a číslo účtu. Ukládejte je mimo telefon a jen tam, kam nemají přístup cizí lidé. Automatická záloha telefonu evidenci nezálohuje, zálohu musíte uložit sami.</p>
         </div>
 
         <h4>Export tržeb</h4>
@@ -630,7 +630,7 @@
           <li>Na první obrazovce ťukněte na <span class="ui">Mám zálohu</span>. Pokud už máte pokladnu nastavenou, ale nic jste neprodali ani nezobrazili QR kód, najdete <span class="ui">Obnovit ze zálohy</span> v menu ☰ na obrazovce <span class="ui">Export a záloha</span>.</li>
           <li>Ťukněte na <span class="ui">Vybrat soubor zálohy</span>. Aplikace ho zkontroluje a ukáže, co v něm je. Zatím se nic nezměnilo.</li>
           <li>Zkontrolujte prodejce, EIČ, číslo účtu a poslední tržbu, potvrďte je a ťukněte na <span class="ui">Obnovit</span>.</li>
-          <li>Ťukněte na <span class="ui">Zvolit číslo zařízení</span>. Aplikace navrhne číslo zařízení. Musí být jiné, než měl starý telefon (třetí číslice čísla dokladu). Potvrďte ho. Do té doby prodej stojí.</li>
+          <li>Ťukněte na <span class="ui">Zvolit číslo zařízení</span>. Aplikace navrhne číslo zařízení (třetí číslice čísla dokladu), které <strong>letos nepoužíval žádný jiný telefon</strong>. Nechte navržené a ťukněte na <span class="ui">Pokračovat</span>. Do té doby prodej stojí. Prodávali jste letos ještě na jiném telefonu, který v záloze není? Pak zvolte číslo, které neměl ani ten. Nové číslo zařízení si zapište.</li>
           <li>Nahrajte soubor <code>.p12</code> s heslem, v záloze klíč certifikátu není. Můžete použít stejný, nebo si v DIS+ vytvořit nový.</li>
           <li>Projděte Historii a stav EET. Tržby, které v záloze čekaly na odeslání, odešle nový telefon sám. Lhůta 48 hodin běží od prodeje, ne od obnovy.</li>
         </ol>
