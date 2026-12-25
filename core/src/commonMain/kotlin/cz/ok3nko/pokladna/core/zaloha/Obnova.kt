@@ -209,6 +209,14 @@ class NahledQr(val poradCis: String, val castkaQr: Long?, val celkem: Long?) {
 }
 
 /**
+ * Čekající tržby ze zálohy, které po obnově sama odešle fronta: součet kladných ([kladne]) a záporných ([zaporne],
+ * nejvýš 0) částek v haléřích, čas první ([od]) a poslední ([doo]) tržby, epoch s. [toString] částky nevypíše.
+ */
+class NahledCekajici(val kladne: Long, val zaporne: Long, val od: Long, val doo: Long) {
+    override fun toString(): String = "NahledCekajici"
+}
+
+/**
  * Data náhledu „Ze zálohy“ (docs/43 kap. 2.8): jen model a výpočet, žádné texty. Část „Nahradí se v tomto telefonu“
  * (údaje prodejce a pokladny, předvolby, nastavení, záznam certifikátu v tomto telefonu) doplní Z3b, protože čte
  * otevřenou DB. [toString] nevypíše IBAN, EIČ, jméno ani adresu.
@@ -235,6 +243,8 @@ class NahledObnovy(
     val posledniCas: Long?,
     val ceka: Long,
     val odmitnuto: Long,
+    /** Co fronta po obnově odešle; `null` právě když [ceka] = 0. */
+    val cekajici: NahledCekajici?,
     val qr: NahledQr?,
     val pocetPredvoleb: Long,
     val pocetNastaveni: Long,

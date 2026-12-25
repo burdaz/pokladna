@@ -71,6 +71,7 @@ import cz.ok3nko.pokladna.resources.restore_warning_sales_after
 import cz.ok3nko.pokladna.resources.restore_warning_times
 import cz.ok3nko.pokladna.resources.restore_warning_title
 import cz.ok3nko.pokladna.resources.restore_warning_vault
+import cz.ok3nko.pokladna.resources.restore_warning_waiting
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
@@ -232,6 +233,9 @@ private fun Varovani(n: NahledUi, soucasnyIban: String?, ibanNenacten: Boolean) 
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
+        if (n.cekajici != null) {
+            StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.restore_warning_waiting))
+        }
         if (VarovaniNahledu.PRODEJE_PO_ZALOZE in n.varovani) {
             StavovyPruh(
                 UrovenStavu.VAROVANI,

@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.obnova
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.zaloha.NahledCekajici
 import cz.ok3nko.pokladna.core.zaloha.NahledPokladny
 import cz.ok3nko.pokladna.core.zaloha.NahledProdejce
 import cz.ok3nko.pokladna.core.zaloha.NahledQr
@@ -26,6 +27,7 @@ fun nahled(
     casDoUvahy: Boolean = false,
     qr: NahledQr? = NahledQr("2810000007", 12_300, 12_300),
     prostredi: EetEnvironment = EetEnvironment.PRODUKCE,
+    cekajici: NahledCekajici? = NahledCekajici(123_400, -5_050, 1_799_900_000L, 1_799_999_000L),
 ) = NahledUi(
     idZalohy = "id-1",
     prostredi = prostredi,
@@ -38,8 +40,9 @@ fun nahled(
     pocetTrzeb = 25,
     posledniCislo = "2710000025",
     posledniCas = 1_799_999_000L,
-    ceka = 2,
+    ceka = if (cekajici == null) 0 else 2,
     odmitnuto = 1,
+    cekajici = cekajici,
     qr = qr,
     pocetPredvoleb = 6,
     pocetNastaveni = 4,
