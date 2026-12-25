@@ -92,7 +92,10 @@ class VyberSouboruIosTest {
         pole.addObject(picker)
         val zpet = pole.objectAtIndex(0u) as UIViewController
         assertTrue(zpet == picker, "isEqual: platí pro tentýž objekt")
-        // `===` po průchodu přes ObjC může být false (nový kotlinový obal); proto se v kódu nepoužívá
+        // pojistka předpokladu: `===` po průchodu přes ObjC vrací false (nový kotlinový obal, ověřeno pokusem
+        // 25. 12. 2026). Kdyby Kotlin/Native začal obaly sdílet, tento řádek selže a regresní test prezentace je
+        // potřeba přehodnotit.
+        assertFalse(zpet === picker, "=== nad objektem ObjC po průchodu ObjC")
     }
 
     @Test
