@@ -640,6 +640,14 @@ Pro unit testy a kontrolu sestavení stačí build bez podpisu.
 5. PDF účtenky: sdílení (Tisk v nabídce zůstal), Soubory, úklid po 24 h.
 6. Při startu se neukáže dialog Bluetooth (B2).
 7. Paměťová špička obnovy 64MiB zálohy (Instruments).
+8. **Vlastní výběr souboru (kap. 2.1, podmínka sloučení `fix/ios-vyber-souboru`):**
+   - dvojí rychlé klepnutí na soubor u `.p12`, obnovy i v Diagnostice: bez pádu, soubor se načte jednou;
+   - zavření gestem dolů i tlačítkem „Zrušit“, hned potom znovu otevřít: picker se otevře;
+   - export „Uložit“ i „Zrušit“, hned potom znovu „Uložit“;
+   - druhý import `.p12` hned po prvním;
+   - scénář původního pádu: obnova zálohy z Androidu, pak import `.p12`.
+
+   Unit testy pokrývají jen logiku za seamem. Skutečný UIKit (prezentace, `presentedViewController`, zavírací animace) ověří jen tento průchod.
 
 ### 11.3 Na fyzickém iPhonu autora (iPhone 16 Pro, jen ladicí aplikace `cz.ok3nko.pokladna.debug`, PLAYGROUND)
 
