@@ -48,8 +48,7 @@ import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.diag_file_protection_ok
 import cz.ok3nko.pokladna.resources.diag_file_protection_problem
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import cz.ok3nko.pokladna.soubory.rememberVyberSouboru
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import kotlinx.coroutines.Dispatchers
@@ -111,8 +110,7 @@ internal fun DiagnostikaScreen() {
     }
 
     // Bez filtru přípon: Android převádí přípony na MIME typy a .p12/.pfx by mohly být nevybratelné.
-    val picker = rememberFilePickerLauncher(
-        type = FileKitType.File(),
+    val picker = rememberVyberSouboru(
         onError = { say("✖ Výběr souboru: ${PuvodChyby.z(it)}") },
     ) { file ->
         if (file != null) {
@@ -151,7 +149,7 @@ internal fun DiagnostikaScreen() {
 
         Section("1. Pokladní certifikát (.p12)") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { picker.launch() }) { Text("Vybrat .p12") }
+                OutlinedButton(onClick = { picker() }) { Text("Vybrat .p12") }
                 Text(p12Name.ifEmpty { "nevybráno" }, modifier = Modifier.padding(top = 12.dp))
             }
             OutlinedTextField(

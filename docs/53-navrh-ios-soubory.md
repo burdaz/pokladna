@@ -117,6 +117,14 @@ Verze v2, 24. 12. 2026, architekt. Zapracované posudky kontrolora EET, oponenta
 - B: vlastní `UIDocumentPickerViewController` přes `LocalUIViewController.current` (`androidx.compose.ui.uikit`) a delegát v iosMain. Plná kontrola (`asCopy`), ale duplikuje FileKit a společný kód by potřeboval `expect` launcher. Záloha pro Q14 B a pro R1.
 - C: Swift most (`UIViewControllerRepresentable` + callback). Ne.
 
+#### Vlastní výběr souboru na iOS (fix po pádu, 25. 12. 2026)
+
+- **Příčina:** v FileKitu (0.15.0 i 0.17.1) `callPicker` převede delegáta `UIDocumentPickerViewController` na `suspendCancellableCoroutine` a bez jednorázového příznaku volá `continuation.resume`. UIKit volá delegáta z dokončení zavírací animace (`_callDelegateWithSelectedURLsAndDismiss`) a při dvojím výběru přijde druhé `resume`; `alreadyResumedError` projde přes hranici Objective-C a proces skončí SIGABRT. Stejný vzor má saver (`forExportingURLs`) a PHPicker.
+- **Řešení (rozhodnutí autora, varianta A):** společné `expect` `rememberVyberSouboru` a `rememberUlozeniSouboru` (`shared/.../soubory/VyberSouboru.kt`). Android `actual` je dnešní launcher FileKitu beze změny. iOS `actual` (`DelegatVyberu`, `SpoustecVyberu`) má vlastní picker s jednorázovým (atomickým) příznakem v delegátu, výsledek přes `Channel.trySend`, bez výjimky z bloku Objective-C, silnou referencí na delegáta po dobu výběru, ignorováním druhého spuštění a zavřením gestem jako zrušením. Výsledek zůstává `PlatformFile?`, navazující kód se nemění.
+- **Saver** zachovává chování FileKitu (Q14 A, úklid v `SouboryExportuIos`, `export_err_write_ios`): prázdný zástupný soubor s navrženým názvem v kořeni `NSTemporaryDirectory()`, po výběru se vybraný cíl smaže, výsledek `PlatformFile(nsUrl)`.
+- **Logo** (`FileKitType.Image`, PHPicker) zůstává na FileKitu: na iOS je výběr nedosažitelný (dekodér `podporovano = false`, tlačítko „Vybrat“ se nezobrazí, docs/51). Do B3 se vrací.
+- **Upstream** se nehlásí (rozhodnutí autora).
+
 ### 2.2 `PristupUrlIos` (shared/iosMain, nový interní helper)
 
 Jediné místo, kde `SouboryExportuIos` čte a píše **cizí** URL (z výběru).
