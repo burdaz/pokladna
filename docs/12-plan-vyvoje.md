@@ -158,7 +158,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
   - B0 licence (#169) a B1a ZIP a obnova v `core` (#173) jsou v `main`.
   - B1b (import `.p12`, export CSV, záloha a obnova přes `SouboryExportuIos`, sdílení, `kodVerze`, zapnutí exportu) je hotové ve větvi `feat/ios-soubory` 25. 12. 2026.
   - Zbývá ruční průchod v simulátoru (`53` 11.2, podmínka sloučení B1b, po opravě pádu navigace na iOS) a na iPhonu (`53` 11.3, `/tmp/postup-ios-b.md`).
-  - B2 tisk přes BLE (`53` kap. 6) je hotové ve větvi `wip/ios-tisk-ble` 25. 12. 2026; zbývá dialog a tisk na iPhonu (`53` 11.2/6 a 11.3/7, výsledky do `09` S5 a `10`).
+  - B2 tisk přes BLE (`53` kap. 6) je hotové ve větvi `feat/ios-tisk-ble` 25. 12. 2026; zbývá dialog a tisk na iPhonu (`53` 11.2/6 a 11.3/7, výsledky do `09` S5 a `10`).
   - Dál následuje B3 logo přes ImageIO (UV2 je v `main`).
 - [ ] (B0 v `main` #169, `53` kap. 7; zbývá ruční ověření odkazů na iPhonu) O aplikaci na iPhonu: do `licence-knihoven.md` doplnit knihovny, které jsou jen v iOS binárce (Skia, ICU, HarfBuzz, libpng a další ze `skiko`), s plnými texty licencí; odkaz, který telefon nemá čím otevřít, iOS neohlásí
 - [x] (25. 12. 2026, `feat/ios-ikona`) Ikona na iPhonu z vektorů Androidu: Release `AppIcon`, Debug `AppIconTest` (červená); generátor `tools/ikony/` (`11`)
