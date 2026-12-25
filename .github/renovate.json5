@@ -15,6 +15,11 @@
   // nové verze až po týdnu: ochrana před škodlivou novou verzí (převzatý účet), kterou
   // verification-metadata při prvním zápisu (TOFU) nezachytí
   minimumReleaseAge: "7 days",
+  // Zranitelnosti podle osv.dev (Dependabot alerts nevidí Gradle závislosti). Jen přímé závislosti, ne
+  // tranzitivní, a ne androidx.sqlite (enabled: false níže – kontrolovat ručně se SQLDelight); volba je
+  // v Renovate experimentální. Opravný PR „… [SECURITY]“ přijde hned: mimo schedule,
+  // skupiny, prConcurrentLimit i minimumReleaseAge – o to pečlivěji zkontrolovat verzi a diff metadat.
+  osvVulnerabilityAlerts: true,
   packageRules: [
     {
       groupName: "Android Gradle Plugin",

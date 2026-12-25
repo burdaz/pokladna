@@ -231,16 +231,19 @@ Nouzový obchvat dělá **jen autor ručně v terminálu mimo Claude Code**:
 
 **Settings → Code security**
 - [x] Private vulnerability reporting: **Enable** (odkazuje na něj `SECURITY.md`)
-- [x] Dependabot alerts: **Enable** (jen upozornění na zranitelnosti; aktualizace dělá Renovate)
+- [x] Dependabot alerts: **Enable** (jen upozornění na zranitelnosti; aktualizace dělá Renovate). Dependency graph GitHubu nevidí Gradle závislosti a u akcí připnutých na SHA alerty nevznikají; zranitelnosti knihoven proto hlídá Renovate podle OSV (kap. 5), akce jen jeho běžná týdenní aktualizace
 - [x] Dependabot security updates: vypnuto (aby se nepletl s Renovate)
 - [x] Secret scanning + **Push protection**: Enable
 
 **Settings → Actions → General**
 - [x] Workflow permissions: **Read repository contents** (výchozí `GITHUB_TOKEN` jen čtení)
 - [x] Fork pull request workflows: **Require approval for all external contributors** – ponechat: `zmeny.sh` běží z merge commitu PR, zelené `ci-ok` u externího PR má význam jen po review změn v `.github/` a `tools/ci/` (kap. 5)
+- [ ] Actions permissions: povolit jen akce GitHubu („Allow actions created by GitHub“) a `gradle/actions/*`
+- [ ] **Require actions to be pinned to a full-length commit SHA**: zapnout (všechny akce v `ci.yml` už připnuté jsou)
 
 **Renovate**
-- [x] Nainstalovat GitHub App „Renovate“ jen pro `burdaz/pokladna`. Konfigurace je v `.github/renovate.json5`.
+- [ ] GitHub App „Renovate“ jen pro `burdaz/pokladna`: k 25. 12. 2026 nevytvořila žádný PR ani issue „Dependency Dashboard“ → v Settings → GitHub Apps ověřit instalaci a přístup k repozitáři (případně přeinstalovat). Konfigurace je v `.github/renovate.json5`.
+- [ ] Ověřit běh: vzniklo issue „Dependency Dashboard“ (bez upozornění na chybu konfigurace) a první PR.
 
 **Issues a milníky**
 - [x] Milníky „Fáze 1 – Ověření“ … „Fáze 6 – Pilot“ (podle `12`)
@@ -266,13 +269,14 @@ Nouzový obchvat dělá **jen autor ručně v terminálu mimo Claude Code**:
   - **před každým vydáním a milníkem** zapnout `CI_IOS=true` a ověřit `main`;
   - `CI_IOS` je bezpečnostní nastavení: v osobním repozitáři ho smí měnit každý collaborator s právem zápisu – collaboratory nepřidávat bez revize.
 - **Playground z CI nejde:** nepřijímá spojení z cloudových CI. `PlaygroundIT` se v CI přeskočí (chybí `EET_PLAYGROUND=1`), pouští se lokálně (`11`, Příkazy).
-- **Renovate:** `.github/renovate.json5` (rozhodnutí `13`, bod 17), GitHub App nainstalovaná jen pro tento repozitář (kap. 3).
+- **Renovate:** `.github/renovate.json5` (rozhodnutí `13`, bod 17), GitHub App jen pro tento repozitář (instalaci a běh ověřit podle kap. 3). `osvVulnerabilityAlerts: true` – zranitelnosti podle osv.dev; platí jen pro **přímé** závislosti (tranzitivní, např. Okio, nehlídá; `androidx.sqlite` má `enabled: false`, kontrolovat ručně při změně SQLDelight) a volba je v Renovate experimentální. Opravný PR („[SECURITY]“) nečeká na týdenní rozvrh ani `minimumReleaseAge` a jde mimo skupiny; automerge zůstává vypnutý, kontrola podle `11` („Renovate PR“).
 - **Akce na SHA:** všechny `uses:` v `ci.yml` jsou připnuté na plnou SHA s komentářem verze (`# v4.4.0`); SHA aktualizuje Renovate (`helpers:pinGitHubActionDigests`, skupina „GitHub Actions“, bez automerge, `minimumReleaseAge` 7 dní). Po prvním běhu Renovate s `minimumReleaseAge` zkontrolovat v Dependency Dashboardu, že jsou navržené i AGP a pluginy z Gradle Plugin Portalu (výchozí `minimumReleaseAgeBehaviour: timestamp-required` u zdroje bez času vydání aktualizaci tiše odkládá).
 - **Kontroly v `jvm-android` před testy:** `tools/ci/kontrola-sql.sh` (`16` kap. 4.2) a `tools/ci/kontrola-site.sh` (síť jen přes `eet` – bez Ktoru a API platformy jinde, bez logování Ktoru, interceptorů, cleartextu, vlastního TLS a výjimek ATS/NSC; `11`, „Kontrola sítě“), obě i se `--samotest`; blokující. Dále `tools/ci/kontrola-prostredi.sh` (pojistka prostředí P1–P7, `27` kap. 4.3; i se `--samotest`; blokující), `tools/ci/kontrola-bgtask.sh` (práce na pozadí iOS: id BGTask v kódu a v Info.plist, `UIBackgroundModes`, zápis `idleTimerDisabled`; `52` kap. 17; i se `--samotest`; blokující, běží na ubuntu nezávisle na `CI_IOS`) a po `assembleRelease` `tools/release/check-apk-prostredi.sh` (ID a `debuggable` debug/release APK podle `output-metadata.json`, `27` kap. 4.4; i se `--samotest`) a `tools/ci/kontrola-manifestu.sh` (manifest a `res/xml` v debug i release APK, pravidla M1–M10 – zálohy, NSC, oprávnění, exportované komponenty; `32` kap. 6.2; i se `--samotest`, `--aab` jen lokálně; blokující).
 - **Testy hooku `bash-guard` v `ios`** (`23`, O15 A): hned po checkoutu `tools/claude/hooks/test-bash-guard.sh` systémovým `/usr/bin/python3 -I -S` (Pythonem z výchozího Xcode, stejně jako ostré nasazení na Macu autora); blokující, bez nové akce, bez sítě a secrets. `python3` v PATH runneru je jiný (Homebrew, na obrazu 20261207 verze 3.15) a nepoužívá se. **Verze:** obraz `macos-26-arm64` 20261207.0551 má výchozí Xcode 26.6 (17F113); jeho `/usr/bin/python3` je **3.9.6** (ověřeno prvním během CI 13. 12. 2026, #33; 394 případů, průměr ~160 ms na volání). Krok vždy vypíše verzi, cestu (`xcrun -f python3`) a verzi Xcode; jiná verze než 3.9.x **job shodí** (anotace `bash-guard`, rozhodnutí autora 13. 12. 2026). Krok má `timeout-minutes: 5` a spouští Python i testy bez `DEVELOPER_DIR`/`SDKROOT`/`TOOLCHAINS` (`unset`, jako ostré nasazení, `23` kap. 6). Při selhání kvůli verzi (typicky změna obrazu `macos-latest`) ověřit hook na nové verzi lokálně a rozhodnout o cílové verzi (`23`, O15 B = Ubuntu se `setup-python` 3.9). Změna obrazu `macos-latest` mění i Xcode, a tím Python.
+- **Checkout bez tokenu:** všechny joby mají u `actions/checkout` `persist-credentials: false` (`GITHUB_TOKEN` nezůstane v `.git/config`).
 - **Cache Gradlu jen z `main` a jen po úspěchu:** podrobně „Gradle cache“ níže.
 - **Dependency verification:** `gradle/verification-metadata.xml` (sha256, strict i v CI); kdy a jak přegenerovat: `11`, „Ověření závislostí“. Mimo Gradle resolution zůstává zbytkové riziko (Konan LLVM/sysroot, JDK, Android SDK).
-- **Odloženo** (samostatná PR): `persist-credentials: false` u `actions/checkout` (zatím jen v jobu `zmeny`); `FAIL_ON_PROJECT_REPOS`; odebrat nepoužívaný foojay plugin; `setup-gradle` v6 s `cache-provider: basic` (výchozí „Enhanced Caching“ je proprietární); PGP pro kritické skupiny závislostí před 1.0.
+- **Odloženo** (samostatná PR): `FAIL_ON_PROJECT_REPOS`; odebrat nepoužívaný foojay plugin; `setup-gradle` v6 s `cache-provider: basic` (výchozí „Enhanced Caching“ je proprietární); PGP pro kritické skupiny závislostí před 1.0.
 
 ### Gradle cache
 
