@@ -59,6 +59,7 @@ app/release/
 iosApp/**/xcuserdata/
 iosApp/**/*.xcworkspace/xcuserdata/
 iosApp/build/
+iosApp/Configuration/Config.local.xcconfig
 *.xcuserstate
 DerivedData/
 
