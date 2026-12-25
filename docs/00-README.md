@@ -2,7 +2,7 @@
 
 Pracovní složka projektu: open-source Android aplikace pro prodejce ve stánku (hotovost + okamžitá QR platba), s evidencí tržeb v EET 2.0 a s offline frontou, která se dosynchronizuje po obnovení připojení.
 
-Stav podkladů: **24. 12. 2026** (MVP pro Android v `main` včetně ostrého provozu s ověřením podpisu, zálohy a obnovy; pro 0.3.0 přibyly mimo jiné roční mazání, kombinovaná platba a tisk účtenky, #145–#164; čeká ruční ověření S5 a brány releasu; plán a stav v `12`). Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
+Stav podkladů: **24. 12. 2026** (MVP pro Android v `main` včetně ostrého provozu s ověřením podpisu, zálohy a obnovy; pro 0.3.0 přibyly mimo jiné roční mazání, kombinovaná platba a tisk účtenky, #145–#164; verze 0.3.0 zveřejněná 25. 12. 2026 jako GitHub Pre-release a APK na webu, Google Play zatím ne; plán a stav v `12`). Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
 
 ## Obsah složky
 

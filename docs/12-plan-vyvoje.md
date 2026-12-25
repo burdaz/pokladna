@@ -17,7 +17,7 @@ Postup po fázích. Fáze se nepřeskakují: další stavíme až na ověřeném
 - Hodiny se spánkem (`SPANEK_OVEREN_ANDROID`) zapnout až po pilotu; test spánku na Motorole prošel.
 - Název „Stánková pokladna“, pod ikonou „Pokladna“.
 
-**Stav 24. 12. 2026 (`main` na #164):** vše plánované do 0.3.0 je v `main` (#145–#164): upozornění obsluze (#145), kombinovaná platba (#149), tisk přes Bluetooth a systémový tisk (#146, #150, #157–#160), povinné IČO, text a logo na účtence (#151, #161–#163), obnova záloh se starším schématem a roční mazání (#147, #153, #155), zaokrouhlení hotovosti (#154), plné úložiště (#156). Čekají ruční ověření: S5 (`09` kap. 11) a brány releasu níže.
+**Stav 24. 12. 2026 (`main` na #164):** vše plánované do 0.3.0 je v `main` (#145–#164): upozornění obsluze (#145), kombinovaná platba (#149), tisk přes Bluetooth a systémový tisk (#146, #150, #157–#160), povinné IČO, text a logo na účtence (#151, #161–#163), obnova záloh se starším schématem a roční mazání (#147, #153, #155), zaokrouhlení hotovosti (#154), plné úložiště (#156). Verze 0.3.0 je zveřejněná (25. 12. 2026: GitHub Pre-release a APK na webu); zbylé ruční brány a Google Play viz níže.
 
 **Před releasem (ověřit):** sken QR v bankách na Motorole, restart s čekající tržbou, R-8, ochranné známky názvu; ~~PRODUKCE onboarding (klon, K1) na reálném zařízení s produkčním certifikátem~~ vyřazeno z bran vydání (rozhodnutí autora 24. 12. 2026, `42` kap. 8: produkční onboarding proběhl 19. 12. 2026, klon a K1 se ověřují jen na playgroundu a v testech).
 
@@ -168,7 +168,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 
 - [x] (19. 12. 2026, `39` kap. 8) **První ostrý test v PRODUKCI** na Motorole, release `v0.1.0` (sideload): test spojení, prodej 1 Kč Hotově a storno potvrzené FS s ověřeným podpisem
 - [ ] **Vydání 0.2.0** (`21` kap. 8): release PR 19. 12. 2026 (verze, `MIN_CAS_KODU_S` = 19. 12. 2026 0:00); tag `v0.2.0` existuje (na #136); podepsaný build a zveřejnění (autor) v repu doložené nejsou
-- [ ] **Vydání 0.3.0** (`21` kap. 8.1): release PR sloučený 24. 12. 2026 (#167: verze, `MIN_CAS_KODU_S`, web, zásady), lokální tag a podepsaný build hotové; zbývají ruční brány podle `21` kap. 8.1, push tagu a zveřejnění (autor). Schéma DB v2 označené jako vydané (24. 12. 2026, `OTISKY_VYDANE[2]` z commitu tagu `v0.3.0`, `21` bod 13): sloučit před pushem tagu, dál ho měnit jen migrací na v3
+- [ ] **Vydání 0.3.0** (`21` kap. 8.1): release PR sloučený 24. 12. 2026 (#167: verze, `MIN_CAS_KODU_S`, web, zásady), podepsaný build hotový; tag `v0.3.0` na GitHubu, GitHub Release jako Pre-release a APK na webu pokladna.ok3nko.cz od 25. 12. 2026 (SHA-256 ověřené). Ruční ověření na kandidátovi (aktualizace s daty, tisk SPP, BLE a systémový, QR, zkušební režim) prošlo 24. 12. 2026. Zbývá: zbylé ruční brány `21` kap. 8.1 (proxy R-8, restart PG s čekající tržbou, odolnost) a Google Play. Schéma DB v2 označené jako vydané (24. 12. 2026, `OTISKY_VYDANE[2]` z commitu tagu `v0.3.0`, `21` bod 13): sloučit před pushem tagu, dál ho měnit jen migrací na v3
 - [ ] Po 1. 1. 2027: zkontrolovat obě testovací tržby v DIS+ (`39` krok 15; zobrazení evidence je tam do té doby vypnuté)
 - [x] (19. 12. 2026) DIS+: evidenční jednotka oznámená, produkční certifikát vydaný (platí 366 dní) a importovaný bez varování; `09` S6 nepřímo (přesné OID x.y nezapsané, O8)
 - [x] Náprava odmítnuté tržby 2/3/6/7 (R17): vyřešeno předcházením – EIČ s chybným kontrolním součtem nejde uložit (kromě shodného s certifikátem); oprava odložena, `46` kap. 0 (autor 20. 12. 2026)
