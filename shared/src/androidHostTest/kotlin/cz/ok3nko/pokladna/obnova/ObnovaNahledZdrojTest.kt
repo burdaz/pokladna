@@ -22,10 +22,22 @@ class ObnovaNahledZdrojTest {
     @Test
     fun nahledUkazeSouctyAObdobiCekajicich() {
         val nahled = zdroj("ObnovaNahled.kt")
-        assertTrue("restore_preview_waiting_sums,formatKc(c.kladne),formatKc(c.zaporne))" in nahled)
-        assertTrue("restore_preview_waiting_period,obdobi(c.od,c.doo))" in nahled)
+        assertTrue("Pocty(n)}" in nahled.substringAfter("funNahledZalohy(").substringBefore("privatefunPocty("))
+        // jen v části Pocty, pod podmínkou čekajících a před otevřenou QR
+        val cekajici = nahled.substringAfter("privatefunPocty(").substringAfter("n.cekajici?.let{c->", "")
+            .substringBefore("n.qr?.let")
+        assertTrue("restore_preview_waiting_sums,formatKc(c.kladne),formatKc(c.zaporne))" in cekajici)
+        assertTrue("restore_preview_waiting_period,obdobi(c.od,c.doo))" in cekajici)
         assertEquals("Čekající částky: prodeje %1\$s, storna %2\$s", texty["restore_preview_waiting_sums"])
         assertEquals("Čekající tržby z období: %1\$s", texty["restore_preview_waiting_period"])
+    }
+
+    /** `NahledObnovy` tu nejde vyrobit (interní token), proto se převod do `NahledUi` kontroluje ve zdroji. */
+    @Test
+    fun prevodZJadraPredaCekajici() {
+        val prevod = zdroj("ObnovaPristup.kt").substringAfter("NahledObnovy.naUi()=NahledUi(", "").substringBefore(")")
+        assertTrue(",ceka=ceka," in prevod)
+        assertTrue(",cekajici=cekajici," in prevod)
     }
 
     @Test

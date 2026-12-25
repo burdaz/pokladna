@@ -14,7 +14,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Čekající tržby v náhledu obnovy (docs/43 kap. 2.8, R11): období a cesta součtů do stavu obrazovky. */
+/** Čekající tržby v náhledu obnovy (docs/43 kap. 2.8, R11): formát období a stav obrazovky z hotového náhledu. */
 class ObnovaCekajiciTest {
     private fun cas(s: String) = assertNotNull(EetFormat.parseDateTime(s), s)
 
