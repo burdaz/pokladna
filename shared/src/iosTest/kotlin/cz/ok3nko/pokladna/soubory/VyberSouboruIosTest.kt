@@ -7,11 +7,13 @@ import cz.ok3nko.pokladna.export.vytvorZastupce
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileSize
+import platform.Foundation.NSMutableArray
 import platform.Foundation.NSNumber
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.UIKit.UIDocumentPickerViewController
 import platform.UIKit.UIPresentationController
+import platform.UIKit.UIViewController
 import platform.UniformTypeIdentifiers.UTTypeItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -82,6 +84,30 @@ class VyberSouboruIosTest {
         d.documentPicker(picker, didPickDocumentsAtURLs = listOf(adresa))
         d.documentPicker(picker, didPickDocumentsAtURLs = listOf(adresa))
         assertEquals(1, volani)
+    }
+
+    @Test
+    fun identitaObjcPoPruchoduJeRovnostNeIdentita() {
+        val pole = NSMutableArray()
+        pole.addObject(picker)
+        val zpet = pole.objectAtIndex(0u) as UIViewController
+        assertTrue(zpet == picker, "isEqual: platí pro tentýž objekt")
+        // `===` po průchodu přes ObjC může být false (nový kotlinový obal); proto se v kódu nepoužívá
+    }
+
+    @Test
+    fun prezentujPoznaPickerPoPruchoduPresVrstvuObjc() {
+        val pole = NSMutableArray()
+        pole.addObject(picker)
+        val odkaz = OdkazNaPicker()
+        val ok = prezentuj(
+            zobraz = {},
+            prezentovany = { pole.objectAtIndex(0u) as UIViewController },
+            picker = picker,
+            odkaz = odkaz,
+        )
+        assertTrue(ok)
+        assertFalse(prezentuj(zobraz = {}, prezentovany = { null }, picker = picker, odkaz = odkaz))
     }
 
     @Test

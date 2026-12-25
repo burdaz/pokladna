@@ -230,7 +230,9 @@ internal fun vytvorZastupce(
 /**
  * UIDocumentPicker pro export vytvoří na vybraném místě prázdný soubor; mažeme ho (jako FileKit), ale jen když je
  * to **regulární soubor** (`removeItemAtURL` maže i adresáře rekurzivně). Kontrolu „mimo kontejner aplikace“
- * (`PristupUrlIos.povolena`) tady nedělá: cíl uvnitř kontejneru [SouboryExportuIos] stejně odmítne, než do něj zapíše.
+ * (`PristupUrlIos.povolena`) tady nedělá, takže se maže **před** ní. Bezpečné je to jen proto, že kontejner aplikace
+ * není v Souborech přístupný (`UIFileSharingEnabled` ani `LSSupportsOpeningDocumentsInPlace` nejsou nastavené);
+ * zápis do cíle uvnitř kontejneru [SouboryExportuIos] stejně odmítne.
  * `stop…` jen po úspěšném `start…`. Vrací `true`, když se smazalo.
  */
 internal fun smazCil(url: NSURL): Boolean = PristupUrlIos.sPristupem(url) {

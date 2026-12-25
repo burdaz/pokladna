@@ -91,20 +91,35 @@ internal class OdkazNaPicker {
 
     fun visi(): Boolean {
         val picker = odkaz?.value ?: return false
-        return picker.presentingViewController != null || picker.isBeingPresented()
+        // i zavírající se picker ještě visí: klepnutí během animace nesmí přepsat příznak (pozdní výsledek se doručí)
+        return picker.presentingViewController != null || picker.isBeingPresented() || picker.isBeingDismissed()
     }
 }
 
 /**
  * `presentViewController` může potichu selhat (presenter už prezentuje nebo se zavírá) a žádný delegát se pak nezavolá;
  * proto se po prezentaci ověří, že picker skutečně visí, jinak `false` (doručí se chyba a uvolní příznak).
+ * Porovnání je `==` (`isEqual:`), **ne** `===`: objekt Objective-C po průchodu přes ObjC dostane v Kotlin/Native nový
+ * kotlinový obal a `===` by vrátilo `false` i pro tentýž picker.
  */
-private fun prezentuj(presenter: UIViewController, picker: UIViewController, odkaz: OdkazNaPicker): Boolean {
-    presenter.presentViewController(picker, animated = true, completion = null)
-    val ok = presenter.presentedViewController === picker
+internal fun prezentuj(
+    zobraz: () -> Unit,
+    prezentovany: () -> UIViewController?,
+    picker: UIViewController,
+    odkaz: OdkazNaPicker,
+): Boolean {
+    zobraz()
+    val ok = prezentovany() == picker
     if (ok) odkaz.nastav(picker)
     return ok
 }
+
+private fun prezentuj(presenter: UIViewController, picker: UIViewController, odkaz: OdkazNaPicker): Boolean = prezentuj(
+    zobraz = { presenter.presentViewController(picker, animated = true, completion = null) },
+    prezentovany = { presenter.presentedViewController },
+    picker = picker,
+    odkaz = odkaz,
+)
 
 private fun predstavOtevreni(delegat: DelegatVyberu, odkaz: OdkazNaPicker): Boolean {
     val presenter = nejvyssiViewController() ?: return false

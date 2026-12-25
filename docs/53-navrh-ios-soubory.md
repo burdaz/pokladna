@@ -220,6 +220,8 @@ internal object UlohaNaPozadiIos {
 
 Smlouva `SouboryExportu` se nemění (`40` kap. 6.3).
 
+Výjimka kontroly SQL Z12/Z12b pro `SouboryExportuIos.kt` pokrývá i funkce výběru souboru (kap. 2.1): `vytvorZastupce` (prázdný zástupný soubor saveru v kořeni `tmp/`) a `smazCil` (smazání vybraného cíle, jen regulární soubor).
+
 ```kotlin
 class SouboryExportuIos(
     private val adresar: String = NSTemporaryDirectory().trimEnd('/') + "/export-csv",
