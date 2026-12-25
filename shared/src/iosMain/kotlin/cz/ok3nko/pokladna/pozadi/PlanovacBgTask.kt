@@ -63,7 +63,7 @@ internal class PlanovacBgTask(
     private val posledniR7 = HashMap<EetEnvironment, Long>()
     private val posledniLhuta = HashMap<EetEnvironment, Long>()
 
-    /** Prostředí, kde se výzva k aktualizaci v tomto procesu už zadala při odchodu z aplikace. */
+    /** Prostředí, kde se má výzva k aktualizaci zadat znovu při nejbližším odchodu z aplikace. */
     private val vyzvaPriOdchodu = HashSet<EetEnvironment>()
 
     /** Poslední zadání úlohy: (čas zadání, termín) v s od epochy – pro [naplanujNejvyse] (O9). */
@@ -133,26 +133,24 @@ internal class PlanovacBgTask(
         zamek.pod {
             posledniR7.remove(p)
             posledniLhuta.remove(p)
-            vyzvaPriOdchodu.remove(p)
         }
-        bezpecne("zrus") { DruhOznameni.entries.forEach { oznameni.zrus(p, it) } }
+        // výzvu k aktualizaci řídí jen vyzvaAktualizace
+        bezpecne("zrus") { (DruhOznameni.entries - DruhOznameni.AKTUALIZACE).forEach { oznameni.zrus(p, it) } }
     }
 
     /**
      * Výzva k aktualizaci (docs/49 kap. 13), jen PRODUKCE. V popředí ji systém nezobrazí (tam je pruh), proto se
-     * jednou za proces zadá znovu při odchodu z aplikace ([priOdchodu]).
+     * zadá ještě jednou při nejbližším odchodu z aplikace ([priOdchodu]).
      */
     override fun vyzvaAktualizace(p: EetEnvironment, plati: Boolean) {
         if (!jeProdukce(p)) return
-        if (!plati) zamek.pod { vyzvaPriOdchodu.remove(p) }
+        zamek.pod { if (plati) vyzvaPriOdchodu.add(p) else vyzvaPriOdchodu.remove(p) }
         bezpecne("vyzvaAktualizace") {
-            if (plati) {
-                oznameni.naplanuj(p, DruhOznameni.AKTUALIZACE, 0, TERMIN_AKTUALIZACE)
-            } else {
-                oznameni.zrus(p, DruhOznameni.AKTUALIZACE)
-            }
+            if (plati) zadejVyzvu(p) else oznameni.zrus(p, DruhOznameni.AKTUALIZACE)
         }
     }
+
+    private fun zadejVyzvu(p: EetEnvironment) = oznameni.naplanuj(p, DruhOznameni.AKTUALIZACE, 0, TERMIN_AKTUALIZACE)
 
     /** Jen start procesu a jen při čekajících tržbách; při startu DB ještě není otevřená, takže zpravidla nic. */
     override fun poStartu(povolene: Set<PovolenaDb>) {
@@ -216,7 +214,7 @@ internal class PlanovacBgTask(
                 oznameni.zrus(p, DruhOznameni.PRIPOMINKA)
             }
         }
-        if (stav.vyzvaAktualizace && zamek.pod { vyzvaPriOdchodu.add(p) }) vyzvaAktualizace(p, plati = true)
+        if (zamek.pod { vyzvaPriOdchodu.remove(p) }) bezpecne("vyzvaPriOdchodu") { zadejVyzvu(p) }
         lhuta(p, stav)
     }
 

@@ -68,9 +68,9 @@ class PlanovacBgTaskTest {
         s.oznameni.volani.clear()
         s.planovac.zrusUpozorneni(PROD)
         assertEquals(
-            DruhOznameni.entries.map { Volani.Zrus(PROD, it) }.toSet(),
+            (DruhOznameni.entries - DruhOznameni.AKTUALIZACE).map { Volani.Zrus(PROD, it) }.toSet(),
             s.oznameni.volani.toSet(),
-            "zruší R7 i připomínky",
+            "zruší R7 i připomínky, výzvu k aktualizaci ne",
         )
         s.planovac.naplanujUpozorneni(PROD, ted + 7_200)
         assertEquals(1, s.oznameni.naplanovano(DruhOznameni.R7).size, "po zrušení se stejný čas naplánuje znovu")
@@ -79,9 +79,8 @@ class PlanovacBgTaskTest {
     @Test
     fun vyzvaAktualizaceHnedAPriOdchoduJednou() {
         val s = S(setOf(PROD), ted = ted)
-        val vyzva = stavFronty(1).copy(vyzvaAktualizace = true)
         s.planovac.vyzvaAktualizace(PROD, plati = true)
-        repeat(2) { s.planovac.priOdchodu(PROD, vyzva) }
+        repeat(2) { s.planovac.priOdchodu(PROD, stavFronty(1)) }
         val hned = Volani.Naplanuj(PROD, DruhOznameni.AKTUALIZACE, 0)
         assertEquals(listOf(hned, hned), s.oznameni.naplanovano(DruhOznameni.AKTUALIZACE))
         assertTrue(TERMIN_AKTUALIZACE in s.oznameni.terminy)
@@ -89,7 +88,7 @@ class PlanovacBgTaskTest {
         assertEquals(1, s.oznameni.zrusene(DruhOznameni.AKTUALIZACE).size)
         s.planovac.priOdchodu(PROD, stavFronty(1))
         assertEquals(2, s.oznameni.naplanovano(DruhOznameni.AKTUALIZACE).size, "bez výzvy nic")
-        s.planovac.priOdchodu(PROD, vyzva)
+        s.planovac.vyzvaAktualizace(PROD, plati = true)
         assertEquals(3, s.oznameni.naplanovano(DruhOznameni.AKTUALIZACE).size, "nová výzva se zadá znovu")
     }
 

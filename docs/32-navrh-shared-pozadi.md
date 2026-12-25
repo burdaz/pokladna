@@ -726,6 +726,8 @@ internal class DoslaniWorker(…, private val relace: RelaceDb, private val plan
 
 **Odložené DB** [R2-2]: v PRODUKCI `Ok` s `UpozorneniPriOtevreni.OdlozeneDb` **i** `Chybi(odlozene ≠ ∅)` → notifikace „Starší databáze může obsahovat neodeslané tržby“.
 
+**Výzva k aktualizaci aplikace** (aplikace neumí ověřit podpis FS): `49` kap. 13. ID notifikace má každý důvod pevné (`DuvodNotifikace.posun`), stávající se nemění.
+
 **Opakování přímých notifikací** (evidence neběží, odložené DB) [D1]: tyto notifikace nemají historii `eet-upozorneni`, proto **trvalé omezení 1×/24 h pro každý důvod** uložené mimo DB v `noBackupFilesDir/pozadi/notifikace.v1` (důvod → čas posledního zobrazení podle reálného času, budoucí čas = zobrazit). Zápis atomicky (`.tmp` + `rename`) v jediném souboru `shared/…/pozadi/OmezeniNotifikaci.android.kt` s výjimkou Z12/Z12b vázanou na přesnou cestu; obsah se čte jako nedůvěryhodný (limit, bez výjimek). Bez omezení by `ChybaIo` notifikovala s každým `retry` a odložené DB každých 6 h.
 
 **Společné:** kanál `evidence`, text z Compose resources (`getString` mimo kompozici), **bez částek, čísel účtenek a EIČ**; `PendingIntent` explicitně na `MainActivity`, `FLAG_IMMUTABLE`. `POST_NOTIFICATIONS` v manifestu, **žádost o oprávnění [fáze 4]**; bez oprávnění jen log I. Ověření na zařízení: `UpozorneniWorkerTest` s fake stavem (kap. 11.1) a v debug diagnostice akce „testovací upozornění“ (zobrazí notifikaci přes stejnou cestu); end-to-end z `core` až s PRODUKCÍ ve fázi 4 [OP-9].

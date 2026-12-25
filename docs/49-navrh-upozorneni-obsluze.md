@@ -344,14 +344,19 @@ Rozhodnutí autora 25. 12. 2026: pruh a notifikace. FS může změnit vydavatele
 |---|---|
 | Prodej | červený pruh hned za pruhem fronty, ťuknutí otevře Stav EET; prodej neblokuje, nejde zavřít |
 | Stav EET | karta s postupem |
-| Android | notifikace v kanálu evidence, jen při změně stavu |
-| iPhone | místní oznámení `eet-aktualizace-PRODUKCE`; v popředí ho systém nezobrazí, proto se jednou za proces zadá znovu při odchodu z aplikace |
+| Android | notifikace v kanálu evidence; po startu procesu až s novým neověřeným potvrzením, aby o aktualizaci nežádala právě nainstalovaná nová verze |
+| iPhone | místní oznámení `eet-aktualizace-PRODUKCE`; kdy se zadá, platí totéž; v popředí ho systém nezobrazí, proto se zadá ještě jednou při nejbližším odchodu z aplikace |
 
 Texty: `update_*` v `strings_upozorneni.xml`, `notif_update_*` v `strings_pozadi.xml`. Připomenutí ročního exportu se při výzvě neukazuje.
 
 ### 13.3 Omezení
 
 - Po aktualizaci výzva trvá do prvního ověřeného potvrzení. Čekající tržba může mít odklad až 1 h, proto postup říká „Odeslat nyní“; uspíší to i nový prodej.
-- Smazaná notifikace se po restartu procesu může ukázat znovu (jako `52` kap. 4.8).
-- S vypnutými oznámeními zbývá jen pruh a karta.
-- `VYDAVATEL` i `PLATNOST` může způsobit také chyba na straně FS (prošlý certifikát). Aplikace to nerozliší, tržby v obou případech čekají a výzva po nápravě zmizí sama.
+- Smazaná notifikace se může vrátit s dalším neověřeným potvrzením po restartu procesu (na Androidu i při doslání na pozadí, zhruba po hodině).
+- S vypnutými oznámeními zbývá jen pruh a karta. Povolí-li je obsluha až potom, notifikace přijde nejdřív po restartu procesu.
+- `VYDAVATEL` znamená každý certifikát, který nejde navázat na vestavěného vydavatele; `VYDAVATEL` i `PLATNOST` může způsobit také chyba na straně FS (prošlý certifikát). Aplikace to nerozliší, tržby v obou případech čekají a výzva po nápravě zmizí sama.
+- Jiné důvody (`SUBJEKT`, `CERTIFIKAT`, `ALGORITMUS`), kterým by také mohla pomoct jen nová verze, výzvu nedávají (rozsah rozhodnutí autora 25. 12. 2026); zůstává upozornění po 24 h.
+
+### 13.4 Posudky
+
+`kontrolor-eet`, `bezpecak` a `oponent` nad diffem 25. 12. 2026, bez [BLOKUJE] a [KRITICKÉ]. Převzato: v textu, že se smí prodávat dál, odkud novou verzi vzít a co dělat, když není nebo chybí tlačítko; notifikace až s novým pokusem po restartu; test restartu a notifikace na Androidu.

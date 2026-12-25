@@ -7,6 +7,7 @@ import cz.ok3nko.eet.api.EetResult
 import cz.ok3nko.eet.api.PodpisOdpovedi
 import cz.ok3nko.eet.odesilani.PripravenaZprava
 import cz.ok3nko.pokladna.core.PokladnaCore
+import cz.ok3nko.pokladna.core.db.prod
 import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.model.Spoustec
@@ -61,6 +62,37 @@ class VyzvaAktualizaceTest {
         assertFalse(c.vyzva())
         // notifikace: úvodní zrušení, zobrazení, zrušení – každá změna jednou
         assertEquals(listOf(false, true, false), f.eet.planovac.vyzvy.load())
+    }
+
+    /**
+     * Po restartu (i po instalaci nové verze) pruh platí dál z DB, notifikace se zadá až s novým neověřeným pokusem;
+     * po ověření další otevření zruší notifikaci předchozího procesu.
+     */
+    @Test
+    fun restartDrziVyzvuNotifikaceAzPoNovemPokusu() = sCore { a ->
+        val f = FrontaTest(a, PRODUKCE)
+        val c = f.otevri(trzeb = 1, nastaveni = nastaveni)
+        f.odesilac.skript(f.neoveren(DuvodNeovereni.VYDAVATEL))
+        repeat(2) { c.posli() }
+        assertTrue(c.vyzva())
+        c.zavri()
+        f.eet.planovac.vyzvy.store(emptyList())
+
+        val c2 = f.o.prod()
+        assertTrue(c2.vyzva())
+        assertTrue(f.eet.planovac.vyzvy.load().isEmpty(), "staré pokusy notifikaci nedají")
+        c2.posli()
+        assertTrue(c2.vyzva())
+        assertEquals(listOf(true), f.eet.planovac.vyzvy.load())
+        f.odesilac.skript(f.overen())
+        c2.posli()
+        assertFalse(c2.vyzva())
+        c2.zavri()
+        f.eet.planovac.vyzvy.store(emptyList())
+
+        val c3 = f.o.prod()
+        assertFalse(c3.vyzva())
+        assertEquals(listOf(false), f.eet.planovac.vyzvy.load())
     }
 
     @Test

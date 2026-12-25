@@ -17,6 +17,6 @@
     <!-- aplikace neumí ověřit podpis FS (docs/49 kap. 13) -->
     <string name="update_strip">Aplikace neumí ověřit podpis Finanční správy, aktualizujte ji. Tržby jsou uložené, nemažte data.</string>
     <string name="update_title">Aktualizujte aplikaci</string>
-    <string name="update_text">Aplikace neumí ověřit podpis Finanční správy, proto nejde potvrdit, že jsou tržby zaevidované. Všechny jsou uložené. Řešte to ještě dnes, tržba má být zaevidovaná do 48 hodin od prodeje. Odesílá se i potom.</string>
-    <string name="update_steps">1. Nainstalujte novou verzi aplikace přes starou. Aplikaci neodinstalovávejte a nemažte její data, přišli byste o uložené tržby.\n2. Po aktualizaci tady ťukněte na „Odeslat nyní“. Upozornění zmizí, jakmile se potvrdí první tržba.\n3. Když nová verze ještě není, zkuste to později. Tržby nezadávejte znovu a kvůli této chybě je nestornujte.</string>
+    <string name="update_text">Aplikace neumí ověřit podpis Finanční správy, proto nejde potvrdit, že jsou tržby zaevidované. Prodávat můžete dál, aplikace každou tržbu uloží a zkouší odeslat. Aktualizujte ji ještě dnes, tržba má být zaevidovaná do 48 hodin od prodeje. Odesílá se i potom.</string>
+    <string name="update_steps">1. Novou verzi stáhněte jen z webu aplikace nebo z obchodu, odkud ji máte, a nainstalujte ji přes starou. Aplikaci neodinstalovávejte a nemažte její data, přišli byste o uložené tržby.\n2. Po aktualizaci tady ťukněte na „Odeslat nyní“. Když tu tlačítko není, chvíli počkejte, aplikace odesílá sama. Upozornění zmizí, jakmile se potvrdí první tržba.\n3. Když nová verze ještě není, nechte telefon připojený k internetu a ještě dnes ji zkuste najít znovu. Tržby nezadávejte znovu a kvůli této chybě je nestornujte.</string>
 </resources>

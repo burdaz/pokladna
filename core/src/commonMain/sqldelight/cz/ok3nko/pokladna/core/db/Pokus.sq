@@ -309,7 +309,7 @@ SELECT stav, duvod, text FROM pokus_odeslani WHERE stav != 'PROBIHA' ORDER BY id
 
 -- Výzva k aktualizaci (docs/49 kap. 13): poslední potvrzení FS, přijatá i s neověřeným podpisem; jen čtení pro UI
 posledniPotvrzeniFs:
-SELECT duvod, text FROM pokus_odeslani
+SELECT id, duvod, text FROM pokus_odeslani
 WHERE stav = 'PRIJATO' OR (stav = 'NEPLATNA_ODPOVED' AND duvod = 'PODPIS_NEOVEREN')
 ORDER BY id DESC LIMIT :n;
 

@@ -419,6 +419,7 @@ internal suspend fun obsluzUlohu(druh: DruhUlohy, uloha: DokonceniUlohy /* setTa
 | R7 po 24 h | místní oznámení `eet-r7-PRODUKCE`, jen PRODUKCE | **stávající `notif_late_title` a `notif_late_text`** (počítá i `ODMITNUTA`) [v2, E3] |
 | připomínka 2 h | `eet-pripominka-PRODUKCE`, 2 h od odchodu, jen `CEKA` bez blokace [E4] | „Některé tržby se ještě neodeslaly. Otevřete Pokladnu, až budete mít signál.“ |
 | lhůta 40 h | `eet-lhuta-PRODUKCE`, termín `nejstarsiCeka + 40 h` (všechny `CEKA` včetně blokovaných, bez `ODMITNUTA`; v minulosti → hned) [E5; v3, K2] | „Lhůta pro odeslání tržeb do EET brzy vyprší. Otevřete Pokladnu.“ |
+| výzva k aktualizaci | `eet-aktualizace-PRODUKCE`, hned, stálý termín 0 (`49` kap. 13) | `notif_update_title`, `notif_update_text` |
 | oprávnění | `rememberOznameni` iOS: `requestAuthorization`, `getNotificationSettings`, `openNotificationSettingsURLString` | stávající texty |
 | pozadí omezené (Q8 A) | pruh v Prodeji (`StavPozadi.OMEZENE` a čekající) | „Na pozadí se tržby neodesílají (vypnutá aktualizace na pozadí nebo úsporný režim). Nechte Pokladnu otevřenou, dokud se tržby neodešlou.“ |
 | první nastavení a Nastavení (iOS) | karta | „iPhone odesílá tržby hlavně tehdy, když je Pokladna otevřená. Nezavírejte ji švihnutím, nechte zapnutou aktualizaci na pozadí a po výpadku signálu Pokladnu otevřete.“ |
