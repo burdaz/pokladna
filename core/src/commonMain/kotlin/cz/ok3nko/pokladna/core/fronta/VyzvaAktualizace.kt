@@ -6,18 +6,24 @@ import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.model.DuvodPokusu
 
 /**
- * Výzva k aktualizaci aplikace (docs/49 kap. 13): FS odpovídá, ale aplikace opakovaně nezná vydavatele jejího
- * podpisového certifikátu nebo řetězec k času odpovědi neplatí. **Jen informace pro obsluhu**: čte už uzavřené pokusy,
+ * Výzva k aktualizaci aplikace (docs/49 kap. 13): FS odpovídá, ale aplikace opakovaně nepřijme certifikát, kterým FS
+ * odpověď podepsala (vydavatel, platnost, subjekt, druh klíče). **Jen informace pro obsluhu**: čte už uzavřené pokusy,
  * klasifikaci, bránu B-2, frontu ani stav tržeb neovlivňuje (neověřená tržba dál čeká).
  */
 internal object VyzvaAktualizace {
-    /** Kolik posledních potvrzení FS po sobě musí skončit neověřeným vydavatelem nebo platností. */
+    /** Kolik posledních potvrzení FS po sobě musí skončit nepřijatým certifikátem FS. */
     const val POCET = 2
 
     /** Začátek `pokus_odeslani.text` u `PODPIS_NEOVEREN` (`Klasifikace.textPodpisu`, docs/37 kap. 8.2). */
     private const val PREDPONA = "podpis: "
 
-    private val DUVODY = setOf(DuvodNeovereni.VYDAVATEL.name, DuvodNeovereni.PLATNOST.name)
+    /** Certifikát FS není ten, který tato verze zná (docs/37 kap. 6); vadný podpis nebo zpráva sem nepatří. */
+    private val DUVODY = setOf(
+        DuvodNeovereni.CERTIFIKAT.name,
+        DuvodNeovereni.VYDAVATEL.name,
+        DuvodNeovereni.PLATNOST.name,
+        DuvodNeovereni.SUBJEKT.name,
+    )
 
     /**
      * Posledních [POCET] potvrzení FS (přijatá i neověřená; výpadky a chybové kódy se přeskočí) má důvod z [DUVODY].

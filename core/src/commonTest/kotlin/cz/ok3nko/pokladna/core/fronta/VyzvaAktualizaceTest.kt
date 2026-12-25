@@ -96,10 +96,10 @@ class VyzvaAktualizaceTest {
     }
 
     @Test
-    fun platnostSePocitaSVydavatelem() = sCore { a ->
+    fun ruzneDuvodyCertifikatuSePocitajiSpolecne() = sCore { a ->
         val f = FrontaTest(a, PRODUKCE)
         val c = f.otevri(trzeb = 1, nastaveni = nastaveni)
-        f.odesilac.skript(f.neoveren(DuvodNeovereni.PLATNOST, "kotva"), f.neoveren(DuvodNeovereni.VYDAVATEL))
+        f.odesilac.skript(f.neoveren(DuvodNeovereni.SUBJEKT, "O"), f.neoveren(DuvodNeovereni.CERTIFIKAT))
         repeat(2) { c.posli() }
         assertTrue(c.vyzva())
     }
@@ -132,11 +132,11 @@ class VyzvaAktualizaceTest {
         assertTrue(f.eet.planovac.vyzvy.load().isEmpty())
     }
 
-    /** Každý důvod z `eet` přes skutečný text klasifikace: aktualizace řeší právě vydavatele a platnost. */
+    /** Každý důvod z `eet` přes skutečný text klasifikace: aktualizace řeší právě důvody z certifikátu FS. */
     @Test
     fun textKlasifikace() {
         val resi = DuvodNeovereni.entries.filter { VyzvaAktualizace.resiAktualizace("podpis: $it detail") }
-        assertEquals(listOf(DuvodNeovereni.VYDAVATEL, DuvodNeovereni.PLATNOST), resi)
+        assertEquals(listOf("CERTIFIKAT", "VYDAVATEL", "PLATNOST", "SUBJEKT"), resi.map { it.name })
         assertTrue(VyzvaAktualizace.resiAktualizace("podpis: VYDAVATEL"))
         val ne = listOf(null, "", "podpis: ", "VYDAVATEL", "podpis: VYDAVATELX", "podpis: NESOUHLAS", "pok=x VYDAVATEL")
         for (t in ne) {

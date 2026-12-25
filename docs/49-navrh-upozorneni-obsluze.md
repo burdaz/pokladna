@@ -333,7 +333,7 @@ Rozhodnutí autora 25. 12. 2026: pruh a notifikace. FS může změnit vydavatele
 ### 13.1 Kdy
 
 - Jen PRODUKCE. V PLAYGROUNDU nikdy.
-- Poslední **2 potvrzení FS po sobě** skončila `PODPIS_NEOVEREN` s důvodem `VYDAVATEL` nebo `PLATNOST`. Počítají se i dvě odpovědi k téže tržbě.
+- Poslední **2 potvrzení FS po sobě** skončila `PODPIS_NEOVEREN` s důvodem z certifikátu FS: `VYDAVATEL`, `PLATNOST`, `SUBJEKT` nebo `CERTIFIKAT` (`37` kap. 6). Důvody se mohou lišit. Počítají se i dvě odpovědi k téže tržbě.
 - Výpadky spojení a chybové kódy se přeskočí, výzvu nedají ani nezruší. Jiný důvod neověření (např. `DIGEST`, `PODPIS`) řadu přeruší.
 - Zmizí po prvním ověřeném potvrzení.
 - Zdroj je `pokus_odeslani.text` (`podpis: <důvod>…`, `37` kap. 8.2), takže výzva platí i po restartu. Čte ho `VyzvaAktualizace` při přepočtu fronty → `StavFronty.vyzvaAktualizace`.
@@ -355,7 +355,7 @@ Texty: `update_*` v `strings_upozorneni.xml`, `notif_update_*` v `strings_pozadi
 - Smazaná notifikace se může vrátit s dalším neověřeným potvrzením po restartu procesu (na Androidu i při doslání na pozadí, zhruba po hodině).
 - S vypnutými oznámeními zbývá jen pruh a karta. Povolí-li je obsluha až potom, notifikace přijde nejdřív po restartu procesu.
 - `VYDAVATEL` znamená každý certifikát, který nejde navázat na vestavěného vydavatele; `VYDAVATEL` i `PLATNOST` může způsobit také chyba na straně FS (prošlý certifikát). Aplikace to nerozliší, tržby v obou případech čekají a výzva po nápravě zmizí sama.
-- Jiné důvody (`SUBJEKT`, `CERTIFIKAT`, `ALGORITMUS`), kterým by také mohla pomoct jen nová verze, výzvu nedávají (rozsah rozhodnutí autora 25. 12. 2026); zůstává upozornění po 24 h.
+- Rozsah důvodů rozšířil autor 25. 12. 2026 o `SUBJEKT` (O, IČ nebo OID politiky) a `CERTIFIKAT` (druh klíče, rozšíření, ale i nečitelný certifikát). Ostatní důvody (např. `ALGORITMUS`, `STRUKTURA`, `PODPIS`) výzvu nedávají; zůstává upozornění po 24 h.
 
 ### 13.4 Posudky
 
