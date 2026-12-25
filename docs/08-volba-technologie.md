@@ -45,9 +45,9 @@ Většina těchto věcí je „nativní práce“ v každé technologii. Dosavad
 
 | Oblast | Volba |
 |---|---|
-| Jazyk / build | Kotlin 2.4.21, Gradle 9.6.1, AGP 9.1.1 (`com.android.kotlin.multiplatform.library`) |
+| Jazyk / build | Kotlin 2.4.21, Gradle 9.9.4, AGP 9.1.1 (`com.android.kotlin.multiplatform.library`) |
 | UI | Compose Multiplatform 1.11.1, Material 3 |
-| HTTP | Ktor 3.5.1 (OkHttp / Darwin) |
+| HTTP | Ktor 3.6.3 (OkHttp / Darwin) |
 | BLE | Kable 0.46.0 (JuulLabs, Apache-2.0), postavená Kotlinem 2.4.21; 0.46.1 je postavená Kotlinem 2.5 a na iOS se s Kotlinem 2.4 nenačte. Kable tranzitivně zvedá `kotlin-stdlib` na 2.4.21; iOS link zatím neověřen (chybí Xcode). |
 | Soubory | FileKit 0.15.0 (0.16+ vyžaduje CMP 1.12) |
 | Čas, SHA-256, XML odpovědí | vlastní implementace v `commonMain` bez závislostí (ověřeno proti IANA tz a hashlib) |
@@ -67,6 +67,6 @@ iosApp/      Xcode projekt (SwiftUI obal nad Compose)
 
 ## Důsledky
 
-- Gradle wrapper je potřeba vygenerovat Gradlem 9.6.1 (`gradle wrapper --gradle-version 9.6.1`).
+- Gradle wrapper je v repu (9.9.4 od 25. 12. 2026); aktualizace podle `11`, Příkazy.
 - iOS build jen na Macu. CI má macOS job.
 - Platformní kód (`expect/actual`) držet malý a dobře testovaný ověřovacími prototypy na skutečných zařízeních.

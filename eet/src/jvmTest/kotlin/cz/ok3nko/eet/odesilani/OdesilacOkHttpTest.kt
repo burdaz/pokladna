@@ -92,6 +92,41 @@ class OdesilacOkHttpTest {
         }
     }
 
+    /**
+     * Useknuté tělo odpovědi (server zavře spojení před koncem těla): chyba přenosu → `SIT` (opakovat),
+     * nikdy `Telo` s částí textu. Hlídá čtení kanálu OkHttp enginu Ktoru (přepsané v Ktor 3.6, KTOR-6905).
+     */
+    @Test
+    fun useknuteTeloJeSit() = runBlocking<Unit> {
+        val cast = "<soap:Envelope><soap:Body><eet:Odpoved>čás".toByteArray()
+        val pripady = listOf(
+            Triple("délka, FIN", "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n".toByteArray() + cast, false),
+            Triple("délka, RST", "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n".toByteArray() + cast, true),
+            Triple(
+                "chunked bez ukončení, FIN",
+                "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n${cast.size.toString(16)}\r\n".toByteArray() +
+                    cast + "\r\n".toByteArray(),
+                false,
+            ),
+        )
+        for ((nazev, odpoved, rst) in pripady) {
+            LokalniServer { _, socket, _, out ->
+                out.write(odpoved)
+                out.flush()
+                if (rst) socket.setSoLinger(true, 0)
+                socket.close()
+            }.use { server ->
+                klient().use { http ->
+                    val v = withTimeout(15.seconds) { odesilac(http, server).odesli(zprava(), 5_000) }
+                    val r = assertIs<EetResult.Nedoruceno>(v.result, nazev)
+                    assertEquals(DuvodNedoruceni.SIT, r.duvod, "$nazev: ${r.popis}")
+                    assertEquals(1, server.pozadavky.size, "$nazev: požadavky")
+                    println("useknuté tělo ($nazev) → ${r.popis}")
+                }
+            }
+        }
+    }
+
     @Test
     fun vnejsiZruseniPropadne() = runBlocking<Unit> {
         val drz = CountDownLatch(1)
