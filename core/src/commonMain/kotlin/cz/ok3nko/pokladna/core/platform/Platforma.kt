@@ -9,7 +9,7 @@ import cz.ok3nko.eet.api.EetEnvironment
  * Hodiny: [ted] = epoch sekundy (čas tržeb, auditu), [monotonicMs] = monotónní milisekundy (měření).
  *
  * Smlouva pro PR 7 (docs/28 kap. 2.2, [DOH-8]): [ted] = `epochSecondsNow()` (stejný zdroj jako `dat_odesl` v `eet`);
- * [monotonicMs] **zahrnuje hluboký spánek** (Android `elapsedRealtime`, iOS `CLOCK_MONOTONIC`) – platí pro
+ * [monotonicMs] **zahrnuje hluboký spánek** (Android `elapsedRealtime`, iOS `CLOCK_MONOTONIC_RAW`) – platí pro
  * hlídání času, globální backoff fronty i limit dávky. Testy (`FakeHodiny`) posouvají monotónní čas ručně; spánek
  * = posun obou hodnot.
  */
@@ -21,7 +21,7 @@ interface Hodiny {
      * Pevná hodnota implementace (docs/29 kap. 2.3, O-C5): `true` jen po kontraktním testu na zařízení (uspat ≥ 5 min,
      * Δmono ≈ Δreal ± 1 s; `SpanekHodinTest`, PR 7a). Android zůstává `false` až do pilotu (docs/32 Q5 B). Bez ní
      * `core` z kotvy neextrapoluje: `StavCasu.zivy = false`, pravidlo 2a ani
-     * automatické splnění pravidel 3 a 5 neplatí. Android `SystemClock.elapsedRealtime()`, iOS `CLOCK_MONOTONIC`
+     * automatické splnění pravidel 3 a 5 neplatí. Android `SystemClock.elapsedRealtime()`, iOS `CLOCK_MONOTONIC_RAW`
      * (ne `CLOCK_UPTIME_RAW`, ne `systemUptime`).
      */
     val monotonicVcetneSpanku: Boolean get() = false

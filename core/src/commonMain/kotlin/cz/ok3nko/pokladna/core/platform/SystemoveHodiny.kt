@@ -14,5 +14,5 @@ class SystemoveHodiny internal constructor(private val mono: () -> Long, overrid
     override fun monotonicMs(): Long = mono()
 }
 
-/** Hodiny platformy: Android `elapsedRealtime`, iOS `CLOCK_MONOTONIC`, JVM `nanoTime` (jen testy). */
+/** Hodiny platformy: Android `elapsedRealtime`, iOS `CLOCK_MONOTONIC_RAW`, JVM `nanoTime` (jen testy). */
 expect fun systemoveHodiny(): Hodiny

@@ -15,6 +15,7 @@ Stav 24. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A v `main` (#166
 - **Q19 A:** úzká výjimka K2 v `tools/ci/kontrola-klice.sh` se samotestem podle kap. 10.2, schválená autorem.
 - **Q20 B:** kontrakt trezoru na iPhonu je podmínkou PR C.
 - **Q22 A:** přijmout se zmírněním, včetně volitelného přepínače „Nezhasínat displej“ (kap. 4.6a).
+- **Q15 C, změna 25. 12. 2026 (dříve A):** zdroj monotónního času zůstává `clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)`. Měření na Macu po 39 dnech běhu (kap. 18, bod 6): RAW spánek počítá (shodně s `mach_continuous_time`) a úpravy času ho nemění; `CLOCK_MONOTONIC` se dolaďuje se systémovým časem (7,2 s za 39 dní). Krok 13 na iPhonu změří oba zdroje.
 - **Q12 B, odchylka od doporučené A:** PRODUKCE na iOS bude už s bezplatným podpisem z Xcode (Personal Team). Nečeká se na ADP ani na TestFlight, takže PR C na ADP nezávisí.
   - **Riziko 7denního profilu:** po vypršení profilu aplikace nejde spustit, takže se nedá prodávat ani dosílat (R7, § 20). Zapsat do `27`, do README a do návodu: podpis z Xcode obnovit do 7 dnů.
   - **Riziko změny týmu:** změna Personal Team nebo přechod na placený tým změní prefix App ID. Aplikace tím ztratí přístup ke Keychainu (klíč, trezor) a pomůže jen nový import certifikátu a onboarding (K6). Zapsat do návodu.
@@ -46,7 +47,7 @@ Stav 24. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A v `main` (#166
 4. **§ 20 a 48 h na iPhonu:** „bezodkladně po pominutí příčiny“ je spolehlivé jen v popředí. Zbytkové riziko je nová otázka Q22, zapíše se do `26` a `04` kap. 7.1 a je podmínkou PR C.
 5. **Ochrana souborů:** výchozí třída aplikací je už `CompleteUntilFirstUserAuthentication`. Kód ji nastaví i ověří a adresář DB vyloučí ze zálohy, a to i hned po jeho prvním založení. Pomocná funkce slouží i iOS-B. `fullfsync` (O4, R15) se změří na iPhonu a rozhodne v PR A (Q21).
 6. **Pojistka a bezplatný podpis:** bez ADP je každá instalace vývojově podepsaná (`get-task-allow`, profil na 7 dní). PRODUKCE na iOS zůstává zakázaná. PR A to pokryje testem (`produkcePovolena == false`). PR C až s ADP a v něm blokace PRODUKCE při `get-task-allow`.
-7. **Pád:** `setUnhandledExceptionHook`, rámce bez cest a bez textu výjimky. **Verze** z `CFBundleShortVersionString` (dělá iOS-B v B1b, kap. 8). **Hodiny:** `CLOCK_MONOTONIC` (Darwin: včetně spánku), příznak `false` do pilotu [ODCHYLKA `32`].
+7. **Pád:** `setUnhandledExceptionHook`, rámce bez cest a bez textu výjimky. **Verze** z `CFBundleShortVersionString` (dělá iOS-B v B1b, kap. 8). **Hodiny:** `CLOCK_MONOTONIC_RAW` (Darwin: včetně spánku, bez dolaďování; Q15 C), příznak `false` do pilotu [ODCHYLKA `32`].
 8. **Zkušební režim na iOS** zatím ne (kap. 9).
 9. **PR:** A (trezor, ochrana, sonda, fullfsync) → B (pozadí, oznámení) → D (pád, hodiny; kdykoli po A; verze se přesunula do iOS-B, PR B1b) → C (PRODUKCE; jen po Q12 a Q22).
 
@@ -70,7 +71,7 @@ Stav 24. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A v `main` (#166
 | Q12 | Kdy povolit PRODUKCI na iOS? | A s ADP a TestFlightem (PR C) · B s bezplatným podpisem · C B + pruh | **A** | |
 | Q13 | Co s P5 při bezplatném podpisu? | A přijmout teď, v PR C blokovat `get-task-allow` · B blokovat hned | **A** | D |
 | Q14 | Co zachytávat při pádu? | A výjimky Kotlinu · B i ObjC | **A** | D |
-| Q15 | Odkud brát monotónní čas? | A `CLOCK_MONOTONIC` · B `mach_continuous_time` · C beze změny | **A** | D |
+| Q15 | Odkud brát monotónní čas? | A `CLOCK_MONOTONIC` · B `mach_continuous_time` · C beze změny | **C** (autor 25. 12.; dříve A) | D |
 | Q16 | Zkušební režim na iOS? | A teď ne · B restart se značkou · C přepnutí grafu · D další aplikace | **A** | |
 | Q17 | Ověřovat export klíče na iPhonu (C7)? | A převzít fakt z dokumentace · B dočasná větev | **A** | D |
 | Q18 | Jak rozdělit práci na PR? | A A → B → D → C · B tři PR · C jedno PR | **A** | |
@@ -97,7 +98,7 @@ Stav 24. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A v `main` (#166
 | **Q12** | Kdy povolit PRODUKCI na iOS? | **A: až s ADP a TestFlightem (PR C), a jen po Q22.** · B: po ručních testech i s bezplatným podpisem. · C: jako B, navíc pruh konce profilu. |
 | **Q13** [D] | P5 s bezplatným podpisem | **A: přijaté riziko (`27` P5 A), dokud je PRODUKCE zakázaná. V PR C blokovat PRODUKCI při `get-task-allow = true` (kap. 6.3).** · B: blokovat už teď (iOS by bez ADP nešel vůbec). |
 | **Q14** [D] | Zápis pádu | **A: jen výjimky Kotlinu** (`setUnhandledExceptionHook` + `terminateWithUnhandledException`). · B: navíc výjimky ObjC (jen název). |
-| **Q15** [D, v2] | Zdroj monotónního času | **A: `clock_gettime_nsec_np(CLOCK_MONOTONIC)`.** Podle man page Darwinu počítá i spánek a není v seznamu API vyžadujících důvod v `PrivacyInfo` [neověřeno]. Příznak `false` do pilotu. · B: `mach_continuous_time()` (dokumentováno, ale nejspíš patří mezi „system boot time“ API s důvodem). · C: ponechat `CLOCK_MONOTONIC_RAW` (zdroje se rozcházejí). |
+| **Q15** [D, v2] | Zdroj monotónního času | **Rozhodnuto 25. 12. 2026: C** (kap. 0.0, kap. 18 bod 6). · A: `clock_gettime_nsec_np(CLOCK_MONOTONIC)`. Podle man page Darwinu počítá i spánek a není v seznamu API vyžadujících důvod v `PrivacyInfo` [neověřeno]. Příznak `false` do pilotu. · B: `mach_continuous_time()` (dokumentováno, ale nejspíš patří mezi „system boot time“ API s důvodem). · **C: ponechat `CLOCK_MONOTONIC_RAW`** (původně „zdroje se rozcházejí“; měření na Macu ukázalo, že RAW spánek počítá a nedolaďuje se). |
 | **Q16** | Zkušební režim na iOS | **A: v první verzi ne**, vrátit se před App Storem (pak varianta B). · B: restart se značkou. · C: přepnutí grafu v procesu (mění R22). · D: samostatná aplikace. |
 | **Q17** [D] | C7: export klíče na iPhonu | **A: fakt převzít z dokumentace Apple a ze simulátoru, bez nové exportní cesty.** [ODCHYLKA] od `31` ř. 840 („ověřit na iPhonu“). · B: dočasná lokální větev s kontrolou exportu (nikdy merge). |
 | **Q18** [v2] | Rozdělení na PR | **A: A (trezor, ochrana, sonda, fullfsync) → B (pozadí) → D (pád, hodiny; kdykoli po A; verze se přesunula do iOS-B, PR B1b) → C (PRODUKCE).** · B: A s pádem, verzí a hodinami → B → C (v1). · C: jedno PR. |
@@ -597,7 +598,7 @@ Volá se z `inicializujLogovani` (`SI/log/Logovani.ios.kt:53-65`). Neodchytí Ob
 | Položka | Dnes | Návrh |
 |---|---|---|
 | verze (→ B1b) | konstanta `1` (`PokladnaDi.ios.kt:27-29, 74`) | `verzeZRetezce(CFBundleShortVersionString)` = `MAJOR*10000+MINOR*100+PATCH`; neplatná → výjimka uvnitř otevření (jako Android). `CFBundleVersion` je podle `Config.xcconfig:19-20` stejná hodnota a hlídá ji `check-version.sh`, takže `53` kap. 9 ř. 10 („`CFBundleVersion`“) se tím sjednotí [v2, O7d]. **Přechod 1 → skutečná verze uvolní blokace vázané na verzi (`SYSTEMOVA`, `ODPOVED_PROSTREDI`); týká se jen PG** [v2, P11] |
-| monotónní čas | `CLOCK_MONOTONIC_RAW`, `false` | Q15 A `CLOCK_MONOTONIC`; příznak `false` do pilotu. [ODCHYLKA] `32` ř. 57 („hodiny iOS s příznakem `true`“) → upravit `32` [v2, E6] |
+| monotónní čas | `CLOCK_MONOTONIC_RAW`, `false` | Q15 C (25. 12.): beze změny `CLOCK_MONOTONIC_RAW`; příznak `false` do pilotu. [ODCHYLKA] `32` ř. 57 („hodiny iOS s příznakem `true`“) → upravit `32` [v2, E6] |
 | přepočet času | dnes nenastane (konstantní popředí) | skutečný `StavPoprediIos` + `NSSystemClockDidChangeNotification` → `prepocitejCas()` [D]. Dokud je příznak spánku `false`, `core` z kotvy neextrapoluje, takže přepočet pásmo ani blokaci nezmění. Účinný bude až po zapnutí příznaku |
 | nastavení času | `SpousteciNastaveniIos` jen návod | beze změny |
 
@@ -687,7 +688,7 @@ Volá se z `inicializujLogovani` (`SI/log/Logovani.ios.kt:53-65`). Neodchytí Ob
 **Checklist PR D** (implementováno ve větvi `feat/ios-pad-verze`, 24. 12. 2026, nesloučeno)
 
 - [x] `ZachytPaduIos` + zapnutí, test bez cest
-- [x] `CLOCK_MONOTONIC` (Q15); `NSSystemClockDidChangeNotification`
+- [x] `CLOCK_MONOTONIC_RAW` (Q15 C); `NSSystemClockDidChangeNotification`
 - verze aplikace (`verzeZRetezce` / `kodVerze` + test): **přesunuto do iOS-B, PR B1b** (`53` Q13, autor 24. 12. 2026)
 - [ ] iPhone kroky 12–13 (čekají na ruční test)
 
@@ -723,7 +724,7 @@ Osobní iPhone 16 Pro autora, **jen nedestruktivně**: `cz.ok3nko.pokladna.debug
 10. **Oznámení:** dialog oprávnění; R7, 2 h a 40 h jsou jen PRODUKCE (v PG nic), doručení se ověří v PR C.
 11. **Síť v popředí:** vypnout a zapnout Wi-Fi → `SIT` nejvýš 1× za 30 s.
 12. **Pád (PR D):** dočasná větev s vynuceným pádem → další start: „předchozí běh skončil pádem“, bez `/Users/` a bez textu.
-13. **Hodiny (PR D):** zamknout ≥ 5 min, Δmono vs. Δreal do `09`. Měřit i `CLOCK_MONOTONIC_RAW` (kap. 18, bod 6). Před zapnutím příznaku `monotonicVcetneSpanku` navíc ověřit, že ruční posun hodin monotónní čas nezmění.
+13. **Hodiny (PR D):** zamknout ≥ 5 min, Δmono vs. Δreal do `09`. Měřit oba zdroje, `CLOCK_MONOTONIC_RAW` (aplikace) i `CLOCK_MONOTONIC` (kap. 18, bod 6, Q15 C). Před zapnutím příznaku `monotonicVcetneSpanku` navíc ověřit, že ruční posun hodin monotónní čas nezmění.
 14. **Pojistka:** kap. 6.4 včetně `codesign`.
 15. **Pozadí omezené:** vypnout Aktualizaci na pozadí, nebo zapnout úsporný režim → s čekající tržbou se pruh objeví a po zapnutí zmizí.
 16. **Přepínač displeje (PR B):** zapnout, tržba offline → displej nezhasne; zapnout síť → po odeslání zhasne podle systému; Domů → přepínač přestane platit.
@@ -743,7 +744,7 @@ Osobní iPhone 16 Pro autora, **jen nedestruktivně**: `cz.ok3nko.pokladna.debug
 | N6 | soubory SQLite dědí třídu z adresáře | nedokumentováno, řeší se explicitně | test |
 | N7 | vyloučení adresáře platí pro obsah; Rychlý start | QA1719; Rychlý start neověřen | krok 4 |
 | N8 | Keychain přežije odinstalaci | dnes ano, nezaručeno | počítá se s obojím |
-| N9 | `CLOCK_MONOTONIC` na Darwinu počítá spánek; `clock_gettime` mimo required-reason API | na Macu změřeno (kap. 18, bod 6), na iPhonu ne; seznam „System boot time“ uvádí jen `systemUptime` a `mach_absolute_time()` (dokumentace Apple, 25. 12. 2026) | krok 13 |
+| N9 | `CLOCK_MONOTONIC_RAW` na Darwinu počítá spánek a úpravy času ho nemění; `clock_gettime` mimo required-reason API | na Macu změřeno (kap. 18, bod 6), na iPhonu ne; seznam „System boot time“ uvádí jen `systemUptime` a `mach_absolute_time()` (dokumentace Apple, 25. 12. 2026) | krok 13 |
 | N10 | po návratu z háčku aplikace skončí | ano, ověřeno na simulátoru (25. 12. 2026) | krok 12 |
 | N11 | symboly rámců ve vydaném frameworku | simulátor 25. 12. 2026: Release z Xcode symboly má; po `strip` (jako archiv pro TestFlight a App Store) žádné, zbude jen druh výjimky | PR C; na iPhonu krok 12 v Release |
 | N12 | změna týmu a instalace | neověřeno | s ADP |
@@ -819,7 +820,7 @@ Osobní iPhone 16 Pro autora, **jen nedestruktivně**: `cz.ok3nko.pokladna.debug
 | P6 `ProtectedDataDidBecomeAvailable` | DROBNÉ | zapracováno: 3.2, checklist B |
 | P7 `poStartu` jen při `ceka` | DROBNÉ | zapracováno: 4.2 |
 | P8 zrušení připomínky po restartu | DROBNÉ | zapracováno: 4.3 |
-| P10 `CLOCK_MONOTONIC`, PrivacyInfo | DROBNÉ | zapracováno: Q15 A, checklist C |
+| P10 `CLOCK_MONOTONIC`, PrivacyInfo | DROBNÉ | zapracováno: Q15 A, 25. 12. změněno na C (`CLOCK_MONOTONIC_RAW`), checklist C |
 | P11 přechod verze uvolní blokace | DROBNÉ | zapracováno: kap. 8 |
 | P12 menší PR A | DROBNÉ | zapracováno: Q18 A (PR D zvlášť) |
 | — | — | **odmítnuto: nic.** Jen u E1 zvolena varianta „bez změny `RelaceDb`“ místo rozšíření `commonMain` (menší diff) a u O7a helper `nastavTridu` místo `open_dprotected_np` (dostupnost neověřena) |
@@ -891,7 +892,7 @@ Nesloučeno; iPhone kroky 12–13 čekají na ruční test. **Podmínka všech k
 3. **Rámce:** konstruktory výjimek stdlib na začátku zásobníku se vynechávají, aby nezabíraly místo v limitu 20. Soukromé funkce mají symbol `Trida.funkce#internal` bez signatury. Číslo řádku v záznamu není, je jen v zahazované cestě. Symbol má nejvýš 160 znaků. Bezejmenná výjimka se zapíše jako `Anonymni` nebo jednoduchým názvem.
 4. **Ověřeno na simulátoru** (iOS 27.2, skutečný pád): zápis a ukončení procesu v Debug (kompozice i korutina) a v Release (kompozice), převzetí při dalším startu v Debug.
 5. **Archivovaný build:** po odstranění symbolů zůstane v záznamu jen čas, verze a druh výjimky. Instalace z Xcode (dokud není ADP) symboly má. Řešení je v checklistu PR C.
-6. **Zdroj hodin, nový podklad ke Q15.** Měření na Macu po 39 dnech běhu: `CLOCK_MONOTONIC_RAW` spánek **počítá** (o 884 604 s víc než `CLOCK_UPTIME_RAW`) a úpravy času na něj podle man page nemají vliv. `CLOCK_MONOTONIC` se rovná systémovému času minus času startu, proto se jemně doladuje se systémovými hodinami (rozdíl proti RAW 7,2 s). Zdůvodnění varianty C („zdroje se rozcházejí“) tak na macOS neplatí. Na iPhonu to změřené není. Realizovaná je schválená varianta A; návrat k RAW je položený autorovi.
+6. **Zdroj hodin, nový podklad ke Q15.** Měření na Macu po 39 dnech běhu: `CLOCK_MONOTONIC_RAW` spánek **počítá** (o 884 604 s víc než `CLOCK_UPTIME_RAW`) a úpravy času na něj podle man page nemají vliv. `CLOCK_MONOTONIC` se rovná systémovému času minus času startu, proto se jemně doladuje se systémovými hodinami (rozdíl proti RAW 7,2 s). Zdůvodnění varianty C („zdroje se rozcházejí“) tak na macOS neplatí. Na iPhonu to změřené není. **Autor 25. 12. 2026 rozhodl o návratu k RAW (Q15 C, kap. 0.0)**; kód je zpět na `CLOCK_MONOTONIC_RAW`, krok 13 na iPhonu změří oba zdroje.
 7. **Posluchač změny času** je zapojený v `sestavPosluchace`, takže ve zkušebním procesu a při blokaci pojistkou neběží.
 
 **Ze review (zapsáno, beze změny kódu):**

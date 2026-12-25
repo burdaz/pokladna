@@ -3,14 +3,14 @@
 package cz.ok3nko.pokladna.core.platform
 
 import kotlinx.cinterop.ExperimentalForeignApi
-import platform.posix.CLOCK_MONOTONIC
+import platform.posix.CLOCK_MONOTONIC_RAW
 import platform.posix.clock_gettime_nsec_np
 import platform.posix.usleep
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** `systemoveHodiny()` na iOS (docs/52 kap. 8, Q15 A): `CLOCK_MONOTONIC` v milisekundách. */
+/** `systemoveHodiny()` na iOS (docs/52 kap. 8, Q15): `CLOCK_MONOTONIC_RAW` v milisekundách. */
 class SystemoveHodinyIosTest {
     @Test
     fun monotonniCasJeKladnyANeklesa() {
@@ -34,9 +34,9 @@ class SystemoveHodinyIosTest {
     @Test
     fun ctouSeHodinyZahrnujiciSpanek() {
         val h = systemoveHodiny()
-        val pred = clock_gettime_nsec_np(CLOCK_MONOTONIC.toUInt()) / NS_NA_MS
+        val pred = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW.toUInt()) / NS_NA_MS
         val mono = h.monotonicMs()
-        val po = clock_gettime_nsec_np(CLOCK_MONOTONIC.toUInt()) / NS_NA_MS
+        val po = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW.toUInt()) / NS_NA_MS
         assertTrue(mono in pred.toLong()..po.toLong(), "$mono mimo $pred..$po")
     }
 
