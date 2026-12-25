@@ -9,7 +9,9 @@
 #
 # Předpoklady:
 #   - čistý pracovní strom, HEAD otagovaný v$MARKETING_VERSION (version.properties),
-#     verze vyšší než nejvyšší předchozí tag v*;
+#     verze vyšší než nejvyšší předchozí tag v*; HEAD je v origin/main (skript si ho načte, potřebuje síť);
+#   - nástroje kontrol artefaktu: aapt2 a apkanalyzer z Android SDK, python3, bundletool (BUNDLETOOL=<cesta>
+#     nebo PATH) a ladicí keystore ~/.android/debug.keystore;
 #   - cesta ke keystore a alias: POKLADNA_KEYSTORE_FILE / POKLADNA_KEY_ALIAS v prostředí,
 #     nebo pokladna.signing.storeFile / pokladna.signing.keyAlias v local.properties;
 #   - hesla v macOS Keychain (generic password; účet = $POKLADNA_KEYCHAIN_ACCOUNT, výchozí $USER):
@@ -70,6 +72,21 @@ tag="v$version"
 
 [ -z "$(git status --porcelain)" ] || die "Pracovní strom není čistý (git status) – release jen z commitnutého stavu."
 git tag --points-at HEAD | grep -qxF "$tag" || die "HEAD není otagovaný $tag (git tag -a $tag -m \"Verze $version\")."
+head=$(git rev-parse HEAD) # před kopírováním výstupů se ověří, že se během buildu nezměnil
+# Vydává se jen commit sloučený do chráněného main (zelené CI na main ověřit ručně, docs/21 kap. 8). Čerstvý
+# stav ze serveru, plný název reference (lokální větev „origin/main“ nesmí mít přednost); selhání fetch = konec.
+git fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main' \
+  || die "Nelze načíst origin/main (git fetch) – bez ověření původu commitu se nevydává."
+git merge-base --is-ancestor "$head" refs/remotes/origin/main \
+  || die "HEAD ${head:0:8} není v origin/main – vydává se jen commit sloučený přes PR (docs/21)."
+echo "✔ HEAD ${head:0:8} ($tag) je v origin/main"
+
+# Výstup z dřívějšího běhu téže verze by se po selhání kontrol mohl omylem nahrát – nemazat, jen odmítnout.
+out_aab="build/release/pokladna-$version.aab"
+out_apk="build/release/pokladna-$version.apk"
+for f in "$out_aab" "$out_apk"; do
+  if [ -e "$f" ]; then die "$f už existuje z dřívějšího běhu – přesuň ho pryč a spusť znovu."; fi
+done
 
 code_of() { # vX.Y.Z → X*10000+Y*100+Z, jinak prázdné
   if [[ $1 =~ ^v(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$ ]]; then
@@ -107,6 +124,24 @@ apksigner="$sdk/build-tools/$bt/apksigner"
 [ -x "$apksigner" ] || die "Nenalezen apksigner v $sdk/build-tools/$bt."
 command -v keytool >/dev/null || die "Nenalezen keytool (JDK ≥ 17 v PATH)."
 command -v jarsigner >/dev/null || die "Nenalezen jarsigner (JDK ≥ 17 v PATH)."
+# Nástroje kontrol artefaktu (krok 7) se ověřují už tady, ať chybějící nástroj neshodí skript až po buildu.
+# Kontroly dostanou cesty výslovně (SDK může být jen v local.properties).
+aapt2="$sdk/build-tools/$bt/aapt2"
+[ -x "$aapt2" ] || die "Nenalezen aapt2 v $sdk/build-tools/$bt."
+apkanalyzer=$(find "$sdk/cmdline-tools" -mindepth 3 -maxdepth 3 -name apkanalyzer -type f 2>/dev/null | sort -V | tail -1) || true
+[ -n "$apkanalyzer" ] && [ -x "$apkanalyzer" ] || die "Nenalezen apkanalyzer v $sdk/cmdline-tools (SDK Manager → Android SDK Command-line Tools)."
+command -v python3 >/dev/null || die "Nenalezen python3 (kontrola manifestu)."
+bundletool=${BUNDLETOOL:-$(command -v bundletool || true)}
+[ -n "$bundletool" ] && [ -f "$bundletool" ] \
+  || die "Nenalezen bundletool (kontrola AAB): BUNDLETOOL=<cesta k bundletool nebo .jar>, nebo bundletool v PATH."
+case "$bundletool" in /*) ;; *) bundletool="$root/$bundletool" ;; esac
+case "$bundletool" in
+  *.jar) command -v java >/dev/null || die "Nenalezena java (bundletool .jar; JDK ≥ 17 v PATH)." ;;
+  *) [ -x "$bundletool" ] || die "$bundletool není spustitelný." ;;
+esac
+debug_ks=${ANDROID_DEBUG_KEYSTORE:-$HOME/.android/debug.keystore}
+[ "$(basename "$debug_ks")" = debug.keystore ] || die "ANDROID_DEBUG_KEYSTORE musí být soubor debug.keystore."
+[ -f "$debug_ks" ] || die "Chybí ladicí keystore $debug_ks (kontrola AAB; vznikne prvním ladicím sestavením)."
 
 # --- 3) hesla z Keychain (jen do proměnných tohoto shellu, bez exportu) ---
 account=${POKLADNA_KEYCHAIN_ACCOUNT:-$USER}
@@ -187,10 +222,24 @@ if grep -q 'jar is unsigned' <<< "$js_out" || { [ "$js_rc" -ne 0 ] && [ "$js_rc"
   die "jarsigner: AAB není platně podepsaný (exit $js_rc)."
 fi
 
-# --- 7) výstupy s verzí v názvu ---
+# --- 7) kontroly artefaktu jako v CI (ci.yml, jvm-android), tady nad podepsaným APK a AAB ---
+# ID a debuggable; žádné vývojové náhrady v dexu; manifest a res/xml (M1–M10) v APK i v univerzálním APK z AAB
+# (bundletool ho podepisuje jen ladicím keystore). Selhání = výstupy se do build/release nezkopírují.
+nevydavat="výstupy nepoužívej (docs/21)"
+AAPT2="$aapt2" tools/release/check-apk-prostredi.sh --release "$apk" \
+  || die "Kontrola ID a typu sestavení APK neprošla – $nevydavat."
+APKANALYZER="$apkanalyzer" tools/release/check-apk-vyvoj.sh "$apk" \
+  || die "Kontrola vývojových náhrad v APK neprošla – $nevydavat."
+AAPT2="$aapt2" BUNDLETOOL="$bundletool" tools/ci/kontrola-manifestu.sh --release "$apk" --aab "$aab" \
+  || die "Kontrola manifestu APK/AAB neprošla – $nevydavat."
+echo "✔ Kontroly artefaktu (ID, vývojové náhrady, manifest APK i AAB): OK"
+
+# Artefakt musí odpovídat ohlášenému commitu: během buildu se nesměla přepnout větev ani změnit soubor.
+[ "$(git rev-parse HEAD)" = "$head" ] || die "HEAD se během buildu změnil – $nevydavat."
+[ -z "$(git status --porcelain)" ] || die "Pracovní strom se během buildu změnil (git status) – $nevydavat."
+
+# --- 8) výstupy s verzí v názvu ---
 mkdir -p build/release
-out_aab="build/release/pokladna-$version.aab"
-out_apk="build/release/pokladna-$version.apk"
 cp "$aab" "$out_aab"
 cp "$apk" "$out_apk"
 
