@@ -1,13 +1,11 @@
 package cz.ok3nko.pokladna.ui.navigation
 
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -124,14 +122,6 @@ private fun <T : Any> NavHostController.naTrasu(trasa: T, zkusebni: Boolean) {
     if (trasaDostupna(trasa::class, zkusebni)) navigate(trasa) { launchSingleTop = true }
 }
 
-/** Trasa do grafu jen tam, kde smí být ([trasaDostupna]); trasy z [TRASY_BEZ_ZKOUSKY] se ve zkoušce nepřidají. */
-private inline fun <reified T : Any> NavGraphBuilder.trasa(
-    zkusebni: Boolean,
-    noinline obsah: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
-) {
-    if (trasaDostupna(T::class, zkusebni)) composable<T>(content = obsah)
-}
-
 /**
  * Graf tras + dialog rozhodnutí o zařízení (klon, nová DB, restart řady) hostovaný jednou nad celým grafem: modální
  * nad každou obrazovkou, prodej je do rozhodnutí zakázaný (docs/36 kap. 2.5).
@@ -155,22 +145,37 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
 }
 
 @Composable
-@Suppress("LongMethod", "CyclomaticComplexMethod") // jeden graf tras na jednom místě
 private fun PokladnaGraf(navController: NavHostController) {
     val sestaveni = koinInject<SestaveniInfo>()
+    // jen ostrý provoz na Androidu; jinde se zkouška nenabízí
+    val zkouskaDostupna = koinInject<PrepinacZkousky>().dostupny
+    // tisk registruje jen platforma, která ho umí (Android); jinde se obrazovka ani řádek v Nastavení nenabízí
+    val umiTisk = getKoin().getOrNull<TiskPlatformy>() != null
+    // `remember` je nutné: s novou instancí lambdy by NavHost při každé rekompozici sestavil graf znovu
+    val trasy = remember(navController, sestaveni, zkouskaDostupna, umiTisk) {
+        grafTras(navController, sestaveni, zkouskaDostupna, umiTisk)
+    }
+    NavHost(navController = navController, startDestination = Start, builder = trasy)
+}
+
+/** Všechny trasy aplikace; mimo Compose, aby šel celý graf sestavit v testu (`GrafTrasIosTest`). */
+@Suppress("LongMethod", "CyclomaticComplexMethod") // jeden graf tras na jednom místě
+internal fun grafTras(
+    navController: NavHostController,
+    sestaveni: SestaveniInfo,
+    zkouskaDostupna: Boolean,
+    umiTisk: Boolean,
+): NavGraphBuilder.() -> Unit {
     // zkouška (docs/45 kap. 3.3): trasy z TRASY_BEZ_ZKOUSKY v grafu nejsou a jejich volání nic neudělá
     val zkusebni = sestaveni.jeZkusebni
     val naCertifikat: () -> Unit = { navController.naTrasu(Certifikat, zkusebni) }
     val naProdejce: () -> Unit = { navController.naTrasu(Prodejce, zkusebni) }
-    // jen ostrý provoz na Androidu; jinde se zkouška nenabízí
-    val naZkousku: (() -> Unit)? = if (koinInject<PrepinacZkousky>().dostupny) {
+    val naZkousku: (() -> Unit)? = if (zkouskaDostupna) {
         { navController.naTrasu(VstupZkousky, zkusebni) }
     } else {
         null
     }
-    // tisk registruje jen platforma, která ho umí (Android); jinde se obrazovka ani řádek v Nastavení nenabízí
-    val umiTisk = getKoin().getOrNull<TiskPlatformy>() != null
-    NavHost(navController = navController, startDestination = Start) {
+    return {
         composable<Start> {
             StartRoute(
                 onOnboarding = {
@@ -317,7 +322,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onExportRoku = { rok -> navController.navigate(Export(rok)) { launchSingleTop = true } },
             )
         }
-        composable<Historie> { entry ->
+        composable<Historie>(typeMap = TYPY_TRAS) { entry ->
             HistorieRoute(
                 chip = entry.toRoute<Historie>().chip,
                 onZpet = { navController.popBackStack() },
@@ -463,7 +468,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onDokument = { druh -> navController.navigate(Dokument(druh)) { launchSingleTop = true } },
             )
         }
-        composable<Dokument> { entry ->
+        composable<Dokument>(typeMap = TYPY_TRAS) { entry ->
             DokumentRoute(druh = entry.toRoute<Dokument>().druh, onZpet = { navController.popBackStack() })
         }
         composable<Uzaverka> {
