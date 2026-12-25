@@ -323,3 +323,44 @@ Odchylky a doplnění proti kap. 1–8:
 **Vztah k připomenutí ročního exportu** (`40` kap. 5, #144, doplněno při sloučení s `main`): pruh `VELMI_BRZY` připomenutí skryje, `BRZY` ne. Prošlý certifikát a kód 4 ho skrývají jako blokace.
 
 Známé omezení: Detail může na kartu ve Stavu EET odkázat až o hodinu dřív, než se tam karta objeví.
+
+## 13. Výzva k aktualizaci aplikace (25. 12. 2026)
+
+Rozhodnutí autora 25. 12. 2026: pruh a notifikace. FS může změnit vydavatele certifikátu, kterým podepisuje odpovědi (`37` kap. 6.6). Aplikace pak potvrzení neumí ověřit, tržby správně čekají a pomůže jen její aktualizace. Obsluha to má vědět dřív než z upozornění po 24 h.
+
+**Jen informace.** Klasifikace, brána B-2, fronta, backoff ani schéma DB se nemění. Neověřená odpověď se dál nepřijme a tržba čeká (fail-closed).
+
+### 13.1 Kdy
+
+- Jen PRODUKCE. V PLAYGROUNDU nikdy.
+- Poslední **2 potvrzení FS po sobě** skončila `PODPIS_NEOVEREN` s důvodem z certifikátu FS: `VYDAVATEL`, `PLATNOST`, `SUBJEKT` nebo `CERTIFIKAT` (`37` kap. 6). Důvody se mohou lišit. Počítají se i dvě odpovědi k téže tržbě.
+- Výpadky spojení a chybové kódy se přeskočí, výzvu nedají ani nezruší. Jiný důvod neověření (např. `DIGEST`, `PODPIS`) řadu přeruší.
+- Zmizí po prvním ověřeném potvrzení.
+- Zdroj je `pokus_odeslani.text` (`podpis: <důvod>…`, `37` kap. 8.2), takže výzva platí i po restartu. Čte ho `VyzvaAktualizace` při přepočtu fronty → `StavFronty.vyzvaAktualizace`.
+
+### 13.2 Kde
+
+| Místo | Zobrazení |
+|---|---|
+| Prodej | červený pruh hned za pruhem fronty, ťuknutí otevře Stav EET; prodej neblokuje, nejde zavřít |
+| Stav EET | karta s postupem |
+| Android | notifikace v kanálu evidence; po startu procesu až s novým neověřeným potvrzením, aby o aktualizaci nežádala právě nainstalovaná nová verze |
+| iPhone | místní oznámení `eet-aktualizace-PRODUKCE`; kdy se zadá, platí totéž; v popředí ho systém nezobrazí, proto se zadá ještě jednou při nejbližším odchodu z aplikace |
+
+Texty: `update_*` v `strings_upozorneni.xml`, `notif_update_*` v `strings_pozadi.xml`. Připomenutí ročního exportu se při výzvě neukazuje.
+
+### 13.3 Omezení
+
+- Po aktualizaci výzva trvá do prvního ověřeného potvrzení. Čekající tržba může mít odklad až 1 h, proto postup říká „Odeslat nyní“; uspíší to i nový prodej.
+- Smazaná notifikace se může vrátit s dalším neověřeným potvrzením po restartu procesu (na Androidu i při doslání na pozadí, zhruba po hodině).
+- S vypnutými oznámeními zbývá jen pruh a karta. Povolí-li je obsluha až potom, notifikace přijde nejdřív po restartu procesu.
+- `VYDAVATEL` znamená každý certifikát, který nejde navázat na vestavěného vydavatele; `VYDAVATEL` i `PLATNOST` může způsobit také chyba na straně FS (prošlý certifikát). Aplikace to nerozliší, tržby v obou případech čekají a výzva po nápravě zmizí sama.
+- Rozsah důvodů rozšířil autor 25. 12. 2026 o `SUBJEKT` (O, IČ nebo OID politiky) a `CERTIFIKAT` (druh klíče, rozšíření, ale i nečitelný certifikát). Ostatní důvody (např. `ALGORITMUS`, `STRUKTURA`, `PODPIS`) výzvu nedávají; zůstává upozornění po 24 h.
+
+### 13.4 Posudky
+
+`kontrolor-eet`, `bezpecak` a `oponent` nad diffem 25. 12. 2026, bez [BLOKUJE] a [KRITICKÉ]. Převzato: v textu, že se smí prodávat dál, odkud novou verzi vzít a co dělat, když není nebo chybí tlačítko; notifikace až s novým pokusem po restartu; test restartu a notifikace na Androidu.
+
+### 13.5 Ověření
+
+Emulátor API 37 (411 dp, písmo 1,0), PLAYGROUND s dočasně vynucenou výzvou, 25. 12. 2026: pruh v Prodeji (tři řádky, celý čitelný), ťuknutí na Stav EET, karta s postupem na jedné obrazovce, rozbalená notifikace. `NotifikaceAktualizaceTest` prošel tamtéž. Neověřeno: větší písmo, oznámení na skutečném iPhonu, skutečná odpověď FS s jiným vydavatelem. Návod na webu se doplní až s vydáním.

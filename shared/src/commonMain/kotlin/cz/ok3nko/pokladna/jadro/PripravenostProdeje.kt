@@ -43,6 +43,9 @@ sealed interface PruhProdeje {
         val maDuvod: Boolean get() = blokace != null || odmitnute + po24h + po48h + opakovana8 + vBudoucnosti > 0
     }
 
+    /** Aplikace neumí ověřit podpis FS, pomůže jen aktualizace; hned po pruhu fronty (docs/49 kap. 13). */
+    data object Aktualizace : PruhProdeje
+
     /** Konec certifikátu se blíží (`BRZY`, `VELMI_BRZY`); po pruzích fronty a času (docs/49). */
     data class Certifikat(val konec: KonecCertifikatu) : PruhProdeje
 
@@ -124,6 +127,7 @@ private fun pruhy(v: VstupPripravenosti): List<PruhProdeje> = buildList {
         konecCertifikatu = f.konecCertifikatu?.takeIf { it.pasmo == PasmoCertifikatu.NEPOUZITELNY },
     )
     if (pruh.maDuvod) add(pruh)
+    if (f.vyzvaAktualizace) add(PruhProdeje.Aktualizace)
     pruhCasu(v.cas)?.let { add(it) }
     f.blizkyKonecCertifikatu()?.let { add(PruhProdeje.Certifikat(it)) }
     v.upozorneni.filterNot { it.blokujeTrezor() }.forEach { add(PruhProdeje.Upozorneni(it)) }

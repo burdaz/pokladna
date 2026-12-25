@@ -13,6 +13,7 @@ import kotlin.time.Duration
 /** Záznam volání falešného [PlanovacPozadi]. */
 internal class ZaznamPozadi : PlanovacPozadi {
     val naplanovano = mutableListOf<Pair<EetEnvironment, Duration>>()
+    val vyzvy = mutableListOf<Pair<EetEnvironment, Boolean>>()
     var vyhazovat = false
 
     override fun naplanuj(p: EetEnvironment, nejdrive: Duration) {
@@ -26,6 +27,11 @@ internal class ZaznamPozadi : PlanovacPozadi {
 
     override fun zrusUpozorneni(p: EetEnvironment) {
         if (vyhazovat) throw IllegalStateException("pozadi")
+    }
+
+    override fun vyzvaAktualizace(p: EetEnvironment, plati: Boolean) {
+        if (vyhazovat) throw IllegalStateException("pozadi")
+        vyzvy += p to plati
     }
 
     override fun poStartu(povolene: Set<PovolenaDb>) = Unit

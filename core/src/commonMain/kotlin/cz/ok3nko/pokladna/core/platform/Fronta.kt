@@ -40,6 +40,12 @@ interface PlanovacOdesilani {
 
     /** Zrušit upozornění; nevolá se, dokud existují odložené DB (Q8 A). */
     fun zrusUpozorneni(prostredi: EetEnvironment)
+
+    /**
+     * Zobrazit ([plati]) nebo zrušit notifikaci „aktualizujte aplikaci“ (docs/49 kap. 13); `core` volá jen při změně
+     * a při prvním přepočtu, v PLAYGROUNDU nikdy. Výchozí = nic (pruh v aplikaci na ní nezávisí).
+     */
+    fun vyzvaAktualizace(prostredi: EetEnvironment, plati: Boolean) = Unit
 }
 
 /**

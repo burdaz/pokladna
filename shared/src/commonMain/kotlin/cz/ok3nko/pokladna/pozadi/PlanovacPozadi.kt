@@ -16,6 +16,9 @@ internal interface PlanovacPozadi {
     /** Zruší plán i zobrazenou notifikaci. */
     fun zrusUpozorneni(p: EetEnvironment)
 
+    /** Zobrazí ([plati]) nebo zruší notifikaci „aktualizujte aplikaci“ (docs/49 kap. 13). */
+    fun vyzvaAktualizace(p: EetEnvironment, plati: Boolean)
+
     /** Plán KEEP + periodická pojistka KEEP. */
     fun poStartu(povolene: Set<PovolenaDb>)
 
@@ -35,6 +38,10 @@ internal class PlanovacPozadiLog(private val logger: Logger? = Logger) : Planova
 
     override fun zrusUpozorneni(p: EetEnvironment) {
         logger?.d(tag = TAG_POZADI) { "pozadi.zrusUpozorneni ${p.name}" }
+    }
+
+    override fun vyzvaAktualizace(p: EetEnvironment, plati: Boolean) {
+        logger?.d(tag = TAG_POZADI) { "pozadi.vyzvaAktualizace ${p.name} $plati" }
     }
 
     override fun poStartu(povolene: Set<PovolenaDb>) {

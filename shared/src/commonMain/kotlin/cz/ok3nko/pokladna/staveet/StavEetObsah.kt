@@ -53,6 +53,9 @@ import cz.ok3nko.pokladna.resources.repeated8_open
 import cz.ok3nko.pokladna.resources.repeated8_steps
 import cz.ok3nko.pokladna.resources.repeated8_text
 import cz.ok3nko.pokladna.resources.repeated8_title
+import cz.ok3nko.pokladna.resources.update_steps
+import cz.ok3nko.pokladna.resources.update_text
+import cz.ok3nko.pokladna.resources.update_title
 import cz.ok3nko.pokladna.resources.zk_eet_explain_live
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
@@ -169,12 +172,24 @@ private fun CasKarta(uiState: StavEetUiState, akce: StavEetAkce) {
     }
 }
 
-/** Blížící se konec certifikátu a postup při opakované chybě 8 (docs/49). */
+/** Výzva k aktualizaci, blížící se konec certifikátu a postup při opakované chybě 8 (docs/49). */
 @Composable
 private fun UpozorneniObsluze(f: StavFronty, akce: StavEetAkce) {
+    if (f.vyzvaAktualizace) KartaAktualizace()
     f.blizkyKonecCertifikatu()?.let { PruhCertifikatu(it, akce.onImportovatCertifikat) }
     val opakovana8 = f.opakovana8KZobrazeni()
     if (opakovana8 > 0) KartaOpakovane8(opakovana8, akce.onCekajici)
+}
+
+/** Aplikace neumí ověřit podpis FS (docs/49 kap. 13); „Odeslat nyní“ z postupu je dole na obrazovce. */
+@Composable
+private fun KartaAktualizace() {
+    KartaBlokace(
+        titulek = stringResource(Res.string.update_title),
+        text = stringResource(Res.string.update_text),
+    ) {
+        Text(stringResource(Res.string.update_steps), style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 @Composable
