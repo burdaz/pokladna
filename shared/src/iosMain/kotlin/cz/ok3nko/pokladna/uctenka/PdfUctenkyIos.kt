@@ -14,14 +14,17 @@ import cz.ok3nko.pokladna.printing.StranaVystupu
 import cz.ok3nko.pokladna.printing.tucny
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.UByteVar
+import kotlinx.cinterop.reinterpret
+import kotlinx.cinterop.set
 import kotlinx.cinterop.useContents
-import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import platform.CoreFoundation.CFRetain
 import platform.CoreGraphics.CGBitmapContextCreate
 import platform.CoreGraphics.CGBitmapContextCreateImage
+import platform.CoreGraphics.CGBitmapContextGetBytesPerRow
+import platform.CoreGraphics.CGBitmapContextGetData
 import platform.CoreGraphics.CGColorSpaceCreateDeviceGray
 import platform.CoreGraphics.CGColorSpaceRelease
 import platform.CoreGraphics.CGContextAddLineToPoint
@@ -76,7 +79,7 @@ class PdfUctenkyIos(
     private val ted: () -> Long = { NSDate().timeIntervalSince1970.toLong() },
 ) : PdfUctenky {
     private companion object {
-        const val BILA: Byte = -1 // 0xFF
+        const val BILA: UByte = 255u
         const val BITU_NA_SLOZKU: ULong = 8u
     }
 
@@ -199,23 +202,31 @@ class PdfUctenkyIos(
 
     /** 1 bit loga na 8bitový šedý `CGImage` (černá 0, bílá 255); volající ho uvolní `CGImageRelease`. */
     private fun cgObrazek(logo: LogoUctenky): CGImageRef? {
-        val sedoton = ByteArray(logo.sirka * logo.vyska)
-        for (y in 0 until logo.vyska) {
-            for (x in 0 until logo.sirka) sedoton[y * logo.sirka + x] = if (logo.cerny(x, y)) 0 else BILA
-        }
         val prostor = CGColorSpaceCreateDeviceGray()
         return try {
-            sedoton.usePinned { pin ->
-                val kontext = CGBitmapContextCreate(
-                    pin.addressOf(0),
-                    logo.sirka.toULong(),
-                    logo.vyska.toULong(),
-                    BITU_NA_SLOZKU,
-                    logo.sirka.toULong(),
-                    prostor,
-                    CGImageAlphaInfo.kCGImageAlphaNone.value,
-                )
+            // buffer vlastní kontext (null): obraz z `CGBitmapContextCreateImage` smí data sdílet líně (copy-on-write)
+            // a pole Kotlinu by po `usePinned` mohl GC uvolnit; řádek může mít výplň, proto zápis podle bytesPerRow
+            val kontext = CGBitmapContextCreate(
+                null,
+                logo.sirka.toULong(),
+                logo.vyska.toULong(),
+                BITU_NA_SLOZKU,
+                0u,
+                prostor,
+                CGImageAlphaInfo.kCGImageAlphaNone.value,
+            )
+            val buffer = kontext?.let { CGBitmapContextGetData(it)?.reinterpret<UByteVar>() }
+            if (kontext == null || buffer == null) {
+                if (kontext != null) CGContextRelease(kontext)
+                null
+            } else {
                 try {
+                    val radek = CGBitmapContextGetBytesPerRow(kontext).toLong()
+                    for (y in 0 until logo.vyska) {
+                        for (x in 0 until logo.sirka) {
+                            buffer[y * radek + x] = if (logo.cerny(x, y)) 0u else BILA
+                        }
+                    }
                     CGBitmapContextCreateImage(kontext)
                 } finally {
                     CGContextRelease(kontext)
