@@ -890,7 +890,7 @@ V `main` (#170); iPhone kroky 5–11, 15, 16 (včetně S8 a skutečných BGTask)
 
 ## 18. Realizace PR D – odchylky (větev `feat/ios-pad-verze`, 25. 12. 2026)
 
-Nesloučeno; iPhone kroky 12–13 čekají na ruční test. **Podmínka všech kroků na iPhonu:** oprava `fix/ios-navigace`. Při ověřování háčku se ukázalo, že aplikace z `main` na iOS spadne hned po startu, protože Navigation Compose tam neumí enum v argumentu trasy bez `typeMap` (`Onboarding.krok`, `Dokument.druh`, `Historie.chip`). Opravu dělá samostatný PR (autor 25. 12. 2026).
+Nesloučeno; iPhone kroky 12–13 čekají na ruční test. **Podmínka všech kroků na iPhonu:** oprava `fix/ios-navigace`, **v `main` od #175 a sloučená do této větve**. Při ověřování háčku se ukázalo, že aplikace z `main` na iOS spadne hned po startu, protože Navigation Compose tam neumí enum v argumentu trasy bez `typeMap` (`Onboarding.krok`, `Dokument.druh`, `Historie.chip`). Opravu udělal samostatný PR (autor 25. 12. 2026; kap. 16 bod 11).
 
 1. **Verze aplikace** se přesunula do iOS-B, PR B1b (`53` Q13).
 2. **Háček** ukončuje proces ve `finally` (`poPadu`), tedy i když předchozí háček vyhodí výjimku.
