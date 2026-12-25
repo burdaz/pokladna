@@ -18,7 +18,9 @@
 #   shared/src/iosMain/kotlin/cz/ok3nko/pokladna/export/SouboryExportuIos.kt
 #                                          (iOS obdoba: kopie pro sdílení v tmp/export-csv (.tmp → rename), úklid po
 #                                          24 h včetně prázdných zástupných souborů saveru v tmp/, koordinovaný zápis
-#                                          do výběru, docs/53 kap. 4.1, autor 24. 12. 2026)
+#                                          do výběru, docs/53 kap. 4.1, autor 24. 12. 2026; od 25. 12. 2026 i vytvoření
+#                                          zástupného souboru saveru v kořeni tmp/ (writeToURL) a smazání vybraného
+#                                          cíle (removeItemAtURL, jen regulární soubor), docs/53 kap. 2.1)
 #   core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/*.kt               (rotace a export logu ve vlastním
 #                                                                             adresáři logs/export-logu, nikdy adresář DB)
 # PR 7a (docs/32 kap. 3.3) – jen konkrétní tokeny na konkrétních cestách, ne celý soubor:

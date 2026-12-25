@@ -5,8 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.export.UmisteniFileKit
 import cz.ok3nko.pokladna.qr.ZachytitZpet
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import cz.ok3nko.pokladna.soubory.rememberVyberSouboru
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -23,7 +22,7 @@ fun ObnovaRoute(
 ) {
     val ui by viewModel.stav.collectAsStateWithLifecycle()
     // bez filtru přípon: Android je převádí na MIME typy a záloha (.zip) by mohla být z některých zdrojů nevybratelná
-    val vyber = rememberFilePickerLauncher(type = FileKitType.File(), onError = {}) { soubor ->
+    val vyber = rememberVyberSouboru { soubor ->
         viewModel.vybrano(soubor?.let(::UmisteniFileKit))
     }
     // potvrzení výsledku (tlačítko i Zpět) uvolní dialog volby čísla zařízení, který byl do té doby potlačený
@@ -43,7 +42,7 @@ fun ObnovaRoute(
     ZachytitZpet { zpet() }
     // bez `remember`: `zpet` čte aktuální stav, zastaralá lambda by po Hotovo vedla jinam
     val akce = ObnovaAkce(
-        onVybrat = { vyber.launch() },
+        onVybrat = { vyber() },
         onZpet = { zpet() },
         onUdajeSpravne = viewModel::zmenUdajeSpravne,
         onCas = viewModel::odpovezCas,
