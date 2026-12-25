@@ -128,7 +128,10 @@ internal class KreslicRastruIos : KreslicRastru {
         CGContextSetLineWidth(kontext, rozmery.tloustkaCary.toDouble())
         UIGraphicsPushContext(kontext)
         try {
+            // prvky daleko od pruhu se nekreslí; rezerva pokryje výšku řádku největšího písma
+            val rezerva = rozmery.pismoNadpis * REZERVA_PISMA
             for (p in strana.prvky) {
+                if (!zasahuje(p, odY - rezerva, odY + vyska + rezerva)) continue
                 when (p) {
                     is PrvekVystupu.Text -> NSString.create(string = p.text).drawAtPoint(
                         CGPointMake(p.x.toDouble(), p.y.toDouble()),
@@ -144,6 +147,13 @@ internal class KreslicRastruIos : KreslicRastru {
         } finally {
             UIGraphicsPopContext()
         }
+    }
+
+    /** Horní okraj řádku textu nebo osa čáry leží v mezích; logo se kreslí jinde. */
+    private fun zasahuje(p: PrvekVystupu, od: Float, kam: Float): Boolean = when (p) {
+        is PrvekVystupu.Text -> p.y > od && p.y < kam
+        is PrvekVystupu.Cara -> p.y > od && p.y < kam
+        is PrvekVystupu.Obrazek -> false
     }
 
     private fun cara(kontext: CGContextRef, rozmery: RozmeryVystupu, p: PrvekVystupu.Cara) {
@@ -197,6 +207,7 @@ internal class KreslicRastruIos : KreslicRastru {
         const val BAJTU_NA_BOD = 4
         const val PLNE = 0xFF
         const val STRED_BODU = 0.5
+        const val REZERVA_PISMA = 2
         const val SLOZKA_R = 0
         const val SLOZKA_G = 1
         const val SLOZKA_B = 2

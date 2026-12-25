@@ -14,10 +14,9 @@ internal fun stavUi(opravneni: OpravneniBt, radio: StavRadia?): StavBluetoothUi 
 
         StavRadia.NEPODPOROVANO -> StavBluetoothUi.NEDOSTUPNY
 
-        StavRadia.NEPOVOLENO -> StavBluetoothUi.CHYBI_OPRAVNENI
-
-        // neznámý stav (centrál ještě není) rozhodne až hledání nebo tisk
-        StavRadia.ZAPNUTO, StavRadia.NEZNAMY, null -> StavBluetoothUi.ZAPNUTY
+        // neznámý stav (centrál ještě není) rozhodne až hledání nebo tisk; `unauthorized` je po právě uděleném
+        // povolení zastaralý stav, o oprávnění rozhoduje jen `authorization` (jinak blikne „zamítnuté“)
+        StavRadia.ZAPNUTO, StavRadia.NEZNAMY, StavRadia.NEPOVOLENO, null -> StavBluetoothUi.ZAPNUTY
     }
 }
 
@@ -33,8 +32,7 @@ internal class StavBluetoothIos(private val central: CentralBluetooth) : Podmink
             when (central.cekej(CEKANI_NA_STAV_MS)) {
                 StavRadia.VYPNUTO -> ChybaTisku.BT_VYPNUTY
                 StavRadia.NEPODPOROVANO -> ChybaTisku.BT_NEPODPOROVAN
-                StavRadia.NEPOVOLENO -> ChybaTisku.CHYBI_OPRAVNENI
-                StavRadia.ZAPNUTO, StavRadia.NEZNAMY, null -> null
+                StavRadia.ZAPNUTO, StavRadia.NEZNAMY, StavRadia.NEPOVOLENO, null -> null
             }
         }
     }

@@ -29,10 +29,13 @@ internal class EngineKable(private val log: Logger?) : LogEngine {
     override fun assert(throwable: Throwable?, tag: String, message: String) = zapis(throwable, message)
 
     private fun zapis(throwable: Throwable?, message: String) {
+        // Kable na iOS varuje při každém hledání bez filtru služeb; tiskárny službu inzerovat nemusí, filtr nejde
+        if (HLEDANI_BEZ_FILTRU in message) return
         log?.w { "Kable: ${message.take(MAX_ZPRAVA)}${throwable?.let { " (${it::class.simpleName})" }.orEmpty()}" }
     }
 
     private companion object {
         const val MAX_ZPRAVA = 200
+        const val HLEDANI_BEZ_FILTRU = "populate the serviceUUIDs parameter"
     }
 }

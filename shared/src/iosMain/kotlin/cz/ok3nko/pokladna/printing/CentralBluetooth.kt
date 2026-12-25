@@ -55,9 +55,13 @@ internal class CentralBluetooth(
         central
     }
 
-    /** Počká nejvýš [limitMs] na ustálený stav; `null` = nepřišel. */
-    suspend fun cekej(limitMs: Long): StavRadia? =
-        withTimeoutOrNull(limitMs) { mStav.first { it != null && it != StavRadia.NEZNAMY } }
+    /**
+     * Počká nejvýš [limitMs] na ustálený stav; `null` = nepřišel. `unauthorized` se nebere (po povolení je zastaralý,
+     * o oprávnění rozhoduje [opravneni]).
+     */
+    suspend fun cekej(limitMs: Long): StavRadia? = withTimeoutOrNull(limitMs) {
+        mStav.first { it != null && it != StavRadia.NEZNAMY && it != StavRadia.NEPOVOLENO }
+    }
 
     fun pridej(posluchac: () -> Unit) = posluchaci.update { it + posluchac }
 

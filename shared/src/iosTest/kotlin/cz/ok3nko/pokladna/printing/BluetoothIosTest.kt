@@ -46,7 +46,8 @@ class BluetoothIosTest {
         val povoleno = mapOf(
             StavRadia.VYPNUTO to StavBluetoothUi.VYPNUTY,
             StavRadia.NEPODPOROVANO to StavBluetoothUi.NEDOSTUPNY,
-            StavRadia.NEPOVOLENO to StavBluetoothUi.CHYBI_OPRAVNENI,
+            // zastaralé `unauthorized` po povolení: rozhoduje `authorization`
+            StavRadia.NEPOVOLENO to StavBluetoothUi.ZAPNUTY,
             StavRadia.ZAPNUTO to StavBluetoothUi.ZAPNUTY,
             StavRadia.NEZNAMY to StavBluetoothUi.ZAPNUTY,
         )
@@ -95,7 +96,6 @@ class BluetoothIosTest {
         val cile = mapOf(
             StavRadia.VYPNUTO to ChybaTisku.BT_VYPNUTY,
             StavRadia.NEPODPOROVANO to ChybaTisku.BT_NEPODPOROVAN,
-            StavRadia.NEPOVOLENO to ChybaTisku.CHYBI_OPRAVNENI,
             StavRadia.ZAPNUTO to null,
         )
         cile.forEach { (radio, chyba) ->
@@ -104,6 +104,7 @@ class BluetoothIosTest {
             runCurrent()
             assertEquals(1, z.vytvoreno)
             z.hlas(StavRadia.NEZNAMY) // neustálený stav se přeskočí
+            z.hlas(StavRadia.NEPOVOLENO) // zastaralý po povolení: taky
             runCurrent()
             assertFalse(over.isCompleted)
             z.hlas(radio)
