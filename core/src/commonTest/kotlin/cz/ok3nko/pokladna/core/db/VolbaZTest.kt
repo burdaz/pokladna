@@ -77,7 +77,37 @@ class VolbaZTest {
         val onb = OdpovediOnboardingu(false, RucniVylouceni(), potvrzeniNeuplne = true)
         assertEquals(ZmenaZVysledek.Zmeneno(true), c.konfigurace.zalozPokladnu(v, UDAJE, 3, onb, emptySet()))
         assertEquals(3L, c.zDb())
-        assertEquals("ZMENA_POKLADNY|prvni;z=->3;drivePouzivano=0;neuplna=1", c.udalosti().last())
+        assertEquals(
+            listOf("ZMENA_POKLADNY|konce;rady=;neuplna=1", "ZMENA_POKLADNY|prvni;z=->3;drivePouzivano=0;neuplna=1"),
+            c.udalosti().takeLast(2),
+        )
+    }
+
+    /** Onboarding s `NOVA_DB` (docs/54 kap. 7.2 ř. 2): starší trezor nezná Z použité po záloze, jen potvrzení. */
+    @Test
+    fun onboardingPoObnoveIPhonu() = sCore { adresar ->
+        pripravProdukci(adresar)
+        val o = iPhone(adresar)
+        o.trezor.znacka = Trezor.Nalezeno(CIZI)
+        o.trezor.stavy[PROD] = mutableListOf(StavRady(ROK, 2, 9))
+        val c = o.prod()
+        val r = assertNotNull(c.rozhodnutiZarizeni.value)
+        assertEquals(DuvodRozhodnuti.NOVA_DB, r.duvod)
+        val v = c.volba(r)
+        overNeuplnou(v, "onboarding NOVA_DB")
+        assertFalse(2 in v.volnaZ, "Z z trezoru")
+        val pred = c.udalosti()
+        val bez = OdpovediOnboardingu(false, RucniVylouceni())
+        assertEquals(ZmenaZVysledek.VyzadujePotvrzeni, c.konfigurace.zalozPokladnu(v, UDAJE, 3, bez, emptySet()))
+        assertEquals(pred, c.udalosti())
+        val s = OdpovediOnboardingu(false, RucniVylouceni(), potvrzeniNeuplne = true)
+        assertEquals(ZmenaZVysledek.Zmeneno(true), c.konfigurace.zalozPokladnu(v, UDAJE, 3, s, emptySet()))
+        val (konce, volba) = c.udalosti().takeLast(2)
+        assertEquals("ZMENA_POKLADNY|konce;rady=2720000009;neuplna=1", konce)
+        assertEquals(
+            "ROZHODNUTI_ZARIZENI|situace=${r.situace};duvod=NOVA_DB;volba=NOVE_Z;z=->3;drivePouzivano=0;neuplna=1",
+            volba,
+        )
     }
 
     /** Zadané poslední číslo (VS poslední QR platby) Z tvrdě vyloučí; potvrzení je potřeba i s ním. */
@@ -204,10 +234,15 @@ class VolbaZTest {
             for (z in listOf(5, 6, 7)) assertFalse(z in volba.volnaZ, "Z $z")
             po.zavri()
             // táž obnova na iPhonu je navíc neúplná (R-Z3)
-            val naIPhonu = iPhone(novy).also { it.hodiny.cas = o.hodiny.cas }.prod()
+            val druhyIPhone = iPhone(novy).also { it.hodiny.cas = o.hodiny.cas }
+            val naIPhonu = druhyIPhone.prod()
             val rr = assertNotNull(naIPhonu.rozhodnutiZarizeni.value)
-            assertTrue(Neuplnost.TrezorMuzeBytStary in naIPhonu.volba(rr).neuplnost)
+            assertEquals(DuvodRozhodnuti.OBNOVA, rr.duvod)
+            naIPhonu.zvolSPotvrzenim(rr, puvodniProdava = null, "obnova")
             naIPhonu.zavri()
+            val vyresena = druhyIPhone.prod()
+            assertNull(vyresena.rozhodnutiZarizeni.value, "příznak čekající volby je smazaný")
+            vyresena.zavri()
         } finally {
             platforma.smaz(novy)
         }

@@ -239,6 +239,7 @@ private fun textCasu(klic: StringResource, odchylkaS: Long?, n: NapovedaCasu): S
 }
 
 @Composable
+@Suppress("CyclomaticComplexMethod") // vyčerpávající mapování upozornění na pruhy
 private fun PruhUpozorneni(u: UpozorneniPriOtevreni, onZavri: (UpozorneniPriOtevreni) -> Unit) {
     val jednorazove = !u.trvale
     val akce = if (jednorazove) stringResource(Res.string.common_understood) else null

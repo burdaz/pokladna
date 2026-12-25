@@ -113,6 +113,10 @@ data class DialogZarizeniUi(
     val udajeNepouzite: Boolean
         get() = drivePouzitaZ != drivePouzitaZNactena || posledniCislo != posledniCisloNactene
 
+    /** Volbu se zadanými čísly se nepodařilo načíst: UI nabídne opakování. */
+    val nacteniSCislySelhalo: Boolean
+        get() = volba == null && !prace && (drivePouzitaZNactena.isNotEmpty() || posledniCisloNactene.isNotEmpty())
+
     /** Je třeba výslovné potvrzení (neúplná volba z `core`, nebo požadavek `core` po `zvolZ`). */
     val vyzadujePotvrzeni: Boolean get() = volba != null && (!volba.uplne || potvrzeniVyzadovano)
 
@@ -372,6 +376,7 @@ class RozhodnutiZarizeniViewModel(
     }
 
     /** „Použít zadaná čísla“: volba se načte znovu s ručním vyloučením; neplatné číslo účtenky ji nezmění. */
+    @Suppress("ReturnCount") // stráže před novým načtením volby
     fun pouzijUdaje() {
         val s = lok.value ?: return
         val r = s.rozhodnuti ?: return

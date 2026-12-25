@@ -42,7 +42,6 @@ import cz.ok3nko.pokladna.resources.common_continue
 import cz.ok3nko.pokladna.resources.common_try_again
 import cz.ok3nko.pokladna.resources.data_load_failed
 import cz.ok3nko.pokladna.resources.data_unit_hint
-import cz.ok3nko.pokladna.resources.dev_incomplete_confirm
 import cz.ok3nko.pokladna.resources.error_generic
 import cz.ok3nko.pokladna.resources.error_time
 import cz.ok3nko.pokladna.resources.onb_cert_skip_warning
@@ -59,9 +58,8 @@ import cz.ok3nko.pokladna.resources.onb_dev_question
 import cz.ok3nko.pokladna.resources.onb_dev_title
 import cz.ok3nko.pokladna.resources.onb_dev_yes
 import cz.ok3nko.pokladna.resources.onb_dev_z_exhausted
-import cz.ok3nko.pokladna.resources.onb_dev_z_old_backup_how
 import cz.ok3nko.pokladna.resources.onb_dev_z_none
-import cz.ok3nko.pokladna.resources.onb_dev_z_proposal
+import cz.ok3nko.pokladna.resources.onb_dev_z_old_backup_how
 import cz.ok3nko.pokladna.resources.onb_dev_z_title
 import cz.ok3nko.pokladna.resources.onb_eic_checksum_error
 import cz.ok3nko.pokladna.resources.onb_field_eic
@@ -111,6 +109,9 @@ import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zarizeni.DuvodyNeuplnosti
 import cz.ok3nko.pokladna.zarizeni.PoleDrivejsichCisel
+import cz.ok3nko.pokladna.zarizeni.VysvetleniZalohyTelefonu
+import cz.ok3nko.pokladna.zarizeni.textPotvrzeni
+import cz.ok3nko.pokladna.zarizeni.textVybranehoZ
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -424,7 +425,7 @@ private fun VolbaZObsah(z: ZarizeniUiState, akce: OnboardingAkce, prace: Boolean
     } else {
         // `navrhZ()` je náhodný: návrh se losuje jednou při načtení volby (ViewModel), tady se jen ukazuje výběr
         if (z.vybraneZ != null) {
-            Text(stringResource(Res.string.onb_dev_z_proposal, z.vybraneZ), style = MaterialTheme.typography.bodyLarge)
+            Text(textVybranehoZ(volba, z.vybraneZ), style = MaterialTheme.typography.bodyLarge)
         } else if (z.vyzadujePotvrzeni) {
             StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_dev_z_none))
         }
@@ -442,13 +443,14 @@ private fun VolbaZObsah(z: ZarizeniUiState, akce: OnboardingAkce, prace: Boolean
             }
         }
         if (z.vyzadujePotvrzeni) {
+            VysvetleniZalohyTelefonu(volba)
             DuvodyNeuplnosti(volba, jinyDuvod = z.neuplnaBezUdaju || z.potvrzeniVyzadovano)
             // čísla se zadávají na předchozí otázce, ne tady
             if (volba.trezorMuzeBytStary && z.rucneNactene == RucniVylouceni()) {
                 Text(stringResource(Res.string.onb_dev_z_old_backup_how), style = MaterialTheme.typography.bodyMedium)
             }
             VolbaRadekCheckbox(
-                text = stringResource(Res.string.dev_incomplete_confirm),
+                text = textPotvrzeni(volba),
                 zaskrtnuto = z.potvrzeniNeuplne,
                 enabled = !prace,
             ) { akce.onPotvrdNeuplnou(it) }

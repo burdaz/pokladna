@@ -175,7 +175,7 @@ class RozhodnutiZarizeniViewModelTest {
     }
 
     @Test
-    fun vsechnyVysledkyZvolZMajiHlasku()= testVm {
+    fun vsechnyVysledkyZvolZMajiHlasku() = testVm {
         val ocekavano = mapOf(
             ZmenaZVysledek.Neaktualni to HlaskaZarizeni.NEAKTUALNI,
             ZmenaZVysledek.ZNeniVolne to HlaskaZarizeni.Z_NENI_VOLNE,

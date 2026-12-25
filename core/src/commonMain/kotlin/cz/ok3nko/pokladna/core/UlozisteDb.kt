@@ -68,7 +68,6 @@ internal class UlozisteDbImpl(
 ) : UlozisteDb() {
     override fun dbVZalozeTelefonu(): Boolean = vZalozeTelefonu()
 
-
     override fun otevriNeduveryhodnouZapis(n: NazevSouboru.Smazatelny.ObnovaTmp, rozpocetMs: Long): CteciSpojeni =
         (neduveryhodneZapis ?: throw UnsupportedOperationException())(n, rozpocetMs)
 

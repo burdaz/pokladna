@@ -102,11 +102,15 @@ class OchranaSouboruIosTest {
             override fun zalohaVyloucena(adresar: String): Boolean? = null
         }
         assertTrue(vZaloze(necitelne), "nejde ověřit")
+        val hazejici = object : OperaceOchrany by sys {
+            override fun vylucZalohu(adresar: String): Boolean = error("test")
+        }
+        assertTrue(vZaloze(hazejici), "výjimka jen upozorní")
         assertFalse(vZaloze(Zaznam(trida = { NSFileProtectionComplete })), "jen třída ochrany")
     }
 
     @Test
-    fun problemyAdresareNenastaviPriznak()= sCore { a ->
+    fun problemyAdresareNenastaviPriznak() = sCore { a ->
         val bezZalohy = Zaznam(zaloha = false)
         assertEquals(listOf(Problem.ADRESAR_ZALOHA), OchranaSouboruIos.zajistiSoubory(a, bezZalohy))
         val spatnyAdresar = Zaznam(trida = { if (it == a) NSFileProtectionComplete else null })

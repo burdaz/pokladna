@@ -38,6 +38,9 @@
     <string name="dev_z_old_backup">iPhone může po obnově ze zálohy vrátit starší údaje o číslech zařízení. Zadejte poslední číslo účtenky z tohoto telefonu (např. variabilní symbol poslední QR platby ve výpisu z banky) nebo dříve použitá čísla zařízení, nebo volbu výslovně potvrďte.</string>
     <string name="onb_dev_z_old_backup_how">Čísla zadáte po volbě „Změnit odpověď“ a „Ano, dříve jsem ji používal(a)“.</string>
     <string name="dev_z_use_numbers">Použít zadaná čísla</string>
+    <string name="dev_z_use_numbers_first">Nejdřív použijte zadaná čísla.</string>
+    <string name="dev_z_selected">Vybrané Z: %1$d</string>
+    <string name="dev_z_confirm_unused">Ověřil(a) jsem, že vybrané Z nebylo dříve použito na tomto ani jiném telefonu</string>
     <string name="dev_incomplete_confirm">Ověřil(a) jsem, že vybrané Z nepoužívá jiná kopie</string>
     <string name="onb_prod_previous_set_aside">Předchozí evidence byla odložena (poškozená) a může obsahovat neodeslané tržby. Pokračováním založíte novou.</string>
     <string name="dev_unsent_note">Měl-li původní telefon nebo předchozí instalace neodeslané tržby, dosílejte je tam nebo ověřte v DIS+; tento telefon je neodešle.</string>
