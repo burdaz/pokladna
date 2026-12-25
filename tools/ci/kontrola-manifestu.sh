@@ -6,13 +6,16 @@
 #   M1  application: allowBackup=false, dataExtractionRules, networkSecurityConfig; zakázáno usesCleartextTraffic,
 #       sharedUserId, backupAgent, fullBackupOnly, backupInForeground, testOnly; release bez debuggable;
 #       property android.app.backup.PROPERTY_USE_RESTRICTED_BACKUP_MODE = true (přesný název i hodnota)
-#   M2  žádné android:process
+#   M2  android:process jen na cz.ok3nko.pokladna.ZkusebniActivity v procesu :zkouska (docs/45 kap. 4): právě jeden
+#       element, exported=false, bez intent-filter, taskAffinity a launchMode; nikde multiprocess=true
 #   M3  žádné directBootAware=true ani defaultToDeviceProtectedStorage
 #   M4  exportované komponenty jen přesné dvojice (FQCN, permission): MainActivity (bez oprávnění),
 #       androidx.profileinstaller.ProfileInstallReceiver (DUMP), od 7d2 androidx.work…SystemJobService
 #       (BIND_JOB_SERVICE); cokoli jiného = chyba
-#   M5  bez SystemForegroundService, DiagnosticsReceiver a androidx.work.WorkManagerInitializer
-#       (platí vždy: dokud WorkManager v aplikaci není, podmínka platí triviálně)
+#   M4b MainActivity (právě jedna, jako activity) má právě jeden intent-filter jen s action MAIN a category LAUNCHER:
+#       žádné VIEW, BROWSABLE, SEND, data ani autoVerify (aplikace nepřijímá odkazy ani soubory zvenku)
+#   M5  bez SystemForegroundService, DiagnosticsReceiver, androidx.work.WorkManagerInitializer
+#       a androidx.emoji2.text.EmojiCompatInitializer (hledá písmo ve službách Google Play)
 #   M6  NSC: cleartextTrafficPermitted=false, kotvy jen system, žádné debug-overrides, src=user ani jiná kotva
 #   M7  data_extraction_rules: tři sekce (cloud-backup, device-transfer, cross-platform-transfer platform=ios),
 #       v každé 9 domén exclude path=".", žádné include, platform-specific-params (bundleId, teamId = konstanta
@@ -24,7 +27,8 @@
 #   M8b (docs/47 kap. 10.3) BLUETOOTH_SCAN jen s usesPermissionFlags přesně neverForLocation (0x10000); SCAN ani
 #       CONNECT nikdy s maxSdkVersion; platí pro všechny tagy uses-permission*
 #   M8c uses-feature android.hardware.bluetooth* jen s required=false
-#   M9  provider FileKitu: FILE_PROVIDER_PATHS -> xml/filekit_file_paths jen s cache-path export-logu/ a uctenky/ (každá nejvýš jednou)
+#   M9  provider FileKitu: FILE_PROVIDER_PATHS -> xml/filekit_file_paths jen s cache-path export-logu/, uctenky/
+#       a export-csv/ (každá nejvýš jednou)
 #   M10 (zdroje) žádné setForeground(, setForegroundAsync( ani getForegroundInfo v `<modul>/src/**/*.kt|*.java`
 #       kromě testových sad (`src/*Test`, `src/test`, `src/testDebug`; vč. jvmCommon, který jde přes srcDir do
 #       androidMain); komentáře se nevynechávají (stačí přeformulovat)

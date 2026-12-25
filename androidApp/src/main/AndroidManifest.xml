@@ -33,7 +33,9 @@
         android:theme="@style/Theme.Pokladna">
         <!-- WorkManager na požádání (Configuration.Provider v PokladnaApplication). Odebrání je i v manifestu
              shared; zde ho vyžaduje lint (RemoveWorkManagerInitializer čte jen manifest aplikace).
-             InitializationProvider zůstává kvůli ProcessLifecycleInitializer. -->
+             InitializationProvider zůstává kvůli ProcessLifecycleInitializer.
+             EmojiCompat (tranzitivně androidx.emoji2) se neinicializuje: při startu by hledal poskytovatele
+             stahovatelného písma (služby Google Play); symboly kreslí systémové písmo. Hlídá M5. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
@@ -41,6 +43,10 @@
             tools:node="merge">
             <meta-data
                 android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
