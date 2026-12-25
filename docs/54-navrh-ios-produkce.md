@@ -1,463 +1,465 @@
 # 54 – Návrh: ostrý provoz (PRODUKCE) na iPhonu (PR C)
 
-Stav 25. 12. 2026: **v1, návrh architekta, čeká na posudek** (oponent, bezpecak, kontrolor-eet) a na rozhodnutí autora (kap. 0.2). Navazuje na `52` (PR A #166, B #170, D) a `53` (iOS-B, #176, #187, #189). Produkční kód se tímto dokumentem nemění.
+Stav 25. 12. 2026: **v2 po 1. kole posudků** (oponent, bezpecak, kontrolor-eet; vypořádání kap. 14), čeká na rozhodnutí autora (kap. 0.2). Navazuje na `52` (PR A #166, B #170, D) a `53` (iOS-B, #176, #187, #189). Produkční kód se tímto dokumentem nemění.
 
-**Vazby:** `52` kap. 0.0, 2.4, 2.5, 3.3, 4, 6, 11, 12, 13 · `53` kap. 5, 9, 11 · `27` (P5, kap. 2.3, 3, 4.3) · `24` kap. 2.2, 4, 5, K1–K6 · `25` kap. 6.1, 6.2 · `43` kap. 2.3, 2.4 · `32` kap. 3.7 · `19`, `20`, `37` (B-2) · `16` R7, R15, R17, R22, O4 · `26` · `04` kap. 3.5, 7.1 · `45` kap. 3.8 · `39` (první ostrý test) · `21` (vydání) · `09` · `12` fáze „iOS release“.
+**Vazby:** `52` kap. 0.0, 2.4, 2.5, 3.3, 4, 6, 11, 12, 13 · `53` kap. 5, 9, 11 · `27` (P5, kap. 2.3, 2.5, 3, 4.3) · `24` kap. 2.2, 4, 5, 13 · `25` kap. 6.1, 6.2 · `43` kap. 2.3, 2.4 · `32` kap. 3.7 · `19` kap. 0b, `20`, `37` kap. 13 (B-2) · `16` R7, R15, R17, R22, kap. 6.6.1 · `17` kap. 6 · `26` · `04` kap. 3.5, 7.1 · `45` kap. 3.8 · `39` (první ostrý test) · `21` (vydání) · `09` · `12` fáze „iOS release“.
 
 **Cesty:** jako `52`: `CC/` = `core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/`, `CI/` = `core/src/iosMain/…/core/`, `EI/` = `eet/src/iosMain/kotlin/cz/ok3nko/eet/`, `SC/` = `shared/src/commonMain/kotlin/cz/ok3nko/pokladna/`, `SI/` = `shared/src/iosMain/kotlin/cz/ok3nko/pokladna/`, `A/` = `iosApp/`, `T/` = `tools/`.
-**Značení:** **[neověřeno]** ověřit při realizaci (kap. 12) · **[D]** drobnost · **[ODCHYLKA]** odchylka od schváleného dokumentu · **[MERGE]** podmínka merge · **[PT]** platí jen v přechodném období s Personal Team · **[ADP]** platí s placeným týmem.
+**Značení:** **[neověřeno]** ověřit při realizaci (fakta F1–F12, kap. 12) · **[D]** drobnost · **[ODCHYLKA]** odchylka od schváleného dokumentu · **[MERGE]** podmínka merge · **[PT]** jen přechodné období s Personal Team · **[ADP]** s placeným týmem · **[v2]** změna proti v1.
 
 ## 0.0 Změna vstupu 25. 12. 2026
 
-Rozhodnutí `52` Q12 B (PRODUKCE už s Personal Team) a upravené Q13 (při `get-task-allow` neblokovat, jen pruh) vznikla 23. 12. za předpokladu, že autor nemá Apple Developer Program. **25. 12. večer má autor aktivní ADP (Individual) a App Store Connect.** Team ID placeného týmu zatím v Xcode není, App ID ani TestFlight nejsou založené. Proto:
-
-- Q12/Q13 se tu **znovu předkládají** jako Q1 (kap. 0.2). Původní rozhodnutí se nepřehodnocuje svévolně: změnil se jeho předpoklad. Kdyby autor zůstal u `52` Q12 B, platí varianta B v kap. 4.4 a kap. 5.3 beze změny.
-- Q20 B (kontrakt na iPhonu) a Q22 A (§ 20 / 48 h se zmírněním) zůstávají a tento návrh je rozpracovává (kap. 3, 6).
-- **Stav ADP (25. 12. večer):** explicitní App ID `cz.ok3nko.pokladna` je zaregistrované (bez capabilities). V App Store Connect je založená aplikace „Stánková pokladna“ (iOS, čeština, bundle ID `cz.ok3nko.pokladna`). Chybí: placený tým v Xcode (`TEAM_ID` prázdný), App ID `….debug`, build, TestFlight, štítek soukromí (App Privacy) a metadata. Kroky do prvního buildu jsou v kap. 5.5.
-- **Přechodné období [PT]** = od dneška do první instalace z TestFlightu. V něm platí: na iPhonu jen PLAYGROUND (Debug z Xcode), Release z Xcode jen „Evidence neběží“, PRODUKCE zakázaná (`PRODUKCE_POVOLENA_IOS = false`), ruční ověření (kap. 9) běží v Debug.
+- Rozhodnutí `52` Q12 B (PRODUKCE už s Personal Team) a upravené Q13 (při `get-task-allow` neblokovat, jen pruh) vznikla 23. 12. za předpokladu, že autor nemá Apple Developer Program. **25. 12. večer má autor aktivní ADP (Individual).** Q12/Q13 se proto **znovu předkládají** jako Q1: nepřehodnocují se svévolně, změnil se jejich předpoklad. Kdyby autor zůstal u `52` Q12 B, platí kap. 4.4 a 5.3.
+- `52` Q20 B (kontrakt trezoru na iPhonu) a Q22 A (§ 20 / 48 h se zmírněním) zůstávají a tento návrh je rozpracovává (kap. 3, 6).
+- **Stav ADP [v2]:** explicitní App ID `cz.ok3nko.pokladna` je zaregistrované (bez capabilities) a v App Store Connect je aplikace „Stánková pokladna“ (iOS, čeština). Chybí placený tým v Xcode (`TEAM_ID` prázdný), App ID `….debug`, build, TestFlight, štítek soukromí a metadata. Kroky do prvního buildu: kap. 5.5.
+- **Přechodné období [PT]** = do první instalace z TestFlightu: na iPhonu jen PLAYGROUND (Debug z Xcode), Release z Xcode jen „Evidence neběží“, `PRODUKCE_POVOLENA_IOS = false`.
 
 ## 0. Shrnutí
 
-1. **Doporučeno (Q1 A): PRODUKCE na iPhonu jen z buildu z TestFlightu** (později z App Storu). Instalace z Xcode, ať s Personal Team nebo s placeným týmem, má `get-task-allow` a PRODUKCI zablokuje pojistka (nový kód P7). Tím odpadá 7denní profil v ostrém provozu, debugger nad produkčním Keychainem (P5, C7) a hlavně **přechod ostrých dat mezi týmy** (kap. 5).
-2. **Profil podpisu** (`embedded.mobileprovision`) čte malý striktní parser CMS v `shared/commonMain` a plist v `iosMain`. Výsledek je `ProfilPodpisu` (chybí / načtený: konec platnosti, `get-task-allow`, druh / nečitelný). Pojistka `27` dostane nový vstup a pravidla (kap. 4.3). Při variantě B se místo blokace ukáže pruh „vývojový podpis: platí do …“ (kap. 4.4).
-3. **Kontrakt trezoru na iPhonu (Q20 B):** testovací binárka K/N `core` (`iosArm64`) se zabalí do minimální aplikace s vlastním ID `cz.ok3nko.pokladna.kontrakt`, podepíše se, nainstaluje a spustí přes `devicectl` (Q2 A, záloha XCTest). Produkční položky chrání vlastní přístupová skupina Keychainu, kontrola skupiny za běhu a kontrola entitlements skriptem (kap. 3).
-4. **Kontrakt ověřuje** celou smlouvu `ZarizeniTrezorKontrakt` (`24` kap. 2.2) nad skutečným Keychainem iPhonu, atributy položek, K2 (vazba klíče na instalaci), K5 (přechodné kódy) a K6 (přežití ukončení procesu a restartu telefonu ve dvou bězích).
-5. **Přechod z Personal Team na placený tým** mění prefix App ID a tím přístupovou skupinu Keychainu: klíč certifikátu, trezor řady i metadata certifikátu se stanou nedostupnými. Aktualizace přes jiný tým iOS nejspíš odmítne [neověřeno], takže aplikaci je nutné smazat i s DB. Doporučeno (Q8 A): obě aplikace Personal Team smazat ještě **před** ostrými daty; PG data nemají právní hodnotu. Postup do návodu je v kap. 5.4.
-6. **App ID `cz.ok3nko.pokladna` je v placeném týmu zaregistrované** (autor 25. 12.) a záznam „Stánková pokladna“ v App Store Connect existuje. Žádnou capability App ID nepotřebuje (kap. 5.1). Zbývá `….debug` (založí ho automatický podpis Xcode), načtení týmu v Xcode a kroky kap. 5.5. Štítek soukromí: doporučeno „Data Not Collected“ v souladu s `PRIVACY.md` (Q14).
-7. **Q22:** vrstvy z `52` kap. 4 jsou v `main`. PR C přidá povinné potvrzení v onboardingu PRODUKCE na iPhonu, odstavec do README, text do `PRIVACY.md` a bod `26` D12 a `04` kap. 7.1 (kap. 6, navržená znění).
-8. **Návrat ke stavu ze zálohy iPhonu (52 kap. 2.5):** rozebrány všechny kombinace DB × trezor (kap. 7.2). Nebezpečná je jediná: starý trezor ze šifrované zálohy a nová DB. Doporučeno (Q4 (b)): na iOS je volba Z po cizí značce vždy **neúplná** (Z se nenavrhne, obsluha zadá poslední číslo účtenky nebo výslovně potvrdí). Nový příznak trezoru `muzeVratitStarsiStav` (iOS `true`, Android `false`), změna jen v `core`.
-9. **Ruční brány** B-iOS-1 až B-iOS-13 (kap. 8.1): kontrakt na zařízení, S2–S4, S9, S10, B-2 na iPhonu, Keychain, ochrana souborů a vyloučení ze zálohy, pozadí a oznámení, `fullfsync`, pojistka a N17 na buildu z TestFlightu, záloha a obnova. Tisk, pád a hodiny jsou jen zápis (Q12).
-10. **Zapnutí v kódu (Q5 A):** `PRODUKCE_POVOLENA_IOS` zůstává konstanta v binárce. Změní ji jen samostatné PR C4 po odškrtnutí bran v `09` a v kap. 8.1. Uživatel ji nijak neobejde, CI hlídá jediné místo definice.
-11. **Rozhraní s ručním postupem:** `/tmp/pokladna/ios-overeni/postup.md` zatím neexistuje. Kap. 9 určuje, co musí obsahovat (odkazy na brány, výsledek ve tvaru pro `09`) a jak se výsledek zapíše (nová kap. `09` „iPhone před PRODUKCÍ“).
-12. **PR:** C0 kontrakt na zařízení (nástroj) ∥ C1 profil a pojistka ∥ C2 volba Z po záloze (`core`) → C3 TestFlight (ADP: TEAM_ID lokálně, `PrivacyInfo`, šifrování, archiv, kontrola entitlements) → ruční brány na buildu z TestFlightu → C4 zapnutí PRODUKCE a dokumenty → první ostrý test na iPhonu (vzor `39`).
-13. **Opravy `52`:** text, který počítá s PRODUKCÍ na Personal Team nebo s ADP jako s nedostupným, se upraví podle kap. 13.2.
+1. **Doporučeno (Q1 A): PRODUKCE na iPhonu jen z instalace z TestFlightu nebo z App Storu.** Pojistka zablokuje release binárku s produkčním ID na simulátoru, na Macu a v každé instalaci, která má `embedded.mobileprovision` (tedy z Xcode, ať s Personal Team, nebo s placeným týmem). Odpadá 7denní profil v ostrém provozu, ostrý provoz ve vývojovém buildu a hlavně přechod ostrých dat mezi týmy (kap. 5). [v2]
+2. **Pojistka bez parseru [v2]:** rozhoduje jen existence souboru `embedded.mobileprovision` (chybí = povoleno, allowlist), simulátor (rozlišený při kompilaci) a `isiOSAppOnMac`. Nové kódy P9–P12 (P7, P8 už jsou obsazené). Čtení profilu (CMS, datum konce) se odkládá; doplní se, jen kdyby build z TestFlightu profil obsahoval (F1), nebo při Q1 B/C (kap. 4.4).
+3. **Kontrakt trezoru na iPhonu:** testovací binárka K/N `core` a `eet` (`iosArm64`) v minimální aplikaci `cz.ok3nko.pokladna.kontrakt`, instalace a spuštění přes `devicectl`, výsledek z výpisu testů (Q2 A, záloha XCTest). Stráž: přesný allowlist entitlements, výčet položek Keychainu za běhu, úklid jen s výslovnou skupinou (kap. 3). [v2]
+4. **Kontrakt ověřuje** smlouvu `ZarizeniTrezorKontrakt` (`24` kap. 2.2) nad skutečným Keychainem iPhonu, atributy položek, vazbu klíče na instalaci a přežití ukončení procesu **i restartu telefonu** (dva běhy, restart povinný). Chování za zamčené obrazovky zůstává ruční (`52` kap. 12 kroky 7, 9). [v2]
+5. **Přechod na placený tým** změní prefix App ID a tím přístupovou skupinu Keychainu: klíč, metadata certifikátu i trezor řady jsou pro novou instalaci nedostupné a aktualizaci přes jiný tým iOS nejspíš odmítne (F4). Doporučeno (Q8 A): **se souhlasem autora smazat obě aplikace Personal Team z jeho osobního iPhonu** ještě před ostrými daty (PG data nemají právní hodnotu). Postup a návod: kap. 5.
+6. **App ID** nepotřebuje žádnou capability; Background Modes jsou jen klíč v Info.plist (kap. 5.1). V App Store Connect vypnout dostupnost na Macu a ve visionOS. Štítek soukromí „Data Not Collected“ (Q14 A) v souladu s `PRIVACY.md`. [v2]
+7. **Q22:** vrstvy z `52` kap. 4 jsou v `main`. PR C přidá kartu s potvrzením v onboardingu PRODUKCE (jen UI, nic se neukládá), odstavec do README a `PRIVACY.md`, bod `26` D12 a nejasnost do `04` kap. 7.1, se zněním § 20 („bezodkladně po pominutí příčiny, nejpozději do 48 hodin od uskutečnění tržby, i potom odeslat“). [v2]
+8. **Návrat ke stavu ze zálohy iPhonu (Q4 A) [v2]:** na iOS je v PRODUKCI **každá volba Z neúplná** (první konfigurace, nová DB, obnova, klon, změna v nastavení): Z se nenavrhne, obsluha zadá poslední číslo účtenky (např. VS poslední QR platby z výpisu banky) nebo dříve použitá Z, nebo výslovně potvrdí. Jedno pravidlo pokryje starý i prázdný trezor ze zálohy. Odchylka od Androidu (`43` kap. 2.4) zapsaná. Cena: jedno potvrzení i při první instalaci.
+9. **Ruční brány** B-iOS-1 až B-iOS-13 (kap. 8.1), všechny blokující jsou **[MERGE C4]**. Brány, které potřebují otevřenou PRODUKCI (záloha a ochrana DB, oznámení, onboarding), se ověří na buildu z TestFlightu **z větve C4 před merge** (Q16 A). [v2]
+10. **Produkční odpověď FS na iPhonu (Q15 A) [v2]:** podepsaná produkční odpověď se dá získat jen ze skutečné tržby (ověřovací zprávu FS nepodepisuje). Brána je ověření podpisu PG odpovědí na iPhonu (stejné `overRsa`) a první ostrá tržba na iPhonu s postupem při `PODPIS_NEOVEREN` (kap. 8.3).
+11. **Zapnutí v kódu (Q5 A):** `PRODUKCE_POVOLENA_IOS` zůstává konstanta v binárce, mění ji jen PR C4; CI hlídá jediné místo definice. Uživatel ji neobejde.
+12. **Ruční postup** (`/tmp/pokladna/ios-overeni/postup.md`, zatím jen zadání): kap. 9 určuje odkazy na brány, build a tvar výsledku pro novou kapitolu `09`.
+13. **PR:** C0 kontrakt (nástroj) ∥ C1 pojistka ∥ C2 volba Z → C3 TestFlight (podpis, `PrivacyInfo`, kontrola entitlements `.ipa`) → C4 zapnutí PRODUKCE, texty, dokumenty (TestFlight build z větve, brány, merge) → první ostrý test na iPhonu vedle Motoroly.
 
 ### 0.1 Personal Team × ADP
 
-| Oblast | Personal Team [PT] | Placený tým, Xcode (vývojový profil) | Placený tým, TestFlight [ADP] |
+| Oblast | Personal Team [PT] | Placený tým, Xcode | Placený tým, TestFlight [ADP] |
 |---|---|---|---|
-| platnost instalace | profil 7 dní, pak se aplikace nespustí | profil 1 rok [neověřeno] | build 90 dní od nahrání, pak se nespustí |
-| `get-task-allow` | ano, i v Release | ano | ne (N17 [neověřeno]) |
-| `embedded.mobileprovision` | ano | ano | chybí [neověřeno] |
-| debugger z Macu (P5, C7) | ano | ano | ne |
-| počet aplikací na zařízení | nejvýš 3 | bez omezení | bez omezení |
-| obnova instalace | jen Mac + Xcode | jen Mac + Xcode | z aplikace TestFlight, bez Macu |
-| prefix App ID = přístupová skupina Keychainu | osobní Team ID | Team ID placeného týmu | totéž jako vlevo |
-| PRODUKCE (Q1 A) | ne (P7) | ne (P7) | **ano** |
+| platnost instalace | profil 7 dní | profil 1 rok (F9) | build 90 dní od nahrání; bez předplatného ADP přestane fungovat |
+| `get-task-allow` | ano, i v Release | ano | ne (F1) |
+| `embedded.mobileprovision` | ano | ano | chybí (F1) |
+| PRODUKCE (Q1 A) | ne (P11) | ne (P11) | **ano** |
 | PRODUKCE (Q1 B, `52` Q12 B) | ano + pruh | ano + pruh | ano |
+| debugger z Macu | ano | ano | ne |
+| počet aplikací | nejvýš 3 | bez omezení | bez omezení |
+| obnova instalace | Mac + Xcode | Mac + Xcode | aplikace TestFlight |
+| přístupová skupina Keychainu | osobní Team ID | Team ID placeného týmu | totéž jako vlevo |
 
-### 0.2 Otázky k rozhodnutí
+### 0.2 Otázky k rozhodnutí [v2]
 
-**[D]** = drobnost ke schválení hromadně: **Q3, Q6, Q7, Q9, Q10, Q12, Q13**. Samostatně: **Q1, Q2, Q4, Q5, Q8, Q11, Q14**. Nejdůležitější jsou Q1, Q4 a Q8.
+**[D]** (hromadně): **Q3, Q6, Q9, Q12, Q13**. Samostatně: **Q1, Q2, Q4, Q5, Q8, Q11, Q14, Q15, Q16**. Nejdůležitější: Q1, Q4, Q8, Q15. **Q7 a Q10 zrušeny** (Q7 sloučena do Q6; `ITSAppUsesNonExemptEncryption = false` už v `A/iosApp/Info.plist` je, stačí potvrzení v kap. 5.5).
 
 | # | Otázka jednou větou | Varianty (doporučená první) | [D] |
 |---|---|---|---|
-| Q1 | Z jakého buildu povolit PRODUKCI na iPhonu, když je ADP k dispozici? | **A jen TestFlight / App Store, Xcode blokuje (P7)** · B Personal Team s pruhem (`52` Q12 B) · C vývojový profil placeného týmu s pruhem | |
+| Q1 | Z jaké instalace povolit PRODUKCI na iPhonu, když je ADP k dispozici? | **A jen TestFlight / App Store, instalace z Xcode blokuje pojistka** · B Personal Team s pruhem (`52` Q12 B) · C vývojový profil placeného týmu s pruhem | |
 | Q2 | Jak spustit kontrakt trezoru na skutečném iPhonu? | **A testovací binárka K/N v obalu `.app` + `devicectl`** · B XCTest v pomocném projektu + `xcodebuild test` · C jen ruční kroky | |
-| Q3 | Jak zajistit, že kontrakt nesáhne na produkční položky? | **A vlastní ID a skupina, kontrola za běhu i skriptem** · B navíc testovací prefix služby v adaptéru | D |
-| Q4 | Jak zabránit duplicitnímu `porad_cis` po obnově iPhonu ze zálohy (`52` kap. 2.5)? | **(b) na iOS po cizí značce vždy neúplná volba Z** · (a) jen povinná otázka onboardingu a text · (c) (b) + povinné poslední číslo účtenky | |
-| Q5 | Jak se PRODUKCE na iPhonu zapne v kódu? | **A konstanta v binárce, mění ji jen PR C4 po branách** · B konstanta + CI kontrola checklistu v `docs` · C přepínač za běhu | |
-| Q6 | Jak varovat před koncem platnosti instalace (profil, TestFlight)? | **A trvalý pruh, od 48 h zvýrazněný, oznámení 48/24/2 h** · B jen pruh | D |
-| Q7 | Odkud znát konec platnosti buildu z TestFlightu? | **A čas sestavení v Info.plist + 90 dní** · B bez varování, jen návod | D |
-| Q8 | Jak přejít z Personal Team na placený tým? | **A smazat obě aplikace PT před ostrými daty, znovu nainstalovat a založit PG** · B Debug nechat na PT, nový tým jen Release · C přejít až po ostrých datech přes zálohu a obnovu | |
-| Q9 | Kam zapsat Team ID placeného týmu? | **A lokální `Config.local.xcconfig` mimo git** · B do `Config.xcconfig` v repu | D |
-| Q10 | Jak odpovídat na dotaz na šifrování při nahrání buildu? | **A `ITSAppUsesNonExemptEncryption = false` v Info.plist** · B ručně u každého buildu | D |
-| Q11 | Jak upozornit na riziko § 20 / 48 h v onboardingu PRODUKCE na iPhonu? | **A karta + povinné potvrzení „Rozumím“** · B jen karta (dnešní stav z PR B) | |
-| Q12 | Které ruční brány blokují zapnutí PRODUKCE? | **A vše v kap. 8.1 kromě tisku, pádu a hodin (jen zápis)** · B vše včetně tisku, pádu a hodin | D |
-| Q13 | Co s kartou „Aktualizace na pozadí“ a přepínačem displeje, když DB není otevřená (`52` O13)? | **A skrýt, dokud není otevřená PLNY DB** · B ukazovat vždy | D |
-| Q14 | Co uvést ve štítku soukromí (App Privacy) v App Store Connect? | **A „Data Not Collected“** · B konzervativně „Finanční údaje / Nákupy“ jako sbírané, nepropojené, ne ke sledování | |
+| Q3 | Jak zajistit, že kontrakt nesáhne na produkční položky Keychainu? | **A přesný allowlist entitlements, výčet položek za běhu, úklid jen s výslovnou skupinou** · B navíc testovací prefix služby v produkčním adaptéru | D |
+| Q4 | Jak zabránit duplicitnímu `porad_cis` po obnově iPhonu ze zálohy? | **A na iOS v PRODUKCI každá volba Z neúplná** · B neúplná jen po cizí nebo chybějící značce · C jen povinná otázka „Používali jste aplikaci dříve?“ | |
+| Q5 | Jak se PRODUKCE na iPhonu zapne v kódu? | **A konstanta v binárce, mění ji jen PR C4 po branách** · B navíc CI kontrola checklistu v `docs` · C přepínač za běhu | |
+| Q6 | Jak varovat před koncem platnosti buildu z TestFlightu (90 dní)? | **A čas sestavení v Info.plist, pruh 7 dní předem a oznámení 48/24/2 h** · B jen návod „nový build do 80 dní“ | D |
+| Q8 | Jak přejít z Personal Team na placený tým na osobním iPhonu autora? | **A se souhlasem autora smazat obě aplikace PT ještě před ostrými daty, nainstalovat z placeného týmu, PG znovu** · B Debug nechat na PT · C přejít až s ostrými daty přes zálohu a obnovu | |
+| Q9 | Kam zapsat Team ID placeného týmu? | **A `Config.local.xcconfig` mimo git, `#include?` na začátku, jen `TEAM_ID=`** · B do `Config.xcconfig` v repu | D |
+| Q11 | Jak upozornit na riziko § 20 / 48 h v onboardingu PRODUKCE na iPhonu? | **A karta + povinné „Rozumím“ (jen UI, nic se neukládá)** · B jen dnešní karta | |
+| Q12 | Které ruční brány blokují zapnutí PRODUKCE? | **A vše v kap. 8.1 kromě tisku, pádu a hodin** · B vše | D |
+| Q13 | Ukazovat kartu „Aktualizace na pozadí“ a přepínač „Nezhasínat displej“, i když evidence neběží? | **A ne, jen při otevřené evidenci** · B ano, vždy | D |
+| Q14 | Co uvést ve štítku soukromí v App Store Connect? | **A „Data Not Collected“** · B „Finanční údaje / Nákupy“ jako sbírané, nepropojené, ne ke sledování | |
+| Q15 | Jak ověřit podpis produkční odpovědi FS na iPhonu před ostrým provozem? | **A podpis PG odpovědí na iPhonu + první ostrá tržba jako brána s postupem při `PODPIS_NEOVEREN`** · B nejdřív zachytit podepsanou produkční odpověď jako testovací vektor · C jen syntetické vektory | |
+| Q16 | Kdy ověřit brány, které potřebují otevřenou PRODUKCI? | **A na buildu z TestFlightu z větve C4 po review, před merge, jen pro autora** · B po merge C4 na buildu z `main` | |
 
 ### 0.3 Varianty podrobně
 
 | # | Varianty a dopady |
 |---|---|
-| **Q1** | **A: PRODUKCE jen z buildu z TestFlightu (a později z App Storu).** Pojistka zablokuje PRODUKCI při `get-task-allow = true` (P7) a při nečitelném profilu (P8). Personal Team ani Xcode nikdy nedrží ostrá data. Výhody: žádný 7denní profil v ostrém provozu (`52` kap. 0.0 riziko), C7 a P5 uzavřené (`52` kap. 3.3), žádný přechod ostrých dat mezi týmy (kap. 5), obnova instalace bez Macu. Cena: App ID, záznam v App Store Connect, `PrivacyInfo.xcprivacy`, odpověď na šifrování a archivace (PR C3), build platí 90 dní (Q7, nahrát nový). Interní testování TestFlightu nepotřebuje posouzení Apple [neověřeno]. Android ostrý provoz běží, iPhone není pro 1. 1. 2027 podmínkou (`13`: kvalita před rychlostí). · **B: `52` Q12 B beze změny** (Personal Team, pruh, varování, blokace až s TestFlightem). Nese riziko 7denního profilu (§ 20, prodej stojí), P5/C7 a přechod ostrých dat při změně týmu (kap. 5.3: záloha → smazání → obnova → nové Z). · **C: vývojový profil placeného týmu z Xcode** (profil 1 rok [neověřeno]), pruh, TestFlight později. Menší riziko vypršení než B, ale `get-task-allow` a debugger (P5, C7) zůstávají a obnova instalace potřebuje Mac. Pozdější přechod na TestFlight je ve stejném týmu, takže data zůstanou [neověřeno]. |
-| **Q2** | **A: testovací binárka `core` a `eet` pro `iosArm64`** (`linkDebugTestIosArm64`, vzniká už dnes) se zabalí do `.app` s ID `cz.ok3nko.pokladna.kontrakt`, profilem z pomocného projektu a entitlements bez `keychain-access-groups`. `devicectl` ji nainstaluje a spustí s filtrem `--ktest_filter`; výsledek je výstup konzole a návratový kód. Testy zůstávají beze změny ve stávajících `iosTest`. [neověřeno]: binárka bez `UIApplicationMain` doběhne, než ji systém ukončí; `devicectl … --console` předá výstup. Časově omezený pokus (2 h), při neúspěchu B. · **B: XCTest** v pomocném projektu `T/ios/kontrakt/` (hostitelská aplikace + balíček testů), Kotlin framework z nového modulu, kontrakt ve sdíleném adresáři zdrojů, `xcodebuild test -destination 'platform=iOS,id=<UDID>' -allowProvisioningUpdates`. Standardní cesta Apple, výsledek `.xcresult`. Cena: přesun kontraktu do sdíleného adresáře a zpřístupnění `internal` tříd (`IosZarizeniTrezor`) jinému modulu. · **C: jen ruční kroky** v aplikaci (`52` kap. 12 kroky 2, 9). Nesplní `32` kap. 3.7 ani Q20 B. |
-| **Q3** [D] | **A:** oddělení dělá iOS: aplikace s jiným ID má jinou výchozí přístupovou skupinu (`TEAMID.cz.ok3nko.pokladna.kontrakt`) a k položkám `cz.ok3nko.pokladna` ani `.debug` se nedostane. Navíc: (1) skript odmítne podepsat, pokud entitlements obsahují `*` nebo skupinu produkční či ladicí aplikace; (2) test na začátku zapíše pomocnou položku, přečte její `kSecAttrAccessGroup` a bez shody s `….cz.ok3nko.pokladna.kontrakt` skončí chybou bez dalších operací; (3) úklid jen přes `TrezorKeychainTestPomoc` v testovacím kódu. · B: navíc parametr prefixu služby v `PolozkyKeychainu` (např. `…trezor.TEST.`). Mění produkční API, které `52` Q20 záměrně nemá. |
-| **Q4** | **(b): na iOS nese trezor příznak `muzeVratitStarsiStav = true`.** Po cizí značce (`24` ř. 3, 4) a při obnově aplikační zálohy s cizí značkou je volba Z neúplná (`Neuplnost.TrezorMuzeBytStary`): Z se nenavrhne, obsluha zadá poslední číslo účtenky nebo dříve použitá Z, nebo výslovně potvrdí. Android beze změny. Cena: jedno potvrzení při každé přeinstalaci na iPhonu. · (a): spolehnout se na dnešní povinnou otázku „Používali jste aplikaci dříve?“ (`25` kap. 6.2) a doplnit text o záloze iPhonu. Odpověď „Ne“ po obnově iPhonu nic nezachytí. · (c): jako (b), ale bez zadání posledního čísla účtenky nebo dříve použitého Z nejde pokračovat. Nejbezpečnější, ale obsluha číslo nemusí znát a onboarding by stál. |
-| **Q5** | **A: konstanta `PRODUKCE_POVOLENA_IOS`** v `SI/di/PlatformaPozadi.ios.kt` (dnes `false`). Na `true` ji změní jen PR C4, jehož popis odkazuje na výsledky všech bran v `09`; posoudí bezpecak a kontrolor-eet. CI: definice jen v tomto souboru, `const val` s literálem (kap. 10.3). · B: navíc CI, které odmítne `true`, dokud v `54` kap. 8.1 nejsou všechny brány `[x]`. Křehké (text dokumentu jako vstup CI), nic nepřidává k review. · C: přepínač za běhu nebo vzdálený příznak. Odporuje `13` (bez serveru) a uživatel by ho mohl obejít. |
-| **Q6** [D] | **A:** trvalý pruh s datem konce; od 48 h před koncem výrazný s výzvou; místní oznámení 48 h, 24 h a 2 h před koncem (doručí se i bez běžící aplikace). V PRODUKCI s čekajícími tržbami text navíc připomene doslání. · B: jen pruh. Po vypršení se aplikace nespustí, pruh už nikdo neuvidí. |
-| **Q7** [D] | **A:** fáze sestavení zapíše do Info.plist klíč `PokladnaSestavenoS` (epoch s, jen Release). Konec = sestaveno + 90 dní (konzervativně, nahrání je později). Varování podle Q6 jen u buildu z TestFlightu (`ProfilPodpisu.Chybi` + účtenka sandbox [neověřeno]). Mění `project.pbxproj` (fáze skriptu), hlídá CI. · B: bez varování, v návodu „nahrát nový build nejpozději za 80 dní“. |
-| **Q8** | **A:** ještě v přechodném období (bez ostrých dat): (1) založit App ID v placeném týmu, (2) v PG Debug nic neřešit, (3) smazat obě aplikace Personal Team, (4) nainstalovat Debug z placeného týmu, znovu PG onboarding a import PG `.p12`. Ztratí se jen PG tržby a log (bez právní hodnoty, Z = 0). Ruční ověření (kap. 9) pak běží už na placeném týmu a platí pro něj. · B: Debug ponechat na Personal Team, placený tým jen pro Release. Ověření v Debug by pak neplatilo pro tým, ve kterém běží PRODUKCE (jiná skupina Keychainu, jiný profil), a 7denní profil Debug zůstává. · C: přejít až po ostrých datech (jen při Q1 B): postup záloha → smazání → obnova → nové Z (kap. 5.3). |
-| **Q9** [D] | **A:** `Config.xcconfig` dostane volitelný `#include? "Config.local.xcconfig"` (soubor v `.gitignore`) s `TEAM_ID=…`. Výchozí prázdný TEAM_ID zůstává pro forky (Personal Team). · B: TEAM_ID do repa. Team ID není tajný, ale fork by podepisoval cizím týmem. |
-| **Q10** [D] | **A:** `ITSAppUsesNonExemptEncryption = false`: aplikace používá jen HTTPS systému a podpis zpráv, tedy autentizaci (výjimka) [neověřeno, posoudí autor]. · B: odpovídat v App Store Connect u každého buildu. |
-| **Q11** | **A:** v kroku Odpovědnost onboardingu PRODUKCE na iPhonu stávající karta + zaškrtnutí „Rozumím“ bez výchozí hodnoty; bez něj nejde pokračovat. Znění kap. 6.2. · B: jen dnešní karta (PR B). Riziko je zákonné (§ 20), proto doporučuji výslovné potvrzení jako u odpovědnosti. |
-| **Q12** [D] | **A:** blokují brány B-iOS-1 až B-iOS-10 a B-iOS-12 (kap. 8.1). Tisk (ověřen 25. 12., #189), pád a hodiny (`SPANEK` zůstává `false`, `52` Q15 C) se jen zapíšou. · B: blokuje vše. |
-| **Q13** [D] | **A:** karta i přepínač se ukážou jen při otevřené PLNY DB (při blokaci pojistkou nebo „Evidence neběží“ nic). · B: vždy. |
-| **Q14** | **A: „Data Not Collected“.** Apple za „sběr“ považuje přenos dat ze zařízení, ke kterým má vývojář nebo jeho partneři přístup déle, než je nutné k obsloužení požadavku [neověřeno, znění Apple posoudí autor]. Aplikace autorovi nic neposílá (žádná telemetrie, analytika ani hlášení pádů, `PRIVACY.md`); data jsou jen v telefonu. Tržby odcházejí jen Finanční správě ze zákona (§ 16 ZoET), na pokyn a jménem uživatele; FS není partner autora a autor k nim přístup nemá. Tisk (BLE), sdílení PDF, export a záloha jdou jen tam, kam je uživatel pošle. Zprávy o pádech sdílí iOS sám podle nastavení uživatele („Sdílet s vývojáři“), aplikace je nesbírá. Štítek tak odpovídá `PRIVACY.md`. · B: uvést „Finanční údaje“ nebo „Nákupy“ jako sbírané, nepropojené s identitou a nepoužívané ke sledování. Konzervativní, ale v rozporu s `PRIVACY.md` („jen v telefonu“) a matoucí pro uživatele. |
+| **Q1** | **A:** pojistka (kap. 4.3) pustí PRODUKCI jen bez `embedded.mobileprovision`, mimo simulátor a Mac. Personal Team ani Xcode nikdy nedrží ostrá data. Výhody: žádný 7denní profil v ostrém provozu, žádný ostrý provoz ve vývojovém buildu, žádný přechod ostrých dat mezi týmy, obnova instalace bez Macu. **Zbytkové riziko zůstává** [v2]: kdo má Mac s podpisovou identitou autora a odemčený spárovaný iPhone, může nainstalovat vlastní build se stejným ID a týmem, a tím i se stejnou skupinou Keychainu (export klíče, `31` C7). Přijato; opatření v návodu (kap. 4.5). Cena: App ID, `PrivacyInfo`, archivace (C3); build platí 90 dní (Q6). Android ostrý provoz běží, iPhone není pro 1. 1. 2027 podmínkou (`13`: kvalita před rychlostí). · **B:** `52` Q12 B beze změny: riziko 7denního profilu (aplikace se nespustí, § 20), debugger nad produkčními daty, přechod ostrých dat mezi týmy (kap. 5.3); potřebuje parser profilu (kap. 4.4). · **C:** vývojový profil placeného týmu (1 rok, F9): méně vypršení než B, ale `get-task-allow` a debugger zůstávají, obnova instalace jen z Macu. |
+| **Q2** | **A:** `linkDebugTestIosArm64` (`core`, `eet`) se zabalí do `.app` s ID `cz.ok3nko.pokladna.kontrakt` a spustí přes `devicectl … --console` s filtrem `--ktest_filter`. Výsledek se čte z výpisu (`[  PASSED  ]` / `[  FAILED  ]` a počty), ne z návratového kódu [v2]. Nejisté (F7): proces bez `UIApplicationMain` systém neukončí, než doběhne; `--console` předá výstup a argumenty. Pokus nejvýš 2 h, jinak B. · **B:** XCTest v pomocném projektu `T/ios/kontrakt/`, Kotlin framework z nového modulu, kontrakt ve sdíleném adresáři zdrojů, `xcodebuild test -destination 'platform=iOS,id=<UDID>'`. Standardní cesta, výsledek `.xcresult`; cena: přesun kontraktu a zpřístupnění `internal` tříd. · **C:** jen ruční kroky; nesplní `32` kap. 3.7 ani `52` Q20 B. |
+| **Q3** [D] | **A [v2]:** (1) skript podepíše jen s entitlements **přesně** `application-identifier = <TEAMID>.cz.ok3nko.pokladna.kontrakt`, `com.apple.developer.team-identifier`, `get-task-allow`; cokoli dalšího (`keychain-access-groups`, `application-groups`, `*`) → exit 2; kontrola `codesign -d --entitlements - --xml` porovná přesné hodnoty, ne podřetězce; (2) test na začátku zapíše pomocnou položku, přečte její `kSecAttrAccessGroup` a výčtem `SecItemCopyMatching` (`kSecClassGenericPassword` i `kSecClassKey`, `kSecMatchLimitAll`, jen atributy) ověří, že žádná viditelná položka nemá cizí skupinu; jinak chyba bez dalších operací; (3) úklid maže jen s výslovnou `kSecAttrAccessGroup` (bez ní nic) a pokrývá služby `cz.ok3nko.pokladna.trezor.*` i `cz.ok3nko.pokladna.eet.*`. · B: navíc prefix služby v `PolozkyKeychainu` (mění produkční API, které ho záměrně nemá). |
+| **Q4** | **A [v2]:** na iOS v PRODUKCI přidá `nactiVolbuZ` vždy neúplnost `TrezorMuzeBytStary` (první konfigurace, nová DB, obnova, klon, restart řady, změna v nastavení). Platforma to řídí členem `ZarizeniTrezor.muzeVratitStarsiStav` (iOS `true`, Android `false`). Jedno pravidlo pokryje i prázdný nebo několik let starý trezor ze zálohy, který žádnou cizí značku neukáže. Cena: jedno potvrzení i při první instalaci a při každé volbě Z na iPhonu. [ODCHYLKA `43` kap. 2.4] obnova s dostupným trezorem je na Androidu úplná, na iPhonu ne. · B: neúplná jen po cizí nebo chybějící značce (v1); nezachytí zálohu z doby, kdy trezor ještě neexistoval. · C: jen dnešní povinná otázka (`25` kap. 6.2); odpověď „Ne“ po obnově iPhonu nic nezachytí. |
+| **Q5** | **A:** `private const val PRODUKCE_POVOLENA_IOS` v `SI/di/PlatformaPozadi.ios.kt`. Změní ji jen PR C4 s tabulkou bran a odkazy na `09`; posoudí bezpecak a kontrolor-eet. CI: definice jen v tomto souboru, literál. · B: CI by četlo checklist v dokumentu (křehké, nic nepřidá k review). · C: přepínač za běhu nebo vzdálený příznak (odporuje `13` a jde obejít). |
+| **Q6** [D] | **A [v2]:** fáze sestavení (jen Release) zapíše do Info.plist `PokladnaSestavenoS` (epoch s); konec = sestaveno + 90 dní (konzervativně). Jen u instalace z TestFlightu (F10): pruh od 7 dní před koncem, oznámení 48, 24 a 2 h před koncem s pevným termínem (doručí se i bez běžící aplikace); v PRODUKCI s čekajícími tržbami text připomene doslání. Pruh „platí do“ pro Debug se odkládá (potřeboval by parser profilu). · B: bez varování, v návodu „nahrát nový build nejpozději za 80 dní“. |
+| **Q8** | **A [v2]:** smazání aplikací na **osobním iPhonu autora** je destruktivní krok proti `52` kap. 12 („aplikaci nemazat“) a proti zásadě ověřovat jen nedestruktivně, proto jen s jeho výslovným souhlasem. Ztratí se PG tržby, PG fronta a log (bez právní hodnoty, Z = 0, do PRODUKCE se nikdy neodešlou, R22); Release DB nemá. Ověření (kap. 9) pak běží na týmu, ve kterém poběží PRODUKCE. · B: Debug na PT, Release na placeném týmu: výsledky Debug neplatí pro skupinu Keychainu PRODUKCE a 7denní profil Debug zůstává. · C: jen při Q1 B (kap. 5.3). |
+| **Q9** [D] | **A [v2]:** `#include? "Config.local.xcconfig"` **na začátku** `Config.xcconfig` (pozdější řádky repa mají přednost, lokální soubor tak nepřepíše ID ani verzi), řádek `TEAM_ID=` z `Config.xcconfig` odstranit (nedefinovaný = Personal Team pro forky); `Config.local.xcconfig` v `.gitignore`; kontrola v `check-bundle-id.sh`, že lokální soubor obsahuje jen `TEAM_ID=…`. · B: TEAM_ID do repa (fork by podepisoval cizím týmem). |
+| **Q11** | **A [v2]:** v kroku Odpovědnost onboardingu PRODUKCE na iPhonu karta (kap. 6.2) a zaškrtnutí „Rozumím“ bez výchozí hodnoty; bez něj nejde pokračovat. **Nic se nezapisuje** do DB (detail událostí konfigurace čtou triggery a validátor obnovy, nemění se); test ViewModelu. · B: jen dnešní karta. |
+| **Q12** [D] | **A:** blokuje vše v kap. 8.1 kromě tisku (ověřen 25. 12., #189), pádu a hodin (příznak spánku zůstává `false`, `52` Q15 C). · B: vše. |
+| **Q13** [D] | **A:** karta i přepínač jen při otevřené PLNY DB; při blokaci pojistkou nebo „Evidence neběží“ se neukazují. · B: vždy. |
+| **Q14** | **A:** Apple za „sběr“ považuje přenos dat ze zařízení, ke kterým má vývojář nebo jeho partneři přístup déle, než je nutné k obsloužení požadavku (F12). Aplikace autorovi nic neposílá (`PRIVACY.md`), tržby jdou jen FS ze zákona jménem uživatele, tisk, sdílení, export a záloha jen tam, kam je uživatel pošle. Pády, údaje o používání a zpětnou vazbu z TestFlightu předává Apple sám, aplikace nic nepřidává (do `PRIVACY.md`, kap. 6.4). · B: konzervativní deklarace, v rozporu s `PRIVACY.md`. |
+| **Q15** | **A [v2]:** ověřovací zprávu (`overeni=true`) FS nepodepisuje (`37` kap. 13, `39`), produkční vektor ve zdrojích testů není. iOS liší jen `overRsa` (`EI/crypto/ZamekKlicu.ios.kt`); zbytek ověření (`OvereniOdpovediFs`, řetězec I.CA, shoda prostředí) je `commonMain`, v produkci ověřený na Androidu 19. 12. Brána: na iPhonu v PG každá odpověď `Overen` (log) + `iosSimulatorArm64Test` s vektory lokálně zelené; první ostrá tržba na iPhonu je poslední brána s postupem kap. 8.3. · B: zachytit podepsanou produkční odpověď. Jde jen ze skutečné tržby; mimo aplikaci by obešla číselnou řadu, v aplikaci by potřebovala ukládat surovou odpověď (dnes se neukládá) a odpověď nese údaje autora (do veřejného repa jen mimo git). · C: jen syntetické vektory (dnešní stav). |
+| **Q16** | **A:** build z větve C4 až po review (oponent, bezpecak, kontrolor-eet), nahraný jen pro interní testování (autor), ověří brány s otevřenou PRODUKCÍ; po merge nový build z `main`. Vzor `39` (release z ověřeného kódu). [ODCHYLKA `21`] Android vyžaduje build z `origin/main`; tady výjimka jen pro ověřovací build bez ostrého prodeje (kromě prvního ostrého testu, který proběhne až na buildu z `main`). · B: merge C4 dřív, než se brány ověří; `main` by obsahoval neověřenou PRODUKCI na iPhonu. |
 
 ## 1. Výchozí stav (main 25. 12. 2026)
 
 | Oblast | V kódu | Pro PR C chybí |
 |---|---|---|
-| Zapnutí PRODUKCE | `SI/di/PlatformaPozadi.ios.kt:45` `PRODUKCE_POVOLENA_IOS = false`; `RelaceDb.kt:232`; plánovač bere jen povolené (`:59-62`); test `PlatformaPozadiIosTest` | brány, PR C4 |
-| Pojistka | `SI/prostredi/VstupyPojistky.ios.kt:14-25` (typ binárky, ID); `27` P5 A přijato | vstup profilu, P7/P8 |
-| Trezor | `IosZarizeniTrezor` + `PolozkyKeychainu` (služba `cz.ok3nko.pokladna.trezor.<P>`, `EI/crypto/PolozkyKeychainu.ios.kt:191`); kontrakt na simulátoru `core/src/iosTest/…/IosTrezorKontraktTest.kt` s úklidem `TrezorKeychainTestPomoc` (bez `kSecAttrAccessGroup`, odděluje přístupová skupina testovací binárky) | kontrakt na iPhonu |
-| Klíč a metadata certifikátu | služba `cz.ok3nko.pokladna.eet.<P>` (`EI/crypto/KlicoveUloziste.ios.kt:57-63`) | – |
-| B-2 | `OVERENI_PODPISU_ODPOVEDI = true` v `eet/commonMain` (`EetTransport.kt:47`), tedy i iOS; ověření přes `overRsa` (`EI/crypto/ZamekKlicu.ios.kt`); vektory v `commonTest` běží i v `iosSimulatorArm64Test` | výsledek na iPhonu |
-| Oznámení | `SI/oznameni/Oznameni.ios.kt:30-32`: `rememberOznameni` posílá jen při `produkcePovolena` | zapne se samo s C4 |
-| Projekt | `A/Configuration/Config.xcconfig:1-2` prázdný `TEAM_ID`; žádné `.entitlements`, žádný `PrivacyInfo.xcprivacy`, žádné testovací cíle v Xcode | C3 |
-| Odebrání certifikátu | akce v aplikaci **neexistuje** (`52` checklist C, B10 „ověřit“) | jen text (kap. 6.4) |
-| Ruční postup | `/tmp/pokladna/ios-overeni/postup.md` zatím neexistuje (jen zadání) | rozhraní kap. 9 |
+| Zapnutí PRODUKCE | `SI/di/PlatformaPozadi.ios.kt:45` `PRODUKCE_POVOLENA_IOS = false`; `RelaceDb.kt:232`; plánovač jen povolená prostředí (`:59-62`); test `PlatformaPozadiIosTest` | brány, C4 |
+| Pojistka | `SI/prostredi/VstupyPojistky.ios.kt:14-25` (typ binárky, ID, druh procesu); `DuvodBlokace` P1–P8 v `SC/prostredi/OvereneProstredi.kt:31-42` (P7 zkouška v ladicí binárce, P8 jiný proces) | vstup instalace, P9–P12 |
+| Trezor | `IosZarizeniTrezor`, `PolozkyKeychainu` (služba `cz.ok3nko.pokladna.trezor.<P>`, `EI/crypto/PolozkyKeychainu.ios.kt:191`); kontrakt na simulátoru `core/src/iosTest/…/IosTrezorKontraktTest.kt`, úklid `TrezorKeychainTestPomoc` bez výslovné skupiny | kontrakt na iPhonu |
+| Klíč a metadata certifikátu | služba `cz.ok3nko.pokladna.eet.<P>` (`EI/crypto/KlicoveUloziste.ios.kt:57-63`); import `SecPKCS12Import` produkčního `.p12` na iPhonu neověřený | první ostrý test |
+| B-2 | `OVERENI_PODPISU_ODPOVEDI = true` v `eet/commonMain` (`EetTransport.kt:47`), tedy i iOS; vektory odpovědí jen PG a syntetické | Q15 |
+| Oznámení | `SI/oznameni/Oznameni.ios.kt:30-32` jen při `produkcePovolena` | zapne C4 |
+| Projekt | `A/Configuration/Config.xcconfig:1-2` prázdný `TEAM_ID`; `ITSAppUsesNonExemptEncryption = false` (`A/iosApp/Info.plist:29-30`); žádné `.entitlements`, žádný `PrivacyInfo.xcprivacy` | C3 |
+| Odebrání certifikátu v aplikaci | neexistuje | jen texty (kap. 6.4) |
+| Ruční postup | `/tmp/pokladna/ios-overeni/postup.md` zatím neexistuje | rozhraní kap. 9 |
 
 ## 2. Podpis a distribuce
 
 ### 2.1 Přechodné období [PT]
 
-- Na iPhonu jen Debug (`cz.ok3nko.pokladna.debug`, PG). Release z Xcode ukazuje „Evidence neběží“ a nezaloží DB.
-- Ruční ověření (kap. 9) běží v Debug. S Q8 A až po přechodu na placený tým, aby výsledky platily pro tým PRODUKCE.
-- Kontrakt na zařízení (C0) může běžet s Personal Team (třetí aplikace z limitu 3) i s placeným týmem.
+- Na iPhonu jen Debug (`cz.ok3nko.pokladna.debug`, PG); Release z Xcode ukazuje „Evidence neběží“.
+- Ruční ověření (kap. 9) **přednostně až po přechodu na placený tým** (Q8 A). Výsledky z Personal Team, pokud už vzniknou, platí jen pro brány nezávislé na týmu (kap. 9 bod 2). [v2]
+- Kontrakt (C0) může běžet s Personal Team (třetí aplikace z limitu 3) i s placeným týmem; brána platí jen s placeným.
 
 ### 2.2 S ADP [ADP]
 
 - Debug z Xcode (vývojový profil placeného týmu) pro PG a ladění.
-- Release jen archivem do TestFlightu (PR C3: `xcodebuild archive` + `-exportArchive` s metodou App Store Connect, automatický podpis, `-allowProvisioningUpdates`; nahrání přes Xcode Organizer nebo Transporter). Klíč API App Store Connect (`.p8`), pokud se použije, nikdy do gitu ani do čtení agenty (pravidla už `.p8` zakazují).
-- Release z Xcode na produkčním telefonu **nikdy**: přepíše build z TestFlightu (stejné ID i tým, data zůstanou) a při Q1 A pojistka PRODUKCI zablokuje (P7), takže tržby přestanou odcházet. Obnova: znovu nainstalovat z TestFlightu. Zapsat do návodu.
+- Release jen archivem do TestFlightu (C3): `xcodebuild archive` + `-exportArchive` (App Store Connect), automatický podpis; **nahrání přednostně přes Xcode Organizer bez klíče API**. Pokud by byl klíč `.p8` potřeba: jen v `~/.pokladna-signing/`, s nejmenší rolí, po použití zneplatnit, nikdy do gitu ani ke čtení agenty. [v2]
+- `*.xcarchive/`, `*.ipa`, `*.dSYM/` do `.gitignore`, nepřikládat k vydání na GitHubu ani k issues (obsahují cesty z Macu; volitelně `-fdebug-prefix-map`). [v2]
+- **Na produkční iPhone z Xcode nikdy nic s ID `cz.ok3nko.pokladna`**: přepíše build z TestFlightu (data zůstanou) a pojistka pak PRODUKCI zablokuje (P11), takže tržby přestanou odcházet. Náprava: znovu nainstalovat z TestFlightu.
 
-## 3. Kontrakt trezoru na iPhonu (Q20 B, Q2, Q3)
+## 3. Kontrakt trezoru na iPhonu (`52` Q20 B, Q2, Q3)
 
-### 3.1 Co ověřuje
+### 3.1 Co ověřuje [v2]
 
 | Oblast | Test | Zdroj |
 |---|---|---|
-| smlouva `ZarizeniTrezor` | celý `ZarizeniTrezorKontrakt` přes `IosTrezorKontraktTest`: žádná výjimka, `stavyRady` ≤ 27, nikdy nesnížit, vyklízení podle roku, `casFs` v rozsahu, `odlozVadnyStav` zachová obsah, oddělení PG/PROD, `produkcni`, `prechodneKody = {−25308}` | `24` kap. 2.2, `25` kap. 2.2 |
-| Keychain na skutečném zařízení | okrajové testy `IosTrezorKeychainOkrajeTest`, `IosZarizeniTrezorOkrajeTest`; adaptér `PolozkyKeychainu` v `eet/iosTest` (atributy `AfterFirstUnlockThisDeviceOnly`, `synchronizable = false`, bez access group, 1000 kolizí) | `52` kap. 2.6 |
-| K2 | `existujeAlias(alias, instalace)`: klíč založený pro jinou instalaci → `false` (testy klíče v `eet/iosTest`, které nepotřebují soubor `.p12` z Gradlu) | `24` K2 |
-| K5 | čtení i zápis za zamčené obrazovky po prvním odemčení projde (ruční krok: spustit, zamknout, výsledek); −25308 jen před prvním odemčením (to automaticky nejde, zůstává `52` krok 9) | `24` K5 |
-| K6 | **dva běhy**: běh 1 zapíše značku, stav řady a čas FS a skončí; běh 2 (po ukončení procesu, volitelně po restartu telefonu) přečte totéž bajt po bajtu, pak uklidí | `24` K6 |
+| smlouva `ZarizeniTrezor` | celý `ZarizeniTrezorKontrakt` přes `IosTrezorKontraktTest` (žádná výjimka, `stavyRady` ≤ 27, nikdy nesnížit, vyklízení podle roku, `casFs` v rozsahu, odložení vadného stavu zachová obsah, oddělení PG/PROD, `produkcni`, přechodné kódy `{−25308}`) | `24` kap. 2.2, `25` kap. 2.2 |
+| Keychain zařízení | `IosTrezorKeychainOkrajeTest`, `IosZarizeniTrezorOkrajeTest`; adaptér v `eet/iosTest` (atributy `AfterFirstUnlockThisDeviceOnly`, `synchronizable = false`, bez skupiny, 1000 kolizí); porovnání **přesných hodnot** atributů | `52` kap. 2.6 |
+| vazba klíče na instalaci | `existujeAlias(alias, instalace)`: klíč jiné instalace → `false` (testy klíče bez souboru `.p12`) | `24` kap. 13 |
+| přežití | **dva běhy, restart telefonu mezi nimi povinný**: běh 1 zapíše značku, stav řady a čas FS; běh 2 (po restartu a odemčení) přečte totéž bajt po bajtu a uklidí | `24` kap. 13 |
+| zamčená obrazovka, před prvním odemčením | **ne v kontraktu** (`devicectl` potřebuje odemčený telefon); zůstává `52` kap. 12 kroky 7 a 9 | – |
 
-Nové testovací třídy `KontraktZarizeniBeh1Test` / `Beh2Test` v `core/iosTest`: běží jen tehdy, když `NSBundle.mainBundle.bundleIdentifier == "cz.ok3nko.pokladna.kontrakt"`, jinak se přeskočí s výpisem (na simulátoru tedy nic nemění).
+Testovací třídy `KontraktZarizeniBeh1Test` / `Beh2Test` v `core/iosTest` běží jen při `bundleIdentifier == "cz.ok3nko.pokladna.kontrakt"` (přesná shoda), jinak se přeskočí s výpisem. **Do binárky kontraktu nesmí** testy s testovacím `.p12` (`*TestovacimP12*`), `ProdukcniCertifikatIT` ani žádný `.p12`, heslo nebo proměnná `EET_*`; skript to před podpisem ověří výpisem obsahu `.app` a symbolů. [v2]
 
 ### 3.2 Spuštění (Q2 A)
 
 ```text
-T/ios/kontrakt-zarizeni.sh <UDID> [beh1|beh2|vse]        # pouští řídicí session na Macu, ne CI
+T/ios/kontrakt-zarizeni.sh <UDID> beh1|beh2         # jen řídicí session na Macu, ne CI
  1  tools/claude/gradle.sh :core:linkDebugTestIosArm64 :eet:linkDebugTestIosArm64
  2  jednou: T/ios/kontrakt/KontraktHost.xcodeproj (prázdná aplikace, ID cz.ok3nko.pokladna.kontrakt,
-    TEAM_ID z Config.local.xcconfig) → xcodebuild -allowProvisioningUpdates → profil a podpisová identita
- 3  složit Kontrakt-<modul>.app: Info.plist (CFBundleExecutable = test.kexe), embedded.mobileprovision
-    z kroku 2, entitlements jen application-identifier, team-identifier, get-task-allow
- 4  stráž Q3: codesign -d --entitlements - → žádné "*", žádné cz.ok3nko.pokladna / .debug; jinak exit 2
- 5  xcrun devicectl device install app --device <UDID> …
- 6  xcrun devicectl device process launch --console --device <UDID> cz.ok3nko.pokladna.kontrakt \
-        -- --ktest_filter=<seznam tříd>           # výstup do build/ios-kontrakt/<čas>.log, exit kód testů
- 7  úklid: poslední běh zavolá TrezorKeychainTestPomoc.uklid() (Keychain přežije odinstalaci, N8),
-    pak devicectl device uninstall app
+    TEAM_ID z Config.local.xcconfig) → xcodebuild -allowProvisioningUpdates → profil a identita
+ 3  složit .app (CFBundleExecutable = test.kexe), embedded.mobileprovision z kroku 2
+ 4  stráž: obsah .app bez .p12 a hesel; entitlements přesně podle Q3 A; jinak exit 2
+ 5  devicectl device install app
+ 6  devicectl device process launch --console … -- --ktest_filter=<třídy>
+    → výpis do build/ios-kontrakt/<čas>.log; výsledek = počty PASSED/FAILED z výpisu
+ 7  beh1 → autor restartuje a odemkne telefon → beh2 (úklid s výslovnou skupinou) → devicectl device uninstall app
 ```
 
-- Do konverzace jen souhrn (počet testů, selhané třídy), plný log v `build/ios-kontrakt/` (vzor `tools/claude/gradle.sh`).
-- Telefon musí být po celou dobu odemčený (kromě kroku K5).
-- Limit Personal Team 3 aplikací: Debug + Release + kontrakt = 3 [PT]; s ADP bez omezení.
-- [neověřeno] body: proces bez `UIApplicationMain` doběhne (kontrakt trvá sekundy), `--console` předá stdout, argumenty za `--` dojdou do `main` K/N. Pokus je časově omezený na 2 h; při neúspěchu varianta B (XCTest, kap. 0.3).
+- Do konverzace jen souhrn (počty, selhané třídy); plný log v `build/` (už v `.gitignore`).
+- Nejisté (F7): proces bez `UIApplicationMain` doběhne dřív, než ho systém ukončí; ověří první spuštění. Limit 3 aplikací jen [PT].
 
-### 3.3 Když kontrakt na zařízení selže
+### 3.3 Když kontrakt selže
 
 | Příčina | Poznání | Postup |
 |---|---|---|
-| nástroj (podpis, instalace, spuštění, −34018) | test se nespustí nebo hlásí chybu entitlements | opravit nástroj (C0), PRODUKCE stojí |
-| zamčený telefon | −25308 mimo krok K5 | opakovat odemčený, zapsat |
-| chyba trezoru (selhaný kontrakt) | konkrétní test selže | **brána B-iOS-1 neprošla**; samostatné `fix/ios-trezor-…` (koder opus, kontrolor-eet, bezpecak), pokud jde, s testem, který chybu ukáže i na simulátoru; pak znovu celý kontrakt |
-| rozdíl jen na zařízení (např. atributy, chování po restartu) | simulátor projde, iPhone ne | totéž + zápis do `52` kap. 13 jako ověřený fakt |
+| nástroj (podpis, instalace, −34018) | test se nespustí nebo hlásí entitlements | opravit C0; PRODUKCE stojí |
+| zamčený telefon | −25308 | opakovat odemčený |
+| chyba trezoru | konkrétní test selže | **B-iOS-1 neprošla**; `fix/ios-trezor-…` (koder opus, kontrolor-eet, bezpecak), pokud jde, s testem i na simulátoru; pak celý kontrakt znovu |
+| rozdíl jen na zařízení | simulátor projde, iPhone ne | totéž + zápis do `52` kap. 13 |
 
-## 4. Profil podpisu, `get-task-allow` a pruh (Q1, `52` Q13, P5)
+## 4. Pojistka instalace (Q1)
 
-### 4.1 Čtení `embedded.mobileprovision`
-
-- Soubor `NSBundle.mainBundle.pathForResource("embedded", "mobileprovision")`. Je to CMS SignedData (DER) s plistem uvnitř [neověřeno: XML plist, definitní délky].
-- **Parser CMS v `SC/prostredi/ObsahCms.kt`** (čistý Kotlin, testy na JVM): `ContentInfo` (OID `1.2.840.113549.1.7.2`) → `SignedData` → `encapContentInfo` (OID `…7.1`) → `[0] OCTET STRING` (primitivní i složený). Jen definitní délky, hloubka ≤ 8, délka ≤ zbytek, soubor ≤ 512 KiB [D]; cokoli jiného → `null`. Podpis CMS se neověřuje (soubor je uvnitř podepsaného balíku a hodnota slouží k blokaci jen směrem fail-closed).
-- **Plist v `SI/prostredi/ProfilPodpisuIos.kt`:** `NSPropertyListSerialization`; čte `ExpirationDate`, `Entitlements.get-task-allow`, `TeamIdentifier[0]`, přítomnost `ProvisionedDevices` / `ProvisionsAllDevices`. Do logu jen druh, datum konce, `get-task-allow` a druh chyby; **nikdy UDID zařízení, Team ID ani certifikáty**.
+### 4.1 Vstup [v2]
 
 ```kotlin
-// SC/prostredi/ProfilPodpisu.kt
-sealed interface ProfilPodpisu {
-    data object Chybi : ProfilPodpisu                                   // App Store / TestFlight (N17)
-    data class Nacteny(val konecS: Long?, val getTaskAllow: Boolean?, val druh: DruhProfilu) : ProfilPodpisu
-    data class Necitelny(val duvod: DuvodNecitelnosti) : ProfilPodpisu  // CMS, plist, I/O, velikost
-}
-enum class DruhProfilu { VYVOJOVY, AD_HOC, ENTERPRISE, NEZNAMY }
-// VstupyPojistky(…, profil: ProfilPodpisu? = null)   – Android null; iOS čte vstupyPojistky()
+// SC/prostredi/OvereneProstredi.kt – nový vstup bez výchozí hodnoty (každá platforma ho předá výslovně)
+enum class InstalaceIos { OBCHOD /* profil chybí */, VYVOJOVA /* profil existuje */, SIMULATOR, MAC, NEZJISTENO, NEPOUZIVA_SE /* Android */ }
+internal class VstupyPojistky(…, val instalace: InstalaceIos)
+// SI/prostredi/InstalaceIos.kt:
+//   simulátor: expect/actual při kompilaci (iosSimulatorArm64Main = true, iosArm64Main = false), ne proměnná prostředí
+//   Mac: NSProcessInfo.processInfo.isiOSAppOnMac
+//   profil: NSBundle.mainBundle.pathForResource("embedded", "mobileprovision") → existuje (lstat, i odkaz) / neexistuje
+//   chyba nebo nil cesta balíku → NEZJISTENO
 ```
 
-Testy: syntetické vzorky CMS (vytvořené jednorázově `openssl cms -sign -nodetach -outform DER` s jednorázovým klíčem, commitnuté jako bajty v testu; **žádný skutečný profil do repa**, nese UDID a Team ID), složený OCTET STRING, BER s neurčitou délkou → `null`, oříznutý soubor, 512 KiB + 1, plist bez `Entitlements` → `getTaskAllow = null`.
+Soubor se nečte ani neparsuje. Do logu jen hodnota `InstalaceIos`.
 
-### 4.2 Typ instalace a TestFlight
+### 4.2 Proč bez parseru [v2]
 
-- `Chybi` + účtenka `sandboxReceipt` = TestFlight [neověřeno]; `Chybi` jinak = App Store. Slouží jen k varování Q7, ne k bezpečnosti.
-- Konec platnosti: vývojový profil `ExpirationDate`; TestFlight `PokladnaSestavenoS + 90 dní` (Q7 A); App Store žádný.
+Pro rozhodnutí „vývojová instalace, nebo obchod“ stačí existence souboru: App Store a TestFlight ho nemají (F1), každá instalace z Xcode ho má. Parser CMS a plistu by přidal nedůvěryhodný vstup bez užitku pro blokaci. **Doplní se jen**, kdyby B-iOS-9 ukázala, že build z TestFlightu profil obsahuje (pak rozhoduje `get-task-allow`), nebo při Q1 B/C (datum konce pro pruh).
 
-### 4.3 Pravidla pojistky (Q1 A)
+### 4.3 Pravidla (Q1 A)
 
-| # | Binárka | ID | Profil | Výsledek |
-|---|---|---|---|---|
-| 1 | debug | `….debug` | cokoli | `Povoleno(PLAYGROUND)` (pruh konce profilu, Q6) |
-| 2 | release | `cz.ok3nko.pokladna` | `Chybi` | `Povoleno(PRODUKCE)` |
-| 3 | release | `cz.ok3nko.pokladna` | `Nacteny(getTaskAllow = false)` | `Povoleno(PRODUKCE)` (Ad Hoc; nepoužíváme, ale neblokujeme) |
-| 4 | release | `cz.ok3nko.pokladna` | `Nacteny(getTaskAllow = true)` | **`Zablokovano` P7 `VYVOJOVY_PODPIS`** |
-| 5 | release | `cz.ok3nko.pokladna` | `Necitelny`, nebo `getTaskAllow == null` | **`Zablokovano` P8 `PROFIL_NECITELNY`** (fail-closed, `52` N5) |
-| – | ostatní | | | beze změny `27` kap. 3 |
+Po stávajících P1–P8 (`27` kap. 3, `OvereneProstredi.kt`), jen pro release binárku s ID `cz.ok3nko.pokladna`:
 
-- Pořadí: po stávajících P1–P6 (`27` kap. 3), tedy jen v řádku 2 dnešní tabulky.
-- Blokace = stávající `ChybaProstrediScreen` (`27` kap. 2.5), DB ani Keychain se nedotkne. Text u P7: „Tato instalace je vývojová (spuštěná z Xcode). Ostrá evidence v ní neběží, aby ji nešlo ladit. Nainstalujte Pokladnu znovu z aplikace TestFlight, data zůstanou.“ U P8: „Nepodařilo se ověřit, odkud je aplikace nainstalovaná. Nainstalujte ji znovu z aplikace TestFlight.“
-- **Pozor:** blokace nastane i nad existující produkční DB s čekajícími tržbami (Release z Xcode přes TestFlight, kap. 2.2). Text proto připomíná, že se tržby neodesílají a lhůta běží (stávající bod `27` kap. 2.5).
-- CI: `kontrola-prostredi.sh` rozšířit o čtení profilu jen v adaptéru `VstupyPojistky.ios.kt` / `ProfilPodpisuIos.kt` (vzor P5) [D].
+| `InstalaceIos` | Výsledek |
+|---|---|
+| `OBCHOD` | `Povoleno(PRODUKCE)` |
+| `SIMULATOR` | `Zablokovano` **P9 `PRODUKCE_NA_SIMULATORU`** |
+| `MAC` | `Zablokovano` **P10 `PRODUKCE_NA_MACU`** |
+| `VYVOJOVA` | `Zablokovano` **P11 `VYVOJOVA_INSTALACE`** |
+| `NEZJISTENO` | `Zablokovano` **P12 `INSTALACE_NEZJISTENA`** (fail-closed) |
 
-### 4.4 Varianta B / C (pokud autor zůstane u `52` Q12 B)
+- Debug (PG) beze změny, i na simulátoru a na Macu.
+- Blokace = `ChybaProstrediScreen` (`27` kap. 2.5), DB ani Keychain se nedotkne; na obrazovce kód „PROSTŘEDÍ-P11“ a „Sdílet log“.
+- Texty: P11 „Tato instalace je vývojová (z Xcode). Ostrá evidence v ní neběží. Nainstalujte Pokladnu znovu z aplikace TestFlight nebo z App Storu, data zůstanou.“ P12 „Nepodařilo se ověřit, odkud je aplikace nainstalovaná. Nainstalujte ji znovu z aplikace TestFlight nebo z App Storu.“ P9/P10 „Ostrá evidence běží jen na iPhonu.“ Stávající bod o běžící lhůtě (`27` kap. 2.5) zůstává, protože blokace může nastat i nad DB s čekajícími tržbami (kap. 2.2).
+- V App Store Connect vypnout dostupnost na Macu s Apple silicon a ve visionOS (kap. 5.5); P10 je druhá vrstva.
+- Testy: `OvereneProstrediTest` (JVM, každý řádek, Android `NEPOUZIVA_SE` beze změny); na simulátoru release binárka → P9 (rozlišení při kompilaci).
+- CI `kontrola-prostredi.sh`: zjišťování instalace jen v `SI/prostredi/InstalaceIos.kt` a adaptéru (vzor P5).
 
-- Řádky 4 a 5 → `Povoleno(PRODUKCE)` + `UpozorneniPodpisu(konecS | null)`.
-- Pruh nad pruhy EET v Prodeji (trvale): „Vývojový podpis: platí do 2. 1. 2027 14:32“; při `null` „Vývojový podpis: konec platnosti nezjištěn, obnovte podpis do 7 dnů od instalace“.
-- Od 48 h (Q6 A): výrazná barva a text „Podpis brzy vyprší. Připojte iPhone k Macu a nainstalujte Pokladnu znovu z Xcode, jinak se aplikace nespustí a tržby se nebudou odesílat.“ Oznámení `eet-podpis-48/24/2` s pevným termínem (`UNCalendarNotificationTrigger`), zadávají se při každém startu (stejný termín → nic, vzor `52` kap. 4.6).
-- **Kód s ADP:** jedna konstanta `BLOKOVAT_VYVOJOVY_PODPIS_IOS` (`SI/prostredi/`), dnes podle Q1; při B `false`, při přechodu na TestFlight PR ji přepne na `true`. Hlídá ji stejná CI kontrola jako `PRODUKCE_POVOLENA_IOS`.
-- Pruh a oznámení konce platnosti se při Q1 A použijí jen pro Debug a pro TestFlight (90 dní). V Debug jen pruh, bez oznámení [D].
+### 4.4 Varianta B / C (jen kdyby autor zůstal u `52` Q12 B)
 
-### 4.5 P5 a C7
+- `VYVOJOVA` → `Povoleno(PRODUKCE)` + trvalý pruh „Vývojový podpis: platí do …“; k tomu parser profilu (striktní DER `ContentInfo` → `SignedData` → `eContent`, jen definitní délky, ≤ 512 KiB; plist přes `NSPropertyListSerialization`; do logu nikdy UDID ani Team ID; testy jen se syntetickými vzorky, skutečný profil jen dočasně v `/tmp`).
+- Oznámení 48/24/2 h před koncem profilu (Q6 A obdobně). `NEZJISTENO` → pruh „konec platnosti nezjištěn, obnovte podpis do 7 dnů“.
+- Konstanta `BLOKOVAT_VYVOJOVOU_INSTALACI_IOS` (jen v této variantě), s TestFlightem přepnout na `true`.
 
-- Q1 A: P5 (`27`) a C7 (`52` kap. 3.3) se pro PRODUKCI **uzavřou** blokací P7. Zbývá Debug (PG), přijato jako dnes. Do `27` P5 a `SECURITY.md` (kap. 13.1).
-- Q1 B/C: zbytkové riziko C7 a P5 přijaté autorem 23. 12. (`52` kap. 0.0) platí dál. Detekce připojeného debuggeru (`P_TRACED`) se nenavrhuje: autor riziko přijal a Run z Xcode debugger připojuje vždy.
+### 4.5 Zbytkové riziko vývojového podpisu [v2]
+
+- Q1 A uzavírá **ostrý provoz ve vývojovém buildu**, ne možnost vývojového buildu vůbec existovat. Kdo má Mac s podpisovou identitou autora a odemčený spárovaný iPhone, nainstaluje vlastní build se stejným ID a týmem, tedy se stejnou skupinou Keychainu, a pojistku vynechá. Přijato (`31` C7), zapsat do `27`, `31` a `SECURITY.md`.
+- Návod: na produkční iPhone z Xcode nic s `cz.ok3nko.pokladna` neinstalovat; kdo nepotřebuje Debug, vypne Vývojářský režim; dvoufázové ověření Apple ID; FileVault na Macu.
 
 ## 5. Přechod z Personal Team na placený tým
 
-### 5.1 Fakta a rizika
+### 5.1 Fakta a capabilities
 
 | Co | Důsledek | Jistota |
 |---|---|---|
-| prefix App ID = Team ID; výchozí přístupová skupina Keychainu `TEAMID.bundleID` | jiný tým = jiná skupina: **klíč certifikátu, metadata certifikátu (`…eet.<P>`), značka a stav řady (`…trezor.<P>`) jsou pro novou instalaci neviditelné** | známé (`52` kap. 6.2) |
-| instalace přes aplikaci s jiným `application-identifier` | iOS ji odmítne, aplikaci je nutné nejdřív smazat → **DB, logy, profil tiskárny zmizí** | [neověřeno] |
-| staré položky Keychainu | zůstanou v telefonu nedostupné (sirotci); smaže je až „Smazat obsah a nastavení“ | [neověřeno] (N8) |
-| ID `cz.ok3nko.pokladna` | **zaregistrované v placeném týmu** (autor 25. 12. 2026, explicitní, bez capabilities) | ověřeno autorem |
-| ID `cz.ok3nko.pokladna.debug` | zatím nezaregistrované; založí ho automatický podpis Xcode po načtení týmu, případně ručně. Kdyby ho blokoval Personal Team („není dostupné“), zastavit a rozhodnout s autorem, ID neměnit (`13`) | [neověřeno] (N21) |
-| název v App Store Connect | „Stánková pokladna“ (založeno); `CFBundleDisplayName` zůstává „Pokladna“ / „TEST Pokladna“ | hotovo |
+| prefix App ID = Team ID; výchozí skupina Keychainu `TEAMID.bundleID` | jiný tým = klíč, metadata certifikátu, značka a stav řady nedostupné | známé (`52` kap. 6.2) |
+| instalace s jiným `application-identifier` přes existující aplikaci | iOS ji odmítne, aplikaci je nutné smazat i s DB | F4 |
+| staré položky Keychainu | zůstanou nedostupné v telefonu, smaže je až „Smazat obsah a nastavení“ | F5 |
+| `cz.ok3nko.pokladna` | **zaregistrované v placeném týmu** (autor 25. 12.) | hotovo |
+| `cz.ok3nko.pokladna.debug` | založí automatický podpis Xcode; kdyby ho blokoval Personal Team, zastavit a rozhodnout s autorem, ID neměnit (`13`) | F6 |
+| App Store Connect | „Stánková pokladna“; `CFBundleDisplayName` zůstává | hotovo |
 
-**Capabilities App ID: žádné nejsou potřeba** (stav autora je správný):
+**Capabilities App ID: žádné** (stav autora je správný):
 
 | Capability | Potřeba | Proč |
 |---|---|---|
-| Keychain Sharing | **ne** | jen výchozí skupina `TEAMID.bundleID`; sdílená skupina by spojila Debug a Release (`27` kap. 2.4, `52` kap. 2.2); `check-bundle-id.sh` ji v C3 zakáže |
-| Background Modes | **ne na úrovni App ID** | je to jen klíč `UIBackgroundModes` v Info.plist (`fetch`, `processing`, už v `main`, hlídá `kontrola-bgtask.sh`); v portálu se nezapíná [neověřeno, ověří první build] |
-| Push Notifications | ne | jen místní oznámení (`UNUserNotificationCenter`), bez entitlementu |
+| Keychain Sharing | ne | jen výchozí skupina; sdílená by spojila Debug a Release (`27` kap. 2.4, `52` kap. 2.2) |
+| Background Modes | ne na úrovni App ID | jen `UIBackgroundModes` v Info.plist (`fetch`, `processing`, hlídá `kontrola-bgtask.sh`) (F11) |
+| Push Notifications | ne | jen místní oznámení |
 | Data Protection | ne | ochrana souborů kódem (`52` Q10 A) |
 | App Groups, Associated Domains, iCloud | ne | nic se nesdílí ani nesynchronizuje |
 
-Kdyby Xcode při automatickém podpisu capability přidal (vznikl by soubor `.entitlements` nebo změna `project.pbxproj`), je to chyba; C3 to zachytí kontrolou entitlements archivu.
+V repu nesmí vzniknout `*.entitlements` ani `CODE_SIGN_ENTITLEMENTS` v `project.pbxproj` (statická kontrola v CI, C3). Výsledné entitlements se kontrolují na `Payload/*.app` exportovaného `.ipa` (kap. 10.3). [v2]
 
-### 5.2 Q8 A – přechod před ostrými daty (doporučeno)
+### 5.2 Q8 A – přechod před ostrými daty
 
 | Aplikace | Data | Postup | Duplicitní `porad_cis` |
 |---|---|---|---|
-| Release PT | žádná DB (PRODUKCE zakázaná, „Evidence neběží“) | ověřit v Diagnostice ladicí aplikace nebo `devicectl` výpisem kontejneru, že DB není; smazat | nehrozí (žádné ostré číslo) |
-| Debug PT (PG) | PG tržby, fronta PG, log, PG certifikát | nic nedosílat (PG nemá právní hodnotu); smazat | nehrozí (Z = 0, PG se do PRODUKCE nikdy neodesílá, R22) |
-| Debug placený tým | nová | instalace z Xcode, onboarding PG, import PG `.p12` | – |
-| Release placený tým | nová | jen z TestFlightu (C3), produkční onboarding až s C4 | první Z čisté (trezor prázdný, otázka onboardingu) |
+| Release PT | žádná DB | ověřit („Evidence neběží“, výpis kontejneru `devicectl`), **se souhlasem autora** smazat | nehrozí |
+| Debug PT (PG) | PG tržby, fronta, log, PG certifikát | nic nedosílat; **se souhlasem autora** smazat | nehrozí (Z = 0, R22) |
+| Debug placený tým | nová | Run z Xcode, PG onboarding, import PG `.p12` | – |
+| Release placený tým | nová | jen z TestFlightu; onboarding PRODUKCE až s C4 | volba Z neúplná (Q4 A), trezor prázdný |
 
-### 5.3 Varianta s ostrými daty (jen při Q1 B, Q8 C)
+### 5.3 Varianta s ostrými daty (jen Q1 B, Q8 C)
 
-1. Doslat vše: fronta bez `CEKA`, `ODMITNUTA` vyřešené podle `26` D1.
-2. Od teď na starém telefonu (staré instalaci) **neprodávat**.
-3. Export CSV roku a aplikační záloha (`41`, `53`), uložit mimo telefon (Soubory, Mac).
-4. Smazat aplikaci.
-5. Nainstalovat z placeného týmu (TestFlight), **obnova ze zálohy** (`43`): `obnova.ceka_volba` vynutí nové Z, vyloučená Z z DB zálohy a z `trezor=` manifestu. Nový trezor je prázdný (staré položky jsou nedostupné), proto je záloha jediný úplný zdroj.
-6. Import `.p12` znovu (klíč ze staré skupiny je nedostupný; `53` kap. 0.1: po obnově se klíč stejně nepoužije).
-7. Bez zálohy: onboarding PRODUKCE, „Používali jste aplikaci dříve? Ano“ + poslední číslo účtenky a použitá Z (`25` kap. 6.2). Duplicitu tak hlídá jen obsluha.
+1. Doslat vše (fronta bez `CEKA`, odmítnuté vyřešené podle `26`, náprava odmítnuté tržby). 2. Od teď na staré instalaci neprodávat. 3. Export CSV a záloha aplikace (`41`, `53`) mimo telefon. 4. Smazat aplikaci. 5. Instalace z placeného týmu, **obnova ze zálohy** (`43`): vynucené nové Z, vyloučení z DB zálohy a z manifestu; nový trezor je prázdný, záloha je jediný úplný zdroj. 6. Nový import `.p12`. 7. Bez zálohy: onboarding s „Používali jste dříve? Ano“ a posledním číslem účtenky.
 
-### 5.4 Návod (znění do `11`/návodu pro autora)
+### 5.4 Návod (do `11` / návodu pro autora) [v2]
 
-> **Přechod na placený vývojářský účet Apple.** Aplikace podepsaná jiným týmem nevidí klíč certifikátu ani údaje o číselné řadě z předchozí instalace a iPhone ji přes starou instalaci nenainstaluje. Postup: (1) v placeném účtu musí existovat ID aplikace `cz.ok3nko.pokladna` (bez dalších schopností) a `cz.ok3nko.pokladna.debug` (založí ho Xcode); v Xcode přihlaste placený tým; (2) dokud nemáte ostrou evidenci na iPhonu, obě aplikace smažte (testovací data playgroundu nemají význam); (3) nainstalujte znovu a znovu importujte certifikát. Máte-li už na iPhonu ostré tržby: nejdřív vše odešlete, přestaňte prodávat, uložte zálohu mimo telefon, aplikaci smažte, nainstalujte novou a **obnovte zálohu**. Aplikace pak zvolí nové číslo zařízení, aby se čísla účtenek neopakovala.
+> **Přechod na placený vývojářský účet Apple.** Aplikace podepsaná jiným týmem nevidí klíč certifikátu ani údaje o číselné řadě z předchozí instalace a iPhone ji přes starou instalaci nenainstaluje. (1) V Xcode přihlaste placený tým; ID aplikace `cz.ok3nko.pokladna` už existuje, `cz.ok3nko.pokladna.debug` založí Xcode. (2) Dokud nemáte ostrou evidenci na iPhonu, obě dosavadní aplikace smažte (testovací data playgroundu nemají význam). (3) Ladicí verzi nainstalujte z Xcode, ostrou jen z TestFlightu, a certifikát importujte znovu. Máte-li už ostré tržby: nejdřív vše odešlete, přestaňte prodávat, uložte zálohu mimo telefon, aplikaci smažte, nainstalujte novou a obnovte zálohu; aplikace zvolí nové číslo zařízení.
+>
+> **Provoz z TestFlightu.** Build platí 90 dní; nahrajte nový včas. Bez platného předplatného vývojářského účtu builty z TestFlightu přestanou fungovat. V Nastavení › App Store vypněte „Odstranit nepoužívané aplikace“ (odstraněná aplikace neodesílá). Na tento iPhone neinstalujte z Xcode nic s ID `cz.ok3nko.pokladna`.
 
-### 5.5 Kroky do prvního buildu z TestFlightu
+### 5.5 Kroky do prvního buildu z TestFlightu [v2]
 
 | # | Krok | Kdo | Stav |
 |---|---|---|---|
-| 1 | App ID `cz.ok3nko.pokladna`, záznam „Stánková pokladna“ v App Store Connect | autor | **hotovo** |
-| 2 | Xcode › Settings › Accounts: přihlásit Apple ID, načíst placený tým; Team ID do `Config.local.xcconfig` (Q9), **ne** do `Config.xcconfig` ani do `project.pbxproj` | autor | čeká |
-| 3 | přechod Debug na placený tým podle Q8 A (kap. 5.2): smazat obě aplikace PT, Run Debug → automatický podpis založí `….debug` a vývojový profil; PG onboarding, import PG `.p12` | autor + řídicí session | čeká |
-| 4 | C1 v `main` (pojistka P7/P8), aby první build z TestFlightu blokoval Release z Xcode | koder | čeká |
-| 5 | C3: `PrivacyInfo.xcprivacy` (důvody API: časové značky souborů, volné místo, případně další podle symbolů binárky včetně knihoven), `ITSAppUsesNonExemptEncryption` (Q10), `PokladnaSestavenoS` (Q7), skript archivace a exportu, kontrola entitlements archivu | koder, bezpecak | čeká |
-| 6 | číslo buildu: `CFBundleVersion = MARKETING_VERSION` (`Config.xcconfig:22-23`), každé nahrání = nový PATCH v `version.properties` (`21`) | řídicí session | – |
-| 7 | **štítek soukromí** v App Store Connect (App Privacy): „Data Not Collected“ (Q14 A); URL zásad soukromí = webová verze `PRIVACY.md`. Vyplnit už teď, i když interní TestFlight ho nevyžaduje [neověřeno] | autor | čeká |
-| 8 | archiv, nahrání, odpověď na šifrování (pokud nevyřeší Q10), skupina interních testerů (jen autor) | řídicí session + autor | čeká |
-| 9 | instalace z TestFlightu na iPhone; **PRODUKCE ještě zakázaná** (`PRODUKCE_POVOLENA_IOS = false`); brány B-iOS-5 a B-iOS-9 (N17: profil chybí, `get-task-allow` ne, Xcode Release → P7) | autor | čeká |
-| 10 | ostatní brány kap. 8.1, pak C4 a druhý build z TestFlightu s PRODUKCÍ; první ostrý test (`39`) | všichni | čeká |
+| 1 | App ID `cz.ok3nko.pokladna`, záznam „Stánková pokladna“ | autor | hotovo |
+| 2 | Xcode › Settings › Accounts: placený tým; Team ID do `Config.local.xcconfig` (Q9) | autor | čeká |
+| 3 | Q8 A se souhlasem autora: smazat aplikace PT, Run Debug (založí `….debug`), PG znovu | autor + řídicí session | čeká |
+| 4 | C1 v `main` (pojistka P9–P12) | koder | čeká |
+| 5 | C3: `PrivacyInfo.xcprivacy` (časové značky souborů C617.1, čas startu systému 35F9.1; volné místo a `UserDefaults` jen podle symbolů binárky včetně knihoven), `PokladnaSestavenoS` (Q6), archivace a export, kontroly entitlements | koder, bezpecak | čeká |
+| 6 | číslo buildu: `CFBundleVersion = MARKETING_VERSION` (`Config.xcconfig:22-23`); každé nahrání = nový PATCH v `version.properties`, **posune i verzi Androidu**; zapsat do `21` | řídicí session | – |
+| 7 | štítek soukromí „Data Not Collected“ (Q14 A); URL zásad = webová verze `PRIVACY.md` | autor | čeká |
+| 8 | dostupnost: vypnout Mac s Apple silicon a visionOS | autor | čeká |
+| 9 | potvrdit šifrování: `ITSAppUsesNonExemptEncryption = false` už v Info.plist (HTTPS systému a podpis zpráv = autentizace; posoudí autor) | autor | čeká |
+| 10 | archiv, nahrání (Organizer), skupina interních testerů jen s autorem | řídicí session + autor | čeká |
+| 11 | instalace z TestFlightu, PRODUKCE ještě zakázaná: B-iOS-9 (P11 u instalace z Xcode, `OBCHOD` u TestFlightu, F1) | autor | čeká |
+| 12 | build z větve C4 (Q16 A), brány s otevřenou PRODUKCÍ, merge C4, build z `main`, první ostrý test | všichni | čeká |
 
-Metadata obchodu (popis, snímky, kategorie, věkové hodnocení) pro interní TestFlight potřeba nejsou [neověřeno]; patří k vydání do App Storu (`21`). **Soulad štítku s `PRIVACY.md`:** každá změna, která by poslala data mimo telefon jinam než k FS nebo tam, kam je pošle uživatel, musí změnit oba texty zároveň. Přidat do checklistu vydání v `21`.
+Metadata obchodu (popis, snímky, věkové hodnocení) pro interní TestFlight nejsou potřeba (F11). **Štítek a `PRIVACY.md` se mění vždy současně** (checklist vydání v `21`).
 
 ## 6. Q22 – odesílání při zamčeném telefonu
 
 ### 6.1 Vrstvy (v `main` z PR B, `52` kap. 4)
 
-R27 (doslání po přijatém prodeji) · dávka při otevření a návratu · `beginBackgroundTask` při odchodu · `BGAppRefreshTask` 25 s · `BGProcessingTask` se sítí · znovunaplánování bez DB (K1) · oznámení 2 h, R7 24 h, „lhůta končí“ 40 h · pruh „pozadí omezené“ a karta · přepínač „Nezhasínat displej, dokud čekají tržby“ (hlídaný, 60 min, výchozí vypnuto, `52` kap. 4.6a). PR C přidává jen texty a potvrzení (Q11) a zapne oznámení (C4).
+R27 (doslání po přijatém prodeji) · dávka při otevření a návratu · `beginBackgroundTask` při odchodu · `BGAppRefreshTask` 25 s · `BGProcessingTask` se sítí · znovunaplánování úlohy, která DB neotevřela · oznámení 2 h od odchodu z aplikace, 24 h od nejstarší neodeslané tržby (R7) a 40 h („lhůta končí“) · pruh „pozadí omezené“ a karta · hlídaný přepínač „Nezhasínat displej, dokud čekají tržby“ (`52` kap. 4.6a). PR C přidává texty a potvrzení (Q11) a zapne oznámení (C4).
 
-### 6.2 Onboarding PRODUKCE na iPhonu (Q11 A)
+### 6.2 Onboarding PRODUKCE na iPhonu (Q11 A) [v2]
 
-V kroku Odpovědnost pod stávající kartou (`strings_pozadi.xml`):
-
-> **Odesílání na iPhonu.** iPhone neumožňuje aplikacím spolehlivě pracovat na pozadí. Pokladna odešle čekající tržby při dalším prodeji, při otevření a krátce po opuštění aplikace. Zákon vyžaduje doslat tržbu bez zbytečného odkladu po obnovení spojení, nejpozději do 48 hodin. Po výpadku signálu proto Pokladnu otevřete. Upozorní vás po 2 a 24 hodinách a před koncem lhůty.
+> **Odesílání na iPhonu.** iPhone neumožňuje aplikacím spolehlivě pracovat na pozadí. Pokladna odešle čekající tržby při dalším prodeji, při otevření a krátce po opuštění aplikace. Zákon vyžaduje odeslat tržbu, kterou se nepodařilo odeslat hned, bezodkladně po obnovení spojení, nejpozději do 48 hodin od prodeje, a i potom ji odeslat. Po výpadku signálu proto Pokladnu otevřete. Povolte oznámení: Pokladna připomene neodeslané tržby 2 hodiny po odchodu z aplikace, 24 hodin po prodeji a před koncem lhůty.
 >
 > ☐ Rozumím. Po výpadku signálu Pokladnu otevřu, aby se tržby odeslaly.
 
-Bez zaškrtnutí nejde pokračovat; zaškrtnutí se zapíše do auditu onboardingu jako ostatní potvrzení (bez změny schématu, `ZMENA_POKLADNY` detail `;ios_pozadi=1`) [D, rozhodne koder s kontrolorem-eet].
+Jen UI (stav ve ViewModelu, test ViewModelu); do DB se nic nezapisuje.
 
-### 6.3 README (oddíl „iPhone“)
+### 6.3 README (oddíl „iPhone“) [v2]
 
-> **Omezení na iPhonu.** iOS aplikacím nezaručuje práci na pozadí. Pokladna odešle čekající tržby hned při dalším prodeji, při otevření a krátce po odchodu z aplikace; na pozadí to zkouší, ale systém to může odložit o hodiny. Zákon vyžaduje doslat tržbu bez zbytečného odkladu po obnovení spojení, nejpozději do 48 hodin. Po výpadku signálu proto Pokladnu otevřete, nezavírejte ji švihnutím a nechte zapnutou Aktualizaci na pozadí. Aplikace upozorní po 2 a 24 hodinách a před koncem lhůty. Verze pro iPhone se instaluje přes TestFlight; build platí 90 dní, aktualizujte ho včas.
+> **Omezení na iPhonu.** Verze pro iPhone je zatím jen v interním testování přes TestFlight. iOS aplikacím nezaručuje práci na pozadí. Pokladna odešle čekající tržby při dalším prodeji, při otevření a krátce po odchodu z aplikace; na pozadí to zkouší, ale systém to může odložit o hodiny. Zákon vyžaduje odeslat tržbu bezodkladně po obnovení spojení, nejpozději do 48 hodin od prodeje, a i potom ji odeslat. Po výpadku signálu proto Pokladnu otevřete, nezavírejte ji švihnutím, nechte zapnutou Aktualizaci na pozadí a povolte oznámení. Build z TestFlightu platí 90 dní.
 
-### 6.4 `PRIVACY.md` (cs a en, oddíl o uložení dat)
+### 6.4 `PRIVACY.md` (cs, en, web) [v2]
 
-> Na iPhonu je soukromý klíč certifikátu, jeho veřejná část (s DIČ) a stav číselné řady uložen v Keychainu jen pro toto zařízení. Tyto položky mohou zůstat v telefonu i po odinstalaci aplikace a jsou součástí šifrované zálohy iPhonu, kterou lze obnovit jen do téhož telefonu. Databáze tržeb se do zálohy iPhonu neukládá. Místní oznámení vytváří aplikace v telefonu, neobsahují částky ani čísla účtenek a nikam se neposílají.
+> Na iPhonu je soukromý klíč certifikátu, jeho veřejná část (s EIČ) a stav číselné řady uložen v Keychainu s ochranou „jen toto zařízení“. Mohou zůstat v telefonu i po odinstalaci aplikace a jsou součástí zálohy iPhonu (iCloud nebo počítač); do jiného telefonu se tyto položky z obnovené zálohy nepřenesou. Databáze tržeb se do zálohy iPhonu neukládá. Místní oznámení vytváří aplikace v telefonu, neobsahují částky ani čísla účtenek a nikam se neposílají. Při instalaci přes TestFlight předává Apple vývojáři podle svých pravidel zprávy o pádech, údaje o používání a zpětnou vazbu, kterou sami odešlete; aplikace k nim nic nepřidává.
 
-> On iPhone, the certificate's private key, its public part (with your tax ID) and the receipt numbering state are stored in the Keychain for this device only. They may remain on the phone after the app is uninstalled and are included in an encrypted iPhone backup, which can only be restored to the same phone. The sales database is not included in the iPhone backup. Local notifications are created on the phone, contain no amounts or receipt numbers and are not sent anywhere.
+> On iPhone, the certificate's private key, its public part (with your EET ID) and the receipt numbering state are stored in the Keychain with "this device only" protection. They may remain on the phone after the app is uninstalled and are included in an iPhone backup (iCloud or computer); these items are not transferred to a different phone from a restored backup. The sales database is not included in the iPhone backup. Local notifications are created on the phone, contain no amounts or receipt numbers and are not sent anywhere. If you install via TestFlight, Apple passes crash reports, usage data and any feedback you send to the developer under its own terms; the app adds nothing to them.
 
-Akce „odebrat certifikát“ v aplikaci není (kap. 1), text ji proto nedoporučuje [ODCHYLKA `52` checklist C, B10]. Zda ji přidat, je mimo PR C (přidal by se mazací tok do Keychainu).
+- Dnešní věta „klíč nejde vyexportovat“ se týká jen Androidu (Android Keystore); pro iPhone ji neopakovat (softwarový RSA klíč v Keychainu exportovat jde, `52` kap. 3.3).
+- Akce „odebrat certifikát“ v aplikaci není, text ji nedoporučuje [ODCHYLKA `52` checklist PR C].
+- Chování zálohy (co se obnoví kam) je F2; text je formulovaný tak, aby platil v obou případech.
 
-### 6.5 `26` D12 a `04` kap. 7.1
+### 6.5 `26` D12 a `04` kap. 7.1 [v2]
 
-- **`26` D12 – § 20 / 48 h na iPhonu.** Zdroj: § 19–20 ZoET; omezení iOS (`52` kap. 4.1). Rozhodnutí (autor 23. 12. 2026, Q22 A): přijmout zbytkové riziko se zmírněním (vrstvy kap. 6.1, povinné potvrzení v onboardingu). Riziko při jiném výkladu FS: doslání po 48 h u dlouho zamčeného telefonu bez otevření aplikace; sankce § 23/§ 24 dopadá na poplatníka. Dopad na kód: žádný nový. Kdy se vrátit: nové API iOS pro práci na pozadí, výklad FS, stížnost uživatele.
-- **`04` kap. 7.1:** „**iPhone a § 20:** iOS nedovoluje spolehlivé odesílání na pozadí; ‚bezodkladně‘ splní aplikace jen při otevření, dalším prodeji a krátce po odchodu. Zbytkové riziko přijato se zmírněním (`26` D12, `52` Q22).“
+- **`26` D12 – § 20 / 48 h na iPhonu.** Zdroj: § 19–20 ZoET (doslat bezodkladně po pominutí příčiny, nejpozději do 48 h od uskutečnění tržby, i poté odeslat); omezení iOS (`52` kap. 4.1). Rozhodnutí (autor 23. 12. 2026, `52` Q22 A): přijmout zbytkové riziko se zmírněním (kap. 6.1, potvrzení v onboardingu). Riziko: „bezodkladně“ a 48 h u dlouho zamčeného telefonu bez otevření aplikace; sankce dopadá na poplatníka. Dopad na kód: žádný nový. Kdy se vrátit: nové API iOS pro práci na pozadí, výklad FS, zkušenost z provozu. Doplnit i do přehledu `26` kap. 1, 3 a 4 bod 2.
+- **`04` kap. 7.1 (nejasnost):** „**iPhone a § 20:** zákon nekvantifikuje ‚bezodkladně‘. Na iPhonu závisí doslání po obnovení spojení na otevření aplikace nebo dalším prodeji, protože iOS práci na pozadí nezaručuje → `26` D12 [náš výklad].“
 
-## 7. Návrat ke stavu ze zálohy iPhonu (`52` kap. 2.5, Q4)
+## 7. Návrat ke stavu ze zálohy iPhonu (Q4)
 
-### 7.1 Co iOS přenáší [neověřeno, N18–N21]
+### 7.1 Co iOS přenáší (F2, F3) [v2]
 
-| Cesta | DB (vyloučená ze zálohy) | Keychain `…ThisDeviceOnly` | Aplikace |
+| Cesta | DB | Keychain `…ThisDeviceOnly` | Aplikace |
 |---|---|---|---|
-| šifrovaná záloha (iCloud, Mac šifrovaně) → **tentýž** iPhone | ne | **ano, ve stavu ze zálohy** | z App Storu / TestFlightu znovu; z Xcode ne |
-| nešifrovaná záloha Mac → tentýž iPhone | ne | ne | totéž |
+| záloha (iCloud, počítač šifrovaně i nešifrovaně) → **tentýž** iPhone | ne (vyloučená) | **ano, ve stavu ze zálohy** (Apple Platform Security) | z App Storu / TestFlightu znovu; z Xcode ne |
 | záloha → **jiný** iPhone, Rychlý start | ne | ne | totéž |
-| přímý přenos zařízení | ne (`24` K11r) | ne | totéž |
-| odinstalace a instalace | pryč | zůstává (N8) | – |
+| přímý přenos zařízení | ne (`24` kap. 14, otevřený bod) | ne | totéž |
+| odinstalace a instalace | pryč | zůstává (F5) | – |
 
 ### 7.2 Kombinace DB × trezor
 
-| # | DB | Trezor | Krok 7 (`24` kap. 4) | Duplicita? | Pravidlo |
+Sloupec „Krok 7“ odkazuje na řádky rozhodovací tabulky `24` kap. 4.
+
+| # | DB | Trezor | Krok 7 (`24` kap. 4) | Duplicita bez pravidla | S Q4 A |
 |---|---|---|---|---|---|
-| 1 | aktuální | aktuální | ř. 6 | ne | – |
-| 2 | **nová** | **starý** (obnova iPhonu, tentýž telefon) | ř. 4 `NOVA_DB` (cizí značka) | **ano**: Z poprvé použité po záloze trezor nezná a `nactiVolbuZ` ho může nabídnout | **R-Z1** |
-| 3 | nová | aktuální (přeinstalace bez obnovy) | ř. 4 | ne (trezor zná vše) | R-Z1 jen potvrzení navíc |
-| 4 | nová | chybí (nový iPhone, nešifrovaná záloha, jiný tým) | ř. 7 | ano, pokud obsluha odpoví „Ne“ | povinná otázka (`25` kap. 6.2), jako Android |
-| 5 | ze zálohy aplikace (`43`) | aktuální | `OBNOVA` | ne (nové Z, vyloučení z DB, manifestu a trezoru) | beze změny |
-| 6 | ze zálohy aplikace | starý | `OBNOVA` | ano jen pro Z poprvé použité po obou zálohách | **R-Z1** (cizí značka) |
-| 7 | ze zálohy aplikace | chybí (nový iPhone, jiný tým) | `OBNOVA` | totéž | **R-Z1** (chybějící značka; dnešní neúplnost platí jen pro nedostupný trezor, ne prázdný); návod: zálohu dělat těsně před přechodem (kap. 5.3) |
-| 8 | **stará DB ze zálohy iPhonu** | starý | ř. 6 (značka sedí) | **ano**: řada pokračuje od stavu zálohy | **R-Z2**: nesmí nastat (DB vždy vyloučena) |
-| 9 | aktuální (přenos souborů) | chybí | ř. 10 `ZNACKA_CHYBI` | ne (nové Z) | beze změny |
+| 1 | aktuální | aktuální | ř. 6 | ne | – (volba Z neprobíhá) |
+| 2 | nová | **starý** (obnova iPhonu) | ř. 4 `NOVA_DB` | ano: Z poprvé použité po záloze trezor nezná | neúplná volba |
+| 3 | nová | aktuální (přeinstalace) | ř. 4 | ne | neúplná (jen potvrzení navíc) |
+| 4 | nová | **prázdný nebo jen staré roky** (záloha z doby před prvním prodejem, nebo o ≥ 2 roky starší) | ř. 7 (bez značky) nebo ř. 4 | ano: trezor nic letošního nezná a nová DB nic nezjistí | neúplná volba |
+| 5 | nová | chybí (nový iPhone, jiný tým) | ř. 7 | ano při odpovědi „Ne“ | neúplná volba |
+| 6 | ze zálohy aplikace (`43`) | aktuální | `OBNOVA` | ne | neúplná [ODCHYLKA `43` kap. 2.4] |
+| 7 | ze zálohy aplikace | starý nebo chybí | `OBNOVA` | ano jen pro Z poprvé použité po obou zálohách | neúplná volba |
+| 8 | **stará DB ze zálohy iPhonu** | starý | ř. 6 (značka sedí) | **ano: řada pokračuje od zálohy** | nepomůže → R-Z2 |
+| 9 | aktuální (přenos souborů) | chybí | ř. 10 `ZNACKA_CHYBI` | ne (nové Z) | neúplná |
 
-### 7.3 Pravidla
+### 7.3 Pravidla [v2]
 
-- **R-Z1 (Q4 (b)):** `ZarizeniTrezor.muzeVratitStarsiStav: Boolean` (aditivní člen, výchozí `false`; iOS `true`). Při `NOVA_DB` s `CIZI_ZNACKA` (ř. 3, 4) a při `OBNOVA` s cizí nebo chybějící značkou v PRODUKCI přidá `nactiVolbuZ` `Neuplnost.TrezorMuzeBytStary`. Neúplná volba: Z se nenavrhne, `potvrzeniNeuplne` povinné, audit `;neuplna=1;duvod=TREZOR_ZE_ZALOHY`. Text: „Telefon mohl být obnoven ze zálohy, takže aplikace nemusí znát všechna dříve použitá čísla zařízení. Zadejte poslední číslo účtenky z tohoto telefonu nebo dříve použitá čísla zařízení, nebo výslovně potvrďte volbu.“ Pozn.: `zalozeno` → ř. 4 je i běžná přeinstalace (ř. 3 tabulky), proto se potvrzení objeví i tam; přijatelné, je to vzácné.
-- **R-Z2:** DB nikdy do zálohy iPhonu. Dnes `OchranaSouboruIos.zajistiSoubory` po každém otevření (`52` kap. 5.2). Nově [D]: když vyloučení ze zálohy po opravě stále neplatí, v PRODUKCI kritické upozornění (ne blokace) místo jen Diagnostiky. Brána B-iOS-5 (iCloud „Pokladna ≈ 0 kB“ na buildu z TestFlightu).
-- **R-Z3:** obnova aplikační zálohy beze změny (`43`).
+- **R-Z1 (Q4 A):** `ZarizeniTrezor.muzeVratitStarsiStav` (aditivní člen; iOS `true`, Android a fake `false`). V PRODUKCI, je-li `true`, přidá `nactiVolbuZ` vždy `Neuplnost.TrezorMuzeBytStary`: Z se nenavrhne, `potvrzeniNeuplne` povinné, zápis události volby s `neuplna=1` a důvodem `TREZOR_ZE_ZALOHY`. Text: „iPhone může po obnově ze zálohy vrátit starší údaje o číslech zařízení. Zadejte poslední číslo účtenky z tohoto telefonu (např. variabilní symbol poslední QR platby ve výpisu z banky) nebo dříve použitá čísla zařízení, nebo volbu výslovně potvrďte.“
+- **R-Z2:** DB nikdy do zálohy iPhonu (`OchranaSouboruIos.zajistiSoubory` po každém otevření, `52` kap. 5.2). Když vyloučení po opravě stále neplatí, v PRODUKCI kritické upozornění (ne blokace). Brána B-iOS-5. Do návodu: „Neobnovujte iPhone ze zálohy, dokud nejsou všechny tržby odeslané a nemáte uloženou zálohu Pokladny; databáze tržeb se do zálohy iPhonu neukládá.“
+- **R-Z3:** obnova aplikační zálohy beze změny (`43`), na iPhonu navíc neúplná podle R-Z1.
 - **R-Z4:** přechod mezi týmy jen podle kap. 5.
-- **Srovnání s Androidem:** `allowBackup=false` a `dataExtractionRules` vylučují vše a trezor je soubor v `noBackupFilesDir` (`24` K6), systém tedy starý stav nikdy nevrátí. Android má jen případy 1, 4, 5, 9; R-Z1 se ho netýká (`muzeVratitStarsiStav = false`).
-- **Testy (C2):** `VolbaZTest` (JVM, fake trezor s příznakem): ř. 3/4 → neúplná, bez návrhu Z; `OBNOVA` s cizí značkou → neúplná; Android fake (`false`) → beze změny; audit `duvod=TREZOR_ZE_ZALOHY`. Na simulátoru `IosZarizeniTrezor.muzeVratitStarsiStav == true`. UI text v `PrvniKonfiguraceTest`.
+- **Android:** `allowBackup=false`, `dataExtractionRules` a trezor v `noBackupFilesDir` (`24` kap. 13): systém starý stav nevrátí, R-Z1 se ho netýká.
+- **Testy (C2):** `VolbaZTest` (JVM): s příznakem každá cesta volby Z neúplná, bez návrhu Z, důvod v zápisu události; bez příznaku beze změny (regrese Androidu); `PrvniKonfiguraceTest` (text, povinné potvrzení); simulátor: `IosZarizeniTrezor.muzeVratitStarsiStav == true`.
 
 ## 8. Ruční brány a zapnutí PRODUKCE
 
-### 8.1 Brány (Q12 A)
+### 8.1 Brány (Q12 A, Q16 A) [v2]
 
-| ID | Co | Jak / kde | Blokuje |
-|---|---|---|---|
-| B-iOS-1 | kontrakt trezoru na iPhonu (kap. 3), běh 1 + 2 | `T/ios/kontrakt-zarizeni.sh`, řídicí session | **ano** [MERGE C4] |
-| B-iOS-2 | S2–S4 (import, podpis, POK), S9 (HTTP/1.1) | postup kap. 9, Debug PG | ano |
-| B-iOS-3 | S10: skutečné TLS, proxy s uživatelskou CA odmítnuta (R-8) | postup, dočasný profil s návodem na odebrání | ano |
-| B-iOS-4 | B-2 na iPhonu: v PG log „podpis odpovědi ověřen“ u každého POK; `iosSimulatorArm64Test` s vektory `OdpovediFsVektoryTest` lokálně zelené; vektory obsahují produkční odpověď (`39`) [neověřeno] | postup + lokální testy | ano |
-| B-iOS-5 | ochrana souborů a vyloučení ze zálohy (`52` kroky 3, 4) **na buildu z TestFlightu** | postup | ano |
-| B-iOS-6 | Keychain: restart, před prvním odemčením (`52` kroky 2, 9) | postup | ano |
-| B-iOS-7 | pozadí: BGTask, S8, vypršení, síť, pozadí omezené, displej (`52` kroky 5–11, 15, 16) | postup | ano |
-| B-iOS-8 | `fullfsync` změřen a rozhodnut (`52` Q21, `16` O4): ztráta potvrzeného zápisu po výpadku napájení by vrátila řadu a vedla na duplicitní `porad_cis` | měřicí větev, řídicí session | ano |
-| B-iOS-9 | pojistka: Debug PG, Xcode Release → P7, TestFlight → `Povoleno(PRODUKCE)` + N17 (profil chybí), `codesign` entitlements (`52` kap. 6.4) | build C3 | ano |
-| B-iOS-10 | záloha a obnova na iPhonu (`53` 11.3), mimo jiné kvůli kap. 5.3 a 7 | postup | ano |
-| B-iOS-11 | tisk BLE (ověřeno 25. 12., #189) | – | ne, zápis |
-| B-iOS-12 | Q4 (C2) a Q11 v `main`; zápis `26` D12, `04` kap. 7.1 | review | ano |
-| B-iOS-13 | pád a hodiny (`52` kroky 12, 13) | postup | ne, zápis |
+„Build“: D = Debug z Xcode (placený tým), TF = TestFlight z `main` bez PRODUKCE (po C3), TF-C4 = TestFlight z větve C4 před merge.
 
-Po C4: **první ostrý test na iPhonu** podle `39` (jedna tržba, POK, ověřený podpis, export) – akceptace, ne brána merge. Výsledek do `09`.
+| ID | Co | Build | Jak se pozná | Blokuje |
+|---|---|---|---|---|
+| B-iOS-1 | kontrakt trezoru (kap. 3), běh 1, restart, běh 2 | kontrakt | výpis testů | **[MERGE C4]** |
+| B-iOS-2 | S2–S4, S9 (HTTP/1.1 z Darwin); z Macu bez POST `openssl s_client -alpn h2,http/1.1` a `curl --http2 -I` na produkční endpoint (ALPN, `Alt-Svc`, `19` kap. 0b) | D, Mac | Diagnostika, log, výpis příkazů | [MERGE C4] |
+| B-iOS-3 | S10: profil s uživatelskou CA bez plné důvěry → TLS selže; s plnou důvěrou spojení projde (přijaté riziko, `12` fáze 2), podvrženou odpověď odmítne B-2 | D | log | [MERGE C4] |
+| B-iOS-4 | B-2 na iPhonu: každá PG odpověď `Overen` (log), `:eet:iosSimulatorArm64Test` s vektory lokálně zelené (Q15 A) | D, simulátor | log, souhrn testů | [MERGE C4] |
+| B-iOS-5 | ochrana souborů a vyloučení ze zálohy: v iCloud „Pokladna ≈ 0 kB“ s **produkční** DB (`52` kroky 3, 4) | TF-C4 | Nastavení iCloud, log | [MERGE C4] |
+| B-iOS-6 | Keychain: restart, před prvním odemčením (`52` kroky 2, 9) | D | log | [MERGE C4] |
+| B-iOS-7 | pozadí a oznámení: BGTask, zamčený telefon, vypršení, síť, pozadí omezené, displej (`52` kroky 5–11, 15, 16) v D; doručení oznámení 2/24/40 h jen v PRODUKCI | D + TF-C4 | log, doručená oznámení | [MERGE C4] |
+| B-iOS-8 | `fullfsync` změřen a rozhodnut (`52` Q21, `16`): bez `F_FULLFSYNC` může výpadek napájení vrátit potvrzený zápis a **tržba se ztratí** | měřicí větev | `09` | [MERGE C4] |
+| B-iOS-9 | pojistka: D → PG; Release z Xcode → blokace s kódem „PROSTŘEDÍ-P11“; TF → bez blokace (onboarding PRODUKCE zatím „Evidence neběží“, `PRODUKCE_POVOLENA_IOS = false`) a v logu `instalace=OBCHOD` (F1); `codesign` entitlements `.ipa` | D, Xcode Release, TF | obrazovka, „Sdílet log“ | [MERGE C4] |
+| B-iOS-10 | záloha a obnova na iPhonu (`53` 11.3) | D | výsledek obnovy | [MERGE C4] |
+| B-iOS-11 | tisk BLE (ověřeno 25. 12., #189) | – | – | ne, zápis |
+| B-iOS-12 | Q4 (C2) v `main`; Q11, Q13, texty a `26` D12, `04` kap. 7.1 jsou součástí C4 (posoudí kontrolor-eet) | review | – | [MERGE C4] |
+| B-iOS-13 | pád a hodiny (`52` kroky 12, 13) | D | log | ne, zápis |
 
-### 8.2 Promítnutí do kódu (Q5 A)
+### 8.2 Zapnutí v kódu (Q5 A)
 
-- `PRODUKCE_POVOLENA_IOS` (`SI/di/PlatformaPozadi.ios.kt`) zůstává `private const val`. Mění se jen v PR C4; popis PR obsahuje tabulku bran s odkazy na řádky `09`.
-- Uživatel ji neobejde: je to literál v podepsané binárce, žádné nastavení, soubor ani vzdálený příznak. Obejít ji jde jen úpravou zdroje a vlastním podpisem, tedy jiným týmem, jinou skupinou Keychainu a bez certifikátu (stejně jako `27` kap. 2.2 bod 1).
-- CI (`kontrola-prostredi.sh`, samotest): `PRODUKCE_POVOLENA_IOS` a `BLOKOVAT_VYVOJOVY_PODPIS_IOS` definované právě jednou, jen v určeném souboru, jako `const val` s literálem `true`/`false`; jinde jen čtení [D].
-- Nezávislé vrstvy zůstávají: pojistka (P7/P8), `RelaceDb` (`produkcePovolena`), B-2 v `eet`, oddělené DB (R22).
+- `PRODUKCE_POVOLENA_IOS` zůstává `private const val`; mění se jen v C4, popis PR obsahuje tabulku bran s odkazy na `09`.
+- Uživatel ji neobejde: literál v podepsané binárce, žádné nastavení ani vzdálený příznak. Obejít jde jen úpravou zdroje a vlastním podpisem (kap. 4.5).
+- CI `kontrola-prostredi.sh` (samotest): konstanta definovaná právě jednou v určeném souboru, literál `true`/`false`; jinde jen čtení [D].
+- Nezávislé vrstvy zůstávají: pojistka (P9–P12), `RelaceDb`, B-2 v `eet`, oddělené DB (R22).
+
+### 8.3 První ostrý test na iPhonu (akceptace, Q15 A) [v2]
+
+Na buildu z `main` po merge C4, podle `39`:
+
+- **Vedle Motoroly v PRODUKCI:** v onboardingu „Používali jste aplikaci dříve? Ano“, zadat Z Motoroly jako použité (a poslední číslo účtenky z Motoroly); ověřit, že iPhone má jiné Z a jiné `id_pokl`.
+- Import produkčního `.p12` (`SecPKCS12Import` na iPhonu poprvé s produkčním certifikátem), test spojení ověřovací zprávou, jedna malá skutečná tržba, POK, `podpis_overen = 1`, verze HTTP z logu, export.
+- **Při `PODPIS_NEOVEREN`:** tržba čeká (nic se neztratí, `37` kap. 8.3); prodávat dál na Motorole; oprava jako `fix/…` s novým buildem z TestFlightu; pokud by nešla do 48 h, další build s `PRODUKCE_POVOLENA_IOS = false` nezastaví doslání čekající tržby, proto se tržba dosílá až s opravou a riziko jedné pozdní tržby se přijímá (zapíše se do `09`).
+- Výsledek do `09` (kap. 9).
 
 ## 9. Rozhraní s ručním postupem
 
-`/tmp/pokladna/ios-overeni/postup.md` připravuje jiná session; zatím je jen zadání. Pro PR C musí postup:
+`/tmp/pokladna/ios-overeni/postup.md` (připravuje jiná session; zatím jen zadání) musí:
 
-1. U každého kroku uvést **ID brány** z kap. 8.1 (`B-iOS-n`) a krok `52` kap. 12 / `53` kap. 11, který pokrývá.
-2. Uvést **build**: commit, konfigurace (Debug / TestFlight), tým (Personal / placený). Výsledky Personal Team platí jen pro brány, které na týmu nezávisí (B-iOS-2, 3, 4, 7, 11, 13); B-iOS-1, 5, 6, 9, 10 se opakují na placeném týmu (Q8 A).
-3. Kroky na buildu z TestFlightu (B-iOS-5, 9) označit zvlášť, protože čekají na C3.
-4. Výsledek vracet ve tvaru řádku pro `09`.
+1. U každého kroku uvést ID brány (`B-iOS-n`) a krok `52` kap. 12 / `53` kap. 11.
+2. Uvést build: commit, D / TF / TF-C4, tým. **Brány se ověřují na placeném týmu** (Q8 A). Výsledky z Personal Team, které vzniknou dřív, se přijmou jen u B-iOS-2, 3, 4, 7 (část v D), 11 a 13; ostatní se opakují. [v2]
+3. Kroky na TF a TF-C4 označit zvlášť (čekají na C3, resp. C4).
+4. Destruktivní kroky (smazání aplikací, Q8 A) jen se souhlasem autora, výslovně označené.
+5. Vracet výsledek ve tvaru řádku pro `09`.
 
-**Zápis do `09`** (nová kapitola „13. iPhone před PRODUKCÍ“):
+**Zápis do `09`** (nová kap. „13. iPhone před PRODUKCÍ“):
 
 ```text
-| Brána | Krok | Datum | Build (commit, konfigurace, tým) | Výsledek | Poznámka (řádek Diagnostiky / logu) |
-| B-iOS-6 | 52/2 | 2026-12-27 | abc1234, Debug, placený | OK | klíč REF, značka nalezena po restartu |
+| Brána | Krok | Datum | Build (commit, D/TF/TF-C4, tým) | Výsledek | Poznámka (Diagnostika / log) |
+| B-iOS-6 | 52/2 | 2026-12-27 | abc1234, D, placený | OK | klíč REF, značka nalezena po restartu |
 ```
 
-Brána je odškrtnutá, když jsou všechny její řádky `OK` na správném buildu. Stav vede řídicí session v kap. 8.1 tohoto dokumentu a v `12`.
+Brána je odškrtnutá, když jsou všechny její řádky `OK` na správném buildu. Stav vede řídicí session v kap. 8.1 a v `12`.
 
 ## 10. Rozdělení na PR, testy, CI
 
-### 10.1 PR
+### 10.1 PR [v2]
 
 | PR | Větev | Obsah | Závisí na | Koder | Agenti |
 |---|---|---|---|---|---|
-| C0 | `test/ios-kontrakt-zarizeni` | `T/ios/kontrakt-zarizeni.sh`, `T/ios/kontrakt/` (pomocný projekt), testy běhu 1/2 se strážemi, `.gitignore` `build/ios-kontrakt/` | – | sonnet (skript), testy opus | bezpecak (podpis, Keychain), tester |
-| C1 | `feat/ios-profil-podpisu` | `ObsahCms`, `ProfilPodpisu`, vstup pojistky, P7/P8, pruh a oznámení konce (Q6, Q7 jen kód Debug a TestFlight), CI | – | sonnet | bezpecak, oponent, tester |
-| C2 | `feat/ios-volba-z-zaloha` | R-Z1 (`muzeVratitStarsiStav`, `Neuplnost.TrezorMuzeBytStary`, text), R-Z2 upozornění | – | **opus** (číselná řada) | kontrolor-eet, oponent, bezpecak, tester (opus) |
-| C3 | `feat/ios-testflight` | `Config.local.xcconfig` (Q9), `PrivacyInfo.xcprivacy` (`52` kap. 10.1 ř. 9), `ITSAppUsesNonExemptEncryption` (Q10), `PokladnaSestavenoS` (Q7), archivace a export, `check-bundle-id.sh` entitlements, kontrola `UIFileSharingEnabled`/`LSSupportsOpeningDocumentsInPlace` (`52` B7), symboly pádu (dSYM, `52` kap. 18 bod 5) | C1, ADP, App ID (kap. 5.1) | sonnet | bezpecak (povinně: CI, podpis), oponent |
-| C4 | `feat/ios-produkce` | `PRODUKCE_POVOLENA_IOS = true`, Q11, Q13, `README`, `PRIVACY.md`, `SECURITY.md`, `27`, `26`, `04`, `12` | C0–C3, brány kap. 8.1 | sonnet | bezpecak, kontrolor-eet, oponent |
+| C0 | `test/ios-kontrakt-zarizeni` | `T/ios/kontrakt-zarizeni.sh`, `T/ios/kontrakt/`, testy běhu 1/2 se strážemi (Q3 A), úklid se skupinou | – | sonnet (skript), testy opus | bezpecak, tester |
+| C1 | `feat/ios-pojistka-instalace` | `InstalaceIos`, vstup pojistky bez výchozí hodnoty, P9–P12, texty, testy (JVM, simulátor), CI | – | sonnet | bezpecak, oponent, tester |
+| C2 | `feat/ios-volba-z-zaloha` | R-Z1, R-Z2 upozornění, text volby | – | **opus** | kontrolor-eet, oponent, bezpecak, tester (opus) |
+| C3 | `feat/ios-testflight` | `Config.local.xcconfig` (Q9), `PrivacyInfo.xcprivacy`, `PokladnaSestavenoS` a varování (Q6), archivace a export, kontroly entitlements a Info.plist, `.gitignore`, symboly pádu (dSYM, `52` kap. 18 bod 5) | C1, kap. 5.5 kroky 1–3 | sonnet | bezpecak (povinně), oponent |
+| C4 | `feat/ios-produkce` | `PRODUKCE_POVOLENA_IOS = true`, Q11, Q13, README, `PRIVACY.md`, `SECURITY.md`, `27`, `31`, `26`, `04`, `12` | C0–C3; brány kap. 8.1 na TF-C4 | sonnet | bezpecak, kontrolor-eet, oponent |
 
-C0, C1 a C2 jsou nezávislé (každé ve vlastním worktree). C3 až po C1 (pojistka musí v prvním TestFlight buildu blokovat Xcode). První TestFlight build z C3 má PRODUKCI ještě zakázanou; slouží pro B-iOS-5 a B-iOS-9 (N17).
+C0, C1, C2 nezávislé (každé ve vlastním worktree). První TF build (z C3) má PRODUKCI zakázanou.
 
 ### 10.2 Testy
 
-- **JVM:** `ObsahCmsTest` (kap. 4.1), pravidla pojistky v `OvereneProstrediTest` (řádky kap. 4.3, obě hodnoty `BLOKOVAT_…`), `VolbaZTest` (R-Z1).
-- **Simulátor:** `ProfilPodpisuIosTest` (plist ze syntetického CMS; simulátor profil nemá → `Chybi`), `PlatformaPozadiIosTest` (C4: `true`, PRODUKCE v `povolene`), `IosZarizeniTrezor.muzeVratitStarsiStav`, `GrafTrasIosTest`.
+- **JVM:** `OvereneProstrediTest` (P9–P12, Android `NEPOUZIVA_SE`), `VolbaZTest` (R-Z1), ViewModel onboardingu (Q11: bez zaškrtnutí nejde dál), viditelnost karty a přepínače (Q13).
+- **Simulátor:** release binárka → P9; `PlatformaPozadiIosTest` (C4: `true`); `muzeVratitStarsiStav`; `GrafTrasIosTest`.
 - **Zařízení:** kontrakt (C0), brány kap. 8.1, první ostrý test.
 - **Před každým PR:** `tools/claude/gradle.sh :core:jvmTest :shared:testAndroidHostTest :eet:jvmTest :core:iosSimulatorArm64Test :shared:iosSimulatorArm64Test :eet:iosSimulatorArm64Test --rerun` (iOS v CI vypnuté, výsledek do popisu PR), `:androidApp:assembleDebug`, Xcode build pro simulátor, všechny `tools/ci/kontrola-*.sh` včetně `--samotest`.
 
-### 10.3 CI
+### 10.3 CI [v2]
 
 | Skript | Změna | PR |
 |---|---|---|
-| `kontrola-prostredi.sh` | čtení profilu jen v adaptéru; konstanty `PRODUKCE_POVOLENA_IOS`, `BLOKOVAT_VYVOJOVY_PODPIS_IOS` jedno místo, literál | C1, C4 |
-| `check-bundle-id.sh` | entitlements archivu: žádné `get-task-allow = true`, žádný `*` v `keychain-access-groups`, bez App Group; `UIFileSharingEnabled`/`LSSupportsOpeningDocumentsInPlace` chybí | C3 |
-| `kontrola-klice.sh` | beze změny (kontrakt používá jen testovací pomoc, která je mimo produkční zdroje) | – |
-| nové `T/ios/kontrakt-zarizeni.sh` | jen lokálně (iPhone), ne CI | C0 |
+| `kontrola-prostredi.sh` | zjišťování instalace jen v adaptéru; `PRODUKCE_POVOLENA_IOS` jedno místo, literál | C1, C4 |
+| `check-bundle-id.sh` | entitlements `Payload/*.app` exportovaného `.ipa` (`codesign -d --entitlements - --xml`): allowlist přesně `application-identifier`, `com.apple.developer.team-identifier`, `get-task-allow = false`, `beta-reports-active`, nic jiného; v repu žádné `*.entitlements` ani `CODE_SIGN_ENTITLEMENTS`; Info.plist bez `UIFileSharingEnabled` a `LSSupportsOpeningDocumentsInPlace`, s `ITSAppUsesNonExemptEncryption = false`; `Config.local.xcconfig` jen `TEAM_ID=` | C3 |
+| `T/ios/kontrakt-zarizeni.sh` | jen lokálně | C0 |
 
-Allowlisty CI mění jen autor; změny výše předloží PR k jeho souhlasu.
+Allowlisty CI mění jen autor; PR je předloží k souhlasu.
 
-## 11. Rizika
+## 11. Rizika [v2]
 
 | Riziko | Dopad | Opatření |
 |---|---|---|
-| App ID `cz.ok3nko.pokladna.debug` nejde v placeném týmu založit (Release už založené) | Debug na placeném týmu nejde, ověření kap. 9 jen na PT | kap. 5.1, rozhodne autor |
-| štítek soukromí neodpovídá `PRIVACY.md` | nepravdivé prohlášení v obchodě | Q14, kap. 5.5 krok 7, checklist `21` |
-| TestFlight build vyprší (90 dní) | aplikace se nespustí, § 20 | Q6, Q7, návod |
-| Release z Xcode přes TestFlight na produkčním telefonu | P7 zablokuje odesílání | text P7, návod kap. 2.2 |
-| kontrakt na zařízení nejde spustit (Q2 A) | zdržení C0 | záloha Q2 B |
-| obnova iPhonu ze zálohy | duplicitní `porad_cis` | R-Z1, R-Z2 |
-| DB se přesto dostane do zálohy | duplicita (kap. 7.2 ř. 8) | R-Z2, B-iOS-5 |
-| `embedded.mobileprovision` v TestFlightu přece je s `get-task-allow` | PRODUKCE z TestFlightu blokovaná (fail-closed) | B-iOS-9 na buildu z C3 před C4 |
-| sirotčí položky Keychainu po změně týmu | DIČ a CN zůstanou v telefonu | `PRIVACY.md` kap. 6.4, „Smazat obsah a nastavení“ |
-| přechod s ostrými daty bez zálohy (Q1 B) | duplicita hlídá jen obsluha | kap. 5.3, doporučeno Q1 A |
+| `….debug` nejde v placeném týmu založit | Debug jen na PT | kap. 5.1, rozhodne autor |
+| build z TestFlightu vyprší (90 dní) nebo propadne předplatné ADP | aplikace se nespustí, § 20 | Q6, návod kap. 5.4, `21` |
+| iOS aplikaci odstraní jako nepoužívanou | neodesílá | návod kap. 5.4 |
+| instalace z Xcode přes TestFlight na produkčním telefonu | P11 zastaví odesílání | text P11, kap. 2.2 |
+| vývojový build s identitou autora | přístup ke Keychainu PRODUKCE | přijato, kap. 4.5 |
+| TestFlight build přece obsahuje profil | PRODUKCE z TestFlightu blokovaná (fail-closed) | B-iOS-9 před C4; pak kap. 4.2 |
+| kontrakt nejde spustit (Q2 A) | zdržení C0 | Q2 B |
+| obnova iPhonu ze zálohy | duplicitní `porad_cis` | R-Z1 |
+| DB v záloze iPhonu | duplicita (kap. 7.2 ř. 8) | R-Z2, B-iOS-5 |
+| ztráta potvrzeného zápisu po výpadku napájení | ztracená tržba | B-iOS-8 |
+| produkční odpověď FS na iPhonu neověřená | tržba čeká | kap. 8.3 |
+| `SecPKCS12Import` s produkčním `.p12` | onboarding PRODUKCE nejde dokončit | první ostrý test, prodej dál na Motorole |
+| štítek soukromí neodpovídá `PRIVACY.md` | nepravdivé prohlášení | Q14, `21` |
+| sirotčí položky Keychainu po změně týmu | EIČ a CN zůstanou v telefonu | `PRIVACY.md`, „Smazat obsah a nastavení“ |
 
-## 12. Neověřená fakta
-
-Navazuje na `52` kap. 13 (N1–N17).
+## 12. Neověřená fakta [v2]
 
 | # | Fakt | Jak ověřit |
 |---|---|---|
-| N17 | TestFlight a App Store build nemají `embedded.mobileprovision` ani `get-task-allow` | B-iOS-9 na buildu z C3 |
-| N18 | šifrovaná záloha vrací položky `ThisDeviceOnly` jen do téhož telefonu, nešifrovaná je neobsahuje | dokumentace Apple (Platform Security); bez destruktivního testu |
-| N19 | aplikace z Xcode se po obnově iPhonu znovu nenainstaluje, z TestFlightu ano | dokumentace / zkušenost, nedestruktivně neověřitelné |
-| N20 | instalace s jiným `application-identifier` přes existující aplikaci selže | při přechodu (kap. 5.2), před smazáním zkusit |
-| N21 | Personal Team blokuje registraci stejného ID v placeném týmu | pro `cz.ok3nko.pokladna` ne (zaregistrováno 25. 12.); `….debug` při kroku 5.5/3 |
-| N27 | Background Modes nevyžadují capability App ID, stačí Info.plist; interní TestFlight nevyžaduje štítek soukromí ani metadata | první build (kap. 5.5) |
-| N22 | `embedded.mobileprovision` má XML plist a definitní délky DER | C1, vzorek z vlastní instalace jen lokálně (necommitovat) |
-| N23 | testovací binárka K/N běží jako aplikace bez `UIApplicationMain`; `devicectl --console` předá stdout a argumenty | C0, pokus 2 h |
-| N24 | vývojový profil placeného týmu platí 1 rok | C3 |
-| N25 | interní testování TestFlightu nepotřebuje posouzení Apple | C3 |
-| N26 | účtenka `sandboxReceipt` rozliší TestFlight | C1 (jen pro varování, Q7) |
+| F1 | build z TestFlightu a App Storu nemá `embedded.mobileprovision` ani `get-task-allow` | B-iOS-9 |
+| F2 | záloha (i nešifrovaná do téhož telefonu) vrací položky `ThisDeviceOnly` jen do téhož telefonu | Apple Platform Security; bez destruktivního testu |
+| F3 | aplikace z Xcode se po obnově iPhonu znovu nenainstaluje, z TestFlightu ano | dokumentace |
+| F4 | instalace s jiným `application-identifier` přes existující aplikaci selže | před smazáním při Q8 A zkusit |
+| F5 | položky Keychainu přežijí odinstalaci i změnu týmu | `52` kap. 13 |
+| F6 | Personal Team neblokuje registraci `….debug` v placeném týmu | kap. 5.5 krok 3 |
+| F7 | testovací binárka K/N doběhne jako aplikace bez `UIApplicationMain`; `devicectl --console` předá výstup a argumenty | C0 |
+| F8 | `isiOSAppOnMac` je pro naši binárku spolehlivé | C1, případně Mac s Apple silicon |
+| F9 | vývojový profil placeného týmu platí 1 rok | C3 |
+| F10 | instalaci z TestFlightu jde rozlišit od App Storu (jen pro varování Q6) | C3 |
+| F11 | Background Modes nepotřebují capability App ID; interní TestFlight nevyžaduje metadata ani posouzení Apple | první build |
+| F12 | výklad „Data Not Collected“ podle pravidel Apple | autor |
 
 ## 13. Dopady na dokumenty
 
@@ -466,34 +468,79 @@ Navazuje na `52` kap. 13 (N1–N17).
 | Dokument | Změna | Kdy |
 |---|---|---|
 | `00` | řádek `54` | hotovo |
-| `12` „iOS release“ | PR C0–C4 s odkazem na `54`; ř. 165 (ADP) rozepsat podle kap. 5.1; brány kap. 8.1 | po schválení |
-| `27` P5, kap. 2.3, 3 | P7/P8, vstup profilu, Q1; P5 pro PRODUKCI uzavřeno (Q1 A) | C1 |
+| `12` „iOS release“ | C0–C4, brány kap. 8.1, ADP (kap. 5.5) | po schválení |
+| `27` kap. 2.3, 3, P5 | vstup instalace, P9–P12, ostrý provoz ve vývojovém buildu uzavřen (Q1 A), zbytkové riziko kap. 4.5 | C1 |
+| `31` kap. 4.3 | zbytkové riziko exportu klíče (kap. 4.5) | C1 |
 | `24` kap. 2.2 | `muzeVratitStarsiStav`, R-Z1 | C2 |
 | `25` kap. 6.2 | `Neuplnost.TrezorMuzeBytStary` | C2 |
-| `26` | D12 (kap. 6.5) | C4 |
-| `04` kap. 7.1 | bod iPhone a § 20 | C4 |
-| `09` | kap. 13 „iPhone před PRODUKCÍ“ (kap. 9), kontrakt, první ostrý test | po ověření |
-| `11` | kontrakt na zařízení, `Config.local.xcconfig`, návod kap. 5.4 a 2.2 | C0, C3 |
-| `21` | iOS: archivace, TestFlight, 90 dní, App ID bez capabilities, záznam „Stánková pokladna“, štítek soukromí „Data Not Collected“ a jeho soulad s `PRIVACY.md` v checklistu vydání | C3 |
-| `31` kap. 4.3 | C7 pro PRODUKCI uzavřeno (Q1 A) | C1 |
+| `43` kap. 2.4 | odchylka iPhonu (R-Z3) | C2 |
+| `16` kap. 6.6.1 | volba Z na iPhonu vždy neúplná | C2 |
+| `17` kap. 6 | totéž v taháku | C2 |
+| `26` D12, kap. 1, 3, 4 bod 2 | kap. 6.5 | C4 |
+| `04` kap. 7.1 | nejasnost „bezodkladně“ na iPhonu | C4 |
+| `09` | kap. 13 „iPhone před PRODUKCÍ“, kontrakt, první ostrý test | po ověření |
+| `11` | kontrakt, `Config.local.xcconfig`, návod kap. 5.4 a 2.2 | C0, C3 |
+| `21` | iOS: archivace, TestFlight, 90 dní, PATCH pro každé nahrání (i Android), App ID bez capabilities, štítek a `PRIVACY.md` současně | C3 |
 | `32` kap. 3.7 | kontrakt na iPhonu splněn (odkaz `09`) | po B-iOS-1 |
-| `SECURITY.md` | PRODUKCE na iPhonu jen z TestFlightu / App Storu, P7/P8, Keychain podle týmu | C4 |
+| `SECURITY.md` | PRODUKCE na iPhonu jen z TestFlightu / App Storu, P9–P12, kap. 4.5 | C4 |
 | `PRIVACY.md` (cs, en, web) | kap. 6.4 | C4 |
-| README | kap. 6.3, ř. 17 („verze pro iPhone zatím vydaná není“) a ř. 46 (Team) | C4 |
+| README | kap. 6.3; ř. 17 („verze pro iPhone zatím vydaná není“) a ř. 46 (Team) | C4 |
 
-### 13.2 Místa k úpravě v `52`
+### 13.2 Místa k úpravě v `52` [v2]
 
 | Místo | Dnes | Úprava |
 |---|---|---|
-| kap. 0.0, Q12 B, Q13 | PRODUKCE s Personal Team, pruh místo blokace | doplnit „25. 12.: autor má ADP, znovu předloženo v `54` Q1“ a po rozhodnutí výsledek |
-| kap. 0 bod 6 | „PR C až s ADP a v něm blokace“ | odkaz na `54` kap. 4.3 podle Q1 |
+| kap. 0.0, Q12 B, Q13 | PRODUKCE s Personal Team, pruh místo blokace | „25. 12.: autor má ADP, znovu předloženo v `54` Q1“ a výsledek |
+| kap. 0 bod 6 | „PR C až s ADP a v něm blokace“ | odkaz na `54` kap. 4.3 |
 | kap. 0 bod 9 | „C (PRODUKCE; jen po Q12 a Q22)“ | „C0–C4 podle `54` kap. 10.1“ |
-| kap. 2.4, poslední řádek a ř. „změna týmu“ | „Ostrá data proto nezakládat na Personal Team (Q12 A)“, „[neověřeno]“ | odkaz na `54` kap. 5 |
-| kap. 2.5, druhá odrážka | „Před PR C rozhodne autor: (a)/(b)“ | „rozhodnuto v `54` Q4“ + kap. 7 |
-| kap. 3.3, druhá odrážka | „PR C ho uzavře blokací“ | podle `54` Q1 (A: uzavře P7; B: přijato) |
-| kap. 6.3 | „(Q12 A, Q13 A)“, `get-task-allow` → blokace s ADP | nahradit odkazem na `54` kap. 4.3–4.5 |
-| kap. 11, řádek C a „Checklist PR C“ | jedno PR, závisí na „ADP, Q12, Q22“ | odkaz na `54` kap. 10.1; body checklistu převzaté do C0–C4 označit „→ `54`“ |
-| kap. 11 checklist C, B10 | „doporučit odebrat certifikát (ověřit, že akce existuje)“ | akce neexistuje, text `54` kap. 6.4 |
-| kap. 12 bod 10 | „doručení se ověří v PR C“ | brána B-iOS-7 po C4 (oznámení jen PRODUKCE) |
-| kap. 13 N12, N17 | neověřeno, „s ADP“ / „PR C“ | odkaz na `54` kap. 12 (N17, N20, N21) |
-| kap. 14, řádky `27` P5 a `SECURITY.md` | „PR C blokuje při `get-task-allow`“ | podle `54` Q1 |
+| kap. 2.4, poslední řádek a řádek „změna týmu“ | „Ostrá data proto nezakládat na Personal Team“, „[neověřeno]“ | odkaz na `54` kap. 5 |
+| kap. 2.5, druhá odrážka | „Před PR C rozhodne autor: (a)/(b)“ | „řeší `54` Q4 a kap. 7“ |
+| kap. 3.3, druhá odrážka | „PR C ho uzavře blokací“ | podle `54` kap. 4.5 (uzavírá ostrý provoz ve vývojovém buildu, zbytkové riziko přijato) |
+| kap. 6.3 | blokace při `get-task-allow` čtením profilu, pravidla detekce | odkaz na `54` kap. 4.1–4.3 (existence souboru, P9–P12) |
+| kap. 11, řádek C a checklist PR C | jedno PR, závisí na „ADP, Q12, Q22“ | odkaz na `54` kap. 10.1; převzaté body označit „→ `54`“ |
+| kap. 11 checklist PR C, `PRIVACY.md` | „doporučit odebrat certifikát (ověřit, že akce existuje)“ | akce neexistuje, text `54` kap. 6.4 |
+| kap. 12 úvod | „aplikaci nemazat a nepřeinstalovávat s jiným týmem“ | výjimka `54` Q8 A se souhlasem autora |
+| kap. 12 bod 10 | „doručení se ověří v PR C“ | B-iOS-7 na TF-C4 |
+| kap. 13, řádky změny týmu a buildů z TestFlightu | neověřeno, „s ADP“ / „PR C“ | odkaz na `54` kap. 12 (F1, F4, F5) |
+| kap. 14, řádky `27` P5 a `SECURITY.md` | „PR C blokuje při `get-task-allow`“ | podle `54` kap. 4.3 |
+
+## 14. Vypořádání posudků (kolo 1 → v2)
+
+| Téma | Vypořádání | Kap. |
+|---|---|---|
+| pojistka s parserem CMS je zbytečně složitá a čte nedůvěryhodný vstup | zjednodušeno na existenci souboru, simulátor (při kompilaci) a Mac; parser jen při Q1 B/C nebo kdyby TestFlight profil měl | 4 |
+| kódy P7, P8 jsou už obsazené (zkouška v ladicí binárce, jiný proces) | přečíslováno na P9–P12 | 4.3 |
+| nový vstup pojistky s výchozí hodnotou by šel opomenout | bez výchozí hodnoty, Android `NEPOUZIVA_SE`, test na simulátoru | 4.1 |
+| tvrzení, že Q1 A uzavírá vývojový podpis celý | přeformulováno: uzavírá ostrý provoz ve vývojovém buildu; zbytkové riziko a návod | 0.3, 4.5 |
+| volba Z jen po cizí značce nepokryje prázdný či velmi starý trezor ze zálohy | Q4 A: na iPhonu v PRODUKCI každá volba Z neúplná; tabulka kombinací opravena; nápověda VS z výpisu; odchylka od `43` | 7 |
+| tvrzení o nešifrované záloze | opraveno podle Apple Platform Security, ponecháno jako neověřené | 7.1, 12 |
+| `fullfsync` riziko popsané jako duplicita | opraveno na ztrátu potvrzené tržby | 8.1 |
+| brány zacyklené s C4 (bez PRODUKCE se nedají ověřit) | build z větve C4 před merge (Q16), sloupec „Build“, všechny blokující [MERGE C4] | 8.1 |
+| potvrzení v onboardingu by měnilo detail zápisu konfigurace, který čtou triggery a obnova | jen UI a test ViewModelu | 6.2 |
+| první ostrý test vedle Motoroly | onboarding „Ano“, Z Motoroly jako použité, jiné `id_pokl` | 8.3 |
+| kontrakt: chování za zamčené obrazovky, výsledek z návratového kódu, restart, úklid | zamčení ručně podle `52`; výsledek z výpisu; restart povinný; úklid i služby certifikátu; přesné hodnoty | 3 |
+| stráž kontraktu | přesný allowlist entitlements, výčet položek za běhu, úklid jen s výslovnou skupinou, binárka bez `.p12` a hesel | 0.3 Q3, 3.1 |
+| smazání aplikací odporuje zásadě nedestruktivního ověřování | výslovně se souhlasem autora, zápis do `52` kap. 12 | 0.3 Q8, 5.2, 9 |
+| rizika provozu z TestFlightu | propadlé předplatné, odstranění nepoužívaných aplikací, `SecPKCS12Import` s produkčním certifikátem | 5.4, 11 |
+| slovo, které ve veřejném repu nechceme, a označení nálezů | odstraněno, odkazy obsahem | celý dokument |
+| nesrozumitelná otázka ke kartě a přepínači | přeformulována (Q13) | 0.2 |
+| entitlements kontrolovat na archivu | na `.ipa` (`Payload/*.app`), allowlist, statická kontrola projektu | 10.3 |
+| texty o TestFlightu, exportu klíče a záloze v `PRIVACY.md` a README | doplněny (Apple předává pády a údaje, klíč na iPhonu exportovat jde, iCloud, jen interní testování), EIČ místo DIČ | 6.3, 6.4 |
+| proxy s uživatelskou CA | přepsáno na chování bez plné a s plnou důvěrou | 8.1 |
+| lokální xcconfig, klíč API, artefakty | `#include?` na začátku, jen `TEAM_ID=`; Organizer bez klíče; `.gitignore` artefaktů | 0.3 Q9, 2.2 |
+| šifrování už v Info.plist | Q10 zrušena, jen potvrzení | 5.5 |
+| `PrivacyInfo` důvody | upřesněno (časové značky, čas startu, ostatní podle symbolů) | 5.5 |
+| znění § 20 a časy oznámení | opraveno („bezodkladně“, 48 h od tržby, i potom; 2 h od odchodu, 24 h od tržby; povolte oznámení) | 6 |
+| produkční odpověď FS ve vektorech chybí | nová Q15 (doporučeno PG na iPhonu + první ostrá tržba s postupem) | 0.3, 8.3 |
+| ALPN a `Alt-Svc` produkce | do B-iOS-2 | 8.1 |
+| `04` jako nejasnost, `26` přehled, `17`, `16` | doplněno | 6.5, 13.1 |
+| PATCH pro každé nahrání posune i Android | do `21` | 5.5, 13.1 |
+| rozpor stavu App ID v úvodu | sjednoceno | 0.0 |
+
+**Nevypořádáno (a proč):**
+- **Parser profilu** se nestaví: podle rozhodnutí o zjednodušení; vrátí se jen při Q1 B/C nebo kdyby B-iOS-9 ukázala profil v TestFlightu.
+- **Zachycení produkční odpovědi FS jako vektoru** (Q15 B): bez skutečné tržby nejde a ukládání surové odpovědi v aplikaci dnes není; rozhodne autor v Q15.
+- **XCTest (Q2 B)** zůstává jen zálohou; obě cesty mají neověřené body (F7).
+- **Akce „odebrat certifikát“** v aplikaci: mimo PR C (nový mazací tok do Keychainu); texty ji nedoporučují.
+- **`-fdebug-prefix-map`** jen volitelně: artefakty se nezveřejňují.
+- **Detekce připojeného ladicího nástroje** se nenavrhuje: zbytkové riziko je přijaté (kap. 4.5).
