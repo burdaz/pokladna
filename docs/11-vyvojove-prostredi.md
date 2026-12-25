@@ -130,6 +130,8 @@ open iosApp/iosApp.xcodeproj                 # iOS: tým jen přes TEAM_ID v ios
 # iOS build z příkazové řádky jako CI; DerivedData vždy do build/xcode-dd ve worktree (smaže ho uklid-worktrees.sh buildy, docs/15)
 xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath build/xcode-dd CODE_SIGNING_ALLOWED=NO build
+# CODE_SIGNING_ALLOWED=NO stačí pro build a kontroly; ke spuštění v simulátoru (Keychain, import .p12) místo něj
+# ad-hoc podpis CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=, jinak Keychain vrací -34018
 tools/release/check-bundle-id.sh             # iOS: bundle ID (Release cz.ok3nko.pokladna, Debug …pokladna.debug), konfigurace, tým (jako CI)
 ```
 
