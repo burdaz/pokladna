@@ -92,7 +92,7 @@ class VyberSouboruIosTest {
     fun nacitajiciSePickerPlatiZaViditelny() {
         // UIKit zobrazuje picker asynchronně: než se načte, nikde visící není (naměřeno 4 s)
         val cas = TestTimeSource()
-        val odkaz = OdkazNaPicker(cas) { false }
+        val odkaz = OdkazNaPicker(cas, jeVidet = { false })
         assertFalse(odkaz.visi(), "nic se nespustilo")
         odkaz.nastav(picker)
         assertTrue(odkaz.visi())
@@ -105,7 +105,7 @@ class VyberSouboruIosTest {
     @Test
     fun poZobrazeniRozhodujeSkutecnyStavPickeru() {
         var vidi = true
-        val odkaz = OdkazNaPicker(TestTimeSource()) { vidi }
+        val odkaz = OdkazNaPicker(TestTimeSource(), jeVidet = { vidi })
         odkaz.nastav(picker)
         odkaz.zobrazen(pruchodObjc(picker))
         assertTrue(odkaz.visi())
@@ -115,7 +115,7 @@ class VyberSouboruIosTest {
 
     @Test
     fun pozdniZobrazeniStarehoPickeruSeIgnoruje() {
-        val odkaz = OdkazNaPicker(TestTimeSource()) { false }
+        val odkaz = OdkazNaPicker(TestTimeSource(), jeVidet = { false })
         odkaz.nastav(UIDocumentPickerViewController(forOpeningContentTypes = listOfNotNull(UTTypeItem)))
         odkaz.zobrazen(picker)
         assertTrue(odkaz.visi(), "nový se dál načítá")
@@ -128,6 +128,83 @@ class VyberSouboruIosTest {
         val pole = NSMutableArray()
         pole.addObject(vc)
         return pole.objectAtIndex(0u) as UIViewController
+    }
+
+    /** Regrese 25. 12. 2026: picker se zobrazuje asynchronně a synchronní kontrola uvolnila delegáta. */
+    @Test
+    fun vyberSeDoruciIKdyzSePickerTeprveNacita() {
+        val cas = TestTimeSource()
+        val odkaz = OdkazNaPicker(cas, jeVidet = { false })
+        val v = mutableListOf<VysledekVyberu>()
+        val spoustec = SpoustecVyberu(doruc = { v += it }, pickerVisi = odkaz::visi)
+        var delegat: DelegatVyberu? = null
+        val predstav = { d: DelegatVyberu ->
+            delegat = d
+            prezentuj(volny = { true }, zobraz = { /* completion zatím nepřišel */ }, picker, odkaz, d)
+        }
+        assertTrue(spoustec.spust(predstav))
+        val prvni = assertNotNull(delegat)
+        cas += 29.seconds
+        assertFalse(spoustec.spust(predstav), "načítající se picker blokuje druhý")
+        assertTrue(v.isEmpty(), "žádná falešná chyba")
+        prvni.documentPicker(picker, didPickDocumentsAtURLs = listOf(adresa))
+        assertEquals(listOf(adresa), v.single().urls)
+    }
+
+    @Test
+    fun nezobrazenyPickerPoLimituUzNeblokuje() {
+        val cas = TestTimeSource()
+        val odkaz = OdkazNaPicker(cas, jeVidet = { false })
+        val spoustec = SpoustecVyberu(doruc = {}, pickerVisi = odkaz::visi)
+        val predstav = { d: DelegatVyberu -> prezentuj({ true }, {}, picker, odkaz, d) }
+        assertTrue(spoustec.spust(predstav))
+        cas += OdkazNaPicker.NACITANI_NEJVYS
+        assertTrue(spoustec.spust(predstav))
+    }
+
+    @Test
+    fun obsazenyPresenterDoruciChybuANicNezobrazi() {
+        val odkaz = OdkazNaPicker(TestTimeSource(), jeVidet = { false })
+        val v = mutableListOf<VysledekVyberu>()
+        val spoustec = SpoustecVyberu(doruc = { v += it }, pickerVisi = odkaz::visi)
+        var zobrazeno = 0
+        assertFalse(spoustec.spust { prezentuj({ false }, { zobrazeno++ }, picker, odkaz, it) })
+        assertEquals(0, zobrazeno)
+        assertNotNull(v.single().chyba)
+        assertFalse(odkaz.visi())
+    }
+
+    @Test
+    fun opusteniBehemNacitaniZavrePickerAzPoZobrazeni() {
+        val zavreno = mutableListOf<UIViewController>()
+        val odkaz = OdkazNaPicker(TestTimeSource(), jeVidet = { true }) { p, hotovo ->
+            zavreno += p
+            hotovo()
+        }
+        var dokonceno: () -> Unit = {}
+        val d = delegat(mutableListOf())
+        assertTrue(prezentuj({ true }, { dokonceno = it }, picker, odkaz, d))
+        odkaz.opust()
+        assertTrue(zavreno.isEmpty(), "ještě není co zavřít")
+        dokonceno()
+        assertEquals(1, zavreno.size)
+        assertFalse(odkaz.visi())
+    }
+
+    @Test
+    fun opusteniZavreZobrazenyPickerAPoVysledkuUzNic() {
+        val zavreno = mutableListOf<UIViewController>()
+        val odkaz = OdkazNaPicker(TestTimeSource(), jeVidet = { true }) { p, _ -> zavreno += p }
+        odkaz.nastav(picker)
+        odkaz.zobrazen(picker)
+        odkaz.opust()
+        assertEquals(1, zavreno.size)
+        val druhy = OdkazNaPicker(TestTimeSource(), jeVidet = { true }) { p, _ -> zavreno += p }
+        druhy.nastav(picker)
+        druhy.zobrazen(picker)
+        druhy.uvolni()
+        druhy.opust()
+        assertEquals(1, zavreno.size, "po výsledku se nic nezavírá")
     }
 
     @Test

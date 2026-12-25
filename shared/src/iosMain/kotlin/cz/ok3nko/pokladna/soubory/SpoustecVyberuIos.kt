@@ -80,7 +80,10 @@ internal class SpoustecVyberu(
             drzak = null
             probiha.store(false)
         }
-        if (!probiha.compareAndSet(expectedValue = false, newValue = true)) return false
+        if (!probiha.compareAndSet(expectedValue = false, newValue = true)) {
+            zalogujVyber("klepnutí ignorováno, výběr už běží")
+            return false
+        }
         lateinit var delegat: DelegatVyberu
         delegat = DelegatVyberu { urls ->
             runCatching { urls?.let(poVyberu) }
@@ -98,7 +101,7 @@ internal class SpoustecVyberu(
             chyba = e
             false
         }
-        val duvod = chyba?.let { it::class.simpleName } ?: "presenter není volný"
+        val duvod = chyba?.let { it::class.simpleName } ?: "obsazeno, chybí okno nebo zástupný soubor"
         zalogujVyber(if (predstaveno) "otevírá se" else "nejde otevřít, $duvod")
         if (!predstaveno && drzak === delegat) {
             drzak = null
