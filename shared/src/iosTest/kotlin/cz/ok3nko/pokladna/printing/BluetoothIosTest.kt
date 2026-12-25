@@ -212,4 +212,79 @@ class BluetoothIosTest {
         runCurrent()
         assertEquals(4, zamek.pod { 4 }, "zrušení zámek uvolní")
     }
+
+    @Test
+    fun vsechnyKombinaceOpravneniAStavuRadiaPredTiskem() = runTest {
+        for (opravneni in OpravneniBt.entries) {
+            for (radio in StavRadia.entries + null) {
+                val z = Zkouska(opravneni)
+                // centrál už existuje a stav ohlásil (null = neohlásil nic)
+                z.central.zajisti()
+                radio?.let { z.hlas(it) }
+                val cil = when (opravneni) {
+                    OpravneniBt.NEURCENO, OpravneniBt.ZAKAZANO -> ChybaTisku.CHYBI_OPRAVNENI
+
+                    OpravneniBt.OMEZENO -> ChybaTisku.BT_OMEZENY
+
+                    OpravneniBt.POVOLENO -> when (radio) {
+                        StavRadia.VYPNUTO -> ChybaTisku.BT_VYPNUTY
+                        StavRadia.NEPODPOROVANO -> ChybaTisku.BT_NEPODPOROVAN
+                        StavRadia.NEPOVOLENO -> ChybaTisku.CHYBI_OPRAVNENI
+                        StavRadia.ZAPNUTO, StavRadia.NEZNAMY, null -> null
+                    }
+                }
+                val pred = testScheduler.currentTime
+                assertEquals(cil, StavBluetoothIos(z.central).over(DruhPripojeni.BLE), "$opravneni $radio")
+                val ceka = opravneni == OpravneniBt.POVOLENO && (radio == null || radio == StavRadia.NEZNAMY)
+                assertEquals(if (ceka) 2_000L else 0L, testScheduler.currentTime - pred, "$opravneni $radio")
+            }
+        }
+    }
+
+    @Test
+    fun podminkyBerouPosledniStavIOdebraneOpravneni() = runTest {
+        val z = Zkouska()
+        z.central.zajisti()
+        z.hlas(StavRadia.VYPNUTO)
+        val podminky = StavBluetoothIos(z.central)
+        assertEquals(ChybaTisku.BT_VYPNUTY, podminky.over(DruhPripojeni.BLE))
+        z.hlas(StavRadia.ZAPNUTO)
+        assertNull(podminky.over(DruhPripojeni.BLE))
+        z.opravneni = OpravneniBt.ZAKAZANO
+        assertEquals(ChybaTisku.CHYBI_OPRAVNENI, podminky.over(DruhPripojeni.BLE))
+        assertEquals(1, z.vytvoreno)
+    }
+
+    @Test
+    fun odpovedNaDialogSeProjeviNaObrazovce() {
+        val cile = mapOf(
+            OpravneniBt.POVOLENO to (StavBluetoothUi.ZAPNUTY to false),
+            OpravneniBt.ZAKAZANO to (StavBluetoothUi.CHYBI_OPRAVNENI to true),
+            OpravneniBt.OMEZENO to (StavBluetoothUi.OMEZENY to false),
+        )
+        cile.forEach { (odpoved, cil) ->
+            val z = Zkouska(OpravneniBt.NEURCENO)
+            val platforma = BluetoothIos(z.central) { true }
+            val stav = BluetoothStav(platforma)
+            platforma.poZadosti = stav::poZadosti
+            stav.povolit()
+            assertFalse(stav.odmitnuto, "dialog je ještě otevřený")
+            z.opravneni = odpoved
+            assertTrue(platforma.vyridZadost())
+            assertEquals(cil.first, stav.stav, "$odpoved")
+            assertEquals(cil.second, stav.odmitnuto, "$odpoved")
+        }
+    }
+
+    @Test
+    fun sUdelenymOpravnenimZadostCentralNevytvoriAHnedSeVyridi() {
+        val z = Zkouska(OpravneniBt.POVOLENO)
+        val platforma = BluetoothIos(z.central) { true }
+        var vyrizeno = 0
+        platforma.poZadosti = { vyrizeno++ }
+        assertFalse(platforma.vyridZadost(), "bez žádosti není co vyřídit")
+        platforma.zadejOpravneni()
+        assertEquals(1, vyrizeno)
+        assertEquals(0, z.vytvoreno)
+    }
 }

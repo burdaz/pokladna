@@ -2,15 +2,26 @@
 
 package cz.ok3nko.pokladna.printing
 
+import co.touchlab.kermit.LogWriter
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
+import co.touchlab.kermit.loggerConfigInit
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
+import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSFilePosixPermissions
 import platform.Foundation.NSNumber
 import platform.Foundation.NSString
 import platform.Foundation.NSTemporaryDirectory
@@ -27,8 +38,19 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private const val PRAVA_JEN_CTENI = 0b101_000_000
+private const val PRAVA_VSE = 0b111_000_000
+
 /** Profil tiskárny na iOS simulátoru (docs/53 kap. 6.2, 11.1). */
 class UlozisteTiskarnyIosTest {
+    private class Zaznam : LogWriter() {
+        val zpravy = mutableListOf<String>()
+
+        override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
+            zpravy += "$tag $message ${throwable?.message.orEmpty()}"
+        }
+    }
+
     private val adresar = NSTemporaryDirectory().trimEnd('/') + "/tiskarna-test-" + NSUUID().UUIDString
     private val fm = NSFileManager.defaultManager
     private val soubor = "$adresar/tiskarna.cfg"
@@ -49,6 +71,18 @@ class UlozisteTiskarnyIosTest {
     private fun zapisText(text: String) {
         fm.createDirectoryAtPath(adresar, true, null, null)
         assertTrue(NSString.create(string = text).writeToFile(soubor, true, NSUTF8StringEncoding, null))
+    }
+
+    private fun zapisBajty(bajty: ByteArray) {
+        bajty.usePinned { pin ->
+            val data = NSData.create(bytes = pin.addressOf(0), length = bajty.size.toULong())
+            assertTrue(data.writeToFile(soubor, true))
+        }
+    }
+
+    private fun prava(mod: Int) {
+        val atributy = mapOf<Any?, Any?>(NSFilePosixPermissions to NSNumber(int = mod))
+        assertTrue(fm.setAttributes(atributy, ofItemAtPath = adresar, error = null))
     }
 
     @Test
@@ -77,15 +111,38 @@ class UlozisteTiskarnyIosTest {
     }
 
     @Test
-    fun poskozenyNeboPrilisVelkyObsahJeNull() = runTest {
-        val velky = "x".repeat(FormatProfilu.MAX_BAJTU + 1)
-        for (obsah in listOf("", "nesmysl", "verze=2\n", "verze=1\nverze=1\n", velky)) {
+    fun poskozenyObsahJeNull() = runTest {
+        val platny = FormatProfilu.zakoduj(profil).decodeToString()
+        val useknuty = platny.substringBefore("overeno=")
+        for (obsah in listOf("", "nesmysl", "verze=2\n", "verze=1\nverze=1\n", useknuty)) {
             zapisText(obsah)
             assertNull(uloziste.nacti(), "délka ${obsah.length}")
         }
+        zapisBajty(platny.encodeToByteArray() + byteArrayOf(0xC3.toByte(), 0x28))
+        assertNull(uloziste.nacti(), "neplatné UTF-8")
         fm.removeItemAtPath(soubor, error = null)
         assertTrue(fm.createDirectoryAtPath(soubor, true, null, null))
         assertNull(uloziste.nacti(), "adresář místo souboru")
+    }
+
+    @Test
+    fun hraniceVelikostiPlatiIProJinakPlatnyProfil() = runTest {
+        // neznámý klíč se ignoruje, takže o výsledku rozhoduje jen velikost
+        val zaklad = FormatProfilu.zakoduj(profil).decodeToString() + "x="
+        val naHranici = zaklad + "y".repeat(FormatProfilu.MAX_BAJTU - zaklad.encodeToByteArray().size)
+        zapisText(naHranici)
+        assertEquals(profil, uloziste.nacti())
+        zapisText(naHranici + "y")
+        assertNull(uloziste.nacti())
+    }
+
+    @Test
+    fun odkazMistoSouboruSeNecte() = runTest {
+        assertTrue(uloziste.uloz(profil))
+        val cil = "$adresar/jinam"
+        assertTrue(fm.moveItemAtPath(soubor, toPath = cil, error = null))
+        assertTrue(fm.createSymbolicLinkAtPath(soubor, withDestinationPath = cil, error = null))
+        assertNull(uloziste.nacti())
     }
 
     @Test
@@ -96,17 +153,62 @@ class UlozisteTiskarnyIosTest {
     }
 
     @Test
+    fun adresarNejdeVytvoritZapisSelze() = runTest {
+        zapisText("x")
+        val pod = UlozisteTiskarnyIos("$soubor/pod")
+        assertFalse(pod.uloz(profil))
+        assertNull(pod.nacti())
+    }
+
+    @Test
+    fun selhaniPrejmenovaniUklidiTmp() = runTest {
+        assertTrue(fm.createDirectoryAtPath("$soubor/neprazdny", true, null, null))
+        assertFalse(uloziste.uloz(profil))
+        assertFalse(fm.fileExistsAtPath("$soubor.tmp"))
+    }
+
+    @Test
+    fun zapisDoAdresareJenProCteniSelzeAPuvodniProfilZustane() = runTest {
+        val zaznam = Zaznam()
+        val log = Logger(loggerConfigInit(zaznam, minSeverity = Severity.Verbose), "test")
+        val sLogem = UlozisteTiskarnyIos(adresar, log)
+        assertTrue(sLogem.uloz(profil))
+        prava(PRAVA_JEN_CTENI)
+        try {
+            assertFalse(sLogem.uloz(profil.copy(paketB = 40)))
+            assertFalse(sLogem.uprav { it.copy(paketB = 40) }, "úprava hlásí neúspěch")
+            sLogem.zapomen() // nesmazaný soubor nehází
+            assertEquals(profil, sLogem.nacti())
+        } finally {
+            prava(PRAVA_VSE)
+        }
+        assertTrue(zaznam.zpravy.any { "nezapsal" in it } && zaznam.zpravy.any { "nesmazal" in it })
+        assertFalse(zaznam.zpravy.any { profil.adresa in it || profil.nazev in it }, "${zaznam.zpravy}")
+    }
+
+    @Test
     fun uprava_bezProfiluNicNedela() = runTest {
         assertTrue(uloziste.uprav { it.copy(paketB = 40) })
         assertNull(uloziste.nacti())
     }
 
     @Test
-    fun zapomenutiSmazeProfil() = runTest {
+    fun soubezneUpravySeNeprepisuji() = runTest {
         assertTrue(uloziste.uloz(profil))
+        withContext(Dispatchers.Default) {
+            repeat(50) { launch { assertTrue(uloziste.uprav { it.copy(dotiskNavicMs = it.dotiskNavicMs + 1) }) } }
+        }
+        assertEquals(50, uloziste.nacti()?.dotiskNavicMs)
+    }
+
+    @Test
+    fun zapomenutiSmazeProfilIZbytekPoPreruseni() = runTest {
+        assertTrue(uloziste.uloz(profil))
+        assertTrue(fm.copyItemAtPath(soubor, toPath = "$soubor.tmp", error = null))
         uloziste.zapomen()
         assertNull(uloziste.nacti())
         assertFalse(fm.fileExistsAtPath(soubor))
+        assertFalse(fm.fileExistsAtPath("$soubor.tmp"))
         uloziste.zapomen() // bez souboru nehází
     }
 }

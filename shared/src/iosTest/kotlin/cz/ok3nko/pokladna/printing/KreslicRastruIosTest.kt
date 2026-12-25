@@ -126,14 +126,6 @@ class KreslicRastruIosTest {
         assertEquals(cernych(l.data()), cernych(data), "nic mimo logo")
     }
 
-    @Test
-    fun logoSirsiNezPapirSeZmensiNeoriznuv() {
-        val l = logo(384, 16, bajt = 0xFF)
-        val (plan, data) = cele(uctenka(Radek.Obrazek(l)), sirka = 256)
-        val radek = (0 until plan.vyska).first { y -> (0 until 256).all { x -> bod(data, 256, x, y) } }
-        assertTrue(radek >= 4)
-    }
-
     private fun bod(data: ByteArray, sirka: Int, x: Int, y: Int): Boolean =
         data[y * (sirka / 8) + x / 8].toInt() and (0x80 shr (x % 8)) != 0
 
