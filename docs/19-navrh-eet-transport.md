@@ -331,6 +331,7 @@ Hrozba: síťový útočník s CA, které zařízení důvěřuje (na iOS stač�
 | C | Pin leaf nebo SPKI serveru | vyloučeno (`02` kap. 1.2) |
 | D | Detekce uživatelské CA | nejde (F15) |
 | – | CT (`NSRequiresCertificateTransparency`), EV (`kSecTrustExtendedValidation`) | zamítnuto bezpecakem: CT neplatí pro vlastní CA, EV na iOS 16+ neověřené |
+| – | CT na Androidu (`<certificateTransparency enabled="true"/>` v NSC) | **nezapíná se, přijaté riziko** (autor 25. 12. 2026): chránila by jen proti chybně vydanému certifikátu serveru FS od systémové CA. Podle dokumentace Androidu je CT ve výchozím stavu zapnutá od Androidu 17 (API 37), na Androidu 12–16 ne. Podvržené potvrzení zastaví B-2, zbývá podvržená nepodepsaná záporná odpověď (B-3, kap. 6) |
 
 **Požadavky na fázi 5 (B-4, pro `12`):**
 
@@ -379,6 +380,7 @@ Hrozba: síťový útočník s CA, které zařízení důvěřuje (na iOS stač�
 |---|---|---|---|
 | S | MITM s důvěryhodnou CA vrátí `Prijato` | systémová validace, nic nepřenastaveno; brána v kódu | iOS s uživatelskou CA → fáze 5 |
 | S | **MITM podvrhne zápornou odpověď**: nepodepsanou `Chybu` 2/3/4/6/7, Fault `Client`, neshodu `test` (B-3) | – | i po fázi 5 (záporné odpovědi FS nepodepisuje): `ODMITNUTA` nebo blokace. Přijato v A. Do `16` kap. 11; UX: „Zkusit znovu (stejná Data)“ na prvním místě a zobrazit `transactionId` (`core`/`shared`) |
+| S | Chybně vydaný certifikát serveru FS od systémové CA | systémová validace; Android 12–16 bez Certificate Transparency (kap. 4) | jen DoS jako u B-3: `ODMITNUTA` nebo blokace; potvrzení chrání B-2. Přijato (autor 25. 12. 2026) |
 | S | Přesměrování jinam | `followRedirects=false`, Darwin delegate, 3xx bez čtení těla | – |
 | S | Revokovaný certifikát serveru | Android revokaci TLS nekontroluje, iOS jen částečně | integritu kryje fáze 5 |
 | T | Změna požadavku | podepsané Body | zahození → `Nedoruceno` |

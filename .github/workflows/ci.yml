@@ -13,7 +13,7 @@ concurrency:
 permissions:
   contents: read
 
-# Gradle wrapper 9.6.1 je v repu (distributionSha256Sum v gradle-wrapper.properties);
+# Gradle wrapper 9.9.4 je v repu (distributionSha256Sum v gradle-wrapper.properties);
 # gradle/actions/setup-gradle ověřuje gradle-wrapper.jar proti oficiálním součtům.
 # Testy proti playgroundu FS z GitHub runnerů neprojdou (playground nepřijímá cloudové IP).
 

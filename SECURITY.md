@@ -11,13 +11,29 @@ Zajímá nás zejména:
 - únik nebo export privátního klíče pokladního certifikátu,
 - odeslání tržby do jiného prostředí (playground/produkce), než ve kterém vznikla,
 - chyby podpisu nebo kanonikalizace zprávy EET,
+- přijetí podvržené odpovědi Finanční správy (ověření podpisu odpovědi),
 - ztráta nebo neodeslání tržby (fronta, lhůta 48 h),
-- únik osobních údajů (e-mail zákazníka).
+- únik osobních údajů prodejce (EIČ, u fyzické osoby obvykle s rodným číslem, číslo účtu, adresa) ze zálohy, exportu, logu nebo sdílené kopie souboru,
+- zpracování podvrženého souboru zálohy nebo certifikátu `.p12`.
+
+Do hlášení nevkládejte skutečné EIČ, doklady ani svůj certifikát. Stačí popis a postup, jak chybu vyvolat.
 
 ## Reporting a vulnerability (English)
 
-Please do **not** open a public issue. Use GitHub *Security* → *Report a vulnerability* (private vulnerability reporting). We aim to respond within 7 days.
+Please do **not** open a public issue. Use GitHub *Security* → *Report a vulnerability* (private vulnerability reporting). We aim to respond within 7 days and will coordinate the fix with you before publishing it.
 
-## Podporované verze
+We are particularly interested in:
 
-Do vydání 1.0 se opravy vydávají jen pro poslední verzi.
+- leaking or exporting the private key of the cash register certificate,
+- a sale being sent to a different environment (playground/production) than the one it was created in,
+- errors in signing or canonicalization of the EET message,
+- accepting a forged response from the Financial Administration (response signature verification),
+- losing a sale or failing to send it (queue, 48-hour limit),
+- leaking the seller's personal data (tax ID, which for individuals usually contains the birth number, bank account, address) from a backup, export, log or shared copy of a file,
+- processing a forged backup file or `.p12` certificate.
+
+Do not include real tax IDs, receipts or your certificate in the report. A description and steps to reproduce are enough.
+
+## Podporované verze / Supported versions
+
+Do vydání 1.0 se opravy vydávají jen pro poslední verzi. Until version 1.0, fixes are released for the latest version only.

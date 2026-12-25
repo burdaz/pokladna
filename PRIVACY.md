@@ -68,6 +68,8 @@ Aplikace si v telefonu vede technický záznam. Obsahuje časy, čísla dokladů
 
 Z telefonu odejde, **jen když ho sami sdílíte**. Sdílený soubor navíc obsahuje verzi aplikace a Androidu, model telefonu a časové pásmo. Jeho kopie zůstane v telefonu, dokud ji nenahradí novější. Do veřejného hlášení na GitHubu ho nevkládejte.
 
+Po pádu aplikace si navíc systém telefonu sám uloží vlastní technický záznam o chybě. Aplikace ho nemůže ovlivnit a autorovi ho neposílá. Jiné aplikace ho bez zvláštního oprávnění nepřečtou. Z telefonu odejde jen podle toho, jak máte v systému nastavené sdílení diagnostických údajů.
+
 ## Kontakt
 
 **Chyby a dotazy k aplikaci** přijímá autor jen přes [hlášení na GitHubu](https://github.com/burdaz/pokladna/issues). **Hlášení je veřejné.** Nevkládejte do něj EIČ, číslo účtu, doklady, log ani snímky, na kterých jsou vidět. Co do hlášení napíšete, zpracovává autor jen proto, aby vám odpověděl, a GitHub podle vlastních zásad.
@@ -92,6 +94,6 @@ Trial mode ("Just try it") sends nothing, not even to the Financial Administrati
 
 No analytics, ads or crash reporting to the author. If you install the app from Google Play, Google processes installation data under its own policy and may show the author aggregate statistics and crash details from users who agreed to share them in Android.
 
-A local diagnostic log (times, receipt numbers, results, error types and, after a crash, the app version and code location; at most 2.5 MB, trial mode keeps its own log of the same size; passwords, keys, e-mails, account numbers, tax IDs and messages are not logged, and recognised patterns are masked as a precaution, which cannot be fully guaranteed) leaves the phone only when you share it yourself. The shared file also contains the app and Android version, phone model and time zone.
+A local diagnostic log (times, receipt numbers, results, error types and, after a crash, the app version and code location; at most 2.5 MB, trial mode keeps its own log of the same size; passwords, keys, e-mails, account numbers, tax IDs and messages are not logged, and recognised patterns are masked as a precaution, which cannot be fully guaranteed) leaves the phone only when you share it yourself. The shared file also contains the app and Android version, phone model and time zone. After a crash, the phone's operating system also keeps its own technical crash record; the app cannot change it and does not send it to the author. Other apps cannot read it without special permission, and it leaves the phone only according to your system's diagnostics sharing settings.
 
 Contact: [GitHub issues](https://github.com/burdaz/pokladna/issues). **Issues are public**: do not post your tax ID, account number, receipts, the log or screenshots showing them. For personal data matters only, write privately to [pokladna@ok3nko.cz](mailto:pokladna@ok3nko.cz); your message is used only to handle your request.

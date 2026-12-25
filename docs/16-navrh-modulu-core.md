@@ -1791,6 +1791,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | Uživatelská CA na iOS | A2 | přijaté riziko A (Android: NSC bez uživatelských CA) |
 | Transport zopakuje POST | A2 | E6 |
 | Vadný certifikát, přechodné chyby úložiště klíčů | A2 | blokace (5.3) s automatickým pokusem, import s kontrolou |
+| U3 průhledné překrytí cizí aplikace (tapjacking) přes potvrzení storna, výměny certifikátu nebo obnovy zálohy | A1, A2 | **přijaté riziko** (autor 25. 12. 2026): vyžaduje škodlivou aplikaci, které uživatel povolil „Zobrazení přes jiné aplikace“, a přesné načasování. Android 12+ sám blokuje dotyky přes neprůhledné cizí překrytí, průhledné ne. Nechtěné storno je zaznamenané a napravitelné novou tržbou, obnova jde jen do telefonu bez tržeb, roční mazání chrání opsání roku. Ochrana (`setHideOverlayWindows`, filtr zakrytých dotyků) se nestaví |
 | Únik osobních údajů z logů, exportu, zálohy | A5 | D-3, upozornění u zálohy, neutralizace vzorců v CSV |
 | Výpis chyb SQLiteru (SQL, texty RAISE, stack trace) do logu zařízení na iOS | A5 | SQLiter na iOS bez výpisu (tichý logger, autor 15. 12. 2026 – A); chyby DB jen přes výjimky do core a Kermit s redakcí (typ a kód) |
 | Rozdíl SQLite mezi platformami | A2 | dialekt 3.30, testy na iOS, kontrolní bod na Androidu 12 |

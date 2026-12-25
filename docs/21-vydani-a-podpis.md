@@ -89,11 +89,11 @@ security add-generic-password -s pokladna-key -a "$USER" -T "" -w          # vol
 
 1. Vyžaduje interaktivní terminál (odmítne i běh z Claude Code, `CLAUDECODE`); najde-li běžící proces s „claude“ v příkazu, vypíše ho a chce potvrzení „ano“.
 2. Odmítne init skripty Gradlu (`$GRADLE_USER_HOME/init.d/*`, `init.gradle(.kts)`) a `javaagent`/`agentlib`/`-Xbootclasspath` v `$GRADLE_USER_HOME/gradle.properties` (výchozí `~/.gradle`).
-3. Ověří čistý pracovní strom, `HEAD` = tag `v$MARKETING_VERSION` a že verze je vyšší než poslední tag `v*` (monotónnost); ověří `tools/release/cert-sha256.txt`, keystore, `apksigner`, `keytool`, `jarsigner`.
+3. Ověří čistý pracovní strom, `HEAD` = tag `v$MARKETING_VERSION`, že `HEAD` je v `origin/main` (čerstvý `git fetch`; bez sítě se nevydává) a že verze je vyšší než poslední tag `v*` (monotónnost). Odmítne výstup téže verze z dřívějšího běhu v `build/release/`. Ověří `tools/release/cert-sha256.txt`, keystore, `apksigner`, `keytool`, `jarsigner` a nástroje kontrol artefaktu: `aapt2`, `apkanalyzer` (Android SDK Command-line Tools), `python3`, `bundletool` a ladicí keystore `~/.android/debug.keystore` (kap. 8 bod 4). Chybějící nástroj skript odmítne ještě před buildem.
 4. Načte hesla z Keychain a předá je jen do prostředí jednoho příkazu Gradlu (bez `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS`, `GRADLE_OPTS`, `JAVA_OPTS`).
 5. Spustí `bundleRelease` + `assembleRelease` s `--no-daemon --no-configuration-cache --no-build-cache -Pkotlin.compiler.execution.strategy=in-process` (bez Kotlin daemonu; bez `set -x`, `--debug`, `--scan`).
 6. **Vždy, i když Gradle selhal**, prohledá na heslo `build/`, `.gradle/`, `androidApp/build/`, `$GRADLE_USER_HOME/caches/build-cache-1` a `$GRADLE_USER_HOME/daemon`; nález nebo chyba grepu (např. nečitelný soubor) = chyba. `$TMPDIR` se neprohledává.
-7. Ověří podpis a otisk **APK** (`apksigner verify --print-certs`) i **AAB** (`keytool -printcert -jarfile` + `jarsigner -verify -strict`; exit 4 = neověřený řetězec u samopodepsaného klíče je přípustný) proti `tools/release/cert-sha256.txt`; chyba při neshodě, nepodepsaném výstupu, debug certifikátu nebo chybějícím otisku.
+7. Ověří podpis a otisk **APK** (`apksigner verify --print-certs`) i **AAB** (`keytool -printcert -jarfile` + `jarsigner -verify -strict`; exit 4 = neověřený řetězec u samopodepsaného klíče je přípustný) proti `tools/release/cert-sha256.txt`; chyba při neshodě, nepodepsaném výstupu, debug certifikátu nebo chybějícím otisku. Pak spustí kontroly artefaktu jako CI (kap. 8 bod 7): `check-apk-prostredi.sh --release`, `check-apk-vyvoj.sh` a `kontrola-manifestu.sh --release <APK> --aab <AAB>`. Nakonec ověří, že se během buildu nezměnil `HEAD` ani pracovní strom. Selhání = výstupy se do `build/release/` nezkopírují.
 8. Zkopíruje výstupy do `build/release/pokladna-X.Y.Z.aab` (Google Play) a `build/release/pokladna-X.Y.Z.apk` (GitHub Releases) a vypíše jejich SHA-256.
 
 ### Proč takto
@@ -115,6 +115,10 @@ security add-generic-password -s pokladna-key -a "$USER" -T "" -w          # vol
 | heslo v env u úlohy, která nesestavuje release (`assembleDebug` …) | heslo se nepoužije, varování |
 
 Podpis: AGP v2 + v3 (minSdk 31, v1 vypnuto); schémata nenastavovat, jen ověřit.
+
+### R8 (minifikace) vypnuté
+
+Rozhodnutí autora 25. 12. 2026: release se sestavuje **bez R8** (`isMinifyEnabled = false` v `androidApp/build.gradle.kts`, žádná pravidla ProGuard). Kód je veřejný, takže minifikace bezpečnosti nepřidá nic. Zapnutí by naopak neslo riziko regresí (Ktor, SQLDelight, Compose resources, šablony c14n) a vyžadovalo keep pravidla a plný test na zařízení. Release APK proto nese i kód a data, které v ostrém provozu nepoužívá (např. veřejné vzorové zprávy a certifikáty playgroundu v `FsVzory`, `DebugProbesKt.bin`). Znovu otevřít jen s doloženým důvodem, např. kvůli velikosti APK nebo požadavku obchodu.
 
 ## 4 Google Play
 
@@ -150,7 +154,7 @@ shasum -a 256 pokladna-X.Y.Z.apk
 
 | Varianta | Stav | Obsah |
 |---|---|---|
-| **B** | **platí** | job `jvm-android`: `./gradlew :androidApp:assembleRelease` bez secrets (lintVital, release zdroje, později R8) + `check-version.sh`; výstup je nepodepsaný a **NEnahrává se jako artefakt** |
+| **B** | **platí** | job `jvm-android`: `./gradlew :androidApp:assembleRelease` bez secrets (lintVital, release zdroje; bez R8, kap. 3) + `check-version.sh`; výstup je nepodepsaný a **NEnahrává se jako artefakt** |
 | **C** | později (issue před pilotem) | podepsaný release při tagu `v*`, jen AAB |
 
 Pravidla pro C (bezpečnostní nálezy; dodržet při zavedení):
@@ -164,13 +168,13 @@ Pravidla pro C (bezpečnostní nálezy; dodržet při zavedení):
 ## 8 Checklist vydání
 
 1. `main` zelený; změnit `version.properties` (PR), sloučit; `check-version.sh` OK.
-2. Aktualizovat `docs/12` (odškrtnout, datum, commit); v lokálním `main` čistý strom. Změnily-li se závislosti, porovnat `shared/src/commonMain/composeResources/files/licence-knihoven.md` s `./gradlew :androidApp:dependencies --configuration releaseRuntimeClasspath` (test hlídá jen přímé závislosti a jejich skupiny). Změnila-li se verze Compose MP (a tím skiko), zopakovat ověření knihoven, které jsou jen v iOS binárce, a jejich licencí v `licence-ios.txt` (`53` kap. 7).
+2. Aktualizovat `docs/12` (odškrtnout, datum, commit); v lokálním `main` čistý strom. Změnily-li se závislosti, porovnat `shared/src/commonMain/composeResources/files/licence-knihoven.md` s `./gradlew :androidApp:dependencies --configuration releaseRuntimeClasspath` (test hlídá jen přímé závislosti a jejich skupiny). Změnila-li se verze Compose MP (a tím skiko), zopakovat ověření knihoven, které jsou jen v iOS binárce, a jejich licencí v `licence-ios.txt` (`53` kap. 7). **Kotvy podpisu FS** (`37` kap. 6.6): vestavěné kotvy odpovídají aktuální verzi dokumentu PG-CZ/PR-CZ kap. 3.3 (číslo verze dokumentu zapsat do popisu release) a platí ještě ≥ 12 měsíců. Zveřejnila-li FS novou mezilehlou CA, přidat ji jako další kotvu a vydat dřív, než jí FS začne podepisovat. Jinak v PRODUKCI žádná tržba nedostane potvrzení a aplikace obsluze ukáže jen výzvu k aktualizaci (`49` kap. 13).
 3. Vytvořit tag `vX.Y.Z` (lokálně); push tagu dělá autor.
-4. **Během release buildu neběží žádná session Claude Code** (ani agenti v pozadí). Do `~/.gradle/init.d` nic nepatří, `build-release.sh` to odmítne (`11`, Mezipaměť Gradle na disku).
+4. **Během release buildu neběží žádná session Claude Code** (ani agenti v pozadí). Do `~/.gradle/init.d` nic nepatří, `build-release.sh` to odmítne (`11`, Mezipaměť Gradle na disku). **Předpoklady skriptu:** Android SDK s `apksigner` a `aapt2` (Build-Tools) a `apkanalyzer` (Command-line Tools), JDK ≥ 17 (`keytool`, `jarsigner`, `java`), `python3`, ladicí keystore `~/.android/debug.keystore` (vznikne prvním ladicím sestavením) a **bundletool**: `BUNDLETOOL=<cesta ke spustitelnému bundletool nebo k .jar>`, nebo `bundletool` v `PATH`. Bundletool stáhnout jen z oficiálních vydání Googlu (`github.com/google/bundletool/releases`). Chybí-li některý nástroj, skript skončí chybou ještě před buildem.
 5. V terminálu autora: `POKLADNA_KEYSTORE_FILE="$HOME/.pokladna-signing/pokladna-release.p12" POKLADNA_KEY_ALIAS=pokladna tools/release/build-release.sh` (nebo cesta a alias v `local.properties`); potvrdit dialogy Keychain (bez „Always Allow“). Po `BUILD SUCCESSFUL` skript bez výpisu prohledává build a cache na heslo (při cache 8,6 GB minuty) – nepřerušovat. Chyba „keystore password was incorrect“ = v Keychain je jiné heslo: položku `pokladna-keystore` smazat a založit znovu (kap. 3).
 6. Zkontrolovat výstup skriptu: otisk shodný, SHA-256 souborů zapsat.
-7. **Pojistka prostředí (`27` kap. 4.4):** nad podepsaným APK `tools/release/check-apk-prostredi.sh --release build/release/pokladna-X.Y.Z.apk` (release: `cz.ok3nko.pokladna`, bez `application-debuggable`). `build-release.sh` ji sám nevolá, spustit ručně. **AAB (PR 7c):** před nahráním do obchodu navíc `BUNDLETOOL=<bundletool> tools/ci/kontrola-manifestu.sh --aab build/release/pokladna-X.Y.Z.aab` (nad universal APK z AAB běží M1–M9 a kontrola ID `cz.ok3nko.pokladna` jako u release, M10 je zdrojový grep; `bundletool build-apks` podepisuje **jen ladicím keystore** `~/.android/debug.keystore`, nikdy produkčním klíčem, a heslo nejde nikdy v argumentech příkazu; `check-apk-prostredi.sh` stále umí jen APK). Ani tuto kontrolu `build-release.sh` sám nevolá.
-8. Google Play: nahrát `build/release/pokladna-X.Y.Z.aab` (interní test → **staged rollout**, ne rovnou 100 %).
+7. **Kontroly artefaktu volá `build-release.sh` sám** (kap. 3, krok 7) nad podepsaným APK i AAB, dřív než výstupy zkopíruje do `build/release/`; ve výstupu musí být „Kontroly artefaktu (ID, vývojové náhrady, manifest APK i AAB): OK“. Jde o **pojistku prostředí** (`27` kap. 4.4: `check-apk-prostredi.sh --release`, ID `cz.ok3nko.pokladna`, bez `application-debuggable`), kontrolu vývojových náhrad v dexu (`check-apk-vyvoj.sh`) a kontrolu manifestu a `res/xml` (`kontrola-manifestu.sh --release <APK> --aab <AAB>`, PR 7c). U AAB běží M1–M9 a kontrola ID nad universal APK z AAB, M10 je zdrojový grep. `bundletool build-apks` podepisuje **jen ladicím keystore** `~/.android/debug.keystore`, nikdy produkčním klíčem, a heslo nejde nikdy v argumentech příkazu. Selže-li kontrola, výstupy nepoužívat. Ručně je stačí spustit jen při hledání příčiny, stejnými příkazy nad soubory v `androidApp/build/outputs/`.
+8. Google Play: nahrát `build/release/pokladna-X.Y.Z.aab` (interní test → **staged rollout**, ne rovnou 100 %). **Play App Signing s vlastním klíčem** (kap. 4, `13` #1): při registraci aplikace zvolit „Use existing app signing key“ a nahrát klíč přes PEPK; výchozí volbu Play Console (klíč vygenerovaný Googlem) nikdy nepotvrdit. Jinak by APK z Play a z GitHubu měla jiný podpis, navzájem by se neaktualizovala a otisk zveřejněný na webu by neplatil. Před rozšířením mimo interní test ověřit APK nainstalované z Play: `apksigner verify --print-certs` (APK stažené z App bundle explorer, nebo `adb shell pm path cz.ok3nko.pokladna` + `adb pull`) musí vypsat otisk z `tools/release/cert-sha256.txt`. Při neshodě nevydávat.
 9. GitHub Release: `build/release/pokladna-X.Y.Z.apk` + SHA-256 + otisk certifikátu.
 10. iOS: Archive → TestFlight (nový PATCH pro každý upload); **ručně ověřit TestFlight build: otevře Domů, ne chybovou obrazovku pojistky**; App Store **phased release**. Postupné vydávání je mitigace falešné blokace pojistkou (blokace = žádná evidence, `17` kap. 6).
 11. **Minimální čas kódu (`core`):** aktualizovat konstantu `MIN_CAS_KODU_S`: nastavit na půlnoc (Praha) dne vzniku PR se změnou; nikdy později než sestavení release buildu – budoucí hodnota zablokuje prodej (`PRED_VERZI_APLIKACE`, nelze potvrdit; `25` kap. 4.2, 4.7). Konstanta nesmí klesnout pod hodnotu předchozí verze (z času buildu se negeneruje, kvůli reprodukovatelnosti). Změna jde přes PR před krokem 1.
@@ -210,7 +214,7 @@ Produkční první nastavení s klonem a K1 už branou vydání není (rozhodnut
 
 **Google Play** (podrobně `42` kap. 6)
 
-- [ ] Play App Signing s vlastním klíčem (kap. 4).
+- [ ] Play App Signing s vlastním klíčem (kap. 4); otisk APK z interního testu = `tools/release/cert-sha256.txt` (bod 8).
 - [ ] Zjistit, zda pro účet platí povinný uzavřený test, a případně ho dokončit (14 dní).
 - [ ] Bezpečnost dat vyplnit podle `PRIVACY.md`.
 - [ ] Přístup do aplikace: návod pro recenzenta přes „Jen vyzkoušet“ (bez certifikátu).
