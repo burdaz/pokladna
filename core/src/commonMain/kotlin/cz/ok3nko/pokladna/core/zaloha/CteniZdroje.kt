@@ -88,6 +88,8 @@ internal class UdajeZdroje(
     val posledniCas: Long?,
     val ceka: Long,
     val odmitnuto: Long,
+    /** Součty a období čekajících tržeb; `null` právě když [ceka] = 0. */
+    val cekajici: CekajiciZdroje?,
     val qr: QrZdroje?,
     val pocetPredvoleb: Long,
     val pocetNastaveni: Long,
@@ -96,6 +98,11 @@ internal class UdajeZdroje(
     val rady: List<Pair<Int, Int>>,
 ) {
     override fun toString(): String = "UdajeZdroje(trzeb=$pocetTrzeb)"
+}
+
+/** Tržby `CEKA`: součet kladných a záporných `celk_trzba` (haléře), nejmenší a největší `dat_trzby`. */
+internal class CekajiciZdroje(val kladne: Long, val zaporne: Long, val od: Long, val doo: Long) {
+    override fun toString(): String = "CekajiciZdroje"
 }
 
 internal class Prodejce(val jmeno: String, val ico: String?, val adresa: String, val iban: String?) {
@@ -704,6 +711,21 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
         )
     }
 
+    /** Součty a období čekajících tržeb; volat jen je-li aspoň jedna (jinak jsou `min` a `max` `NULL`). */
+    private fun cekajici(): CekajiciZdroje {
+        val i = c.dotaz(
+            "SELECT coalesce(sum(CASE WHEN celk_trzba > 0 THEN celk_trzba END), 0), " +
+                "coalesce(sum(CASE WHEN celk_trzba < 0 THEN celk_trzba END), 0), min(dat_trzby), max(dat_trzby) " +
+                "FROM trzba WHERE stav_eet = 'CEKA'",
+        ).single().iterator() // sloupce v pořadí dotazu
+        return CekajiciZdroje(
+            kladne = i.next()!!.toLong(),
+            zaporne = i.next()!!.toLong(),
+            od = i.next()!!.toLong(),
+            doo = i.next()!!.toLong(),
+        )
+    }
+
     /** Údaje pro náhled (kap. 2.8). */
     fun udaje(): UdajeZdroje {
         val prodejce = c.dotaz(
@@ -719,6 +741,7 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
             "SELECT count(*), count(CASE WHEN stav_eet = 'CEKA' THEN 1 END), " +
                 "count(CASE WHEN stav_eet = 'ODMITNUTA' THEN 1 END) FROM trzba",
         ).single()
+        val ceka = stavy[1]!!.toLong()
         val qr = c.dotaz(
             "SELECT c.porad_cis, r.castka_qr, r.celkem FROM cislo_dokladu c LEFT JOIN rezervace_qr r " +
                 "ON r.porad_cis = c.porad_cis WHERE c.stav = 'REZERVOVANO' LIMIT 2",
@@ -733,8 +756,9 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
             pocetTrzeb = stavy[0]!!.toLong(),
             posledniCislo = posledni?.get(0),
             posledniCas = posledni?.get(1)?.toLong(),
-            ceka = stavy[1]!!.toLong(),
+            ceka = ceka,
             odmitnuto = stavy[2]!!.toLong(),
+            cekajici = if (ceka > 0) cekajici() else null,
             qr = qr,
             pocetPredvoleb = pocty[0]!!.toLong(),
             pocetNastaveni = pocty[1]!!.toLong(),

@@ -42,11 +42,14 @@
     <string name="restore_preview_sales">Tržeb v záloze: %1$d</string>
     <string name="restore_preview_last_sale">Poslední: %1$s z %2$s</string>
     <string name="restore_preview_waiting">Čeká na odeslání FS: %1$d, odmítnuto: %2$d</string>
+    <string name="restore_preview_waiting_sums">Čekající částky: prodeje %1$s, storna %2$s</string>
+    <string name="restore_preview_waiting_period">Čekající tržby z období: %1$s</string>
     <string name="restore_preview_qr">Otevřená QR platba č. %1$s</string>
     <string name="restore_preview_qr_amount">Otevřená QR platba č. %1$s (%2$s)</string>
     <string name="restore_preview_replace">Nahradí se v tomto telefonu</string>
     <string name="restore_preview_replace_body">Údaje prodejce a pokladny, předvolby, nastavení a záznamy certifikátu v tomto telefonu se nahradí údaji ze zálohy (v záloze: předvoleb %1$d, nastavení %2$d, certifikátů %3$d). Přepíše se i to, co už jste v tomto telefonu nastavili.</string>
     <string name="restore_warning_title">Pozor</string>
+    <string name="restore_warning_waiting">Čekající tržby ze zálohy se odešlou finanční správě pod vaším certifikátem a nejde to vzít zpět. Zkontrolujte jejich částky a období. Obnovujte jen vlastní zálohu.</string>
     <string name="restore_warning_sales_after">Prodeje po %1$s v záloze nejsou. Pokud je starý telefon nestihl odeslat, aplikace je už neodešle.</string>
     <string name="restore_warning_old_phone">Na starém telefonu přestaňte prodávat. Funguje-li, nechte ho připojený, dokud neodešle všechny tržby; aplikaci na něm do té doby nemažte.</string>
     <string name="restore_warning_qr">Číslo %1$s propadne. Zkontrolujte banku a starý telefon. Co jste přijali a starý telefon nezaevidoval, zaevidujte po obnově: částku přes QR novým QR prodejem (kód neukazujte, hned zvolte Zaplaceno), převzatou hotovost prodejem Hotově. Pokud QR nepřišla, můžete hotovost i vrátit. Nabídne-li platbu karta na obrazovce Prodej, použijte jen kartu.</string>

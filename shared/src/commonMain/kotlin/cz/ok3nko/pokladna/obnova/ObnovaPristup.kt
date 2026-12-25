@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.obnova
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.zaloha.NahledCekajici
 import cz.ok3nko.pokladna.core.zaloha.NahledObnovy
 import cz.ok3nko.pokladna.core.zaloha.NahledPokladny
 import cz.ok3nko.pokladna.core.zaloha.NahledProdejce
@@ -31,6 +32,7 @@ class NahledUi(
     val posledniCas: Long?,
     val ceka: Long,
     val odmitnuto: Long,
+    val cekajici: NahledCekajici?,
     val qr: NahledQr?,
     val pocetPredvoleb: Long,
     val pocetNastaveni: Long,
@@ -132,6 +134,7 @@ private fun NahledObnovy.naUi() = NahledUi(
     posledniCas = posledniCas,
     ceka = ceka,
     odmitnuto = odmitnuto,
+    cekajici = cekajici,
     qr = qr,
     pocetPredvoleb = pocetPredvoleb,
     pocetNastaveni = pocetNastaveni,
