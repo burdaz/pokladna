@@ -614,6 +614,12 @@ Každé PR ve vlastním worktree, rebase na iOS-A po jeho sloučení.
 
 ### 11.2 Ručně v simulátoru (iOS 16 a nejnovější)
 
+**Sestavení pro ruční průchod (zjištěno 25. 12. 2026):** build bez podpisu (`CODE_SIGNING_ALLOWED=NO`, jen linker-signed) nemá simulované entitlements. Keychain pak vrací `-34018` („Client has neither application-identifier nor keychain-access-groups entitlements“) a import `.p12` hlásí „Certifikát se nepodařilo uložit“. Pro ruční průchod proto stavět s ad-hoc podpisem:
+
+`xcodebuild … -sdk iphonesimulator CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build`
+
+Pro unit testy a kontrolu sestavení stačí build bez podpisu.
+
 1. `.p12` z „Na mém iPhonu“: import, špatné heslo, opakování, zrušení, soubor > limit.
 2. Export CSV: uložit, ověření, „Nahradit“ existující soubor, zrušit výběr (zástupný soubor v `tmp/` po 24 h zmizí), sdílet (v nabídce chybí Kopírovat, Přiřadit kontaktu, Uložit obrázek), připomenutí zmizí.
 3. Záloha → smazání aplikace v simulátoru → nová instalace → „Máte zálohu?“ → obnova. **Ověřit, že Keychain simulátoru odinstalaci přežil a fronta posílá bez nového importu `.p12`** (po sloučení iOS-A).
