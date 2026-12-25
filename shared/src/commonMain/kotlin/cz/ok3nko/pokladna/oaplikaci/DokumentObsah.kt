@@ -29,10 +29,12 @@ import cz.ok3nko.pokladna.resources.start_loading
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.MissingResourceException
 import org.jetbrains.compose.resources.stringResource
 
 /** Přibalený text čitelný i bez připojení. */
+@Serializable
 enum class DruhDokumentu { ZASADY, LICENCE }
 
 internal sealed interface StavDokumentu {

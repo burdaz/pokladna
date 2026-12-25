@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
 
@@ -27,6 +28,7 @@ import kotlin.random.Random
  * Kroky onboardingu v playgroundu (docs/33 kap. 5.3); v trase jako `@Serializable` argument. [PRODEJCE] = „Prodejce a
  * účet pro QR“ (docs/36 kap. 1): vlastní obrazovka s vlastním ViewModelem, [OnboardingObsah] ji nevykresluje.
  */
+@Serializable
 enum class KrokOnboardingu { ODPOVEDNOST, CERTIFIKAT, UDAJE, PRODEJCE, OVERENI }
 
 /** Podkrok kroku [KrokOnboardingu.UDAJE] v PRODUKCI: formulář údajů → Zařízení (otázka „dříve“ a volba Z). */
