@@ -257,6 +257,13 @@ class PruvodceTiskuTest {
     }
 
     @Test
+    fun nedostupnyBlokSeVynechaAZapnePreskakovani() {
+        val p = assertNotNull(PruvodceTisku.zrychli(ble, blokNedostupny = true))
+        assertEquals(ble.copy(preskakovatPrazdne = true, overeno = false), p, "blok se nezvětší")
+        assertNull(PruvodceTisku.zrychli(p, blokNedostupny = true))
+    }
+
+    @Test
     fun cilBlokuPodleTypuZapisu() {
         val bezOdezvy = ble.sCilem(cil.copy(sOdezvou = false))
         assertEquals(180, PruvodceTisku.zrychli(bezOdezvy)!!.paketB)
@@ -276,7 +283,10 @@ class PruvodceTiskuTest {
         assertFalse(nabidnout(bezOdezvy), "bez odezvy to z prodlevy poznat nejde")
         assertTrue(nabidnout(bezOdezvy, lze = true), "hned po „V pořádku“ jako dřív")
         assertFalse(nabidnout(overeny, selhalo = true))
-        assertFalse(nabidnout(overeny, lze = true, nedostupny = true), "spojení větší blok nedovolí")
+        assertTrue(nabidnout(overeny, nedostupny = true), "bez většího bloku rovnou přeskakování")
+        assertTrue(nabidnout(overeny, lze = true, nedostupny = true))
+        val bezPreskakovani = overeny.copy(posunEscJ = PosunEscJ.NESEDI)
+        assertFalse(nabidnout(bezPreskakovani, lze = true, nedostupny = true), "bez bloku a s NESEDI není co")
         // s větším blokem jen u pomalého tisku
         val vetsi = overeny.copy(paketB = 200)
         assertFalse(nabidnout(vetsi))
@@ -310,6 +320,8 @@ class PruvodceTiskuTest {
         val rychly = assertNotNull(PruvodceTisku.zrychli(bleNesedi))
         assertFalse(rychly.preskakovatPrazdne)
         assertEquals(360, rychly.paketB, "u BLE jen větší blok")
+        assertNull(PruvodceTisku.zrychli(rychly), "po bloku už s touto jednotkou nic")
+        assertNull(PruvodceTisku.zrychli(bleNesedi, blokNedostupny = true))
         // ověřená jednotka přeskakování povolí jako dřív
         assertTrue(PruvodceTisku.zrychli(spp.copy(posunEscJ = PosunEscJ.SEDI))!!.preskakovatPrazdne)
         // už zapnuté ruční přeskakování zrychlení nevypíná

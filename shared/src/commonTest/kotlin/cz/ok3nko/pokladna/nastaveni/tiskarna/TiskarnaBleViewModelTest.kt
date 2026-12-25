@@ -307,7 +307,7 @@ class TiskarnaBleViewModelTest {
     }
 
     @Test
-    fun ulozeSeJenSkutecnyBlokAMalyNabidkuSkryje() = testVm {
+    fun ulozeSeJenSkutecnyBlokAMalyNabidnePreskakovani() = testVm {
         val s = sestav(po20B())
         advanceUntilIdle()
         s.ble.zaklad.maxZapisB = 100
@@ -316,7 +316,129 @@ class TiskarnaBleViewModelTest {
         assertEquals(100, s.profil.paketB)
         assertTrue(s.profil.overeno)
         assertTrue(s.stav.blokNedostupny)
+        assertTrue(s.stav.nabidnoutZrychleni, "zbývá přeskakování")
+    }
+
+    /** Spojení s MTU 23: první „Zrychlit tisk“ blok nezvětší, skončí otázkou po „V pořádku“. */
+    private fun TestScope.sMalymMtu(): Sestava {
+        val s = sestav(po20B())
+        advanceUntilIdle()
+        s.ble.zaklad.maxZapisB = ProfilTiskarny.PAKET_BLE
+        zrychli(s)
+        assertIs<TiskUi.Otazka>(s.stav.tisk, "krok s blokem se na značky neptá")
+        odpovez(s, OdpovedTisku.V_PORADKU)
+        assertEquals(ProfilTiskarny.PAKET_BLE, s.profil.paketB)
+        assertFalse(s.profil.preskakovatPrazdne)
+        assertTrue(s.profil.overeno)
+        assertTrue(s.stav.blokNedostupny)
+        assertTrue(s.stav.lzeZrychlit)
+        assertTrue(s.stav.nabidnoutZrychleni)
+
+        zrychli(s)
+        assertIs<TiskUi.OtazkaZnacek>(s.stav.tisk)
+        assertTrue(s.profil.preskakovatPrazdne)
+        assertEquals(ProfilTiskarny.PAKET_BLE, s.profil.paketB, "blok se nezvětšil")
+        return s
+    }
+
+    private fun TestScope.overZeSeNicNenabizi(s: Sestava) {
+        assertFalse(s.stav.lzeZrychlit)
         assertFalse(s.stav.nabidnoutZrychleni)
+        val pred = s.uloziste.ulozene.size
+        zrychli(s)
+        assertEquals(pred, s.uloziste.ulozene.size, "není co zkoušet")
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+    }
+
+    private fun TestScope.odpovezZnacky(s: Sestava, o: OdpovedZnacek) {
+        s.vm.odpovezZnacky(o)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun maleMtuPreskakovaniSeStejnymiMezeramiANabidkaSeNezacykli() = testVm {
+        val s = sMalymMtu()
+        odpovezZnacky(s, OdpovedZnacek.STEJNE)
+        odpovez(s, OdpovedTisku.V_PORADKU)
+        assertTrue(s.profil.preskakovatPrazdne)
+        assertTrue(s.profil.overeno)
+        assertEquals(ProfilTiskarny.PAKET_BLE, s.profil.paketB)
+        overZeSeNicNenabizi(s)
+    }
+
+    @Test
+    fun maleMtuSRuznymiMezeramiUzNicNenabizi() = testVm {
+        val s = sMalymMtu()
+        odpovezZnacky(s, OdpovedZnacek.RUZNE)
+        assertEquals(PosunEscJ.NESEDI, s.profil.posunEscJ)
+        assertFalse(s.profil.preskakovatPrazdne)
+        assertTrue(s.profil.overeno)
+        overZeSeNicNenabizi(s)
+    }
+
+    @Test
+    fun maleMtuSNecitelnouStrankouUzNicNenabizi() = testVm {
+        val s = sMalymMtu()
+        odpovezZnacky(s, OdpovedZnacek.NECITELNE)
+        assertEquals(PosunEscJ.NEOVERENO, s.profil.posunEscJ)
+        assertFalse(s.profil.preskakovatPrazdne)
+        assertTrue(s.profil.overeno, "vrátil se ověřený profil")
+        assertTrue(s.stav.zrychleniSelhalo)
+        assertEquals(TiskUi.Nic, s.stav.tisk)
+        // jen nenabízí: nový zkušební tisk s „V pořádku“ příznak zruší (docs/47 kap. 13.7)
+        assertFalse(s.stav.lzeZrychlit)
+        assertFalse(s.stav.nabidnoutZrychleni)
+    }
+
+    @Test
+    fun maleMtuUTiskarnySNesedicimPosunemNenabiziNic() = testVm {
+        val s = sestav(po20B().copy(posunEscJ = PosunEscJ.NESEDI))
+        advanceUntilIdle()
+        s.ble.zaklad.maxZapisB = ProfilTiskarny.PAKET_BLE
+        zrychli(s)
+        odpovez(s, OdpovedTisku.V_PORADKU)
+        assertTrue(s.stav.blokNedostupny)
+        overZeSeNicNenabizi(s)
+    }
+
+    @Test
+    fun opusteniObrazovkyUOtazkyPoZrychleniVratiBlok() = testVm {
+        val s = sestav(po20B())
+        advanceUntilIdle()
+        zrychli(s)
+        assertIs<TiskUi.Otazka>(s.stav.tisk)
+        assertEquals(360, s.profil.paketB)
+        s.vm.onCleared()
+        advanceUntilIdle()
+        assertEquals(ProfilTiskarny.PAKET_BLE, s.profil.paketB)
+        assertEquals(RezimTisku.RASTR, s.profil.rezim)
+        assertTrue(s.profil.overeno)
+    }
+
+    @Test
+    fun opusteniObrazovkyUOtazkyNaZnackyVratiPreskakovani() = testVm {
+        val s = sMalymMtu()
+        s.vm.onCleared()
+        advanceUntilIdle()
+        assertFalse(s.profil.preskakovatPrazdne)
+        assertEquals(ProfilTiskarny.PAKET_BLE, s.profil.paketB)
+        assertTrue(s.profil.overeno)
+    }
+
+    @Test
+    fun opusteniObrazovkyZaTiskuPoZrychleniVratiBlok() = testVm {
+        val s = sestav(po20B())
+        advanceUntilIdle()
+        s.ble.zaklad.priPripojeni = { awaitCancellation() }
+        s.vm.zrychlit()
+        advanceTimeBy(100)
+        assertEquals(360, s.profil.paketB)
+        s.vm.onCleared()
+        advanceTimeBy(100)
+        assertEquals(ProfilTiskarny.PAKET_BLE, s.profil.paketB)
+        assertTrue(s.profil.overeno)
+        s.sluzba.zrus()
+        advanceUntilIdle()
     }
 
     @Test
