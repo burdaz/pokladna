@@ -1195,7 +1195,7 @@ Kde se kód liší od kap. 5.1, 5.3, 7.1 a 13.4, platí toto:
 - **Zkušební režim:** Kable se ve zkušebním procesu inicializuje ručně už od PT2a (`ZkusebniProces.inicializujKnihovny`). Hledání ani připojení BLE tam proto nespadne. Chyby hledání (oprávnění, vypnutý Bluetooth) jdou do UI jako „Hledání se nepodařilo“, ne jako pád.
 - **Soukromí:** `PRIVACY.md`, `zasady.md` a `web/soukromi.html` už okolní zařízení i „nikdy k určení polohy“ pokrývají (PT2a). Krátké hledání podle adresy při tisku je „nalezení tiskárny“, proto beze změny.
 
-### 13.7 Návrh: nabídnout větší BLE blok dřív (25. 12. 2026, čeká na schválení)
+### 13.7 Nabídnout větší BLE blok dřív (schváleno 25. 12. 2026)
 
 **Problém:** rastr po 20 B trvá přes BLE minuty. „Zrychlit tisk“ se nabídne jen hned po „V pořádku“; po odchodu z obrazovky nebo přepnutí na rychlý text zmizí. `printer_slow` přitom vede rovnou k textu bez diakritiky (a bez loga). Ručně zadaných 500 B bylo na iPhonu i Motorole „pomalé, ale použitelné“.
 
@@ -1206,7 +1206,7 @@ Kde se kód liší od kap. 5.1, 5.3, 7.1 a 13.4, platí toto:
 
 | | Varianta | Cena | Riziko |
 |---|---|---|---|
-| **V1 (doporučeno)** | Trvalá nabídka odvozená z profilu, blok zvlášť od přeskakování, návrat z textu rovnou s větším blokem, cíl 512 B omezený na MTU − 3 i na iOS | malá až střední: ViewModel, průvodce, obsah, texty, 1 řádek v iosMain | blok nad 180 B může zahltit slabší tiskárnu (viz Rizika) |
+| **V1 (doporučeno)** | Trvalá nabídka odvozená z profilu, blok zvlášť od přeskakování, návrat z textu rovnou s větším blokem, cíl 360 B (Q15) omezený na MTU − 3 i na iOS | malá až střední: ViewModel, průvodce, obsah, texty, 1 řádek v iosMain | blok nad 180 B může zahltit slabší tiskárnu (viz Rizika) |
 | V2 | Jen UI: nabídka trvalá a před rychlým textem; dál 180 B spolu s přeskakováním | nejmenší | otázka na značky zdržuje; nečitelná stránka neřekne, zda vadí blok, nebo přeskakování; 180 B možná nestačí |
 | V3 | Jako V1, ale po „V pořádku“ se stránka s větším blokem vytiskne sama | střední (nový stav průvodce) | papír navíc bez pokynu, nečekaný tisk; po neúspěchu matoucí |
 
@@ -1215,7 +1215,7 @@ Větší blok jako výchozí se nenavrhuje (Q4, `CLAUDE.md`).
 **Řešení V1**
 
 1. **Zrychlení po krocích** (`PruvodceTisku.zrychli`, BLE): je-li `paketB < 180`, zvětší **jen blok**; otázka na značky odpadá. Teprve další krok zapne přeskakování jako dnes. SPP se nemění.
-2. **Cíl bloku:** 512 B při zápisu s odezvou, 180 B bez odezvy (tok nic neřídí). Skutečný blok je dál `min(paketB, maxZapisB)`. Na iOS nově `maxZapis(sOdezvou = true) = min(hodnota s odezvou, hodnota bez odezvy)`; druhá podle fór odpovídá MTU − 3. Android 12–13 si vyžádá MTU 515 místo 183, Android 14+ žádá vždy 517.
+2. **Cíl bloku:** 360 B při zápisu s odezvou (autor, Q15), 180 B bez odezvy (tok nic neřídí). Skutečný blok je dál `min(paketB, maxZapisB)`. Na iOS nově `maxZapis(sOdezvou = true) = min(hodnota s odezvou, hodnota bez odezvy)`; druhá podle fór odpovídá MTU − 3. Android 12–13 si vyžádá MTU 363 místo 183, Android 14+ žádá vždy 517.
 3. **Kdy nabídnout:** „Zrychlit tisk“ se ukáže, když je profil ověřený, `zrychli(p) != null` a platí jedno z (čistá funkce mimo Composable):
    - `lzeZrychlit` (hned po „V pořádku“, jako dnes, i SPP a zápis bez odezvy);
    - BLE **s odezvou**, výchozí prodleva, `!zrychleniSelhalo` a (`paketB == 20` nebo `jePomaly`). Platí i po znovuotevření obrazovky. Zvýšená prodleva znamená, že průvodce tisk zpomalil kvůli chybám. Bez odezvy to z prodlevy poznat nejde (výchozí 25 ms = první krok průvodce), proto se tam trvale nenabízí.
@@ -1255,14 +1255,15 @@ Větší blok jako výchozí se nenavrhuje (Q4, `CLAUDE.md`).
   - skutečný blok menší než `paketB` → uloží se ten menší;
   - upravit testy, které čekají 180 B a otázku na značky v prvním kroku.
 - `TiskovaSluzbaTest`: dotisk BLE s velkým blokem čeká rezervu, 20 B beze změny.
-- `PeriferieIosTest`: s odezvou menší z obou hodnot. `BleTransportTest`: `paketB` 512 → MTU 515.
-- Ručně (Motorola, iPhone, PTP-II): 20 / 180 / 512 B, z logu `maxZapisB`, `blok` a doba; dlouhá účtenka s logem: vyjel celý konec a další výtisk začal čistě.
+- `PeriferieIosTest`: s odezvou menší z obou hodnot. `BleTransportTest`: `paketB` 360 → MTU 363.
+- Ručně (Motorola, iPhone, PTP-II): 20 / 180 / 360 B, z logu `maxZapisB`, `blok` a doba; dlouhá účtenka s logem: vyjel celý konec a další výtisk začal čistě.
 
 **Oponent (25. 12. 2026):** schválit V1 s úpravami, nic neblokuje; důležité nálezy 1–6 jsou zapracované v bodech 3 a 5–8.
 
-**Otázky pro autora:**
-- **Q14 Jak zrychlení nabízet?** (A) V1 trvalá nabídka, tisk až po ťuknutí (Recommended); (B) V3 automatická druhá stránka; (C) V2 jen úprava UI.
-- **Q15 Cílový blok?** (A) největší podle spojení, nejvýš 512 B, na iPhonu bez dlouhých zápisů (Recommended); (B) zůstat na 180 B; (C) nejdřív změřit 180 a 512 B na PTP-II, pak rozhodnout.
+**Rozhodnutí autora (25. 12. 2026):**
+- **Q14 Jak zrychlení nabízet: A.** Trvalá nabídka v Nastavení › Tiskárna před rychlým textem, tisk jen po ťuknutí; „Tisknout s diakritikou“ z textového režimu zkusí rovnou větší blok, při neúspěchu zpět rychlý text. (Nevybráno: automatická druhá stránka; jen úprava UI.)
+- **Q15 Cílový blok: nejvýš 360 B** (vlastní hodnota autora; navrženo bylo 512 B, 180 B, nebo nejdřív měřit), vždy omezený tím, co dovolí spojení. Bez odezvy zůstává 180 B: tok nic neřídí. Mění TI6.
+- Delší čekání před odpojením (bod 8) a uložení skutečného bloku (bod 7) jsou v rozsahu.
 
 ## 14. Rozhodnutí (TI) – shrnutí
 
@@ -1273,7 +1274,7 @@ Větší blok jako výchozí se nenavrhuje (Q4, `CLAUDE.md`).
 | TI3 | Rastr R-A po pruzích 24 řádků, práh 1 bit, bez kódových stránek; snapshot PDF před refaktorem | doporučeno |
 | TI4 | Zápis TISK po připojení a úspěšném `ESC @`, před daty (Z-B′) | Q1 |
 | TI5 | Profil v souboru mimo DB, společný pro oba procesy, vlastní formát | Q2 |
-| TI6 | BLE blok 20 B, zrychlení na `min(MTU−3, 180)` jen po potvrzeném zkušebním tisku; zápis s odezvou; `HIGH` priorita | Q4 |
+| TI6 | BLE blok 20 B, zrychlení na `min(MTU−3, 360)` s odezvou, 180 bez ní (kap. 13.7), jen po potvrzeném zkušebním tisku; zápis s odezvou; `HIGH` priorita | Q4 |
 | TI7 | Zkušební tisk, měření a průvodce v Nastavení › Tiskárna (oba buildy); Diagnostika zůstává jen v debug buildu | doporučeno |
 | TI8 | Zkouška tiskne, označení z modelu; zámek mezi procesy | Q5 |
 | TI9 | Tisk ve scope procesu, stav nese zadání, jediný zápis `vydej(TISK)`, bez FGS | doporučeno |
