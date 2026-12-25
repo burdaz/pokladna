@@ -560,7 +560,7 @@ Systémové `libz` a `libsqlite3` (dynamicky z iOS) se neuvádějí.
     - BSD-2 fronty Dmitryho Vyukova (`BoundedQueue.hpp`, paralelní značkování GC);
     - Unicode (data standardní knihovny).
   - Obojí je doplněno z opatrnosti (oponent B0).
-  - ThreeTenBP (BSD-3, `kotlin.time`) je ve stdlib všech platforem, tedy na iPhonu i na Androidu. Doplní se samostatně do obecné části (úkol v `12`).
+  - ThreeTenBP (BSD-3, `kotlin.time`) je ve stdlib všech platforem, tedy na iPhonu i na Androidu. Doplněno v B3 do obecné části (oddíl „BSD 3-Clause License“), plné znění v `files/licence-threetenbp.txt` z distribuce Kotlinu 2.4.21 (`licenses/third_party/threetenbp_license.txt`), hlídá `licenceThreeTenBpMaPlneZneni`.
 - Zlib z Chromium obsahuje úpravy (SIMD, CRC32, `cpu_features`) pod BSD-3 „The Chromium Authors“. Text `chromium/src/LICENSE` je doplněný.
 - NOTICE Skiko (Apache 2.0 § 4(d)), věta IJG o „Independent JPEG Group“ a poznámka o datech Microsoftu u HarfBuzzu jsou v přehledu.
 - Plná znění se zobrazují doslova (`Blok.ProstyText`, bez výkladu Markdownu), aby `*…*` v textech ICU a libpng nezmizely.
