@@ -474,7 +474,7 @@ Kable 0.46 je v `commonMain` modulu `shared`, na Apple jde přes CoreBluetooth. 
 2. `CentralManager.Default` je `lazy` a `CBCentralManager` vzniká už při konstrukci `Scanner {}` (`ScannerBuilder.build`) nebo `Peripheral(…)`, ne až při sběru.
 3. Stav centrálu Kable nezveřejňuje (`CentralManager.Default` i delegát jsou `internal`, `Bluetooth.availability` je zrušené). Aplikace má vlastní `CBCentralManager` jen pro stav (`CentralBluetooth`), který vzniká po akci obsluhy.
 4. `CBCentralManagerOptionShowPowerAlertKey` není potřeba předávat: Kable ho má vždy `false`.
-5. `writeWithoutResponse` čeká na `canSendWriteWithoutResponse`, ale po `writeWithoutResponseTimeout` (výchozí **30 ms**) zapíše i tak (iOS blok z plné fronty zahodí). iOS adaptér nastavuje 10 s, tedy víc než limit zápisu `BleTransport` (5 s).
+5. `writeWithoutResponse` čeká na `canSendWriteWithoutResponse`, ale po `writeWithoutResponseTimeout` (výchozí **30 ms**) zapíše i tak (iOS blok z plné fronty zahodí). iOS adaptér nastavuje 10 s, tedy víc než limit zápisu `BleTransport` (5 s). Když limit 5 s vyprší dřív, Kable zaloguje „proceeding with write attempt“, ale zápis už neproběhne (čekání je zrušené).
 6. `maximumWriteValueLengthForType` vrací hodnotu `CBPeripheral` pro daný typ zápisu.
 7. Vlastní `LogEngine` a `identifier` nahradí UUID ve všech hlášeních Kable. `Peripheral.toString` a text `NoSuchElementException` UUID obsahují, proto se loguje jen typ výjimky.
 8. Navíc: `connect()` vyžaduje už zapnutý centrál (`checkBluetoothIsOn`) a veřejné čekání na zapnutí má jen hledání.

@@ -227,7 +227,8 @@ my @ZAKAZY = (
                   && $m =~ /^(?:tmp\s*\.\s*renameTo\s*\(\s*soubor\s*\)|soubor\s*\.\s*delete\s*\(\s*\))$/)
               # B2 (docs/53 kap. 6.2): profil tiskárny na iPhonu
               || (relativni($f) eq $PROFIL_TISKARNY_IOS
-                  && $m =~ /^(?:removeItemAtPath|platform\.posix\.rename|rename\s*\(\s*tmp\s*,\s*soubor\s*\))$/);
+                  && ($m =~ /^(?:removeItemAtPath|rename\s*\(\s*tmp\s*,\s*soubor\s*\))$/
+                      || ($m eq 'platform.posix.rename' && substr($aktualni_text, 0, $aktualni_pozice) =~ /(?:\A|\n)import\s+\z/)));
       } },
     # Z12b: přepis obsahu, zkrácení, kopie a přesun souborů (bz 1); stejné výjimky jako Z12.
     #       appendText záměrně ne (koliduje s MiniXml / StringBuilder).

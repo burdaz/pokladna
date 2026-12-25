@@ -260,6 +260,8 @@ ocekavej 1 "Z12b writeToURL v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'data
 ocekavej 1 "Z12b moveItemAtPath v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'fm.moveItemAtPath(a, toPath = b, error = e)')"
 ocekavej 1 "Z12 profil tiskárny iOS v jiném source setu" "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnyIos.kt 'rename(a, b)')"
 ocekavej 1 "Z12 profil tiskárny iOS v podadresáři" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/printing/x/UlozisteTiskarnyIos.kt 'fm.removeItemAtPath(c, e)')"
+ocekavej 1 "Z12 profil tiskárny iOS plně kvalifikovaný rename" "$(vzorekCesta $UTI 'platform.posix.rename(soubor, tmp)')"
+ocekavej 0 "Z12 profil tiskárny iOS import rename" "$(vzorekCesta $UTI 'import platform.posix.rename')"
 ocekavej 1 "Z12 jiný soubor v iOS printing" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/printing/Jiny.kt 'fm.removeItemAtPath(c, e)')"
 ocekavej 1 "Z12b jiný soubor v iOS printing" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/printing/Jiny.kt 'data.writeToFile(c, 0u, e)')"
 ocekavej 1 "Z12 profil tiskárny iOS pod jiným kořenem" "$(vzorekCesta "x/$UTI" 'rename(a, b)')"
