@@ -13,10 +13,12 @@ Zajímá nás zejména:
 - chyby podpisu nebo kanonikalizace zprávy EET,
 - přijetí podvržené odpovědi Finanční správy (ověření podpisu odpovědi),
 - ztráta nebo neodeslání tržby (fronta, lhůta 48 h),
-- únik osobních údajů prodejce (EIČ, u fyzické osoby obvykle s rodným číslem, číslo účtu, adresa) ze zálohy, exportu, logu nebo sdílené kopie souboru,
+- změna dat tržby při opakovaném odeslání nebo duplicitní číslo dokladu,
+- únik osobních údajů prodejce (EIČ, které u fyzické osoby obvykle obsahuje rodné číslo, číslo účtu, adresa) ze zálohy, exportu, logu nebo sdílené kopie souboru,
+- přístup jiné aplikace k souborům nebo komponentám pokladny (sdílení PDF, exportované komponenty),
 - zpracování podvrženého souboru zálohy nebo certifikátu `.p12`.
 
-Do hlášení nevkládejte skutečné EIČ, doklady ani svůj certifikát. Stačí popis a postup, jak chybu vyvolat.
+Do hlášení nevkládejte skutečné EIČ, doklady, svůj certifikát ani jeho heslo. Stačí popis a postup, jak chybu vyvolat.
 
 ## Reporting a vulnerability (English)
 
@@ -29,10 +31,12 @@ We are particularly interested in:
 - errors in signing or canonicalization of the EET message,
 - accepting a forged response from the Financial Administration (response signature verification),
 - losing a sale or failing to send it (queue, 48-hour limit),
+- changing sale data on resend, or a duplicate receipt number,
 - leaking the seller's personal data (tax ID, which for individuals usually contains the birth number, bank account, address) from a backup, export, log or shared copy of a file,
+- another app accessing the register's files or components (PDF sharing, exported components),
 - processing a forged backup file or `.p12` certificate.
 
-Do not include real tax IDs, receipts or your certificate in the report. A description and steps to reproduce are enough.
+Do not include real tax IDs, receipts, your certificate or its password in the report. A description and steps to reproduce are enough.
 
 ## Podporované verze / Supported versions
 

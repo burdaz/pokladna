@@ -12,7 +12,7 @@ Jednoduchá open-source pokladna pro prodejce ve stánku s evidencí tržeb **EE
 - export tržeb do CSV, nešifrovanou zálohu dat do souboru a obnovu ze zálohy v telefonu bez tržeb;
 - zkušební režim bez certifikátu, který nic neodesílá.
 
-**Neumí:** DPH (jen pro neplátce), platební karty, ověření platby přes QR v bance, sklad a účetnictví, víc telefonů v jedné pokladně.
+**Neumí:** DPH (jen pro neplátce), platební karty, ověření platby přes QR v bance, sklad a účetnictví, víc telefonů v jedné pokladně, přepínání telefonu mezi evidenčními jednotkami.
 
 **iPhone:** verze pro iPhone zatím vydaná není. V `main` už jsou hotové její části (mimo jiné export, záloha a obnova přes soubory a tisk přes Bluetooth LE) a sdílený kód se pro ni průběžně překládá a testuje.
 
