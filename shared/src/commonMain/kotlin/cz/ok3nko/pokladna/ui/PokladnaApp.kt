@@ -1,6 +1,5 @@
 package cz.ok3nko.pokladna.ui
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -9,6 +8,7 @@ import androidx.compose.ui.Modifier
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.ui.components.PlaygroundPruh
+import cz.ok3nko.pokladna.ui.components.PruhNadObsahem
 import cz.ok3nko.pokladna.ui.components.ZkusebniPruh
 import cz.ok3nko.pokladna.ui.navigation.PokladnaNavHost
 import cz.ok3nko.pokladna.ui.prostredi.ChybaProstrediRoute
@@ -33,14 +33,7 @@ fun PokladnaApp() {
         CompositionLocalProvider(LocalZkusebni provides zkusebni) {
             Surface(modifier = Modifier.fillMaxSize()) {
                 when (koinInject<StavStartu>()) {
-                    is StavStartu.Povoleno -> Column(modifier = Modifier.fillMaxSize()) {
-                        val sestaveni = koinInject<SestaveniInfo>()
-                        if (sestaveni.jeZkusebni) {
-                            val konec = koinInject<KonecZkousky>()
-                            ZkusebniPruh(onUkoncit = konec::pozadej)
-                        } else if (sestaveni.jeTest) {
-                            PlaygroundPruh()
-                        }
+                    is StavStartu.Povoleno -> PruhNadObsahem(pruh = pruhProstredi(koinInject())) {
                         // po zkoušce: místo ostré navigace přechodová obrazovka (docs/45 kap. 3.5)
                         BranaNavratu { PokladnaNavHost() }
                     }
@@ -50,4 +43,20 @@ fun PokladnaApp() {
             }
         }
     }
+}
+
+/** Pruh podle sestavení; v běžném ostrém provozu žádný (`null`). */
+private fun pruhProstredi(sestaveni: SestaveniInfo): (@Composable () -> Unit)? = when {
+    sestaveni.jeZkusebni -> {
+        {
+            val konec = koinInject<KonecZkousky>()
+            ZkusebniPruh(onUkoncit = konec::pozadej)
+        }
+    }
+
+    sestaveni.jeTest -> {
+        { PlaygroundPruh() }
+    }
+
+    else -> null
 }
