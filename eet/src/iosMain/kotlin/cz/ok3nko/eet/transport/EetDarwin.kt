@@ -67,7 +67,7 @@ internal fun rozhodniVyzvu(metoda: String?): NSURLSessionAuthChallengeDispositio
 }
 
 /**
- * `handleChallenge` pro Darwin engine. Ktor 3.5.1 (`KtorNSURLSessionDelegate`) implementuje jen
+ * `handleChallenge` pro Darwin engine. Ktor 3.5.1–3.6.3 (`KtorNSURLSessionDelegate`, beze změny) implementuje jen
  * task-level `URLSession:task:didReceiveChallenge:completionHandler:`; session-level výzvy (ServerTrust,
  * ClientCertificate, NTLM, Negotiate) proto NSURLSession předává sem také (Apple: bez session-level metody
  * volá task-level). Credential je vždy `null` – u `PerformDefaultHandling` se ignoruje, u zrušení nemá smysl.
