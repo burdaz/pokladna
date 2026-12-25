@@ -54,7 +54,7 @@ Jen návrh: signatury, pseudokód, tabulky. Ostatní dokumenty se nemění, změ
 
 | Co | Kam |
 |---|---|
-| BGTaskScheduler, `NWPathMonitor`, trezor v Keychainu, ochrana souborů (`CompleteUntilFirstUserAuthentication`, `isExcludedFromBackup`) pro DB, snímky a příznak poškození, `UIFileSharingEnabled`/`LSSupportsOpeningDocumentsInPlace`, ATS a `plutil` v CI, kontrola entitlements v `check-bundle-id.sh`, `chranenaDataDostupna` (sonda dostupnosti), S8, hodiny iOS s příznakem `true`, ověření `PRIVACY.md` na iPhonu | **[iOS release]**, kontrakt kap. 3.7 [OP-16, BZ-16] |
+| BGTaskScheduler, `NWPathMonitor`, trezor v Keychainu, ochrana souborů (`CompleteUntilFirstUserAuthentication`, `isExcludedFromBackup`) pro DB, snímky a příznak poškození, `UIFileSharingEnabled`/`LSSupportsOpeningDocumentsInPlace`, ATS a `plutil` v CI, kontrola entitlements v `check-bundle-id.sh`, `chranenaDataDostupna` (sonda dostupnosti), S8, hodiny iOS (`CLOCK_MONOTONIC_RAW`, příznak `false` do pilotu; odchylka `52` Q15), ověření `PRIVACY.md` na iPhonu | **[iOS release]**, kontrakt kap. 3.7 [OP-16, BZ-16] |
 | UI: „evidence neběží“, odložení DB obsluhou (`ChybaIo(cekaPriznak)`, `PoskozeniNepotvrzeno(true)`, `SchemaNeodpovida`), oprava trezoru a potvrzení 2a potvrzením obsluhou (PIN, je-li zapnutý), D8, nápověda k hodinám, žádost o `POST_NOTIFICATIONS`, ukazatel R7, texty o force-stop a baterii, banner po vynuceném ukončení | **[fáze 4]** – rozhodne autor [P7-13] |
 | H10, export, doslání z odložené DB (O14) | **[fáze 4]** |
 | zkušební provoz (PG/`PLNY` v druhém procesu release, bez odesílače) | hotovo, `45` kap. 3.1–3.2 (původní scope vývojářského režimu zrušen) |
@@ -307,7 +307,7 @@ class SystemoveHodiny internal constructor(
 }
 expect fun systemoveHodiny(): Hodiny
 // androidMain: SystemoveHodiny(SystemClock::elapsedRealtime, SPANEK_OVEREN_ANDROID)
-// iosMain:     SystemoveHodiny({ clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / 1_000_000 }, false)   // [iOS release]
+// iosMain:     SystemoveHodiny({ clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / 1_000_000 }, false)   // [iOS release], `52` Q15
 // jvmMain:     SystemoveHodiny({ System.nanoTime() / 1_000_000 }, false)                             // jen testy
 ```
 

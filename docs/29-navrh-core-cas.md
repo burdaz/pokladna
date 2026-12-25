@@ -261,7 +261,7 @@ odhad(k, tedS, monoMs, zivy):                       // čistá, totální
 
 - **Statický příznak:** `Hodiny.monotonicVcetneSpanku` je pevná hodnota implementace, výchozí `false`. PR 7 ho zapne až po kontraktním testu na zařízení.
   - Android: `SystemClock.elapsedRealtime()`.
-  - iOS: `clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)` nebo `mach_continuous_time()`, které spánek počítají; `CLOCK_UPTIME_RAW` a `systemUptime` ne (bz 8).
+  - iOS: `clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)` (rozhodnutí `52` Q15), který spánek počítá; `CLOCK_UPTIME_RAW` a `systemUptime` ne (bz 8).
   - Bez příznaku se neextrapoluje: `StavCasu` nese pásmo posledního měření (`zivy = false`) a 2a ani automatické splnění pravidel 3 a 5 neplatí.
 - **Kontrola za běhu** (op 3), čistá funkce ve `vyhodnot`:
   - každé nové platné měření porovná predikci kotvy `k.casFsMs + (novaKotva.monoMs − k.monoMs)` s naměřeným `novaKotva.casFsMs`;
@@ -556,7 +556,7 @@ internal val stav: StateFlow<StavCasu>
 // core.platform
 interface Hodiny {
     fun ted(): Long
-    /** Monotónní ms včetně hlubokého spánku (Android elapsedRealtime, iOS CLOCK_MONOTONIC_RAW / mach_continuous_time). */
+    /** Monotónní ms včetně hlubokého spánku (Android elapsedRealtime, iOS CLOCK_MONOTONIC_RAW, `52` Q15). */
     fun monotonicMs(): Long
     /** Pevná hodnota implementace; true jen po kontraktním testu spánku (PR 7). */
     val monotonicVcetneSpanku: Boolean get() = false
@@ -670,7 +670,7 @@ override suspend fun poZapisu(p: PrijetiFs, z: ZaverCasu) {                    /
 
 - **[PR 7] `Hodiny`:**
   - Android `ted = currentTimeMillis()/1000`, `monotonicMs = elapsedRealtime()`;
-  - iOS `clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)` / `mach_continuous_time()`;
+  - iOS `clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)` (`52` Q15);
   - `monotonicVcetneSpanku` je pevná hodnota, `true` až po kontraktním testu na zařízení (uspat ≥ 5 min, Δmono ≈ Δreal ± 1 s).
 - **[`shared`] `prepocitejCas()`:**
   - Android: dynamicky registrovaný přijímač s `RECEIVER_NOT_EXPORTED` (bz 8) pro `ACTION_TIME_CHANGED`, `ACTION_TIMEZONE_CHANGED`, `ACTION_DATE_CHANGED`;
