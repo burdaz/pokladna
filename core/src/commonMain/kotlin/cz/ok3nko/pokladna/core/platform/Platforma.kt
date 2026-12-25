@@ -156,6 +156,14 @@ interface ZarizeniTrezor {
      */
     val produkcni: Boolean get() = false
 
+    /**
+     * Systém může trezor vrátit do staršího stavu (docs/54 kap. 7, Q4 A): iOS `true` – obnova iPhonu ze zálohy vrátí
+     * položky Keychainu do téhož telefonu ve stavu ze zálohy (starém i prázdném) a nic to neprozradí. V PRODUKCI je
+     * pak každá volba Z neúplná (`Neuplnost.TrezorMuzeBytStary`). Android `false`: trezor leží mimo zálohu. Stálá
+     * vlastnost platformy, bez I/O.
+     */
+    val muzeVratitStarsiStav: Boolean get() = false
+
     companion object {
         /** Strop počtu stavů řady v trezoru (3 roky × 9 Z; docs/24 kap. 2.2). */
         const val MAX_STAVU_RADY = 27

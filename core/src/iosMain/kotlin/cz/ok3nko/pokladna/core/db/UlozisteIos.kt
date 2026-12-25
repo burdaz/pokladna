@@ -37,7 +37,11 @@ fun ulozisteDb(): UlozisteDb {
 }
 
 /** Testy: libovolný adresář. */
-internal fun ulozisteDbVAdresari(adresar: String, upravy: UpravySouboruDb = UpravySouboruIos(adresar)): UlozisteDb =
+internal fun ulozisteDbVAdresari(
+    adresar: String,
+    upravy: UpravySouboruDb = UpravySouboruIos(adresar),
+    ochrana: OperaceOchrany = OchranaSouboruIos.SystemoveOperace,
+): UlozisteDb =
     UlozisteDbImpl(
         klic = adresar,
         tovarna = IosDriverFactory(adresar),
@@ -46,6 +50,8 @@ internal fun ulozisteDbVAdresari(adresar: String, upravy: UpravySouboruDb = Upra
         jeIos = true,
         // ZIP zálohy v čistém Kotlinu nad systémovou zlib a CommonCrypto (docs/53 kap. 4.2)
         baleni = BaleniZipKontejner(KompreseZlibIos, ::Sha256CommonCrypto, CteniDbSouboruIos(adresar)),
+        // oprava i zpětné čtení vyloučení při každém `otevri` (docs/54 kap. 7.3, R-Z2)
+        vZalozeTelefonu = { Problem.ADRESAR_ZALOHA in OchranaSouboruIos.zajistiAdresar(adresar, ochrana) },
         // NOFOLLOW odmítá odkaz v kterékoli části cesty (iOS /var → /private/var): adresář přes realpath
         neduveryhodne = { n, immutable, rozpocet ->
             CteciSpojeniIosNeduveryhodne("${kanonicky(adresar)}/${n.nazev}", immutable, rozpocet)

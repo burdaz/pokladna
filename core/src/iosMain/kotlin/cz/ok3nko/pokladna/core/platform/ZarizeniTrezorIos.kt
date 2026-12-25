@@ -45,6 +45,9 @@ internal class IosZarizeniTrezor(
     override val prechodneKody = setOf(ERR_SEC_INTERACTION_NOT_ALLOWED)
     override val produkcni = true
 
+    /** Záloha iPhonu vrací položky `…ThisDeviceOnly` do téhož telefonu ve stavu ze zálohy (docs/54 kap. 7.1). */
+    override val muzeVratitStarsiStav = true
+
     // --- značka instalace ---
 
     override fun znackaInstalace(prostredi: EetEnvironment): Trezor<String> = bezpecne("znackaInstalace") {

@@ -6,6 +6,7 @@ import cz.ok3nko.pokladna.core.DuvodRozhodnuti
 import cz.ok3nko.pokladna.core.Neuplnost
 import cz.ok3nko.pokladna.core.PotvrzeniZarizeni
 import cz.ok3nko.pokladna.core.RozhodnutiZarizeni
+import cz.ok3nko.pokladna.core.RucniVylouceni
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.model.Halere
@@ -125,8 +126,56 @@ class RozhodnutiZarizeniViewModelTest {
         assertEquals(true, s.j.zarizeni.zvolenoZ.single().odpovedi.potvrzeniNeuplne)
     }
 
+    /**
+     * iPhone (docs/54 R-Z1): zadaná čísla se do volby dostanou až tlačítkem; do té doby Z zvolit nejde a po něm se
+     * potvrzuje znovu. Neplatné číslo účtenky volbu nezmění; opakované načtení použitá čísla neztratí.
+     */
     @Test
-    fun vsechnyVysledkyZvolZMajiHlasku() = testVm {
+    fun naIPhonuJdeZadatDrivejsiCisla() = testVm {
+        val s = sestav()
+        s.j.zarizeni.volba = VolbaZ(emptyList(), listOf(Neuplnost.TrezorMuzeBytStary), listOf(2, 5))
+        s.nastav(rozhodnuti(DuvodRozhodnuti.OBNOVA))
+        assertNull(assertNotNull(s.dialog).vybraneZ)
+        s.vm.vyberZ(5)
+        s.vm.potvrdNeuplnou(true)
+        assertTrue(assertNotNull(s.dialog).lzeZvolit)
+        s.vm.zmenPosledniCislo("27 4000 01")
+        assertEquals("27400001", s.dialog?.posledniCislo)
+        assertFalse(assertNotNull(s.dialog).lzeZvolit, "nepoužitá čísla by se zahodila")
+        s.vm.pouzijUdaje()
+        assertEquals(true, s.dialog?.posledniNeplatne)
+        assertEquals(1, s.j.zarizeni.nactenoRucne.size, "neplatné číslo volbu nenačte")
+        s.vm.zmenPosledniCislo("2740000123")
+        s.vm.zmenDrivePouzitaZ("3x13")
+        s.vm.pouzijUdaje()
+        val ocekavane = RucniVylouceni(setOf(1, 3), "2740000123")
+        assertEquals(ocekavane, s.j.zarizeni.nactenoRucne.last())
+        val d = assertNotNull(s.dialog)
+        assertFalse(d.posledniNeplatne)
+        assertNull(d.vybraneZ)
+        assertFalse(d.potvrzeniNeuplne, "nová volba = nové potvrzení")
+        s.vm.nactiZnovu()
+        assertEquals(ocekavane, s.j.zarizeni.nactenoRucne.last())
+        s.vm.vyberZ(5)
+        s.vm.potvrdNeuplnou(true)
+        s.vm.zvolZ()
+        assertEquals(5, s.j.zarizeni.zvolenoZ.single().z)
+    }
+
+    /** Android: vstup čísel dialog nenabízí a volba se čte vždy bez ručního vyloučení. */
+    @Test
+    fun bezStarsihoTrezoruSeCislaNezadavaji() = testVm {
+        val s = sestav()
+        s.nastav(rozhodnuti(DuvodRozhodnuti.OBNOVA))
+        s.vm.zmenPosledniCislo("2740000123")
+        s.vm.zmenDrivePouzitaZ("4")
+        s.vm.pouzijUdaje()
+        assertEquals(listOf(RucniVylouceni()), s.j.zarizeni.nactenoRucne)
+        assertTrue(assertNotNull(s.dialog).lzeZvolit)
+    }
+
+    @Test
+    fun vsechnyVysledkyZvolZMajiHlasku()= testVm {
         val ocekavano = mapOf(
             ZmenaZVysledek.Neaktualni to HlaskaZarizeni.NEAKTUALNI,
             ZmenaZVysledek.ZNeniVolne to HlaskaZarizeni.Z_NENI_VOLNE,

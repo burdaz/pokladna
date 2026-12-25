@@ -1055,6 +1055,7 @@ stateDiagram-v2
   - (c) volba je **úplná** (`vol.uplne`). Při neúplné volbě (nečitelná odložená DB, [K3 A]) se `DB_POKLADNA` vylučuje tvrdě jako v `24` 5.2, protože stávající Z je nejspíš Z poškozené DB.
 
   Jinak `ZNeniVolne`. Bez (a)–(c) by se Z spálilo zbytečně.
+- **iPhone v PRODUKCI [ODCHYLKA, `54` kap. 7.3 R-Z1]:** podmínka (c) není nikdy splněna, protože každá volba Z je tam neúplná (kap. 6.2). U nové DB s nakonfigurovanou pokladnou se proto stávající Z nepodrží a vždy se spálí (zásoba 9 za rok). Android beze změny.
 
 ### 6.2 Ruční vyloučení a neúplnost ([K3 A], [K6])
 
@@ -1066,6 +1067,7 @@ stateDiagram-v2
   - `true` bez údajů → volba je neúplná.
 - Neúplná volba bez `potvrzeniNeuplne` → `VyzadujePotvrzeni`; `navrhZ` se nezobrazí jako výchozí.
 - `stavyRady` `Nedostupny` → volba neúplná, nikdy úplná „bez trezoru“ (bezpecak N4).
+- **iPhone v PRODUKCI (`54` kap. 7, Q4 A):** `nactiVolbuZ` přidá vždy `Neuplnost.TrezorMuzeBytStary` (`ZarizeniTrezor.muzeVratitStarsiStav`): obnova iPhonu ze zálohy vrátí Keychain ve starém stavu a nic to neprozradí. Platí pro první konfiguraci, novou DB, obnovu, klon, restart řady i nastavení. Audit má stávající tvar (`neuplna=1`), příčina je jen v UI a v logu. Snímek konců řad (`konce;rady=…`) nese `neuplna=1` také. Dialog rozhodnutí na iPhonu nabídne zadání posledního čísla účtenky (např. VS poslední QR platby) a dříve použitých Z; na Androidu se nemění.
 
 ### 6.3 Transakce „nové Z“ (`zvolZ`)
 

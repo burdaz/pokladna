@@ -27,6 +27,12 @@ class VolbaZ(
 ) {
     val uplne: Boolean get() = neuplnost.isEmpty()
 
+    /** iPhone v PRODUKCI (docs/54 R-Z1): UI vysvětlí zálohu telefonu a nabídne zadání dřívějších čísel. */
+    val trezorMuzeBytStary: Boolean get() = Neuplnost.TrezorMuzeBytStary in neuplnost
+
+    /** Neúplnost i z jiného důvodu než [trezorMuzeBytStary] (odložená DB, trezor, hodiny). */
+    val neuplnaJinak: Boolean get() = neuplnost.any { it != Neuplnost.TrezorMuzeBytStary }
+
     /** `null` = nic volného nebo neúplná volba (Z se jako výchozí nenabídne, [K3 A]). */
     fun navrhZ(nahoda: Random = Random.Default): Int? =
         core?.navrhZ(nahoda) ?: if (core == null && uplne) volnaZ.randomOrNull(nahoda) else null

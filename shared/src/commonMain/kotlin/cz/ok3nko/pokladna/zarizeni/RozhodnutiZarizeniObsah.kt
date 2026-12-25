@@ -80,9 +80,9 @@ import cz.ok3nko.pokladna.resources.dev_qr_yes
 import cz.ok3nko.pokladna.resources.dev_read_failed
 import cz.ok3nko.pokladna.resources.dev_unsent_note
 import cz.ok3nko.pokladna.resources.dev_unsent_note_restored
+import cz.ok3nko.pokladna.resources.dev_z_use_numbers
 import cz.ok3nko.pokladna.resources.komb_dev_clone
 import cz.ok3nko.pokladna.resources.komb_dev_no_confirm_text
-import cz.ok3nko.pokladna.resources.onb_dev_z_incomplete
 import cz.ok3nko.pokladna.resources.onb_dev_z_none
 import cz.ok3nko.pokladna.resources.onb_dev_z_proposal
 import cz.ok3nko.pokladna.resources.onb_dev_z_title
@@ -114,6 +114,9 @@ class AkceZarizeni(
     val onIdPokl: (String) -> Unit = {},
     val onVyberZ: (Int) -> Unit = {},
     val onPotvrdNeuplnou: (Boolean) -> Unit = {},
+    val onDrivePouzitaZ: (String) -> Unit = {},
+    val onPosledniCislo: (String) -> Unit = {},
+    val onPouzijUdaje: () -> Unit = {},
     val onNactiZnovu: () -> Unit = {},
     val onZvolZ: () -> Unit = {},
     val onZeptejSeNaPuvodni: () -> Unit = {},
@@ -149,6 +152,9 @@ fun RozhodnutiZarizeniHost(viewModel: RozhodnutiZarizeniViewModel = koinViewMode
             onIdPokl = viewModel::zmenIdPokl,
             onVyberZ = viewModel::vyberZ,
             onPotvrdNeuplnou = viewModel::potvrdNeuplnou,
+            onDrivePouzitaZ = viewModel::zmenDrivePouzitaZ,
+            onPosledniCislo = viewModel::zmenPosledniCislo,
+            onPouzijUdaje = viewModel::pouzijUdaje,
             onNactiZnovu = viewModel::nactiZnovu,
             onZvolZ = viewModel::zvolZ,
             onZeptejSeNaPuvodni = viewModel::zeptejSeNaPuvodni,
@@ -305,6 +311,22 @@ private fun VarovaniPropadneQr(stav: DialogZarizeniUi) {
     StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.komb_dev_clone, formatKc(q.castHotove)))
 }
 
+/** iPhone (docs/54 kap. 7.3, R-Z1): dřívější čísla, která starší trezor nezná; použijí se až tlačítkem. */
+@Composable
+private fun DrivejsiCisla(stav: DialogZarizeniUi, akce: AkceZarizeni) {
+    PoleDrivejsichCisel(
+        stav.drivePouzitaZ,
+        stav.posledniCislo,
+        stav.posledniNeplatne,
+        enabled = !stav.prace,
+        onDrivePouzitaZ = akce.onDrivePouzitaZ,
+        onPosledniCislo = akce.onPosledniCislo,
+    )
+    if (stav.udajeNepouzite) {
+        SekundarniAkce(stringResource(Res.string.dev_z_use_numbers), akce.onPouzijUdaje, enabled = !stav.prace)
+    }
+}
+
 @Composable
 @Suppress("LongMethod") // odpovědi o klonu + volba Z + potvrzení neúplné volby na jednom místě
 private fun JinyTelefon(stav: DialogZarizeniUi, akce: AkceZarizeni) {
@@ -338,6 +360,7 @@ private fun JinyTelefon(stav: DialogZarizeniUi, akce: AkceZarizeni) {
         }
     }
     Text(stringResource(Res.string.onb_dev_z_title), style = MaterialTheme.typography.titleMedium)
+    if (volba?.trezorMuzeBytStary == true) DrivejsiCisla(stav, akce)
     when {
         volba == null -> Text(stringResource(Res.string.start_loading))
 
@@ -366,7 +389,7 @@ private fun JinyTelefon(stav: DialogZarizeniUi, akce: AkceZarizeni) {
                 }
             }
             if (stav.vyzadujePotvrzeni) {
-                StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_dev_z_incomplete))
+                DuvodyNeuplnosti(volba, jinyDuvod = stav.potvrzeniVyzadovano)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

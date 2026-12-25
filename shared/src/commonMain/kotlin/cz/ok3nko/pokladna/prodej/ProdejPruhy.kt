@@ -48,6 +48,7 @@ import cz.ok3nko.pokladna.resources.cert_import_action
 import cz.ok3nko.pokladna.resources.common_understood
 import cz.ok3nko.pokladna.resources.notice_damage_repeated
 import cz.ok3nko.pokladna.resources.notice_damage_unconfirmed
+import cz.ok3nko.pokladna.resources.notice_db_in_phone_backup
 import cz.ok3nko.pokladna.resources.notice_deferred_db
 import cz.ok3nko.pokladna.resources.notice_interrupted_attempts
 import cz.ok3nko.pokladna.resources.notice_migration
@@ -272,6 +273,9 @@ private fun PruhUpozorneni(u: UpozorneniPriOtevreni, onZavri: (UpozorneniPriOtev
 
         UpozorneniPriOtevreni.OdchylkaPoPotvrzeniCasu ->
             StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.notice_time_after_confirm))
+
+        UpozorneniPriOtevreni.DbVZalozeTelefonu ->
+            StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.notice_db_in_phone_backup))
 
         // karty „Nedokončená QR“ a „Propadlá QR“ s akcemi vykresluje `QrKarty` (docs/36 kap. 5.4)
         // `ZaplacenaQrPoObnove`: kartu doplní Z3c (feat/ui-obnova), zde jen kompilační větev

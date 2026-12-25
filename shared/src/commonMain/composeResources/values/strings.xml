@@ -115,6 +115,7 @@
     </plurals>
     <string name="notice_migration">Data byla aktualizována.</string>
     <string name="notice_time_after_confirm">Po potvrzení času ukázala FS odchylku větší než 10 min. Opravte čas telefonu.</string>
+    <string name="notice_db_in_phone_backup">Databázi tržeb se nepodařilo vyloučit ze zálohy iPhonu. Po obnovení iPhonu ze zálohy by se čísla účtenek mohla opakovat. Neobnovujte iPhone ze zálohy, dokud nejsou všechny tržby odeslané a nemáte uloženou zálohu Pokladny.</string>
     <string name="notice_trezor">Úložiště klíčů je dočasně nedostupné.</string>
     <string name="notice_tag_pending">Značka zařízení se zatím nezapsala.</string>
 

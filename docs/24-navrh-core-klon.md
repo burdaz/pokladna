@@ -298,6 +298,7 @@ Chování metod:
   - **krok 7 ji nikdy nevolá** (statická kontrola, kap. 11).
 - Spotřebitelé stavů (krok 7, `kontrolaHodin` v PR 5) musí počítat s osamělým odlehlým rokem (kap. 6.2, 14).
 - `existujeAlias`: Android `containsAlias`, iOS `SecItemCopyMatching` bez `kSecReturnData` (`bz` S6). Při [K2 A] na iOS `true` jen tehdy, když položka certifikátu nese aktuální `instalace` v `kSecAttrGeneric` (`bz` N7). Rozhraní se kvůli tomu mění na `existujeAlias(alias, instalace)` (rozhodne se s K2).
+- `muzeVratitStarsiStav` (`54` kap. 7.3 R-Z1): stálá vlastnost platformy bez I/O; iOS `true` (záloha iPhonu vrací položky Keychainu do téhož telefonu ve starém stavu), Android a výchozí `false`. Při `true` je každá volba Z v PRODUKCI neúplná; výjimka se počítá jako `true` (fail-closed).
 
 Úložiště (`bz` S6):
 

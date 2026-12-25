@@ -31,6 +31,7 @@ import cz.ok3nko.pokladna.certifikat.ChybaSouboru
 import cz.ok3nko.pokladna.certifikat.DialogVarovaniCertifikatuObsah
 import cz.ok3nko.pokladna.certifikat.FormularP12
 import cz.ok3nko.pokladna.certifikat.textVarovaniCertifikatu
+import cz.ok3nko.pokladna.core.RucniVylouceni
 import cz.ok3nko.pokladna.core.VarovaniUdaju
 import cz.ok3nko.pokladna.oaplikaci.NahlasitChybuTlacitko
 import cz.ok3nko.pokladna.resources.Res
@@ -52,16 +53,13 @@ import cz.ok3nko.pokladna.resources.onb_data_title
 import cz.ok3nko.pokladna.resources.onb_dev_change_answer
 import cz.ok3nko.pokladna.resources.onb_dev_create
 import cz.ok3nko.pokladna.resources.onb_dev_exclusion_note
-import cz.ok3nko.pokladna.resources.onb_dev_last_number
-import cz.ok3nko.pokladna.resources.onb_dev_last_number_invalid
 import cz.ok3nko.pokladna.resources.onb_dev_load
 import cz.ok3nko.pokladna.resources.onb_dev_no
 import cz.ok3nko.pokladna.resources.onb_dev_question
 import cz.ok3nko.pokladna.resources.onb_dev_title
-import cz.ok3nko.pokladna.resources.onb_dev_used_z
 import cz.ok3nko.pokladna.resources.onb_dev_yes
 import cz.ok3nko.pokladna.resources.onb_dev_z_exhausted
-import cz.ok3nko.pokladna.resources.onb_dev_z_incomplete
+import cz.ok3nko.pokladna.resources.onb_dev_z_old_backup_how
 import cz.ok3nko.pokladna.resources.onb_dev_z_none
 import cz.ok3nko.pokladna.resources.onb_dev_z_proposal
 import cz.ok3nko.pokladna.resources.onb_dev_z_title
@@ -111,6 +109,8 @@ import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zarizeni.DuvodyNeuplnosti
+import cz.ok3nko.pokladna.zarizeni.PoleDrivejsichCisel
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -402,29 +402,13 @@ private fun OtazkaDrive(z: ZarizeniUiState, akce: OnboardingAkce, prace: Boolean
     VolbaRadek(stringResource(Res.string.onb_dev_no), z.drivePouzivano == false, !prace) { akce.onOdpovedDrive(false) }
     VolbaRadek(stringResource(Res.string.onb_dev_yes), z.drivePouzivano == true, !prace) { akce.onOdpovedDrive(true) }
     if (z.drivePouzivano == true) {
-        OutlinedTextField(
-            value = z.drivePouzitaZ,
-            onValueChange = akce.onDrivePouzitaZ,
+        PoleDrivejsichCisel(
+            z.drivePouzitaZ,
+            z.posledniCislo,
+            z.posledniNeplatne,
             enabled = !prace,
-            label = { Text(stringResource(Res.string.onb_dev_used_z)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = z.posledniCislo,
-            onValueChange = akce.onPosledniCislo,
-            enabled = !prace,
-            label = { Text(stringResource(Res.string.onb_dev_last_number)) },
-            isError = z.posledniNeplatne,
-            supportingText = if (z.posledniNeplatne) {
-                ({ Text(stringResource(Res.string.onb_dev_last_number_invalid)) })
-            } else {
-                null
-            },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
+            onDrivePouzitaZ = akce.onDrivePouzitaZ,
+            onPosledniCislo = akce.onPosledniCislo,
         )
         StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.onb_dev_exclusion_note))
     }
@@ -458,7 +442,11 @@ private fun VolbaZObsah(z: ZarizeniUiState, akce: OnboardingAkce, prace: Boolean
             }
         }
         if (z.vyzadujePotvrzeni) {
-            StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_dev_z_incomplete))
+            DuvodyNeuplnosti(volba, jinyDuvod = z.neuplnaBezUdaju || z.potvrzeniVyzadovano)
+            // čísla se zadávají na předchozí otázce, ne tady
+            if (volba.trezorMuzeBytStary && z.rucneNactene == RucniVylouceni()) {
+                Text(stringResource(Res.string.onb_dev_z_old_backup_how), style = MaterialTheme.typography.bodyMedium)
+            }
             VolbaRadekCheckbox(
                 text = stringResource(Res.string.dev_incomplete_confirm),
                 zaskrtnuto = z.potvrzeniNeuplne,
