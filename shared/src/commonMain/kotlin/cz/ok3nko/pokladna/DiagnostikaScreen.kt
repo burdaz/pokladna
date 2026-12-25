@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -29,13 +31,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.crypto.EetSigner
 import cz.ok3nko.eet.crypto.KlicoveUloziste
+import cz.ok3nko.eet.crypto.MAX_P12_B
 import cz.ok3nko.eet.crypto.PuvodChyby
 import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.eet.model.TrzbaData
@@ -44,6 +46,7 @@ import cz.ok3nko.eet.odesilani.Priprava
 import cz.ok3nko.eet.odesilani.ktorEetOdesilacFactory
 import cz.ok3nko.eet.xml.EetXml
 import cz.ok3nko.pokladna.certifikat.DiagnostikaCertifikatuViewModel
+import cz.ok3nko.pokladna.certifikat.prectiNejvys
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.diag_file_protection_ok
@@ -51,7 +54,7 @@ import cz.ok3nko.pokladna.resources.diag_file_protection_problem
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
-import io.github.vinceglb.filekit.readBytes
+import io.github.vinceglb.filekit.source
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
@@ -86,7 +89,8 @@ internal fun DiagnostikaScreen() {
 
     var p12Bytes by remember { mutableStateOf<ByteArray?>(null) }
     var p12Name by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    // heslo v TextFieldState (ne v String), stejně jako FormularP12
+    val password = remember { TextFieldState() }
     var busy by remember { mutableStateOf(false) }
     val podpis = certStav.podpis
     val zaneprazdneno = busy || certStav.prace
@@ -117,8 +121,13 @@ internal fun DiagnostikaScreen() {
     ) { file ->
         if (file != null) {
             run("Načtení souboru") {
-                val bytes = file.readBytes()
+                val bytes = prectiNejvys(MAX_P12_B) { file.source() }
                 p12Bytes = bytes
+                if (bytes == null) {
+                    p12Name = ""
+                    say("✖ Soubor je větší než $MAX_P12_B B")
+                    return@run
+                }
                 p12Name = file.name
                 say("Vybrán ${file.name} (${bytes.size} B)")
                 if (!file.name.lowercase().let { it.endsWith(".p12") || it.endsWith(".pfx") }) {
@@ -154,19 +163,17 @@ internal fun DiagnostikaScreen() {
                 OutlinedButton(onClick = { picker.launch() }) { Text("Vybrat .p12") }
                 Text(p12Name.ifEmpty { "nevybráno" }, modifier = Modifier.padding(top = 12.dp))
             }
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
+            OutlinedSecureTextField(
+                state = password,
                 label = { Text("Heslo k .p12") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(enabled = !zaneprazdneno && p12Bytes != null, onClick = {
                 // heslo ze stavu hned pryč (nezůstane v UI ani ve stavu); ViewModel pole po načtení vynuluje
-                val heslo = password.toCharArray()
-                password = ""
+                val text = password.text
+                val heslo = CharArray(text.length) { text[it] }
+                password.clearText()
                 certVm.nacti(p12Bytes!!, heslo)
             }) { Text("Načíst a vyhodnotit") }
             Text(

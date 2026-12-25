@@ -11,8 +11,8 @@ import cz.ok3nko.eet.crypto.MAX_P12_B
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
-import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.size
+import io.github.vinceglb.filekit.source
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -37,10 +37,12 @@ internal class SouborP12 {
     private var verze = 0
 
     /**
-     * Načte soubor, předchozí zahodí. Velikost se kontroluje před načtením (ochrana proti OOM). Chyba čtení (soubor
-     * z cloudu bez připojení, odebrané oprávnění) → [ChybaSouboru.NECITELNY]; z výjimky se nic neloguje ani neukazuje.
+     * Načte soubor, předchozí zahodí. Hlášená [velikost] jen ušetří čtení zjevně velkého souboru; poskytovatel ji
+     * nemusí znát (−1) nebo ji hlásí nepřesně. Mez proto drží [cti]: dostane limit v bajtech a pro delší soubor vrátí
+     * `null` (viz [prectiNejvys]) → [ChybaSouboru.PRILIS_VELKY]. Chyba čtení (soubor z cloudu bez připojení, odebrané
+     * oprávnění) → [ChybaSouboru.NECITELNY]; z výjimky se nic neloguje ani neukazuje.
      */
-    suspend fun nacti(nazev: () -> String, velikost: () -> Long, cti: suspend () -> ByteArray) {
+    suspend fun nacti(nazev: () -> String, velikost: () -> Long, cti: suspend (limit: Int) -> ByteArray?) {
         zahod()
         val moje = verze
         try {
@@ -49,13 +51,17 @@ internal class SouborP12 {
                 return
             }
             val jmeno = nazev()
-            val nove = cti()
-            // mezitím novější výběr nebo zahození: tento výsledek už neplatí
-            if (verze == moje) {
-                bajty = nove
-                this.nazev = jmeno
-            } else {
-                nove.fill(0)
+            val nove = cti(MAX_P12_B)
+            when {
+                // mezitím novější výběr nebo zahození: tento výsledek už neplatí
+                verze != moje -> nove?.fill(0)
+
+                nove == null -> chyba = ChybaSouboru.PRILIS_VELKY
+
+                else -> {
+                    bajty = nove
+                    this.nazev = jmeno
+                }
             }
         } catch (e: CancellationException) {
             throw e
@@ -92,7 +98,7 @@ internal fun rememberVyberP12(onVybrano: () -> Unit): Pair<SouborP12, () -> Unit
     val picker = rememberFilePickerLauncher(type = FileKitType.File(), onError = {}) { file ->
         if (file != null) {
             onVybrano()
-            scope.launch { soubor.nacti({ file.name }, { file.size() }, { file.readBytes() }) }
+            scope.launch { soubor.nacti({ file.name }, { file.size() }, { prectiNejvys(it) { file.source() } }) }
         }
     }
     return soubor to { picker.launch() }
