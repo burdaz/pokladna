@@ -35,7 +35,7 @@
     <string name="onb_dev_z_none">Z nejde navrhnout, ověřte ručně.</string>
     <string name="onb_dev_z_incomplete">Volbu Z nelze ověřit úplně (nečitelná odložená databáze, trezor nebo hodiny, chybí údaje o dřívějším používání, nebo to vyžaduje evidence). Vyberte Z ručně a potvrďte, že jste ověřili, že žádná dřívější kopie toto Z nepoužívá.</string>
     <!-- Jen iPhone (docs/54 kap. 7): trezor může být ze starší zálohy telefonu -->
-    <string name="dev_z_old_backup">iPhone může po obnově ze zálohy vrátit starší údaje o číslech zařízení. Zadejte poslední číslo účtenky z tohoto telefonu (např. variabilní symbol poslední QR platby ve výpisu z banky) nebo dříve použitá čísla zařízení, nebo volbu výslovně potvrďte.</string>
+    <string name="dev_z_old_backup">iPhone může po obnově ze zálohy vrátit starší údaje o číslech zařízení. Zadejte poslední číslo účtenky z tohoto nebo předchozího telefonu (např. variabilní symbol poslední QR platby ve výpisu z banky) nebo dříve použitá čísla zařízení, nebo volbu výslovně potvrďte.</string>
     <string name="onb_dev_z_old_backup_how">Čísla zadáte po volbě „Změnit odpověď“ a „Ano, dříve jsem ji používal(a)“.</string>
     <string name="dev_z_use_numbers">Použít zadaná čísla</string>
     <string name="dev_z_use_numbers_first">Nejdřív použijte zadaná čísla.</string>

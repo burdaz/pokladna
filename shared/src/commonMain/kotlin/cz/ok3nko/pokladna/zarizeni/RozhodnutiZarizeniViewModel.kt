@@ -391,6 +391,7 @@ class RozhodnutiZarizeniViewModel(
     /** Znovu načte volbu Z (po `Neaktualni`, `ZNeniVolne`). */
     fun nactiZnovu() {
         val r = lok.value?.rozhodnuti ?: return
+        upravPro(r) { it.copy(hlaska = null) } // hláška o neúspěchu nesmí zůstat nad nově načtenou volbou
         viewModelScope.launch { nactiVolbu(r) }
     }
 

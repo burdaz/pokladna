@@ -20,6 +20,7 @@ import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.QrRezervace
 import cz.ok3nko.pokladna.jadro.VolbaZ
 import cz.ok3nko.pokladna.jadro.testVm
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlin.random.Random
 import kotlin.test.Test
@@ -172,6 +173,146 @@ class RozhodnutiZarizeniViewModelTest {
         s.vm.pouzijUdaje()
         assertEquals(listOf(RucniVylouceni()), s.j.zarizeni.nactenoRucne)
         assertTrue(assertNotNull(s.dialog).lzeZvolit)
+    }
+
+    /** iPhone s načtenou volbou bez zadaných čísel (jen Z z [volna], potvrzuje se vždy). */
+    private fun S.iPhone(vararg volna: Int, duvod: DuvodRozhodnuti = DuvodRozhodnuti.OBNOVA) {
+        j.zarizeni.volba = VolbaZ(emptyList(), listOf(Neuplnost.TrezorMuzeBytStary), volna.toList())
+        nastav(rozhodnuti(duvod))
+    }
+
+    /** Selhání načtení se zadanými čísly: Z zvolit nejde, čísla zůstanou a opakování je pošle znovu. */
+    @Test
+    fun selhaneNacteniSCislyJdeZopakovat() = testVm {
+        val s = sestav()
+        s.iPhone(2, 5)
+        assertFalse(assertNotNull(s.dialog).nacteniSCislySelhalo, "načtená volba")
+        val volba = s.j.zarizeni.volba
+        s.vm.zmenDrivePouzitaZ("3")
+        s.vm.zmenPosledniCislo("2740000123")
+        s.j.zarizeni.volba = null
+        s.vm.pouzijUdaje()
+        val ocekavane = RucniVylouceni(setOf(3), "2740000123")
+        repeat(2) { pokus ->
+            val d = assertNotNull(s.dialog)
+            assertTrue(d.nacteniSCislySelhalo, "pokus $pokus")
+            assertFalse(d.lzeZvolit)
+            assertEquals(HlaskaZarizeni.NEAKTUALNI, d.hlaska)
+            assertEquals("3" to "2740000123", d.drivePouzitaZ to d.posledniCislo)
+            assertEquals(ocekavane, s.j.zarizeni.nactenoRucne.last())
+            if (pokus == 0) s.vm.nactiZnovu()
+        }
+        // bez volby se vstup nemění: opakování jde s ověřenými čísly
+        s.vm.zmenPosledniCislo("1")
+        s.vm.pouzijUdaje()
+        assertEquals(3, s.j.zarizeni.nactenoRucne.size)
+        s.j.zarizeni.volba = volba
+        s.vm.nactiZnovu()
+        assertEquals(ocekavane, s.j.zarizeni.nactenoRucne.last())
+        val d = assertNotNull(s.dialog)
+        assertFalse(d.nacteniSCislySelhalo)
+        assertFalse(d.udajeNepouzite)
+        assertFalse(d.potvrzeniNeuplne)
+        s.vm.vyberZ(5)
+        s.vm.potvrdNeuplnou(true)
+        assertTrue(assertNotNull(s.dialog).lzeZvolit)
+    }
+
+    /** Použitá čísla jde vymazat: volba se načte znovu bez ručního vyloučení. */
+    @Test
+    fun vymazanaCislaSeNepouziji() = testVm {
+        val s = sestav()
+        s.iPhone(2, 5)
+        s.vm.zmenDrivePouzitaZ("3")
+        s.vm.pouzijUdaje()
+        assertEquals(RucniVylouceni(setOf(3)), s.j.zarizeni.nactenoRucne.last())
+        s.vm.zmenDrivePouzitaZ("")
+        assertTrue(assertNotNull(s.dialog).udajeNepouzite, "volba ještě vylučuje 3")
+        s.vm.pouzijUdaje()
+        assertEquals(RucniVylouceni(), s.j.zarizeni.nactenoRucne.last())
+        assertEquals(3, s.j.zarizeni.nactenoRucne.size)
+        s.vm.pouzijUdaje() // nic nového: volba se znovu nenačítá
+        assertEquals(3, s.j.zarizeni.nactenoRucne.size)
+    }
+
+    /** Vstup čísel během načítání a během zápisu volby se ignoruje. */
+    @Test
+    fun behemPraceSeCislaNemeni() = testVm {
+        val s = sestav()
+        s.iPhone(2, 5)
+        s.vm.zmenDrivePouzitaZ("3")
+        val nacti = CompletableDeferred<Unit>()
+        s.j.zarizeni.branaNacti = nacti
+        s.vm.pouzijUdaje()
+        var d = assertNotNull(s.dialog)
+        assertTrue(d.prace)
+        assertFalse(d.nacteniSCislySelhalo, "načítání není selhání")
+        s.vm.zmenDrivePouzitaZ("37")
+        s.vm.zmenPosledniCislo("2740000123")
+        s.vm.pouzijUdaje()
+        assertEquals(2, s.j.zarizeni.nactenoRucne.size)
+        nacti.complete(Unit)
+        d = assertNotNull(s.dialog)
+        assertFalse(d.prace)
+        assertEquals("3" to "", d.drivePouzitaZ to d.posledniCislo)
+
+        val zvol = CompletableDeferred<Unit>()
+        s.j.zarizeni.branaZvol = zvol
+        s.vm.vyberZ(5)
+        s.vm.potvrdNeuplnou(true)
+        s.vm.zvolZ()
+        assertTrue(assertNotNull(s.dialog).prace)
+        s.vm.zmenDrivePouzitaZ("5")
+        s.vm.zmenPosledniCislo("2750000001")
+        s.vm.pouzijUdaje()
+        s.vm.zvolZ() // druhé klepnutí
+        zvol.complete(Unit)
+        d = assertNotNull(s.dialog)
+        assertEquals("3" to "", d.drivePouzitaZ to d.posledniCislo)
+        assertEquals(2, s.j.zarizeni.nactenoRucne.size)
+        assertEquals(5, s.j.zarizeni.zvolenoZ.single().z)
+    }
+
+    /** Nové rozhodnutí začíná bez čísel; doběhlé načtení starého rozhodnutí do něj nezasáhne. */
+    @Test
+    fun noveRozhodnutiVymazeZadanaCisla() = testVm {
+        val s = sestav()
+        s.iPhone(2, 5)
+        s.vm.zmenDrivePouzitaZ("3")
+        s.vm.zmenPosledniCislo("2740000123")
+        val stare = CompletableDeferred<Unit>()
+        s.j.zarizeni.branaNacti = stare
+        s.vm.pouzijUdaje()
+        s.j.zarizeni.branaNacti = null
+        s.iPhone(6, 7, duvod = DuvodRozhodnuti.RESTART_RADY)
+        assertEquals(RucniVylouceni(), s.j.zarizeni.nactenoRucne.last())
+        s.j.zarizeni.volba = VolbaZ(emptyList(), emptyList(), listOf(1))
+        stare.complete(Unit)
+        val d = assertNotNull(s.dialog)
+        assertEquals(DuvodRozhodnuti.RESTART_RADY, d.duvod)
+        assertEquals("" to "", d.drivePouzitaZ to d.posledniCislo)
+        assertEquals("" to "", d.drivePouzitaZNactena to d.posledniCisloNactene)
+        assertFalse(d.posledniNeplatne)
+        assertEquals(listOf(6, 7), d.volba?.volnaZ)
+    }
+
+    /** `Neaktualni` po `zvolZ` načte volbu znovu se zadanými čísly a chce nový výběr i potvrzení. */
+    @Test
+    fun neaktualniVolbaSeNacteZnovuSCisly() = testVm {
+        val s = sestav()
+        s.iPhone(2, 5)
+        s.vm.zmenDrivePouzitaZ("3")
+        s.vm.pouzijUdaje()
+        s.vm.vyberZ(5)
+        s.vm.potvrdNeuplnou(true)
+        s.j.zarizeni.zvolVysledek = ZmenaZVysledek.Neaktualni
+        s.vm.zvolZ()
+        assertEquals(3, s.j.zarizeni.nactenoRucne.size)
+        assertEquals(RucniVylouceni(setOf(3)), s.j.zarizeni.nactenoRucne.last())
+        val d = assertNotNull(s.dialog)
+        assertNull(d.vybraneZ)
+        assertFalse(d.potvrzeniNeuplne)
+        assertEquals(HlaskaZarizeni.NEAKTUALNI, d.hlaska)
     }
 
     @Test
