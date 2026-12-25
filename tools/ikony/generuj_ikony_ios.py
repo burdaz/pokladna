@@ -30,7 +30,8 @@ VYREZ_OD, VYREZ_STRANA = 18.0, 72.0
 PODRADKY = 8  # vyhlazení svisle; vodorovně se pokrytí počítá přesně
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
-POVOLENE_ATRIBUTY = {ANDROID + a for a in ("fillColor", "pathData")}
+ATRIBUTY_VEKTORU = {ANDROID + a for a in ("width", "height", "viewportWidth", "viewportHeight")}
+ATRIBUTY_CESTY = {ANDROID + a for a in ("fillColor", "pathData")}
 
 
 def body_cesty(data):
@@ -50,6 +51,8 @@ def body_cesty(data):
                 continue
         if prikaz is None or prikaz not in "MLHVmlhv":
             raise ValueError(f"nepodporovaný příkaz „{prikaz}“ v pathData: {data}")
+        if not body and prikaz not in "Mm":
+            raise ValueError(f"cesta nezačíná příkazem M v pathData: {data}")
         rel = prikaz.islower()
         if prikaz in "Hh":
             x = float(tokeny[i]) + (x if rel else 0)
@@ -75,10 +78,12 @@ def nacti_vektor(soubor):
     rozmery = [float(vektor.get(ANDROID + a, 0)) for a in ("viewportWidth", "viewportHeight")]
     if vektor.tag != "vector" or rozmery != [PLATNO, PLATNO]:
         raise ValueError(f"{soubor}: čeká se <vector> s plátnem {PLATNO:g} × {PLATNO:g}")
+    if set(vektor.attrib) != ATRIBUTY_VEKTORU:
+        raise ValueError(f"{soubor}: nepodporované atributy <vector> {sorted(vektor.attrib)}")
     vrstvy = []
     for cesta in vektor:
         barva = cesta.get(ANDROID + "fillColor", "")
-        if cesta.tag != "path" or len(cesta) or set(cesta.attrib) != POVOLENE_ATRIBUTY:
+        if cesta.tag != "path" or len(cesta) or set(cesta.attrib) != ATRIBUTY_CESTY:
             raise ValueError(f"{soubor}: nepodporovaný prvek <{cesta.tag}> {sorted(cesta.attrib)}")
         if not re.fullmatch(r"#[0-9A-Fa-f]{6}", barva):
             raise ValueError(f"{soubor}: barva „{barva}“ není #RRGGBB")
@@ -87,7 +92,7 @@ def nacti_vektor(soubor):
 
 
 def pokryti_radku(mnohouhelniky, radek):
-    """Pokrytí pixelů řádku (0–1); části cesty se nesmějí překrývat (vektory ikony to splňují)."""
+    """Pokrytí pixelů řádku (0–1), pravidlo nonZero (výchozí fillType Androidu)."""
     pokryti = [0.0] * VELIKOST
     for k in range(PODRADKY):
         yy = radek + (k + 0.5) / PODRADKY
@@ -95,9 +100,16 @@ def pokryti_radku(mnohouhelniky, radek):
         for body in mnohouhelniky:
             for (x1, y1), (x2, y2) in zip(body, body[1:] + body[:1]):
                 if (y1 <= yy) != (y2 <= yy):
-                    pruseciky.append(x1 + (yy - y1) * (x2 - x1) / (y2 - y1))
+                    pruseciky.append((x1 + (yy - y1) * (x2 - x1) / (y2 - y1), 1 if y2 > y1 else -1))
         pruseciky.sort()
-        for od, do in zip(pruseciky[::2], pruseciky[1::2]):
+        useky, obtoceni = [], 0
+        for x, smer in pruseciky:
+            if obtoceni == 0:
+                zacatek = x
+            obtoceni += smer
+            if obtoceni == 0:
+                useky.append((zacatek, x))
+        for od, do in useky:
             od, do = max(od, 0.0), min(do, float(VELIKOST))
             for px in range(int(od), min(int(do) + 1, VELIKOST)):
                 pokryti[px] += max(0.0, min(do, px + 1) - max(od, px)) / PODRADKY
@@ -130,11 +142,12 @@ def blok(typ, data):
     return struct.pack(">I", len(data)) + typ + data + struct.pack(">I", zlib.crc32(typ + data))
 
 
+PODPIS = b"\x89PNG\r\n\x1a\n"
 HLAVICKA = struct.pack(">IIBBBBB", VELIKOST, VELIKOST, 8, 2, 0, 0, 0)  # 8 bitů, typ 2 = RGB bez alfa
 
 
 def png(data):
-    return (b"\x89PNG\r\n\x1a\n" + blok(b"IHDR", HLAVICKA) + blok(b"sRGB", b"\0")
+    return (PODPIS + blok(b"IHDR", HLAVICKA) + blok(b"sRGB", b"\0")
             + blok(b"IDAT", zlib.compress(data, 9)) + blok(b"IEND", b""))
 
 
@@ -142,11 +155,13 @@ def shodne(soubor, data):
     """Porovná obsah, ne bajty souboru: komprese se může mezi verzemi zlib lišit."""
     if not soubor.is_file():
         return False
-    obsah, bloky, i = soubor.read_bytes(), [], 8
+    obsah, bloky, i = soubor.read_bytes(), [], len(PODPIS)
     while i + 8 <= len(obsah):
         delka, typ = struct.unpack(">I4s", obsah[i:i + 8])
         bloky.append((typ, obsah[i + 8:i + 8 + delka]))
         i += 12 + delka
+    if obsah != PODPIS + b"".join(blok(typ, d) for typ, d in bloky):  # podpis, CRC, nic navíc
+        return False
     if [typ for typ, _ in bloky] != [b"IHDR", b"sRGB", b"IDAT", b"IEND"] or bloky[0][1] != HLAVICKA:
         return False
     try:
