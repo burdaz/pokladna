@@ -28,12 +28,12 @@ tools/release/check-version.sh            # jen version.properties a project.pbx
 tools/release/check-version.sh \
   --android androidApp/build/outputs/apk/debug/output-metadata.json \
   --android androidApp/build/outputs/apk/release/output-metadata.json
-tools/release/check-version.sh --ios <DerivedData>/Build/Products/Debug-iphonesimulator/Pokladna.app
+tools/release/check-version.sh --ios build/xcode-dd/Build/Products/Debug-iphonesimulator/Pokladna.app
 ```
 
 - Vždy: tvar `version.properties` (stejná pravidla jako Gradle) a že `project.pbxproj` neobsahuje `MARKETING_VERSION` ani `CURRENT_PROJECT_VERSION`.
 - `--android <output-metadata.json>`: `versionCode`/`versionName` z `build/outputs/apk/<varianta>/output-metadata.json`; release přesně, debug porovná prefix `X.Y.Z` (budoucí `versionNameSuffix`).
-- `--ios <.app>`: `plutil -extract` `CFBundleShortVersionString` a `CFBundleVersion` z `Info.plist` v `.app`. CI cestu k `.app` zjistí z `xcodebuild … -showBuildSettings -json` se stejnými argumenty jako Xcode build (target `iosApp`: `BUILT_PRODUCTS_DIR` + `FULL_PRODUCT_NAME`); lokálně stačí build s `-derivedDataPath <složka>` a cesta `<složka>/Build/Products/Debug-iphonesimulator/Pokladna.app`.
+- `--ios <.app>`: `plutil -extract` `CFBundleShortVersionString` a `CFBundleVersion` z `Info.plist` v `.app`. CI cestu k `.app` zjistí z `xcodebuild … -showBuildSettings -json` se stejnými argumenty jako Xcode build (target `iosApp`: `BUILT_PRODUCTS_DIR` + `FULL_PRODUCT_NAME`); lokálně stačí build s `-derivedDataPath build/xcode-dd` (příkaz v `11`, složka ve worktree, `15` Úklid) a cesta `build/xcode-dd/Build/Products/Debug-iphonesimulator/Pokladna.app`.
 - Negativní případy ověřeny ručně jednou (`0.1`, `0.100.0`, `01.0.0`, `0.0.0`, CRLF, `-beta`) – chyba shodí konfiguraci Gradlu i skript.
 
 ### Postup zvýšení verze

@@ -94,7 +94,7 @@ Rozhodnuto doporučenou variantou (nemění chování vůči EET), k potvrzení 
 | revokace (CRL, OCSP) | nebude ve v1 [R7] |
 | podpis `Chyba`, `Fault`, `OverenoOk` | FS je nepodepisuje (krok 0 P14); B-3 trvá |
 | zbytková rizika protokolu (kap. 11) | přijatá vlastnost, nic se na ně nestaví |
-| UI (banner „aktualizujte aplikaci“) | fáze 4 |
+| UI (banner „aktualizujte aplikaci“) | hotovo, `49` kap. 13 |
 | `EetXml`, `EetPriprava`, podpis zprávy, schéma DB | beze změny; `GoldenTest`, `SignatureJvmTest`, `verify_template.py`, `verify_fs_samples.py` musí projít |
 
 ---

@@ -41,6 +41,7 @@ internal object NahledSestaveni {
             posledniCas = u.posledniCas,
             ceka = u.ceka,
             odmitnuto = u.odmitnuto,
+            cekajici = u.cekajici?.let { NahledCekajici(it.kladne, it.zaporne, it.od, it.doo) },
             qr = u.qr?.let { NahledQr(it.poradCis, it.castkaQr, it.celkem) },
             pocetPredvoleb = u.pocetPredvoleb,
             pocetNastaveni = u.pocetNastaveni,

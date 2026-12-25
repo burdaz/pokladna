@@ -168,9 +168,10 @@ e  po úspěšném otevření smazat pred-obnovou
 
 ### 2.8 Náhled (krok 3)
 
-- **Ze zálohy:** datum a stáří; jméno, IČO, adresa, EIČ, jednotka, pokladna, **celý IBAN**; počet tržeb, poslední číslo a čas; čekající a odmítnuté; otevřená QR platba.
+- **Ze zálohy:** datum a stáří; jméno, IČO, adresa, EIČ, jednotka, pokladna, **celý IBAN**; počet tržeb, poslední číslo a čas; čekající a odmítnuté; u čekajících součet kladných a součet záporných částek a období (první a poslední den tržby); otevřená QR platba.
 - **Nahradí se v tomto telefonu:** výčet toho, co v něm je – údaje prodejce a pokladny, předvolby (počet), nastavení, záznam certifikátu. Rozpracované doslání se přenese.
 - **Varování:**
+  - Jsou-li čekající tržby (R11): „Čekající tržby ze zálohy se odešlou finanční správě pod vaším certifikátem a nejde to vzít zpět. Zkontrolujte jejich částky a období. Obnovujte jen vlastní zálohu.“ Bez dalšího zaškrtávacího potvrzení (kap. 8).
   - „Prodeje po {datum a čas zálohy} v záloze nejsou. **Pokud je starý telefon nestihl odeslat, aplikace je už neodešle.**“
   - „Na starém telefonu přestaňte prodávat.“
   - QR: „Číslo {číslo} propadne. Pokud zákazník zaplatil a starý telefon platbu nezaevidoval, zaevidujte ji po obnově novým QR prodejem na stejnou částku. Nabídne-li ji karta na obrazovce Prodej, použijte jen kartu.“ (Z3c; dřívější znění „běžným prodejem“ vedlo ke dvojímu zaevidování.)
@@ -375,7 +376,7 @@ Stav po Z3b: `obnova.vylouceno` (jen PRODUKCE; `rok:Z` ze zálohy a Z pokladny z
 | R8 | Potvrzené jiné EIČ, které patří jinému poplatníkovi | výslovné potvrzení, výchozí odmítnutí, varování 1 od FS |
 | R9 | Poškozená DB nejde přečíst vůbec | stav `NEUPLNY`, poslední záloha, uložení souboru k ruční analýze |
 | R10 | FS by zprávu s `false` bez předchozí odmítl | `PlaygroundIT` před Z2b; zdroje to nenaznačují |
-| R11 | Podstrčený soubor se smyšlenými tržbami pod vlastním EIČ: obsluha je může potvrdit i po náhledu a odeslání do FS je nevratné | přijato po opatření: povinný náhled s počtem, součty, obdobím a varováním při jiné jednotce nebo pokladně |
+| R11 | Podstrčený soubor se smyšlenými tržbami pod vlastním EIČ: obsluha je může potvrdit i po náhledu a odeslání do FS je nevratné | přijato po opatření, **platí pro doslání (Z2) i celou obnovu (Z3)**: povinný náhled s počtem, součtem kladných a záporných částek a obdobím čekajících tržeb. Z2 navíc varuje při jiné jednotce nebo pokladně (3.3); Z3 upozorní, že se čekající tržby odešlou pod certifikátem obsluhy a obnovovat se má jen vlastní záloha (2.8) |
 | R13 | Pravidla `cislo_bez_trzby` a `neverohodny_cas_id` (max id) by po ročním mazání tržeb odmítla legitimní zálohy | **vyřešeno `48`:** čísla se mažou s tržbami, nejvyšší `rowid` čísla zůstává a `VACUUM INTO` ho zachová, pravidla se proto neměnila; uvolnilo se jen `qr_restart_vazba` pro smazané roky a přibylo `rocni_mazani` (`ZalohaPoMazaniTest`, `ValidatorMazaniTest`) |
 | R12 | Zahlcení velkým nebo složitým souborem (do 64 MiB a 60 s) | přijato: jen nepohodlí, data se nemění |
 
@@ -393,6 +394,7 @@ Stav po Z3b: `obnova.vylouceno` (jen PRODUKCE; `rok:Z` ze zálohy a Z pokladny z
 | **Rok mimo 2026–2099** (kap. 2.7, Q2) | **A: odmítá jen `dat_trzby`, `trzba.vytvoreno`, `pridelen`, `dat_odesl`; ostatní časy varují** (řídicí session 19. 12. 2026) | B všechny časy |
 | **ROK_PRED_POTVRZENYM po obnově** (Z3b, Q3) | **A: obsluha smí potvrdit opsáním data, jen na pokladně obnovené ze zálohy** (autor) | B nepotvrditelný |
 | **Vazba QR zaplacené před restartem řady po obnově** (Z3b) | **A: `OPRAVA_PLATBY` s prefixem `obnova;`** (autor 19. 12. 2026): trigger `QR_PO_RESTARTU` pustí jen `NEDOKONCENO`, schéma se nemění; prefix není oprávnění ke změně platby (`25` Q5) | B změna DDL triggeru |
+| **Čekající tržby v náhledu celé obnovy** (kap. 2.8, R11; autor 25. 12. 2026) | **A: součty kladných a záporných částek, období a varovný text** | B navíc samostatné zaškrtnutí; C jen počet |
 | **`tools/ci`** | schválena výjimka Z14d a zpřísnění Z14a a Z14b podle kap. 5 | – |
 
 **Riziko do vydání Z2:** tržby vzniklé po poslední záloze, které zůstaly neodeslané v poškozené DB, aplikace do té doby nedošle, jen na ně trvale upozorňuje.

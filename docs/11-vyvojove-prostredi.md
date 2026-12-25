@@ -127,6 +127,11 @@ POKLADNA_MERENI=1 tools/claude/gradle.sh :core:jvmTest --tests '*MereniCteniOdlo
 ./gradlew :androidApp:assembleDebug          # sestavení Android aplikace (jako CI)
 ./gradlew :androidApp:installDebug           # instalace na připojený telefon / emulátor
 open iosApp/iosApp.xcodeproj                 # iOS: tým jen přes TEAM_ID v iosApp/Configuration/Config.xcconfig
+# iOS build z příkazové řádky jako CI; DerivedData vždy do build/xcode-dd ve worktree (smaže ho uklid-worktrees.sh buildy, docs/15)
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath build/xcode-dd CODE_SIGNING_ALLOWED=NO build
+# CODE_SIGNING_ALLOWED=NO stačí pro build a kontroly; ke spuštění v simulátoru (Keychain, import .p12) místo něj
+# ad-hoc podpis CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=, jinak Keychain vrací -34018
 tools/release/check-bundle-id.sh             # iOS: bundle ID (Release cz.ok3nko.pokladna, Debug …pokladna.debug), konfigurace, tým (jako CI)
 ```
 
@@ -217,6 +222,18 @@ Plný log a HTML reporty (`*/build/reports/tests/`) otevírat jen při ladění 
 ```
 
 Změna šablon v `EetXml` musí projít `verify_template.py` (a `GoldenTest`, `SignatureJvmTest`).
+
+### Ikony iOS
+
+```bash
+.venv/bin/python tools/ikony/generuj_ikony_ios.py              # přepíše PNG v Assets.xcassets
+.venv/bin/python tools/ikony/generuj_ikony_ios.py --kontrola   # jen porovná PNG s vektory Androidu
+```
+
+- Zdrojem jsou vektory adaptivní ikony Androidu (`ic_launcher_background`, `ic_launcher_foreground`); PNG se ručně neupravují. Po změně vektorů skript spustit a výsledek commitnout. Jen standardní knihovna, CI ho nespouští.
+- Release = `AppIcon` (z `main`), Debug = `AppIconTest` (z `debug`, červené pozadí); sadu vybírá `ASSETCATALOG_COMPILER_APPICON_NAME` podle konfigurace.
+- Výřez je středových 72 dp ze 108 dp, tedy totéž, co ukazuje launcher Androidu. PNG nemají alfa kanál (vyžaduje App Store).
+- Vlastní tmavá a tónovaná varianta (iOS 18+) zatím není, odvozuje ji systém.
 
 ### Ověření závislostí (verification-metadata)
 
@@ -352,7 +369,7 @@ Podrobný postup, Keychain a pravidla: `21`. Release skript spouští **jen auto
 ```bash
 tools/release/check-version.sh               # jen version.properties a project.pbxproj
 tools/release/check-version.sh --android androidApp/build/outputs/apk/release/output-metadata.json
-tools/release/check-version.sh --ios <DerivedData>/Build/Products/Debug-iphonesimulator/Pokladna.app
+tools/release/check-version.sh --ios build/xcode-dd/Build/Products/Debug-iphonesimulator/Pokladna.app   # po xcodebuild výše
 tools/release/check-apk-prostredi.sh --samotest        # logika nad falešným aapt2
 tools/release/check-apk-prostredi.sh --debug-metadata androidApp/build/outputs/apk/debug/output-metadata.json --release-metadata androidApp/build/outputs/apk/release/output-metadata.json   # ID + debuggable (docs/27 kap. 4.4); i cesta k APK; potřebuje aapt2
 tools/release/build-release.sh               # jen autor: build/release/pokladna-X.Y.Z.aab/.apk, tag vX.Y.Z na HEAD
