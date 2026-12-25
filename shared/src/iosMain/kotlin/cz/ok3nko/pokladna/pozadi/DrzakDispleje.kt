@@ -32,25 +32,29 @@ internal fun interface ZapisDispleje {
 }
 
 /**
- * Složení dvou zdrojů „nezhasínat“: [DrzakDispleje] ([nezhasinat]) **nebo** QR obrazovka ([qrObrazovka], docs/36 U8),
- * takže si nepřepisují hodnotu. Hodnota se čte **až v bloku na hlavním vlákně** (S2): bloky z různých vláken se
- * mohou zařadit v jiném pořadí, než v jakém se stav měnil, a poslední zápis tak vždy odpovídá aktuálnímu stavu.
- * [naHlavnim] a [zapis] jsou v testech náhrady.
+ * Složení zdrojů „nezhasínat“: [DrzakDispleje] ([nezhasinat]) **nebo** QR obrazovka ([qrObrazovka], docs/36 U8)
+ * **nebo** běžící tisk ([tisk], docs/53 kap. 6.3; počítají se držitelé), takže si nepřepisují hodnotu. Hodnota se čte
+ * **až v bloku na hlavním vlákně** (S2): bloky z různých vláken se mohou zařadit v jiném pořadí, než v jakém se stav
+ * měnil, a poslední zápis tak vždy odpovídá aktuálnímu stavu. [naHlavnim] a [zapis] jsou v testech náhrady.
  */
 internal class SlozeniDispleje(private val naHlavnim: (() -> Unit) -> Unit, private val zapis: (Boolean) -> Unit) :
     ZapisDispleje {
     private val zamek = ZamekIos()
     private var drzak = false
     private var qr = false
+    private var tisku = 0
 
     override fun nezhasinat(ano: Boolean) = pouzij { drzak = ano }
 
     /** QR obrazovka je zobrazená (`true`) / opuštěná (`false`). */
     fun qrObrazovka(ano: Boolean) = pouzij { qr = ano }
 
+    /** Tisk začal (`true`) / skončil (`false`). */
+    fun tisk(ano: Boolean) = pouzij { tisku = (tisku + if (ano) 1 else -1).coerceAtLeast(0) }
+
     private fun pouzij(zmena: () -> Unit) {
         zamek.pod(zmena)
-        naHlavnim { zapis(zamek.pod { drzak || qr }) }
+        naHlavnim { zapis(zamek.pod { drzak || qr || tisku > 0 }) }
     }
 }
 
@@ -68,6 +72,9 @@ internal object IdleTimerIos : ZapisDispleje {
 
     /** QR obrazovka je zobrazená (`true`) / opuštěná (`false`). */
     fun qrObrazovka(ano: Boolean) = slozeni.qrObrazovka(ano)
+
+    /** Tisk začal (`true`) / skončil (`false`). */
+    fun tisk(ano: Boolean) = slozeni.tisk(ano)
 }
 
 /**

@@ -244,6 +244,27 @@ ocekavej 1 "Z12 tmp.renameTo(soubor) v jiném souboru printing" "$(vzorekCesta "
 ocekavej 1 "Z12 soubor.delete() v jiném souboru printing" "$(vzorekCesta "shared/src/androidMain/kotlin/cz/ok3nko/pokladna/printing/Jiny.kt" 'soubor.delete()')"
 ocekavej 1 "Z12 FileOutputStream(tmp).use { } v jiném souboru printing" "$(vzorekCesta "shared/src/androidMain/kotlin/cz/ok3nko/pokladna/printing/Jiny.kt" 'FileOutputStream(tmp).use { }')"
 ocekavej 1 "Z12 tmp.renameTo(soubor) pod jiným kořenem" "$(vzorekCesta "x/$UT" 'tmp.renameTo(soubor)')"
+# B2 (docs/53 kap. 6.2): profil tiskárny na iPhonu – přesná cesta a jen potřebné tokeny
+UTI=shared/src/iosMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnyIos.kt
+ocekavej 0 "Z12 tokeny v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'import platform.posix.rename
+fm.removeItemAtPath(tmp, e); rename(tmp, soubor)')"
+ocekavej 0 "Z12b writeToFile v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'import platform.Foundation.writeToFile
+data.writeToFile(tmp, v, null)')"
+ocekavej 1 "Z12 rename(soubor, tmp) v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'rename(soubor, tmp)')"
+ocekavej 1 "Z12 rename(tmp, jiny) v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'rename(tmp, jiny)')"
+ocekavej 1 "Z12 removeItemAtURL v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'fm.removeItemAtURL(u, e)')"
+ocekavej 1 "Z12 unlink v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'unlink(c)')"
+ocekavej 1 "Z12 import platform.posix.unlink v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'import platform.posix.unlink')"
+ocekavej 1 "Z12 replaceItemAtURL v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'fm.replaceItemAtURL(a, b, null, 0u, null, null)')"
+ocekavej 1 "Z12b writeToURL v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'data.writeToURL(u, 0u, e)')"
+ocekavej 1 "Z12b moveItemAtPath v profilu tiskárny iOS" "$(vzorekCesta "$UTI" 'fm.moveItemAtPath(a, toPath = b, error = e)')"
+ocekavej 1 "Z12 profil tiskárny iOS v jiném source setu" "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnyIos.kt 'rename(a, b)')"
+ocekavej 1 "Z12 profil tiskárny iOS v podadresáři" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/printing/x/UlozisteTiskarnyIos.kt 'fm.removeItemAtPath(c, e)')"
+ocekavej 1 "Z12 profil tiskárny iOS plně kvalifikovaný rename" "$(vzorekCesta $UTI 'platform.posix.rename(soubor, tmp)')"
+ocekavej 0 "Z12 profil tiskárny iOS import rename" "$(vzorekCesta $UTI 'import platform.posix.rename')"
+ocekavej 1 "Z12 jiný soubor v iOS printing" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/printing/Jiny.kt 'fm.removeItemAtPath(c, e)')"
+ocekavej 1 "Z12b jiný soubor v iOS printing" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/printing/Jiny.kt 'data.writeToFile(c, 0u, e)')"
+ocekavej 1 "Z12 profil tiskárny iOS pod jiným kořenem" "$(vzorekCesta "x/$UTI" 'rename(a, b)')"
 ocekavej 1 "Z12 soubor.delete() pod jiným kořenem" "$(vzorekCesta "x/$UT" 'soubor.delete()')"
 ocekavej 1 "Z12 FileOutputStream(tmp).use { } pod jiným kořenem" "$(vzorekCesta "x/$UT" 'FileOutputStream(tmp).use { }')"
 # PT4: systémový tisk – jen FileOutputStream(fd) na přesné cestě

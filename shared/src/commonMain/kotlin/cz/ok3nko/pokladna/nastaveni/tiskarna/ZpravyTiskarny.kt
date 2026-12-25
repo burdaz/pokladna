@@ -23,6 +23,7 @@ import cz.ok3nko.pokladna.resources.printer_confirm_text
 import cz.ok3nko.pokladna.resources.printer_confirm_title
 import cz.ok3nko.pokladna.resources.printer_forget_confirm
 import cz.ok3nko.pokladna.resources.printer_forget_text
+import cz.ok3nko.pokladna.resources.printer_forget_text_ios
 import cz.ok3nko.pokladna.resources.printer_forget_title
 import cz.ok3nko.pokladna.resources.printer_manual_width
 import cz.ok3nko.pokladna.resources.printer_nothing_helps
@@ -78,7 +79,7 @@ private fun textZmeny(z: ZmenaPruvodce): String = stringResource(
 )
 
 @Composable
-internal fun Dialogy(uiState: TiskarnaUiState, akce: AkceTiskarny) {
+internal fun Dialogy(uiState: TiskarnaUiState, akce: AkceTiskarny, ios: Boolean) {
     uiState.potvrditKandidata?.let { k ->
         val nazev = k.nazev.ifBlank { stringResource(Res.string.printer_unnamed) } + " " + k.konecAdresy
         Potvrzeni(
@@ -92,7 +93,7 @@ internal fun Dialogy(uiState: TiskarnaUiState, akce: AkceTiskarny) {
     if (uiState.potvrditZapomenuti) {
         Potvrzeni(
             titulek = stringResource(Res.string.printer_forget_title),
-            text = stringResource(Res.string.printer_forget_text),
+            text = stringResource(if (ios) Res.string.printer_forget_text_ios else Res.string.printer_forget_text),
             ano = stringResource(Res.string.printer_forget_confirm),
             onAno = akce.onPotvrditZapomenuti,
             onNe = akce.onNezapominat,

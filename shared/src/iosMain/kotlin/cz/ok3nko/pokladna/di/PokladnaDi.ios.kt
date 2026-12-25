@@ -44,7 +44,7 @@ fun startPokladnaDi() {
                         platformniModulPovoleno(
                             stav,
                             platformaPozadi(stav.overene.povoleneDb()),
-                            listOf(modulNastaveniCasu()),
+                            listOf(modulNastaveniCasu(), modulTiskuIos()),
                         ),
                     )
                 }

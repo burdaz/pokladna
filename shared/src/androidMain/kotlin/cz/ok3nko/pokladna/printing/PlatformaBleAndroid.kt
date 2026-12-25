@@ -17,7 +17,6 @@ import com.juul.kable.Scanner
 import com.juul.kable.Transport
 import com.juul.kable.WriteType
 import com.juul.kable.indicate
-import com.juul.kable.logs.LogEngine
 import com.juul.kable.logs.Logging
 import com.juul.kable.notify
 import com.juul.kable.write
@@ -38,11 +37,7 @@ import kotlin.coroutines.cancellation.CancellationException
 @SuppressLint("MissingPermission") // CONNECT ověřuje služba a UI, SCAN se ověřuje před hledáním; odebrání = výjimka
 internal class PlatformaBleAndroid(private val kontext: Context, logger: Logger? = null) : PlatformaBle {
     private val log = logger?.withTag(Tagy.TISK)
-    private val logovani: Logging.() -> Unit = {
-        level = Logging.Level.Warnings
-        identifier = IDENTIFIKATOR_LOGU
-        engine = EngineKable(log)
-    }
+    private val logovani: Logging.() -> Unit = logovaniKable(log)
 
     override fun inzeraty(): Flow<InzeratBle> {
         // bez oprávnění by Kable hodil IllegalStateException; SecurityException UI ukáže jako chybu hledání
@@ -92,7 +87,6 @@ internal class PlatformaBleAndroid(private val kontext: Context, logger: Logger?
 
     private companion object {
         const val HLEDANI_ADRESY_MS = 5_000L
-        const val IDENTIFIKATOR_LOGU = "tiskarna"
     }
 }
 
@@ -157,27 +151,4 @@ private class PeriferieAndroid(
     private fun spojena(): Peripheral = periferie ?: throw ChybaSpojeniBle()
 
     private fun typ(sOdezvou: Boolean) = if (sOdezvou) WriteType.WithResponse else WriteType.WithoutResponse
-}
-
-/** Varování Kable do logu aplikace (Kermit s redakcí): jen text zprávy a typ výjimky, nikdy její text. */
-private class EngineKable(private val log: Logger?) : LogEngine {
-    override fun verbose(throwable: Throwable?, tag: String, message: String) = Unit
-
-    override fun debug(throwable: Throwable?, tag: String, message: String) = Unit
-
-    override fun info(throwable: Throwable?, tag: String, message: String) = Unit
-
-    override fun warn(throwable: Throwable?, tag: String, message: String) = zapis(throwable, message)
-
-    override fun error(throwable: Throwable?, tag: String, message: String) = zapis(throwable, message)
-
-    override fun assert(throwable: Throwable?, tag: String, message: String) = zapis(throwable, message)
-
-    private fun zapis(throwable: Throwable?, message: String) {
-        log?.w { "Kable: ${message.take(MAX_ZPRAVA)}${throwable?.let { " (${it::class.simpleName})" }.orEmpty()}" }
-    }
-
-    private companion object {
-        const val MAX_ZPRAVA = 200
-    }
 }

@@ -69,7 +69,8 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
 
     fun otevriVyber() = mStav.update {
         val lzeHledat = tisk.transporty.any { t -> t.druh == DruhPripojeni.BLE }
-        it.copy(vyber = it.vyber.copy(otevreny = true, lzeHledat = lzeHledat))
+        val lzeSparovat = tisk.transporty.any { t -> t.druh == DruhPripojeni.SPP }
+        it.copy(vyber = it.vyber.copy(otevreny = true, lzeHledat = lzeHledat, lzeSparovat = lzeSparovat))
     }
 
     fun zavriVyber() {

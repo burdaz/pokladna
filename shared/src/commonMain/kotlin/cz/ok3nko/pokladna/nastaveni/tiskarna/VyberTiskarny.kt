@@ -17,9 +17,13 @@ import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.printer_bt_allow
 import cz.ok3nko.pokladna.resources.printer_bt_app_settings
 import cz.ok3nko.pokladna.resources.printer_bt_denied
+import cz.ok3nko.pokladna.resources.printer_bt_denied_ios
 import cz.ok3nko.pokladna.resources.printer_bt_off
+import cz.ok3nko.pokladna.resources.printer_bt_off_hint_ios
 import cz.ok3nko.pokladna.resources.printer_bt_on
 import cz.ok3nko.pokladna.resources.printer_bt_permission
+import cz.ok3nko.pokladna.resources.printer_bt_permission_ios
+import cz.ok3nko.pokladna.resources.printer_bt_restricted
 import cz.ok3nko.pokladna.resources.printer_bt_settings
 import cz.ok3nko.pokladna.resources.printer_bt_settings_failed
 import cz.ok3nko.pokladna.resources.printer_bt_settings_hint
@@ -30,6 +34,7 @@ import cz.ok3nko.pokladna.resources.printer_nearby_allow
 import cz.ok3nko.pokladna.resources.printer_nearby_empty
 import cz.ok3nko.pokladna.resources.printer_nearby_error
 import cz.ok3nko.pokladna.resources.printer_nearby_hint
+import cz.ok3nko.pokladna.resources.printer_nearby_hint_ios
 import cz.ok3nko.pokladna.resources.printer_nearby_permission
 import cz.ok3nko.pokladna.resources.printer_nearby_search
 import cz.ok3nko.pokladna.resources.printer_nearby_searching
@@ -50,11 +55,28 @@ import org.jetbrains.compose.resources.stringResource
 /** Věta proč a „Povolit“; po odmítnutí cesta do nastavení aplikace. */
 @Composable
 internal fun Opravneni(bluetooth: BluetoothStav) {
-    Text(stringResource(Res.string.printer_bt_permission), style = MaterialTheme.typography.bodyLarge)
+    val proc = if (bluetooth.ios) Res.string.printer_bt_permission_ios else Res.string.printer_bt_permission
+    Text(stringResource(proc), style = MaterialTheme.typography.bodyLarge)
     PlnaAkce(stringResource(Res.string.printer_bt_allow), bluetooth::povolit)
     if (bluetooth.odmitnuto) {
-        Text(stringResource(Res.string.printer_bt_denied), style = MaterialTheme.typography.bodyLarge)
-        SekundarniAkce(stringResource(Res.string.printer_bt_app_settings), bluetooth::otevriNastaveniAplikace)
+        Zamitnuto(bluetooth)
+    }
+}
+
+@Composable
+private fun Zamitnuto(bluetooth: BluetoothStav) {
+    val text = if (bluetooth.ios) Res.string.printer_bt_denied_ios else Res.string.printer_bt_denied
+    Text(stringResource(text), style = MaterialTheme.typography.bodyLarge)
+    SekundarniAkce(stringResource(Res.string.printer_bt_app_settings), bluetooth::otevriNastaveniAplikace)
+}
+
+/** Vypnutý Bluetooth: na Androidu systémový dotaz „Zapnout?“, iOS ho z aplikace neumí, jen poradí. */
+@Composable
+internal fun ZapnoutBluetooth(bluetooth: BluetoothStav) {
+    if (bluetooth.ios) {
+        Text(stringResource(Res.string.printer_bt_off_hint_ios), style = MaterialTheme.typography.bodyLarge)
+    } else {
+        PlnaAkce(stringResource(Res.string.printer_bt_on), bluetooth::zapnout)
     }
 }
 
@@ -68,11 +90,15 @@ internal fun VyberTiskarny(vyber: VyberUi, bluetooth: BluetoothStav, akce: AkceT
 
         StavBluetoothUi.VYPNUTY -> {
             StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.printer_bt_off))
-            PlnaAkce(stringResource(Res.string.printer_bt_on), bluetooth::zapnout)
+            ZapnoutBluetooth(bluetooth)
         }
 
+        StavBluetoothUi.OMEZENY ->
+            StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.printer_bt_restricted))
+
         StavBluetoothUi.ZAPNUTY -> {
-            Sparovane(vyber, bluetooth, akce)
+            // SPP (spárované tiskárny) umí jen Android
+            if (vyber.lzeSparovat) Sparovane(vyber, bluetooth, akce)
             if (vyber.lzeHledat) VOkoli(vyber, bluetooth, akce)
         }
     }
@@ -88,14 +114,12 @@ internal fun VyberTiskarny(vyber: VyberUi, bluetooth: BluetoothStav, akce: AkceT
 @Composable
 private fun VOkoli(vyber: VyberUi, bluetooth: BluetoothStav, akce: AkceTiskarny) {
     Text(stringResource(Res.string.printer_nearby_title), style = MaterialTheme.typography.titleMedium)
-    Text(stringResource(Res.string.printer_nearby_hint), style = MaterialTheme.typography.bodyMedium)
+    val hint = if (bluetooth.ios) Res.string.printer_nearby_hint_ios else Res.string.printer_nearby_hint
+    Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium)
     if (!bluetooth.hledaniPovoleno) {
         Text(stringResource(Res.string.printer_nearby_permission), style = MaterialTheme.typography.bodyLarge)
         SekundarniAkce(stringResource(Res.string.printer_nearby_allow), bluetooth::povolitHledani)
-        if (bluetooth.hledaniOdmitnuto) {
-            Text(stringResource(Res.string.printer_bt_denied), style = MaterialTheme.typography.bodyLarge)
-            SekundarniAkce(stringResource(Res.string.printer_bt_app_settings), bluetooth::otevriNastaveniAplikace)
-        }
+        if (bluetooth.hledaniOdmitnuto) Zamitnuto(bluetooth)
         return
     }
     if (vyber.chybaHledani) StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.printer_nearby_error))
