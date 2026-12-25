@@ -153,11 +153,12 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [x] (25. 12. 2026, `fix/ios-navigace`, `52` kap. 16 bod 11) Kontrola, že se celý navigační graf sestaví na iOS (`GrafTrasIosTest`, `TypyTrasHostTest`); oprava pádu při startu kvůli enumům v argumentech tras
 - [ ] Pojistka prostředí na iPhonu (`27`, ruční checklist `11`), P5 (iOS Release z Xcode) – znovu posoudit
 - [ ] Zápis pádu do lokálního logu a hodiny na iPhonu (`42` B-D5, `52` kap. 7, 8, 18): **PR D ve větvi `feat/ios-pad-verze` (24. 12. 2026), nesloučeno**; `setUnhandledExceptionHook`, `CLOCK_MONOTONIC_RAW` (`52` Q15), přepočet po změně systémového času. Čeká ověření na iPhonu (kroky 12–13). Verzi aplikace dělá iOS-B v PR B1b (`53` Q13)
-- [ ] Přehled licencí (Android i iPhone): doplnit **ThreeTenBP** (BSD 3-Clause, Stephen Colebourne & Michael Nascimento Santos; kód `kotlin.time` ve stdlib Kotlinu na všech platformách) s plným zněním (`53` kap. 7, nález oponenta B0)
+- [x] (25. 12. 2026, B3 `feat/ios-logo`) Přehled licencí (Android i iPhone): doplnit **ThreeTenBP** (BSD 3-Clause, Stephen Colebourne & Michael Nascimento Santos; kód `kotlin.time` ve stdlib Kotlinu na všech platformách) s plným zněním (`53` kap. 7, nález oponenta B0)
 - [ ] Soubory a sdílení na iPhonu (iOS-B, `53`):
   - B0 licence (#169) a B1a ZIP a obnova v `core` (#173) jsou v `main`.
   - B2 tisk přes BLE (`53` kap. 6) je hotové ve větvi `feat/ios-tisk-ble` 25. 12. 2026; zbývá dialog a tisk na iPhonu (`53` 11.2/6 a 11.3/7, výsledky do `09` S5 a `10`).
   - B1b (import `.p12`, export CSV, záloha a obnova přes `SouboryExportuIos`, sdílení, `kodVerze`, zapnutí exportu) je v `main` (#176).
+  - B3 logo na účtence na iPhonu (`53` kap. 6.7, `51` kap. 7 a 18) je hotové ve větvi `feat/ios-logo` 25. 12. 2026 (dekodér ImageIO, výběr PNG a JPEG ze Souborů, oprava loga v PDF); zbývá ruční ověření na iPhonu (včetně HDR JPEG a velkého PNG).
   - Vlastní výběr souboru na iOS (oprava pádu pickeru) je v `main` (#187), ruční průchod v simulátoru prošel 25. 12. 2026 (`09` kap. 12a). Zbývá průchod na iPhonu (`53` 11.3).
 - [ ] (B0 v `main` #169, `53` kap. 7; zbývá ruční ověření odkazů na iPhonu) O aplikaci na iPhonu: do `licence-knihoven.md` doplnit knihovny, které jsou jen v iOS binárce (Skia, ICU, HarfBuzz, libpng a další ze `skiko`), s plnými texty licencí; odkaz, který telefon nemá čím otevřít, iOS neohlásí
 - [x] (25. 12. 2026, `feat/ios-ikona`) Ikona na iPhonu z vektorů Androidu: Release `AppIcon`, Debug `AppIconTest` (červená); generátor `tools/ikony/` (`11`)

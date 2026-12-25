@@ -24,7 +24,7 @@ Verze v2, 24. 12. 2026, architekt. Zapracované posudky kontrolora EET, oponenta
 | 3 Obnova | výběr souboru je společný; `precti` na iOS vrací `Nepodporovano`, `UpravySouboruIos.zapisProudove` hází `UnsupportedOperationException`, balení chybí | stejné `SouboryExportuIos.precti` (limit 64 MiB, nedůvěryhodný vstup), proudový zápis `ObnovaTmp`, rozbalení ZIP na iOS, přenosový vektor z JVM | B1a + B1b |
 | 4 PDF účtenky | **hotovo**: `PdfUctenkyIos` tvoří PDF (`tmp/uctenky`, `NSFileProtectionComplete`), sdílení přes společné `sdilejUctenku`, úklid 24 h | omezit cíle sdílení (`excludedActivityTypes`), ruční ověření | B1b |
 | 5 Tisk BLE | `BluetoothUi.ios.kt` = `BezBluetooth`, `TiskPlatformy` v grafu iOS chybí, `SystemovyTisk.ios` = `null`; `NSBluetoothAlwaysUsageDescription` už v `Info.plist` je; Kable je v `commonMain` | adaptér `PlatformaBleIos` nad Kable, `KreslicRastruIos` (CoreGraphics), profil v Application Support, zámek v paměti; AirPrint nedělat | B2 |
-| 5b Logo | dekodér na iOS **ani na Androidu v `main` není** (UV2 neproběhlo) | po UV2 samostatně: ImageIO s kontrolou hlavičky a stropem velikosti | B3 (po UV2) |
+| 5b Logo | **hotovo v B3** (`feat/ios-logo`, 25. 12. 2026): dekodér `CGImageSource` (`51` kap. 7.2, 18), výběr ze Souborů jen PNG a JPEG, oprava loga v PDF | zbývá ruční ověření na iPhonu | B3 |
 | 6 Licence | `licence-knihoven.md` nemá knihovny ze skiko | oddíl „Jen v aplikaci pro iPhone“ s plnými texty, seznam ověřený nad hotovým frameworkem | B0 |
 
 **Rozdělení PR (doporučeno, Q2 A):** B0 licence → B1a `core` (ZIP a proudový zápis obnovy na iOS) → B1b `shared` (soubory, sdílení, zapnutí exportu) → B2 tisk BLE → B3 logo (po UV2). Oprava verze (Q13) musí být v `main` dřív, než se obnova na iOS zapne. Odhad je v kap. 8.
@@ -128,7 +128,7 @@ Verze v2, 24. 12. 2026, architekt. Zapracované posudky kontrolora EET, oponenta
 - **Známá omezení:** načítání delší než 30 s s novým klepnutím zahodí výsledek starého pickeru; klepnutí během zavírací animace skončí `onError` (u `.p12` a obnovy bez hlášky, stačí klepnout znovu).
 - **Log:** jen druh události a počet souborů, tag `Ui`; nikdy název ani cesta.
 - **Saver** zachovává chování FileKitu (Q14 A, úklid v `SouboryExportuIos`, `export_err_write_ios`): prázdný zástupný soubor s navrženým názvem v kořeni `NSTemporaryDirectory()`, po výběru se vybraný cíl smaže, výsledek `PlatformFile(nsUrl)`.
-- **Logo** (`FileKitType.Image`, PHPicker) zůstává na FileKitu: na iOS je výběr nedosažitelný (dekodér `podporovano = false`, tlačítko „Vybrat“ se nezobrazí, docs/51). Do B3 se vrací.
+- **Logo** je od B3 na vlastním výběru `rememberVyberSouboru(druh = OBRAZEK_LOGA)` (filtr jen PNG a JPEG, ze Souborů; logo jen ve Fotkách je nutné nejdřív uložit do Souborů). Na Androidu zůstává FileKit Photo Picker (`FileKitType.Image`). Dekodér i rizika viz `51` kap. 7 a 18.
 - **Upstream** se nehlásí (rozhodnutí autora).
 
 ### 2.2 `PristupUrlIos` (shared/iosMain, nový interní helper)
@@ -501,12 +501,12 @@ Na iOS je jen oddíl „Hledat v okolí (Bluetooth LE)“, protože transport SP
 
 ### 6.7 Logo (dekodér, `51` UV2)
 
-`DekoderObrazku` v `main` není. **Q9 A:** samostatné PR **B3 po UV2**:
+**Hotovo v B3** (25. 12. 2026, `feat/ios-logo`; podrobnosti a zbytková rizika `51` kap. 7.2 a 18). **Q9 A:** samostatné PR **B3 po UV2**:
 
 - allowlist magických bajtů PNG/JPEG;
-- `CGImageSourceCreateWithData` s `ShouldCache = false`, typ ∈ {`public.png`, `public.jpeg`};
+- `CGImageSourceCreateWithData` bez hintu typu, `GetType` ∈ {`public.png`, `public.jpeg`} před čtením vlastností (MPO se odmítá);
 - rozměry z vlastností **před** dekódováním;
-- `CreateThumbnailAtIndex` s `ThumbnailMaxPixelSize`;
+- `CreateThumbnailAtIndex` s `ThumbnailMaxPixelSize` 2048 a `SubsampleFactor`;
 - Mutex.
 
 Bezpecak povinný.
@@ -630,7 +630,7 @@ Každé PR ve vlastním worktree, rebase na iOS-A po jeho sloučení.
 | R10 | uspání aplikace během zápisu nebo obnovy | `UlohaNaPozadiIos`/`DokonceniNaPozadi`; po vypršení zrušení bez zápisu do DB; obnova po pádu (`43`) |
 | R11 | **paměť: na iOS při překročení zasáhne jetsam (ukončení procesu), ne výjimka** | limity jako Android; čtení přímo do předem alokovaného pole (žádná kopie `NSData` → `ByteArray` navíc); špička ≈ ZIP + buffery inflate, cíl < 200 MiB; změřit v Instruments a `os_proc_available_memory()` na simulátoru i na iPhonu s 64MiB zálohou; přerušená obnova = obnova po pádu |
 | R12 | Bluetooth: dialog bez kontextu, cizí zařízení, sledovatelnost | centrál až po akci obsluhy; potvrzení u neznámého zařízení; identifikátor se neloguje; bez režimu na pozadí |
-| R13 | ImageIO (logo) | B3 s kontrolou hlavičky a stropem |
+| R13 | ImageIO (logo) | B3: kontrola typu a mezí před dekódováním, `SubsampleFactor`, Mutex a timeout; kritické testy (fuzz, bomby 30 000²); zbytková rizika `51` kap. 18 |
 | R14 | iOS testy nejsou v CI | parser a sada testů ZIP ve `commonMain`/`commonTest` (JVM v CI); před PR povinně `:core:` a `:shared:iosSimulatorArm64Test` lokálně, výsledek do popisu PR |
 | R15 | linkování `-lz` jen v Debug | ověření Archive (Release) + `otool -L` je položka checklistu B1a |
 
