@@ -493,6 +493,13 @@ code {
   padding-left: 0.9rem;
 }
 
+/* Na telefonu jen skupiny, ať je text blízko */
+@media (max-width: 51.99rem) {
+  .obsah ol ol {
+    display: none;
+  }
+}
+
 .obsah a {
   display: inline-block;
   padding-block: 0.4rem;
@@ -575,9 +582,19 @@ code {
 }
 
 .prehled .ui {
-  display: inline-block;
-  max-width: 100%;
-  overflow-wrap: anywhere;
+  line-height: 1.9;
+}
+
+.prehled tbody th .ui {
+  white-space: nowrap;
+}
+
+.prehled thead th:first-child {
+  width: 34%;
+}
+
+.prehled thead th:nth-child(2) {
+  width: 9.5rem;
 }
 
 .prehled tbody tr > * {
@@ -638,7 +655,7 @@ code {
   }
 
   .prehled td::before {
-    content: attr(data-popis) ": ";
+    content: attr(data-popis) " ";
     font-weight: 700;
   }
 }
