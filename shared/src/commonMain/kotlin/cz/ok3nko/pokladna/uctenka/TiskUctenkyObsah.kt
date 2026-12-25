@@ -13,11 +13,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import cz.ok3nko.pokladna.nastaveni.tiskarna.Opravneni
 import cz.ok3nko.pokladna.nastaveni.tiskarna.PrubehUkazatel
+import cz.ok3nko.pokladna.nastaveni.tiskarna.ZapnoutBluetooth
 import cz.ok3nko.pokladna.nastaveni.tiskarna.textChyby
 import cz.ok3nko.pokladna.printing.BluetoothStav
 import cz.ok3nko.pokladna.printing.ChybaTisku
 import cz.ok3nko.pokladna.resources.Res
-import cz.ok3nko.pokladna.resources.printer_bt_on
 import cz.ok3nko.pokladna.resources.printer_bt_settings_failed
 import cz.ok3nko.pokladna.resources.printer_connecting
 import cz.ok3nko.pokladna.resources.printer_finishing
@@ -31,7 +31,6 @@ import cz.ok3nko.pokladna.resources.receipt_screen_printed_copy
 import cz.ok3nko.pokladna.resources.receipt_screen_printer_setup
 import cz.ok3nko.pokladna.resources.receipt_screen_printing
 import cz.ok3nko.pokladna.resources.receipt_screen_send_pdf
-import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
@@ -113,14 +112,15 @@ private fun ChybaUctenky(
     akce: UctenkaAkce,
 ) {
     val zrusen = chyba.druh == ChybaTisku.ZRUSENO
-    StavovyPruh(if (zrusen) UrovenStavu.INFO else UrovenStavu.CHYBA, textChyby(chyba.druh))
+    val ios = bluetooth?.ios == true
+    StavovyPruh(if (zrusen) UrovenStavu.INFO else UrovenStavu.CHYBA, textChyby(chyba.druh, ios))
     if (chyba.vydaniZapsano) {
         Text(stringResource(Res.string.receipt_screen_print_next_copy), style = MaterialTheme.typography.bodyLarge)
     }
     when (chyba.druh) {
         ChybaTisku.CHYBI_OPRAVNENI -> bluetooth?.let { Opravneni(it) }
 
-        ChybaTisku.BT_VYPNUTY -> bluetooth?.let { PlnaAkce(stringResource(Res.string.printer_bt_on), it::zapnout) }
+        ChybaTisku.BT_VYPNUTY -> bluetooth?.let { ZapnoutBluetooth(it) }
 
         // bez ověřené tiskárny je „Nastavit tiskárnu“ už dole
         ChybaTisku.NEOVERENO, ChybaTisku.BEZ_TISKARNY, ChybaTisku.NEKOMPATIBILNI ->
@@ -144,6 +144,7 @@ private val BEZ_OPAKOVANI = setOf(
     ChybaTisku.NEOVERENO,
     ChybaTisku.BEZ_TISKARNY,
     ChybaTisku.BT_NEPODPOROVAN,
+    ChybaTisku.BT_OMEZENY,
     ChybaTisku.NEPODPOROVANO_PLATFORMOU,
     ChybaTisku.LIMIT,
     ChybaTisku.PRILIS_DLOUHA,

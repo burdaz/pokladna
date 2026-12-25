@@ -99,7 +99,7 @@ internal fun TiskarnaObsah(
             DolniAkce(uiState.profil, akce)
         }
     }
-    Dialogy(uiState, akce)
+    Dialogy(uiState, akce, bluetooth.ios)
 }
 
 @Composable

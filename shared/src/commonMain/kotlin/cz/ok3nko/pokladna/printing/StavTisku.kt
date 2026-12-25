@@ -67,6 +67,9 @@ enum class ChybaTisku {
     CHYBI_OPRAVNENI,
     BT_VYPNUTY,
     BT_NEPODPOROVAN,
+
+    /** Bluetooth omezený správcem nebo rodičovskou kontrolou (jen iOS). */
+    BT_OMEZENY,
     NEPODPOROVANO_PLATFORMOU,
     TISKNE_JINDE,
     NEDOSTUPNA,

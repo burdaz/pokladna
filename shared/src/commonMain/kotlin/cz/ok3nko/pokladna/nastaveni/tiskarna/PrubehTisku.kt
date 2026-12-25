@@ -15,7 +15,7 @@ import cz.ok3nko.pokladna.resources.printer_answer_garbage
 import cz.ok3nko.pokladna.resources.printer_answer_nothing
 import cz.ok3nko.pokladna.resources.printer_answer_ok
 import cz.ok3nko.pokladna.resources.printer_answer_stretched
-import cz.ok3nko.pokladna.resources.printer_bt_on
+import cz.ok3nko.pokladna.resources.printer_bt_restricted
 import cz.ok3nko.pokladna.resources.printer_bt_settings_failed
 import cz.ok3nko.pokladna.resources.printer_connecting
 import cz.ok3nko.pokladna.resources.printer_duration
@@ -25,10 +25,12 @@ import cz.ok3nko.pokladna.resources.printer_err_busy_register
 import cz.ok3nko.pokladna.resources.printer_err_busy_trial
 import cz.ok3nko.pokladna.resources.printer_err_cancelled
 import cz.ok3nko.pokladna.resources.printer_err_incompatible
+import cz.ok3nko.pokladna.resources.printer_err_incompatible_ios
 import cz.ok3nko.pokladna.resources.printer_err_interrupted
 import cz.ok3nko.pokladna.resources.printer_err_none
 import cz.ok3nko.pokladna.resources.printer_err_other
 import cz.ok3nko.pokladna.resources.printer_err_permission
+import cz.ok3nko.pokladna.resources.printer_err_permission_ios
 import cz.ok3nko.pokladna.resources.printer_err_platform
 import cz.ok3nko.pokladna.resources.printer_err_unreachable
 import cz.ok3nko.pokladna.resources.printer_err_unverified
@@ -44,7 +46,6 @@ import cz.ok3nko.pokladna.resources.printer_retry
 import cz.ok3nko.pokladna.resources.printer_sending
 import cz.ok3nko.pokladna.resources.printer_unconfirmed_end
 import cz.ok3nko.pokladna.resources.printer_waiting_confirm
-import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
@@ -128,10 +129,10 @@ private fun Otazka(dobaMs: Long, nepotvrzenyKonec: Boolean, onOdpoved: (OdpovedT
 @Composable
 private fun ChybaZkousky(druh: ChybaTisku, bluetooth: BluetoothStav, akce: AkceTiskarny) {
     val zrusen = druh == ChybaTisku.ZRUSENO
-    StavovyPruh(if (zrusen) UrovenStavu.INFO else UrovenStavu.CHYBA, textChyby(druh))
+    StavovyPruh(if (zrusen) UrovenStavu.INFO else UrovenStavu.CHYBA, textChyby(druh, bluetooth.ios))
     when {
         druh == ChybaTisku.CHYBI_OPRAVNENI -> Opravneni(bluetooth)
-        druh == ChybaTisku.BT_VYPNUTY -> PlnaAkce(stringResource(Res.string.printer_bt_on), bluetooth::zapnout)
+        druh == ChybaTisku.BT_VYPNUTY -> ZapnoutBluetooth(bluetooth)
     }
     if (bluetooth.nastaveniSelhalo) {
         StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.printer_bt_settings_failed))
@@ -142,17 +143,20 @@ private fun ChybaZkousky(druh: ChybaTisku, bluetooth: BluetoothStav, akce: AkceT
 /** Text chyby tisku; sdílí ho obrazovka Účtenka. Věty o vydání mají ve zkoušce vlastní znění. */
 @Composable
 @Suppress("CyclomaticComplexMethod") // úplný výčet ChybaTisku
-internal fun textChyby(druh: ChybaTisku): String = stringResource(
+internal fun textChyby(druh: ChybaTisku, ios: Boolean): String = stringResource(
     when (druh) {
         ChybaTisku.BEZ_TISKARNY -> Res.string.printer_err_none
 
         ChybaTisku.NEOVERENO -> Res.string.printer_err_unverified
 
-        ChybaTisku.CHYBI_OPRAVNENI -> Res.string.printer_err_permission
+        ChybaTisku.CHYBI_OPRAVNENI ->
+            if (ios) Res.string.printer_err_permission_ios else Res.string.printer_err_permission
 
         ChybaTisku.BT_VYPNUTY -> Res.string.printer_err_bt_off
 
         ChybaTisku.BT_NEPODPOROVAN -> Res.string.printer_err_bt_unsupported
+
+        ChybaTisku.BT_OMEZENY -> Res.string.printer_bt_restricted
 
         ChybaTisku.NEPODPOROVANO_PLATFORMOU -> Res.string.printer_err_platform
 
@@ -161,7 +165,8 @@ internal fun textChyby(druh: ChybaTisku): String = stringResource(
 
         ChybaTisku.NEDOSTUPNA -> Res.string.printer_err_unreachable
 
-        ChybaTisku.NEKOMPATIBILNI -> Res.string.printer_err_incompatible
+        ChybaTisku.NEKOMPATIBILNI ->
+            if (ios) Res.string.printer_err_incompatible_ios else Res.string.printer_err_incompatible
 
         ChybaTisku.ZAPIS_VYDANI -> MistoZkousky.TISK_CHYBA_VYDANI.klic(LocalZkusebni.current)
 

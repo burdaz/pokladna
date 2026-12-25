@@ -42,6 +42,8 @@ data class VyberUi(
     val chyba: Boolean = false,
     /** Platforma umí hledat v okolí (BLE transport). */
     val lzeHledat: Boolean = false,
+    /** Platforma má spárované tiskárny (SPP transport, jen Android). */
+    val lzeSparovat: Boolean = true,
     /** Nalezené v okolí (BLE); zůstávají i po skončení hledání. */
     val okoli: List<KandidatTiskarny> = emptyList(),
     /** Hledání v okolí právě běží. */
