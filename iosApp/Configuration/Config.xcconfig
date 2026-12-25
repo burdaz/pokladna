@@ -8,6 +8,9 @@ BUNDLE_ID=cz.ok3nko.pokladna
 BUNDLE_ID_SUFFIX=
 BUNDLE_ID_SUFFIX[config=Debug]=.debug
 APP_NAME=Pokladna
+// Popisek pod ikonou (CFBundleDisplayName) jako app_launcher_name na Androidu; delší název iPhone zkracuje.
+APP_DISPLAY_NAME=Pokladna
+APP_DISPLAY_NAME[config=Debug]=TEST Pokladna
 
 // KMP sestavuje jen iosSimulatorArm64 (Apple Silicon); generický cíl simulátoru by chtěl i x86_64
 // a krok embedAndSignAppleFrameworkForXcode by selhal („Unknown iOS simulator arch: 'x86_64'“).
