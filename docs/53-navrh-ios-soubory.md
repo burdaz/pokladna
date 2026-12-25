@@ -1,6 +1,9 @@
 # 53 – Návrh: soubory, sdílení a tisk na iPhonu (iOS-B)
 
-Verze v2, 24. 12. 2026, architekt. Zapracované posudky kontrolora EET, oponenta a bezpecaka (kolo 1 ze 2, kap. 0.1). **Stav: schváleno autorem 24. 12. 2026, Q1–Q12 a Q14 varianta A.** U Q13 změna: opravu verze udělá iOS-B v B1b, protože iOS-A skončilo. Výjimka Z12/Z12b pro `SouboryExportuIos.kt` a `UlozisteTiskarnyIos.kt` je schválená na přesné cesty se samotestem. B0 hotové ve větvi `docs/ios-licence` (kap. 7). Jen návrh (rozhraní, toky, chyby, testy), žádný produkční kód.
+Verze v2, 24. 12. 2026, architekt. Zapracované posudky kontrolora EET, oponenta a bezpecaka (kolo 1 ze 2, kap. 0.1). **Stav: schváleno autorem 24. 12. 2026, Q1–Q12 a Q14 varianta A.** U Q13 změna: opravu verze udělá iOS-B v B1b, protože iOS-A skončilo. Výjimka Z12/Z12b pro `SouboryExportuIos.kt` a `UlozisteTiskarnyIos.kt` je schválená na přesné cesty se samotestem. Stav PR:
+- B0 sloučené (#169).
+- B1a sloučené (#173).
+- B1b hotové ve větvi `feat/ios-soubory` 25. 12. 2026. Jen návrh (rozhraní, toky, chyby, testy), žádný produkční kód.
 
 **Zadání (řídicí session, fáze „iOS release“ v `12`):** na iPhonu dotáhnout import `.p12` ze souboru, export CSV a zálohu, obnovu ze zálohy, sdílení PDF účtenky, tisk přes BLE a licence knihoven jen v iOS binárce. Souběžně běží iOS-A (`52`, větev `feat/ios-platforma`): trezor v Keychainu, klíč certifikátu, BGTaskScheduler, ochrana souborů DB, pojistka prostředí, pád do logu. Do jeho oblasti tento návrh nesahá, překryvy jsou v kap. 9.
 
