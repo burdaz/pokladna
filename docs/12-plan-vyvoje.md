@@ -159,6 +159,8 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
   - Zbývá ruční průchod v simulátoru (`53` 11.2, podmínka sloučení B1b, po opravě pádu navigace na iOS) a na iPhonu (`53` 11.3, `/tmp/postup-ios-b.md`).
   - Dál následuje B2 tisk BLE a B3 logo přes ImageIO (UV2 je v `main`).
 - [ ] (B0 v `main` #169, `53` kap. 7; zbývá ruční ověření odkazů na iPhonu) O aplikaci na iPhonu: do `licence-knihoven.md` doplnit knihovny, které jsou jen v iOS binárce (Skia, ICU, HarfBuzz, libpng a další ze `skiko`), s plnými texty licencí; odkaz, který telefon nemá čím otevřít, iOS neohlásí
+- [x] (25. 12. 2026, `feat/ios-ikona`) Ikona na iPhonu z vektorů Androidu: Release `AppIcon`, Debug `AppIconTest` (červená); generátor `tools/ikony/` (`11`)
+- [ ] Ikona na iPhonu, později: vlastní tmavá a tónovaná varianta (iOS 18+); v tónovaném vzhledu systém barvy nahradí, takže test a produkci barva neodliší
 - [ ] Apple Developer Program, obě App ID, podpis, TestFlight, App Store (`21`)
 
 ## Fáze 6 – Pilot a provoz
