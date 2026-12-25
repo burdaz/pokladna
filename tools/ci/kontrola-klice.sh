@@ -28,7 +28,9 @@
 #       a `.testovaci(` jen v NactenyP12.kt (definice); `INVISIBLE_REFERENCE`/`INVISIBLE_MEMBER` nikde
 #   K8  úložiště klíčů (`KlicoveUloziste(`, `::KlicoveUloziste`) vzniká mimo testy jen v ModulyProstredi.kt (graf
 #       ostrého provozu a vývoje), DiagnostikaScreen.kt a v trezorech AndroidZarizeniTrezor.kt a ZarizeniTrezorIos.kt
-#       (existence klíče); žádný import s aliasem ani typealias. Zkušební část (docs/45 kap. 3.2) ho nesmí mít.
+#       (existence klíče); žádný import s aliasem ani typealias. Ve Swiftu má třída jméno `EetKlicoveUloziste`.
+#       Zkušební graf uvnitř ModulyProstredi.kt (docs/45 kap. 3.2) hlídají testy grafu, ne K8.
+#       Souvisí s P3 v kontrola-prostredi.sh (shared, androidApp, Swift; vlastní seznam): povolený soubor měnit v obou.
 # Rozsah: sledované `*.kt` mimo testové sady přímo v modulu (`<modul>/src/*Test`, `<modul>/src/test`; vnořené
 # cesty jako `…/src/commonMain/kotlin/src/jvmTest` se kontrolují) (u K6 i `*.kts` a Swift, u K8 i Swift, u K7 i `*.kts`
 # a `gradle.properties`). Řádky jen s komentářem (`//`, `/*`, `*`) se u K1–K6 a K8 vynechávají, K7 je hlídá
@@ -76,8 +78,8 @@ K6_VZOR='eet-(pg|prod)-'
 K7_OPTIN='TestovaciApiEet'
 K7_TESTOVACI="\\.${S}testovaci$S\\(|::${S}testovaci$N"
 K7_INVISIBLE='INVISIBLE_(REFERENCE|MEMBER)'
-K8_VZNIK="(^|[^A-Za-z0-9_])KlicoveUloziste$S\\(|::${S}KlicoveUloziste$N"
-K8_ALIAS="KlicoveUloziste[[:space:]]+as[[:space:]]|typealias[[:space:]].*=.*[^A-Za-z0-9_]KlicoveUloziste$N"
+K8_VZNIK="(^|[^A-Za-z0-9_])(Eet)?KlicoveUloziste(\\.init)?$S\\(|::${S}KlicoveUloziste$N"
+K8_ALIAS="KlicoveUloziste[[:space:]]+as[[:space:]]|typealias[[:space:]].*=(.*[^A-Za-z0-9_])?KlicoveUloziste$N"
 
 # K2 a K3: sledování funkce podle `fun název(` a počtu složených závorek (heuristika; výraz na jednom řádku
 # končí s řádkem). Výstup „soubor:řádek: pravidlo – popis“; exit 1 = porušení.
@@ -514,10 +516,12 @@ pripad 1 "K8 plně kvalifikované jméno"           "$SH/A.kt" 'val u = cz.ok3nk
 pripad 1 "K8 v androidApp"                       androidApp/src/main/kotlin/A.kt 'val u = KlicoveUloziste()'
 pripad 1 "K8 v core"                             "$CK/A.kt" 'val u = KlicoveUloziste()'
 pripad 1 "K8 v eet"                              "$EC/crypto/A.kt" 'val u = KlicoveUloziste()'
-pripad 1 "K8 ve Swiftu"                          iosApp/iosApp/A.swift 'let u = KlicoveUloziste()'
+pripad 1 "K8 ve Swiftu (jméno z frameworku)"      iosApp/iosApp/A.swift 'let u = EetKlicoveUloziste()'
+pripad 1 "K8 ve Swiftu .init"                    iosApp/iosApp/A.swift 'let u = EetKlicoveUloziste.init()'
 pripad 1 "K8 odkaz na konstruktor"               "$SH/A.kt" 'val f = ::KlicoveUloziste'
 pripad 1 "K8 import s aliasem"                   "$SH/A.kt" 'import cz.ok3nko.eet.crypto.KlicoveUloziste as U'
 pripad 1 "K8 typealias"                          "$SH/A.kt" 'typealias U = cz.ok3nko.eet.crypto.KlicoveUloziste'
+pripad 1 "K8 typealias bez mezery"               "$SH/A.kt" 'typealias U=KlicoveUloziste'
 pripad 1 "K8 stejně pojmenovaný soubor jinde"    "$SH/zkouska/ModulyProstredi.kt" 'val u = KlicoveUloziste()'
 pripad 1 "K8 vnořené …/src/commonMain/kotlin/src/jvmTest" shared/src/commonMain/kotlin/src/jvmTest/A.kt 'val u = KlicoveUloziste()'
 pripad 0 "K8 v testu povoleno"                   shared/src/commonTest/kotlin/A.kt 'val u = KlicoveUloziste()'
