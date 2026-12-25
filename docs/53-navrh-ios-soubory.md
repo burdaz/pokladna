@@ -3,7 +3,8 @@
 Verze v2, 24. 12. 2026, architekt. Zapracované posudky kontrolora EET, oponenta a bezpecaka (kolo 1 ze 2, kap. 0.1). **Stav: schváleno autorem 24. 12. 2026, Q1–Q12 a Q14 varianta A.** U Q13 změna: opravu verze udělá iOS-B v B1b, protože iOS-A skončilo. Výjimka Z12/Z12b pro `SouboryExportuIos.kt` a `UlozisteTiskarnyIos.kt` je schválená na přesné cesty se samotestem. Stav PR:
 - B0 sloučené (#169).
 - B1a sloučené (#173).
-- B1b hotové ve větvi `feat/ios-soubory` 25. 12. 2026. Jen návrh (rozhraní, toky, chyby, testy), žádný produkční kód.
+- B1b hotové ve větvi `feat/ios-soubory` 25. 12. 2026.
+- B2 (tisk BLE, kap. 6) hotové ve větvi `wip/ios-tisk-ble` 25. 12. 2026. Ověřeno na simulátoru; na iPhonu (11.3/7) zatím ne.
 
 **Zadání (řídicí session, fáze „iOS release“ v `12`):** na iPhonu dotáhnout import `.p12` ze souboru, export CSV a zálohu, obnovu ze zálohy, sdílení PDF účtenky, tisk přes BLE a licence knihoven jen v iOS binárce. Souběžně běží iOS-A (`52`, větev `feat/ios-platforma`): trezor v Keychainu, klíč certifikátu, BGTaskScheduler, ochrana souborů DB, pojistka prostředí, pád do logu. Do jeho oblasti tento návrh nesahá, překryvy jsou v kap. 9.
 
@@ -450,6 +451,25 @@ Kable 0.46 je v `commonMain` modulu `shared`, na Apple jde přes CoreBluetooth. 
 5. `writeWithoutResponse`: čeká Kable na `canSendWriteWithoutResponse`? Jinak dál brzdí `prodlevaMs`.
 6. `maximumWriteValueLengthForType` na Apple.
 7. Logování Kable na Apple: `Logging.Level.Warnings` a bez identifikátoru periferie.
+
+**Zjištěno (25. 12. 2026, zdroje `kable-core` 0.46.0):**
+
+1. `Peripheral(identifier)` při prázdném `retrievePeripheralsWithIdentifiers` vyhodí `NoSuchElementException`.
+2. `CentralManager.Default` je `lazy` a `CBCentralManager` vzniká už při konstrukci `Scanner {}` (`ScannerBuilder.build`) nebo `Peripheral(…)`, ne až při sběru.
+3. Stav centrálu Kable nezveřejňuje (`CentralManager.Default` i delegát jsou `internal`, `Bluetooth.availability` je zrušené). Aplikace má vlastní `CBCentralManager` jen pro stav (`CentralBluetooth`), který vzniká po akci obsluhy.
+4. `CBCentralManagerOptionShowPowerAlertKey` není potřeba předávat: Kable ho má vždy `false`.
+5. `writeWithoutResponse` čeká na `canSendWriteWithoutResponse`, ale po `writeWithoutResponseTimeout` (výchozí **30 ms**) zapíše i tak. iOS adaptér nastavuje 2 s.
+6. `maximumWriteValueLengthForType` vrací hodnotu `CBPeripheral` pro daný typ zápisu.
+7. Vlastní `LogEngine` a `identifier` nahradí UUID ve všech hlášeních Kable. `Peripheral.toString` a text `NoSuchElementException` UUID obsahují, proto se loguje jen typ výjimky.
+8. Navíc: `connect()` vyžaduje už zapnutý centrál (`checkBluetoothIsOn`) a veřejné čekání na zapnutí má jen hledání.
+
+**Odchylky realizace:**
+
+- `periferie` **nejdřív 5 s hledá** a teprve bez inzerátu použije `Peripheral(identifier)` (opačné pořadí než v 6.2, stejné jako na Androidu), kvůli bodu 8.
+- Neznámá a neinzerující tiskárna není `null` (hlásilo by „nekompatibilní“), připojení selže a hlásí se „nedostupná“.
+- Oprávnění se žádá vytvořením vlastního centrálu (ne centrálu Kable), aby přišla odpověď delegátu.
+- Stav centrálu se sleduje delegátem, takže zapnutí a vypnutí Bluetooth v Ovládacím centru obrazovku obnoví.
+- Texty s názvem oprávnění, párováním a krokem „Zapnout Bluetooth“ mají variantu pro iPhone.
 
 ### 6.5 Rozsah UI
 

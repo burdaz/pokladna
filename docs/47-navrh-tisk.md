@@ -789,7 +789,7 @@ Výchozí stav: tiskárna je spárovaná přes Classic jako „PTP-II“, adresa
 | PT2b | `feat/tisk-ble` | `BleTransport` (z `BlePrinter`, `HIGH` priorita, `getRemoteLeDevice`, logování Kable), BLE oddíl v Nastavení, potvrzení B1, „Zrychlit tisk“ pro BLE; **S5 krok 3** | **bezpecak povinný**, oponent, tester |
 | PT3 | `feat/tisk-uctenky` | obrazovka Účtenka: Vytisknout, filtr stavu, KOPIE, Z-B′, zkouška, rozšířený `ZkusebniVytiskTest`; **S5 kroky 6, 8, 9** | oponent, bezpecak (diff), kontrolor-eet krátce (EIČ se netiskne, tržba ani Data se nemění) |
 | PT4 | `feat/tisk-system` | „Vytisknout přes systém…“ (`vydej(TISK)` → nové PDF → `PrintManager`, `onWrite` bez FileProvideru), věty o systémovém tisku v `PRIVACY.md`, návod 12.2; **S5 krok 10** | oponent, bezpecak krátce |
-| později | „iOS release“ | `KreslicRastruIos`, `NSBluetoothAlwaysUsageDescription`, `retrievePeripherals`, AirPrint (volitelně), S5 na iPhonu | |
+| později | „iOS release“ (`53` kap. 6, B2; 25. 12. 2026) | hotovo: `PlatformaBleIos`, `KreslicRastruIos`, `UlozisteTiskarnyIos`, stav a oprávnění Bluetooth; AirPrint se nedělá (`53` Q8). Zbývá S5 na iPhonu a logo z obrázku (B3) | |
 
 **Pořadí:** PT1 → PT2a → PT2b → PT3 → PT4.
 - PT2b smí běžet souběžně s PT3 jen tehdy, když se nedotkne obrazovky Účtenka.
