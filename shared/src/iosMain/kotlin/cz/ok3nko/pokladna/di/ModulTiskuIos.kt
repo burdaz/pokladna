@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.di
 
 import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import cz.ok3nko.pokladna.pozadi.IdleTimerIos
 import cz.ok3nko.pokladna.printing.BleTransport
 import cz.ok3nko.pokladna.printing.CentralBluetooth
 import cz.ok3nko.pokladna.printing.KreslicRastruIos
@@ -40,7 +41,7 @@ internal fun modulTiskuIos(
             sluzba = TiskovaSluzba(
                 transporty = transporty,
                 uloziste = ulozene,
-                zamek = ZamekTiskuIos(),
+                zamek = ZamekTiskuIos(IdleTimerIos::tisk),
                 kreslic = KreslicRastruIos(),
                 vydavatel = VydavatelTiskuJadro(jadro) { texty.nacti() },
                 podminky = StavBluetoothIos(central),
