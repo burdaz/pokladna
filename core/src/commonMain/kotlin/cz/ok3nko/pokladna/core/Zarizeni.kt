@@ -127,7 +127,7 @@ sealed interface Neuplnost {
 
     /**
      * Trezor mohl systém vrátit do staršího stavu (docs/54 kap. 7.3, R-Z1): na iPhonu v PRODUKCI u **každé** volby Z.
-     * Do auditu jde jen `neuplna=1` jako u ostatních důvodů; příčinu ukáže UI a log.
+     * Do záznamu volby jde jen `neuplna=1` jako u ostatních důvodů; příčinu ukáže UI a log.
      */
     data object TrezorMuzeBytStary : Neuplnost
 }

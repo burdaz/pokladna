@@ -1067,7 +1067,7 @@ stateDiagram-v2
   - `true` bez údajů → volba je neúplná.
 - Neúplná volba bez `potvrzeniNeuplne` → `VyzadujePotvrzeni`; `navrhZ` se nezobrazí jako výchozí.
 - `stavyRady` `Nedostupny` → volba neúplná, nikdy úplná „bez trezoru“ (bezpecak N4).
-- **iPhone v PRODUKCI (`54` kap. 7, Q4 A):** `nactiVolbuZ` přidá vždy `Neuplnost.TrezorMuzeBytStary` (`ZarizeniTrezor.muzeVratitStarsiStav`): obnova iPhonu ze zálohy vrátí Keychain ve starém stavu a nic to neprozradí. Platí pro první konfiguraci, novou DB, obnovu, klon, restart řady i nastavení. Audit má stávající tvar (`neuplna=1`), příčina je jen v UI a v logu. Snímek konců řad (`konce;rady=…`) nese `neuplna=1` také. Dialog rozhodnutí na iPhonu nabídne zadání posledního čísla účtenky (např. VS poslední QR platby) a dříve použitých Z; na Androidu se nemění.
+- **iPhone v PRODUKCI (`54` kap. 7, Q4 A):** `nactiVolbuZ` přidá vždy `Neuplnost.TrezorMuzeBytStary` (`ZarizeniTrezor.muzeVratitStarsiStav`): obnova iPhonu ze zálohy vrátí Keychain ve starém stavu a nic to neprozradí. Platí pro první konfiguraci, novou DB, obnovu, klon, restart řady i nastavení. Záznam volby má stávající tvar (`neuplna=1`), příčina je jen v UI a v logu. Snímek konců řad (`konce;rady=…`) nese `neuplna=1` také. Dialog rozhodnutí na iPhonu nabídne zadání posledního čísla účtenky (např. VS poslední QR platby) a dříve použitých Z; na Androidu se nemění.
 
 ### 6.3 Transakce „nové Z“ (`zvolZ`)
 
