@@ -58,6 +58,14 @@ EXPORTOVANE = {
 }
 VLASTNOST_ZALOHY = "android.app.backup.PROPERTY_USE_RESTRICTED_BACKUP_MODE"
 FILEKIT_PROVIDER = "io.github.vinceglb.filekit.dialogs.fileprovider.FileKitFileProvider"
+MAIN_ACTIVITY = APP_ID + ".MainActivity"
+# M4b: jediný povolený obsah jediného intent-filtru MainActivity
+FILTR_LAUNCHERU = [("action", "android.intent.action.MAIN"), ("category", "android.intent.category.LAUNCHER")]
+# M5: inicializátory androidx.startup, které nesmí být ve sloučeném manifestu
+ZAKAZANE_INICIALIZATORY = (
+    "androidx.work.WorkManagerInitializer",
+    "androidx.emoji2.text.EmojiCompatInitializer",
+)
 ZAKAZANE_KOMPONENTY = (
     "androidx.work.impl.foreground.SystemForegroundService",
     "androidx.work.impl.diagnostics.DiagnosticsReceiver",
@@ -327,6 +335,22 @@ def duvody_procesu(u, app):
     return duvody
 
 
+def kontrola_filtru_launcheru(k, manifest):
+    """M4b: MainActivity jen jako launcher – právě jeden intent-filter s MAIN + LAUNCHER, bez atributů a <data>."""
+    hlavni = [u for u in manifest.potomci() if u.tag in TAGY_KOMPONENT and u.get("android:name") == MAIN_ACTIVITY]
+    if len(hlavni) != 1 or hlavni[0].tag != "activity":
+        k.chyba("M4b", "čeká se právě jedna activity %s (je %s)" % (MAIN_ACTIVITY, [u.tag for u in hlavni]))
+        return
+    filtry = hlavni[0].deti_tagu("intent-filter")
+    if len(filtry) != 1:
+        k.chyba("M4b", "MainActivity musí mít právě jeden intent-filter (je %d)" % len(filtry))
+    for f in filtry:
+        obsah = sorted((d.tag, d.get("android:name") or "") for d in f.deti)
+        if obsah != FILTR_LAUNCHERU or f.atr:
+            k.chyba("M4b", "intent-filter MainActivity smí mít jen action MAIN a category LAUNCHER bez atributů, je %s %s"
+                    % (obsah, sorted(f.atr)))
+
+
 def kontrola_manifest(k, manifest):
     app_list = manifest.deti_tagu("application")
     if len(app_list) != 1:
@@ -395,12 +419,14 @@ def kontrola_manifest(k, manifest):
             if not povolene:
                 k.chyba("M4", "exportovaná komponenta mimo povolené dvojice: %s %s (exported=%s, permission=%s, enabled=%s)"
                         % (tag, jmeno, c.get("android:exported"), opravneni, ",".join(enabled)))
+    # M4b
+    kontrola_filtru_launcheru(k, manifest)
     # M5
     for c in manifest.potomci():
         if c.get("android:name") in ZAKAZANE_KOMPONENTY and c.tag in TAGY_KOMPONENT + ("meta-data",):
             k.chyba("M5", "%s %s nesmí být ve sloučeném manifestu" % (c.tag, c.get("android:name")))
-        if c.tag == "meta-data" and c.get("android:name") == "androidx.work.WorkManagerInitializer":
-            k.chyba("M5", "InitializationProvider obsahuje androidx.work.WorkManagerInitializer")
+        if c.tag == "meta-data" and c.get("android:name") in ZAKAZANE_INICIALIZATORY:
+            k.chyba("M5", "InitializationProvider obsahuje %s" % c.get("android:name"))
     # M8
     balicek = manifest.get("package") or ""
     dynamicke = balicek + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
@@ -868,7 +894,8 @@ def dobry_manifest(balicek, ladici):
         E("application", app_atr, [
             E("property", {"android:name": VLASTNOST_ZALOHY, "android:value": True}),
             E("activity", {"android:name": "cz.ok3nko.pokladna.MainActivity", "android:exported": True}, [
-                E("intent-filter", {}, [E("action", {"android:name": "android.intent.action.MAIN"})])]),
+                E("intent-filter", {}, [E("action", {"android:name": "android.intent.action.MAIN"}),
+                                        E("category", {"android:name": "android.intent.category.LAUNCHER"})])]),
             E("activity", {"android:name": ZKUSEBNI_ACTIVITY, "android:exported": False,
                            "android:process": ZKUSEBNI_PROCES}),
             E("provider", {"android:name": "androidx.startup.InitializationProvider", "android:exported": False}, [
@@ -1133,6 +1160,39 @@ def samotest(skript):
         apk_pripad("M4 exported jako odkaz na zdroj", 1, lambda o: pridej_app(o, E("service", {
             "android:name": "x.Sluzba", "android:exported": Raw("@0x7f050000")})), "M4")
 
+        # M4b: MainActivity jen jako launcher (kladný případ je základ výše)
+        def hlavni(o):
+            return najdi(app(o), "activity", MAIN_ACTIVITY)
+
+        def filtr(*polozky):
+            return E("intent-filter", {}, [E(tag, {"android:name": "android.intent." + jmeno}) for tag, jmeno in polozky])
+
+        def pridej_do_filtru(o, *deti):
+            hlavni(o)["deti"][0]["deti"].extend(deti)
+
+        odkaz = (("action", "action.VIEW"), ("category", "category.DEFAULT"), ("category", "category.BROWSABLE"))
+        for ladici in (False, True):
+            apk_pripad("M4b VIEW + BROWSABLE v dalším filtru (%s)" % ("debug" if ladici else "release"), 1,
+                       lambda o: hlavni(o)["deti"].append(filtr(*odkaz)), "M4b", ladici=ladici)
+        apk_pripad("M4b VIEW + BROWSABLE ve filtru launcheru", 1, lambda o: pridej_do_filtru(
+            o, *filtr(*odkaz)["deti"]), "M4b")
+        apk_pripad("M4b SEND v dalším filtru", 1, lambda o: hlavni(o)["deti"].append(
+            filtr(("action", "action.SEND"), ("category", "category.DEFAULT"))), "M4b")
+        apk_pripad("M4b category navíc", 1, lambda o: pridej_do_filtru(
+            o, E("category", {"android:name": "android.intent.category.DEFAULT"})), "M4b")
+        apk_pripad("M4b data ve filtru launcheru", 1, lambda o: pridej_do_filtru(
+            o, E("data", {"android:scheme": "pokladna"})), "M4b")
+        apk_pripad("M4b autoVerify", 1, lambda o: hlavni(o)["deti"][0]["atr"].update(
+            {"android:autoVerify": True}), "M4b")
+        apk_pripad("M4b druhý stejný filtr", 1, lambda o: hlavni(o)["deti"].append(
+            copy.deepcopy(hlavni(o)["deti"][0])), "M4b")
+        apk_pripad("M4b bez filtru", 1, lambda o: hlavni(o)["deti"].clear(), "M4b")
+        apk_pripad("M4b bez LAUNCHER", 1, lambda o: hlavni(o)["deti"][0]["deti"].pop(), "M4b")
+        apk_pripad("M4b chybí MainActivity", 1, lambda o: app(o)["deti"].remove(hlavni(o)), "M4b")
+        apk_pripad("M4b druhá MainActivity", 1, lambda o: pridej_app(o, copy.deepcopy(hlavni(o))), "M4b")
+        apk_pripad("M4b MainActivity jako activity-alias", 1, lambda o: hlavni(o).update(
+            {"tag": "activity-alias"}), "M4b")
+
         def job_sluzba(o, hodnoty):
             # skutečný tvar WorkManageru: enabled odkazuje na bool, hodnoty (i podle konfigurace) jsou v resources
             o["resources"] += "".join(["    resource 0x7f040010 bool/enable_system_job_service_default\n"] + [
@@ -1157,8 +1217,11 @@ def samotest(skript):
             "android:name": "androidx.work.impl.foreground.SystemForegroundService", "android:exported": False})), "M5")
         apk_pripad("M5 DiagnosticsReceiver", 1, lambda o: pridej_app(o, E("receiver", {
             "android:name": "androidx.work.impl.diagnostics.DiagnosticsReceiver", "android:exported": False})), "M5")
-        apk_pripad("M5 WorkManagerInitializer", 1, lambda o: najdi(app(o), "provider", "androidx.startup.InitializationProvider")[
-            "deti"].append(E("meta-data", {"android:name": "androidx.work.WorkManagerInitializer", "android:value": "androidx.startup"})), "M5")
+        for inicializator in ("androidx.work.WorkManagerInitializer", "androidx.emoji2.text.EmojiCompatInitializer"):
+            for ladici in (False, True):
+                apk_pripad("M5 %s (%s)" % (inicializator, "debug" if ladici else "release"), 1, lambda o, i=inicializator: najdi(
+                    app(o), "provider", "androidx.startup.InitializationProvider")["deti"].append(
+                        E("meta-data", {"android:name": i, "android:value": "androidx.startup"})), "M5", ladici=ladici)
         # M6
         apk_pripad("M6 cleartext true", 1, lambda o: najdi(nsc(o), "base-config")["atr"].update(
             {"cleartextTrafficPermitted": Raw("true")}), "M6")

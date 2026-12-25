@@ -26,9 +26,12 @@
 #   K6  literály aliasu `eet-pg-`/`eet-prod-` mimo testy jen v AliasKlice.kt (.sq se nekontroluje)
 #   K7  mimo `src/*Test`: `TestovaciApiEet` (i `@OptIn`, `@file:OptIn`, `optIn`/`-opt-in` v `*.kts`)
 #       a `.testovaci(` jen v NactenyP12.kt (definice); `INVISIBLE_REFERENCE`/`INVISIBLE_MEMBER` nikde
+#   K8  úložiště klíčů (`KlicoveUloziste(`, `::KlicoveUloziste`) vzniká mimo testy jen v ModulyProstredi.kt (graf
+#       ostrého provozu a vývoje), DiagnostikaScreen.kt a v trezorech AndroidZarizeniTrezor.kt a ZarizeniTrezorIos.kt
+#       (existence klíče); žádný import s aliasem ani typealias. Zkušební část (docs/45 kap. 3.2) ho nesmí mít.
 # Rozsah: sledované `*.kt` mimo testové sady přímo v modulu (`<modul>/src/*Test`, `<modul>/src/test`; vnořené
-# cesty jako `…/src/commonMain/kotlin/src/jvmTest` se kontrolují) (u K6 i `*.kts` a Swift, u K7 i `*.kts`
-# a `gradle.properties`). Řádky jen s komentářem (`//`, `/*`, `*`) se u K1–K6 vynechávají, K7 je hlídá
+# cesty jako `…/src/commonMain/kotlin/src/jvmTest` se kontrolují) (u K6 i `*.kts` a Swift, u K8 i Swift, u K7 i `*.kts`
+# a `gradle.properties`). Řádky jen s komentářem (`//`, `/*`, `*`) se u K1–K6 a K8 vynechávají, K7 je hlídá
 # i v komentářích; importy se vynechávají jen u klíčů atributů v K2 a u K3 (nepovolené hodnoty K2 i v importu).
 # Povolené soubory přesnou cestou.
 # Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (git, prázdný rozsah).
@@ -49,6 +52,9 @@ NACTENY=$EC/crypto/NactenyP12.kt
 LOADER=$EC/crypto/P12Loader.kt
 SH=shared/src/commonMain/kotlin/cz/ok3nko/pokladna
 DIAG=$SH/DiagnostikaScreen.kt
+MODULY=$SH/di/ModulyProstredi.kt
+TREZOR_A=core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/platform/AndroidZarizeniTrezor.kt
+TREZOR_I=core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/platform/ZarizeniTrezorIos.kt
 DIAG_VM=$SH/certifikat/DiagnostikaCertifikatuViewModel.kt
 
 NETEST=( ':(glob)**/*.kt' ':(exclude,glob)*/src/*Test/**' ':(exclude,glob)*/src/test/**' )
@@ -70,6 +76,8 @@ K6_VZOR='eet-(pg|prod)-'
 K7_OPTIN='TestovaciApiEet'
 K7_TESTOVACI="\\.${S}testovaci$S\\(|::${S}testovaci$N"
 K7_INVISIBLE='INVISIBLE_(REFERENCE|MEMBER)'
+K8_VZNIK="(^|[^A-Za-z0-9_])KlicoveUloziste$S\\(|::${S}KlicoveUloziste$N"
+K8_ALIAS="KlicoveUloziste[[:space:]]+as[[:space:]]|typealias[[:space:]].*=.*[^A-Za-z0-9_]KlicoveUloziste$N"
 
 # K2 a K3: sledování funkce podle `fun název(` a počtu složených závorek (heuristika; výraz na jednom řádku
 # končí s řádkem). Výstup „soubor:řádek: pravidlo – popis“; exit 1 = porušení.
@@ -188,6 +196,10 @@ if [ "${1:-}" != "--samotest" ]; then
   hledej K7 "testovací API eet mimo testy" vse "$K7_OPTIN" "${NETEST[@]}" "${BUILD[@]}" ":(exclude,literal)$NACTENY"
   hledej K7 "NactenyP12.testovaci mimo testy" kod "$K7_TESTOVACI" "${NETEST[@]}" ":(exclude,literal)$NACTENY"
   hledej K7 "potlačení viditelnosti (INVISIBLE_*)" vse "$K7_INVISIBLE" "${NETEST[@]}" "${BUILD[@]}"
+
+  hledej K8 "vytvoření KlicoveUloziste mimo povolené soubory" kod "$K8_VZNIK" "${NETEST[@]}" "${SWIFT[@]}" \
+    ":(exclude,literal)$MODULY" ":(exclude,literal)$DIAG" ":(exclude,literal)$TREZOR_A" ":(exclude,literal)$TREZOR_I"
+  hledej K8 "KlicoveUloziste pod jiným jménem (alias)" kod "$K8_ALIAS" "${NETEST[@]}"
 
   if [ "$poruseni" -gt 0 ]; then exit 1; fi
   echo "kontrola-klice: OK"
@@ -310,7 +322,11 @@ val ochrana = KeyProtection.Builder(KeyProperties.PURPOSE_SIGN).setDigests(KeyPr
     fun popis() = "Subjekt: ${leaf.subjekt.zobrazeni()}, EIČ ${leaf.eic}"
 }'
   zapis "$SP" 'class SpravaKlicuPlatforma { override fun toString() = "SpravaKlicuPlatforma(ladici=$jeLadici)" }'
-  zapis "$DIAG" 'fun run() { say("✖ $label: ${PuvodChyby.z(e)}") }
+  zapis "$MODULY" 'val modulOdesilani = module { single { SpravaKlicuPlatforma(KlicoveUloziste(), get()) } }'
+  zapis "$TREZOR_A" 'val t = AndroidZarizeniTrezor(klice = KlicoveUloziste())'
+  zapis "$TREZOR_I" 'val klice = KlicoveUloziste()'
+  zapis "$DIAG" 'val certVm = viewModel { DiagnostikaCertifikatuViewModel(KlicoveUloziste(), sestaveni) }
+fun run() { say("✖ $label: ${PuvodChyby.z(e)}") }
 val podpis = certStav.podpis'
   zapis "$DIAG_VM" 'class DiagnostikaCertifikatuViewModel {
     fun z() = zprava("✖ $nazev: ${PuvodChyby.z(e)}")
@@ -491,8 +507,26 @@ pripad 1 "K7 INVISIBLE_REFERENCE"                "$SH/A.kt" '@Suppress("INVISIBL
 pripad 1 "K7 INVISIBLE_MEMBER v eet"             "$EC/crypto/A.kt" '@file:Suppress("INVISIBLE_MEMBER")'
 pripad 1 "K7 TestovaciApiEet v komentáři"        "$CK/A.kt" '// @OptIn(TestovaciApiEet::class) jen dočasně'
 pripad 0 "K7 v androidHostTest povoleno"         shared/src/androidHostTest/kotlin/A.kt '@file:OptIn(TestovaciApiEet::class)'
+# K8
+pripad 1 "K8 vytvoření v shared"                 "$SH/zkouska/A.kt" 'val u = KlicoveUloziste()'
+pripad 1 "K8 vytvoření s mezerou"                "$SH/A.kt" 'val u = KlicoveUloziste ()'
+pripad 1 "K8 plně kvalifikované jméno"           "$SH/A.kt" 'val u = cz.ok3nko.eet.crypto.KlicoveUloziste()'
+pripad 1 "K8 v androidApp"                       androidApp/src/main/kotlin/A.kt 'val u = KlicoveUloziste()'
+pripad 1 "K8 v core"                             "$CK/A.kt" 'val u = KlicoveUloziste()'
+pripad 1 "K8 v eet"                              "$EC/crypto/A.kt" 'val u = KlicoveUloziste()'
+pripad 1 "K8 ve Swiftu"                          iosApp/iosApp/A.swift 'let u = KlicoveUloziste()'
+pripad 1 "K8 odkaz na konstruktor"               "$SH/A.kt" 'val f = ::KlicoveUloziste'
+pripad 1 "K8 import s aliasem"                   "$SH/A.kt" 'import cz.ok3nko.eet.crypto.KlicoveUloziste as U'
+pripad 1 "K8 typealias"                          "$SH/A.kt" 'typealias U = cz.ok3nko.eet.crypto.KlicoveUloziste'
+pripad 1 "K8 stejně pojmenovaný soubor jinde"    "$SH/zkouska/ModulyProstredi.kt" 'val u = KlicoveUloziste()'
+pripad 1 "K8 vnořené …/src/commonMain/kotlin/src/jvmTest" shared/src/commonMain/kotlin/src/jvmTest/A.kt 'val u = KlicoveUloziste()'
+pripad 0 "K8 v testu povoleno"                   shared/src/commonTest/kotlin/A.kt 'val u = KlicoveUloziste()'
+pripad 0 "K8 v komentáři"                        "$SH/A.kt" '// KlicoveUloziste() vzniká v ModulyProstredi.kt'
+pripad 0 "K8 typ parametru a import"             "$SH/A.kt" 'import cz.ok3nko.eet.crypto.KlicoveUloziste
+internal class KlicoveUlozisteObal(private val u: KlicoveUloziste)
+val o = KlicoveUlozisteObal(u)'
 # chyba: prázdný rozsah iosMain (přejmenovaný modul nesmí pravidlo tiše vypnout)
-git -C "$repo" rm -rq --cached eet/src/iosMain && rm -rf "$repo/eet/src/iosMain"
+git -C "$repo" rm -rq --cached eet/src/iosMain core/src/iosMain && rm -rf "$repo/eet/src/iosMain" "$repo/core/src/iosMain"
 spust 2 "chybějící iosMain (prázdný rozsah)"
 vrat
 
