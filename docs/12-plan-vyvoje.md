@@ -153,7 +153,12 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] Pojistka prostředí na iPhonu (`27`, ruční checklist `11`), P5 (iOS Release z Xcode) – znovu posoudit
 - [ ] Zápis pádu do lokálního logu a hodiny na iPhonu (`42` B-D5, `52` kap. 7, 8, 18): **PR D ve větvi `feat/ios-pad-verze` (24. 12. 2026), nesloučeno**; `setUnhandledExceptionHook`, `CLOCK_MONOTONIC_RAW` (`52` Q15), přepočet po změně systémového času. Čeká ověření na iPhonu (kroky 12–13). Verzi aplikace dělá iOS-B v PR B1b (`53` Q13)
 - [ ] Přehled licencí (Android i iPhone): doplnit **ThreeTenBP** (BSD 3-Clause, Stephen Colebourne & Michael Nascimento Santos; kód `kotlin.time` ve stdlib Kotlinu na všech platformách) s plným zněním (`53` kap. 7, nález oponenta B0)
-- [ ] (hotovo ve větvi `docs/ios-licence` 24. 12. 2026, `53` kap. 7; zbývá ruční ověření odkazů na iPhonu) O aplikaci na iPhonu: do `licence-knihoven.md` doplnit knihovny, které jsou jen v iOS binárce (Skia, ICU, HarfBuzz, libpng a další ze `skiko`), s plnými texty licencí; odkaz, který telefon nemá čím otevřít, iOS neohlásí
+- [ ] Soubory a sdílení na iPhonu (iOS-B, `53`):
+  - B0 licence (#169) a B1a ZIP a obnova v `core` (#173) jsou v `main`.
+  - B1b (import `.p12`, export CSV, záloha a obnova přes `SouboryExportuIos`, sdílení, `kodVerze`, zapnutí exportu) je hotové ve větvi `feat/ios-soubory` 25. 12. 2026.
+  - Zbývá ruční průchod v simulátoru (`53` 11.2, podmínka sloučení B1b, po opravě pádu navigace na iOS) a na iPhonu (`53` 11.3, `/tmp/postup-ios-b.md`).
+  - Dál následuje B2 tisk BLE a B3 logo přes ImageIO (UV2 je v `main`).
+- [ ] (B0 v `main` #169, `53` kap. 7; zbývá ruční ověření odkazů na iPhonu) O aplikaci na iPhonu: do `licence-knihoven.md` doplnit knihovny, které jsou jen v iOS binárce (Skia, ICU, HarfBuzz, libpng a další ze `skiko`), s plnými texty licencí; odkaz, který telefon nemá čím otevřít, iOS neohlásí
 - [ ] Apple Developer Program, obě App ID, podpis, TestFlight, App Store (`21`)
 
 ## Fáze 6 – Pilot a provoz

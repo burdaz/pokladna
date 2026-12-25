@@ -1,0 +1,56 @@
+@file:OptIn(ExperimentalAtomicApi::class)
+
+package cz.ok3nko.pokladna.export
+
+import cz.ok3nko.pokladna.obnova.DokonceniNaPozadi
+import cz.ok3nko.pokladna.pozadi.JednaUloha
+import cz.ok3nko.pokladna.pozadi.SystemovePozadi
+import cz.ok3nko.pokladna.pozadi.UIKitSystemovePozadi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+
+/**
+ * Dokončení práce se soubory po odchodu aplikace na pozadí (docs/53 kap. 2.4): kolem [blok] se drží systémová úloha
+ * (`beginBackgroundTask`, ~30 s) – znovupoužitý [SystemovePozadi] z `pozadi/PokracovaniNaPozadi`; název úlohy je
+ * parametr [UIKitSystemovePozadi]. Úloha skončí vždy a nejvýš jednou ([JednaUloha]).
+ *
+ * Při vypršení času systém zavolá handler, který **nehází**: úloha se ukončí a podle [priVypsreni]
+ * - `null`: práce běží dál (výměna DB při obnově se neruší; kdyby proces skončil, navazuje obnova po pádu, docs/43);
+ * - jinak se [blok] zruší a výsledek vrátí `priVypsreni()` (zápis a čtení souboru: chyba, do DB se nic nezapíše).
+ */
+internal suspend fun <T> podUlohouNaPozadi(
+    system: SystemovePozadi = UIKitSystemovePozadi(UIKitSystemovePozadi.NAZEV_SOUBORY),
+    priVypsreni: (() -> T)? = null,
+    blok: suspend () -> T,
+): T {
+    val vyprselo = AtomicBoolean(false)
+    val uloha = JednaUloha(system)
+    return coroutineScope {
+        val prace = async(start = CoroutineStart.LAZY) { blok() }
+        uloha.zacni {
+            if (priVypsreni != null) {
+                vyprselo.store(true)
+                prace.cancel()
+            }
+        }
+        try {
+            prace.await()
+        } catch (e: CancellationException) {
+            // zrušení vyvolané vypršením času není zrušení volajícího: volající dostane výsledek [priVypsreni]
+            if (vyprselo.load() && currentCoroutineContext().isActive && priVypsreni != null) priVypsreni() else throw e
+        } finally {
+            uloha.skonci()
+        }
+    }
+}
+
+/** Obnova (výměna DB) pod systémovou úlohou; vypršení času ji neruší. */
+internal object DokonceniNaPozadiIos : DokonceniNaPozadi {
+    override suspend fun <T> pod(blok: suspend () -> T): T = podUlohouNaPozadi(priVypsreni = null, blok = blok)
+}

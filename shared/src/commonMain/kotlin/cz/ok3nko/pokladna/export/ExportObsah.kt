@@ -29,8 +29,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import cz.ok3nko.pokladna.core.export.PrekazkaUplnosti
+import cz.ok3nko.pokladna.jeIos
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.backup_dialog_downloads
+import cz.ok3nko.pokladna.resources.backup_dialog_downloads_ios
 import cz.ok3nko.pokladna.resources.backup_dialog_key
 import cz.ok3nko.pokladna.resources.backup_dialog_personal
 import cz.ok3nko.pokladna.resources.backup_dialog_title
@@ -71,6 +73,7 @@ import cz.ok3nko.pokladna.resources.export_deferred_db
 import cz.ok3nko.pokladna.resources.export_deferred_unknown
 import cz.ok3nko.pokladna.resources.export_dialog_deferred_db
 import cz.ok3nko.pokladna.resources.export_dialog_downloads
+import cz.ok3nko.pokladna.resources.export_dialog_downloads_ios
 import cz.ok3nko.pokladna.resources.export_dialog_incomplete
 import cz.ok3nko.pokladna.resources.export_dialog_incomplete_reminder
 import cz.ok3nko.pokladna.resources.export_dialog_title
@@ -79,6 +82,7 @@ import cz.ok3nko.pokladna.resources.export_dialog_title_incomplete
 import cz.ok3nko.pokladna.resources.export_done_saved
 import cz.ok3nko.pokladna.resources.export_done_shared
 import cz.ok3nko.pokladna.resources.export_done_verified
+import cz.ok3nko.pokladna.resources.export_done_verified_ios
 import cz.ok3nko.pokladna.resources.export_empty
 import cz.ok3nko.pokladna.resources.export_go_eet
 import cz.ok3nko.pokladna.resources.export_go_sale
@@ -361,6 +365,16 @@ private fun Prekazky(karta: KartaRoku, akce: ExportAkce) {
     }
 }
 
+/** Upozornění „soubor zůstává v telefonu“: na iPhonu „Na mém iPhonu“, na Androidu složka Stažené. */
+private fun textZalohaVTelefonu(): StringResource =
+    if (jeIos()) Res.string.backup_dialog_downloads_ios else Res.string.backup_dialog_downloads
+
+private fun textExportOvereny(): StringResource =
+    if (jeIos()) Res.string.export_done_verified_ios else Res.string.export_done_verified
+
+private fun textExportVTelefonu(): StringResource =
+    if (jeIos()) Res.string.export_dialog_downloads_ios else Res.string.export_dialog_downloads
+
 @Composable
 private fun OdkazNaProdej(text: StringResource, akce: ExportAkce) {
     Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
@@ -519,7 +533,7 @@ private fun HotovoBlok(tok: StavToku.Hotovo, akce: ExportAkce) {
             UrovenStavu.OK,
             // text podle druhu příkazu; rok nese příkaz, ne výsledek
             if (rok != null && tok.prikaz?.druhTextu == DruhTextuExportu.ROCNI) {
-                stringResource(Res.string.export_done_verified, rok)
+                stringResource(textExportOvereny(), rok)
             } else {
                 stringResource(Res.string.export_done_saved)
             },
@@ -611,7 +625,7 @@ internal fun DialogUpozorneni(
                         Text(stringResource(Res.string.backup_dialog_personal))
                         Text(stringResource(Res.string.backup_dialog_key))
                         Text(stringResource(Res.string.backup_no_eet_send))
-                        Text(stringResource(Res.string.backup_dialog_downloads))
+                        Text(stringResource(textZalohaVTelefonu()))
                     }
 
                     DruhTextuExportu.UZAVERKY -> Text(MistoZkousky.EXPORT_UZAVERKY.text())
@@ -619,7 +633,7 @@ internal fun DialogUpozorneni(
                     else -> Text(MistoZkousky.EXPORT_OSOBNI.text())
                 }
                 if (druh == DruhTextuExportu.NEUPLNY) UpozorneniNeuplneho(pripominkaPlati)
-                if (druh != DruhTextuExportu.ZALOHA) Text(stringResource(Res.string.export_dialog_downloads))
+                if (druh != DruhTextuExportu.ZALOHA) Text(stringResource(textExportVTelefonu()))
                 // věta „soubor to neuvádí“ platí jen pro úplný roční export (ostatní soubory odložené DB neuvádějí)
                 if (s.odlozeneDb > 0) {
                     val text = when (druh) {

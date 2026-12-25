@@ -95,7 +95,7 @@ private fun sestavPosluchace(
     zdroj.pripoj(sit)
     zdroj.pripoj(
         PokracovaniNaPozadi(
-            system = UIKitSystemovePozadi,
+            system = UIKitSystemovePozadi(),
             scope = scope,
             prostredi = prostredi,
             fronta = { relace.otevrena(it)?.fronta },

@@ -1,0 +1,59 @@
+package cz.ok3nko.pokladna.obnova
+
+import cz.ok3nko.pokladna.export.CteniSouboru
+import cz.ok3nko.pokladna.export.FakeSouboryExportu
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+
+/** Úloha na pozadí kolem výměny DB (docs/53 kap. 2.4); Android bez úlohy (`Zadne`) beze změny chování. */
+class DokonceniNaPozadiTest {
+    private class Zaznamenavajici(val udalosti: MutableList<String>) : DokonceniNaPozadi {
+        override suspend fun <T> pod(blok: suspend () -> T): T {
+            udalosti += "pod-start"
+            try {
+                return blok()
+            } finally {
+                udalosti += "pod-konec"
+            }
+        }
+    }
+
+    @Test
+    fun zadneJenSpustiBlokABezZmeny() = runTest {
+        assertEquals(7, DokonceniNaPozadi.Zadne.pod { 7 })
+        val e = runCatching { DokonceniNaPozadi.Zadne.pod { error("x") } }.exceptionOrNull()
+        assertIs<IllegalStateException>(e)
+    }
+
+    @Test
+    fun vymenaDbJdePresDokonceniNaPozadi() = runTest {
+        val obnova = FakeObnovaPristup()
+        val relace = FakeObnovaRelace()
+        val soubory = FakeSouboryExportu().also { it.cteni = { CteniSouboru.Ok(byteArrayOf(1, 2, 3)) } }
+        // jeden společný seznam: pořadí ukáže, že relace (výměna DB) leží celá uvnitř úlohy na pozadí
+        val spravce = novySpravce(this, obnova, soubory, relace, dokonceni = Zaznamenavajici(relace.udalosti))
+        spravce.vybrano(umisteni())
+        runCurrent()
+        assertIs<StavObnovy.Nahled>(spravce.stav.value)
+        spravce.obnov(udajeSpravne = true)
+        runCurrent()
+        assertIs<StavObnovy.Hotovo>(spravce.stav.value)
+        assertEquals(listOf("pod-start", "relace-start", "relace-konec", "pod-konec"), relace.udalosti)
+        assertEquals(1, obnova.pocetObnov)
+    }
+
+    @Test
+    fun vymenaBezDokonceniFunguje() = runTest {
+        val obnova = FakeObnovaPristup()
+        val soubory = FakeSouboryExportu().also { it.cteni = { CteniSouboru.Ok(byteArrayOf(1)) } }
+        val spravce = novySpravce(this, obnova, soubory, FakeObnovaRelace())
+        spravce.vybrano(umisteni())
+        runCurrent()
+        spravce.obnov(udajeSpravne = true)
+        runCurrent()
+        assertIs<StavObnovy.Hotovo>(spravce.stav.value)
+    }
+}

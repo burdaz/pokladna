@@ -8,6 +8,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.jeIos
 import cz.ok3nko.pokladna.oaplikaci.HlaseniALog
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.backup_err_check
@@ -48,6 +49,7 @@ import cz.ok3nko.pokladna.resources.export_err_unexpected
 import cz.ok3nko.pokladna.resources.export_err_unsupported
 import cz.ok3nko.pokladna.resources.export_err_untrusted_time
 import cz.ok3nko.pokladna.resources.export_err_write
+import cz.ok3nko.pokladna.resources.export_err_write_ios
 import cz.ok3nko.pokladna.resources.export_go_sale
 import cz.ok3nko.pokladna.resources.export_jen_overeni
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
@@ -109,7 +111,7 @@ private fun textChybyExportu(c: ChybaToku): String = when (c) {
 
     ChybaToku.Neocekavana -> stringResource(Res.string.export_err_unexpected)
 
-    ChybaToku.Zapis -> stringResource(Res.string.export_err_write)
+    ChybaToku.Zapis -> stringResource(if (jeIos()) Res.string.export_err_write_ios else Res.string.export_err_write)
 
     ChybaToku.Cteni -> stringResource(Res.string.export_err_read)
 

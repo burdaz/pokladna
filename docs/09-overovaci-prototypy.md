@@ -329,3 +329,17 @@ Motorola, autor, postup `47` kap. 12.1. **Build před opravou #159**, takže chy
 - vzhled účtenky (`51`: velikosti písma, vlastní text, logo).
 
 Na iPhonu ve fázi „iOS release“.
+
+## 12. Soubory a obnova na iOS simulátoru (iOS-B, B1b #176, 25. 12. 2026)
+
+Simulátor iPhone 17 (iOS 27.2), ladicí sestavení s ad-hoc podpisem (`docs/53` 11.2: bez podpisu Keychain vrací `-34018`), PLAYGROUND, provedl autor podle `docs/53` 11.2.
+
+- **`.p12`:**
+  - špatné heslo vrátí správnou hlášku, správné heslo certifikát načte;
+  - zrušení výběru neověřeno;
+  - při dalším importu (po obnově zálohy z Androidu) aplikace spadla v pickeru FileKitu: druhé obnovení continuation (`alreadyResumedError`). Řeší `fix/ios-vyber-souboru` (vlastní výběr souboru na iOS).
+- **Export CSV** do „Na mém iPhonu“: OK. „Nahradit“, zrušení a sdílení zatím neověřeno.
+- **Záloha** do „Na mém iPhonu“: OK. Po smazání a nové instalaci aplikace obnova z vlastní zálohy proběhla a data sedí.
+  - Potom aplikace hlásí „Klíč certifikátu v tomto telefonu chybí“.
+  - To je očekávané: obnova mění instalaci a na iOS se klíč uzná jen se shodnou instalací (K2 A, `docs/53` kap. 5).
+- **Obnova zálohy z emulátoru Androidu** (PG 0.3.0, 9 tržeb): OK, data sedí, bez hlášky „novější verze“ (`kodVerze`).

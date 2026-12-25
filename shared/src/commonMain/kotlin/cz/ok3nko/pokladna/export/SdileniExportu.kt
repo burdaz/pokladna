@@ -11,5 +11,5 @@ import io.github.vinceglb.filekit.dialogs.shareFile
  * @throws io.github.vinceglb.filekit.dialogs.FileKitDialogException sdílení nejde spustit
  */
 suspend fun sdilejExport(cesta: String) {
-    FileKit.shareFile(PlatformFile(cesta))
+    FileKit.shareFile(PlatformFile(cesta), nastaveniSdileni())
 }

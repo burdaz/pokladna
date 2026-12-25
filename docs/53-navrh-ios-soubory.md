@@ -1,6 +1,9 @@
 # 53 – Návrh: soubory, sdílení a tisk na iPhonu (iOS-B)
 
-Verze v2, 24. 12. 2026, architekt. Zapracované posudky kontrolora EET, oponenta a bezpecaka (kolo 1 ze 2, kap. 0.1). **Stav: schváleno autorem 24. 12. 2026, Q1–Q12 a Q14 varianta A.** U Q13 změna: opravu verze udělá iOS-B v B1b, protože iOS-A skončilo. Výjimka Z12/Z12b pro `SouboryExportuIos.kt` a `UlozisteTiskarnyIos.kt` je schválená na přesné cesty se samotestem. B0 hotové ve větvi `docs/ios-licence` (kap. 7). Jen návrh (rozhraní, toky, chyby, testy), žádný produkční kód.
+Verze v2, 24. 12. 2026, architekt. Zapracované posudky kontrolora EET, oponenta a bezpecaka (kolo 1 ze 2, kap. 0.1). **Stav: schváleno autorem 24. 12. 2026, Q1–Q12 a Q14 varianta A.** U Q13 změna: opravu verze udělá iOS-B v B1b, protože iOS-A skončilo. Výjimka Z12/Z12b pro `SouboryExportuIos.kt` a `UlozisteTiskarnyIos.kt` je schválená na přesné cesty se samotestem. Stav PR:
+- B0 sloučené (#169).
+- B1a sloučené (#173).
+- B1b hotové ve větvi `feat/ios-soubory` 25. 12. 2026. Jen návrh (rozhraní, toky, chyby, testy), žádný produkční kód.
 
 **Zadání (řídicí session, fáze „iOS release“ v `12`):** na iPhonu dotáhnout import `.p12` ze souboru, export CSV a zálohu, obnovu ze zálohy, sdílení PDF účtenky, tisk přes BLE a licence knihoven jen v iOS binárce. Souběžně běží iOS-A (`52`, větev `feat/ios-platforma`): trezor v Keychainu, klíč certifikátu, BGTaskScheduler, ochrana souborů DB, pojistka prostředí, pád do logu. Do jeho oblasti tento návrh nesahá, překryvy jsou v kap. 9.
 
@@ -31,7 +34,7 @@ Verze v2, 24. 12. 2026, architekt. Zapracované posudky kontrolora EET, oponenta
 |---|---|---|
 | ke + op [KRIT]: `VERZE_APLIKACE_IOS = 1` → obnova z Androidu vždy `NovejsiVerze` (`ObnovaZalohyDb.kt:376`) | nový bod 0: kód verze z `CFBundleShortVersionString` stejným schématem jako `versionCode`; nejmenší změna = čistá funkce `kodVerze` + jedno volání v `PokladnaDi.ios.kt`; dělá iOS-A (Q13); test obnovy s `aplikace` > 1 | 1.1, 5, 9, 11 |
 | ke [DŮL]: přenosový vektor bez EET případů | vektor z JVM: tržba CEKA bez pokusu, rozpracovaná QR, storno; ověření `data_xml` bajt po bajtu a znovusestavení Dat validátorem (`dat_trzby` v `Europe/Prague`) na JVM i iOS | 5, 11.1 |
-| ke [DROB]: „certifikát v záloze není“ | opraveno: DER, otisk a alias v záloze jsou, chybí jen klíč. Keychain přežije odinstalaci, po přeinstalaci a obnově může fronta posílat hned | 5, 11.2, 11.3 |
+| ke [DROB]: „certifikát v záloze není“ | opraveno: DER, otisk a alias v záloze jsou, chybí jen klíč. Keychain přežije odinstalaci. **Oprava 25. 12.:** po obnově se klíč nepoužije, protože obnova mění instalaci (K2 A), a `.p12` se importuje znovu | 5, 11.2, 11.3 |
 | ke [DROB]: obnova jen na telefonu bez tržeb je na iPhonu autora destruktivní | krok 11.3/6 jen s předchozím souhlasem autora, jinak na simulátoru | 11.3 |
 | op [KRIT]: FileKit 0.15 scoped přístup má | **ověřeno ve zdroji tagu 0.15.0** (`jvmAndNativeMain/PlatformFile.jvmAndNative.kt`: `source`/`sink` přes `ScopedRawSource`/`ScopedRawSink`, `size`/`exists` přes `withScopedAccess`). Kap. 1, 3 a R1 opraveny, `nactiVybrany` vypuštěno, Q4 přeformulována | 1, 3, 10 |
 | op [DŮL]: saver cíl po výběru smaže, po zrušení zůstane zástupný soubor v `tmp/` | **ověřeno ve zdroji** (`FileKit.ios.kt` ~ř. 160–175: `removeItemAtURL(nsUrl)` vybraného cíle, při zrušení jen `resume(null)`). Popsáno v R1, ruční test, úklid kořene `tmp/`, rozhodnutí A × B jako Q14 | 4.1, 10, 11.3 |
@@ -381,7 +384,10 @@ Záloha je nešifrovaná. Upozornění, karta, dialogy a hlášky jsou společn�
 - **Výběr:** společný `ObnovaRoute`. `SpravceObnovy` čte přes `SouboryExportu.precti` (64 MiB, 60 s). Na iOS: `SouboryExportuIos.precti` (kap. 4.1).
 - **Kopie do sandboxu:** zvláštní kopie vybraného souboru se nedělá. Bajty jsou jen v paměti (≤ 64 MiB) a `BaleniZalohy.rozbal` zapisuje DB proudově do `ObnovaTmp` v adresáři DB. Dál běží stávající tok `core` (zpevněné otevření, `integrity_check` kopie, kontroly, náhled, výměna v úloze na pozadí, kap. 2.4). Scoped přístup končí hned po přečtení.
 - **Úklid:** zbytky `ObnovaTmp*` a snímku uklízí `core` při startu (`uklidPriStartu`, `uklidZalohyPoOtevreni`), na iOS zapojené v `ModulSouboruIos`.
-- **Certifikát (opraveno):** záloha nese DER certifikátu, otisk a alias klíče. **Chybí jen soukromý klíč.** Klíč je v Keychainu (iOS-A, `AfterFirstUnlockThisDeviceOnly`) a **odinstalaci aplikace přežije**. Po přeinstalaci na stejném iPhonu a obnově proto alias v Keychainu najde existující klíč a fronta může posílat hned, bez nového importu `.p12`. Na jiném telefonu nebo po obnově zálohy z Androidu klíč chybí a po obnově se `.p12` importuje znovu (`CertifikatPoObnove`, společné). Chování stejného iPhonu ověří iOS-A (Keychain) a testy 11.2/3 a 11.3/6.
+- **Certifikát (opraveno):** záloha nese DER certifikátu, otisk a alias klíče. **Chybí jen soukromý klíč.** Klíč je v Keychainu (iOS-A, `AfterFirstUnlockThisDeviceOnly`) a odinstalaci aplikace přežije.
+  - **Po obnově se ale nepoužije** (opraveno 25. 12. 2026 po ručním průchodu v simulátoru). Na iOS platí K2 A (`24` kap. 2.2, `31` C2): klíč „existuje“ jen tehdy, když metadata nesou v `kSecAttrGeneric` stejnou instalaci jako DB (`PokladnaCore.stavKliceCertifikatu`, `KlicoveUloziste.ios.existuje`).
+  - Obnova instalaci v DB mění vždy (`MapaTriggeru`: „instalace se při obnově mění vždy“). Proto po přeinstalaci a obnově ukáže aplikace „Klíč certifikátu v tomto telefonu chybí“ a `.p12` se importuje znovu, stejně jako po obnově zálohy z Androidu nebo na jiném telefonu (`CertifikatPoObnove`, společné).
+  - Je to záměr: ochrana proti přeinstalaci. Nový import zapíše aktuální instalaci k aliasu.
 - **Obnova Android → iPhone a opačně (Q11):** formát je stejný. Podmínkou je oprava verze (kap. 1.1). Detekce klonu a nové Z (`24`) proběhnou jako mezi dvěma Androidy.
 - **Přenosový vektor (kontrolor EET):** jedna záloha vytvořená na JVM (`BaleniZip`, pevné hodiny, PG, `aplikace = 300`) a commitnutá jako testovací data. Obsahuje:
   1. tržbu ve stavu CEKA **bez pokusu** (`prvni_zaslani` v ní ještě nebylo). Po obnově bude první odeslání z iPhonu podle `43` opakováním s `prvni_zaslani=false`, nové `uuid_zpravy` a nový `dat_odesl`;
@@ -591,6 +597,8 @@ Každé PR ve vlastním worktree, rebase na iOS-A po jeho sloučení.
 
 Úměrnost: pokladna, ne banka. Šifrování ani podpis zálohy se nepřidávají (`13`, `41`).
 
+**Poznámka k pragmatům kopie obnovy (B1b, 24. 12. 2026):** kontrola Z9 v `*DriverFactory.kt` povoluje i `foreign_keys=OFF` a `recursive_triggers=OFF` (tedy i pro driver kopie obnovy na iOS). Za běhu to hlídá `ZapisDb` zpětným čtením pragmat. Autor 24. 12. 2026 pravidlo Z9 nezpřísňuje.
+
 ---
 
 ## 11. Testy
@@ -609,9 +617,15 @@ Každé PR ve vlastním worktree, rebase na iOS-A po jeho sloučení.
 
 ### 11.2 Ručně v simulátoru (iOS 16 a nejnovější)
 
+**Sestavení pro ruční průchod (zjištěno 25. 12. 2026):** build bez podpisu (`CODE_SIGNING_ALLOWED=NO`, jen linker-signed) nemá simulované entitlements. Keychain pak vrací `-34018` („Client has neither application-identifier nor keychain-access-groups entitlements“) a import `.p12` hlásí „Certifikát se nepodařilo uložit“. Pro ruční průchod proto stavět s ad-hoc podpisem:
+
+`xcodebuild … -sdk iphonesimulator CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build`
+
+Pro unit testy a kontrolu sestavení stačí build bez podpisu.
+
 1. `.p12` z „Na mém iPhonu“: import, špatné heslo, opakování, zrušení, soubor > limit.
 2. Export CSV: uložit, ověření, „Nahradit“ existující soubor, zrušit výběr (zástupný soubor v `tmp/` po 24 h zmizí), sdílet (v nabídce chybí Kopírovat, Přiřadit kontaktu, Uložit obrázek), připomenutí zmizí.
-3. Záloha → smazání aplikace v simulátoru → nová instalace → „Máte zálohu?“ → obnova. **Ověřit, že Keychain simulátoru odinstalaci přežil a fronta posílá bez nového importu `.p12`** (po sloučení iOS-A).
+3. Záloha → smazání aplikace v simulátoru → nová instalace → „Máte zálohu?“ → obnova. Data sedí. Aplikace pak hlásí „Klíč certifikátu v tomto telefonu chybí“ a chce nový import `.p12`. To je očekávané, protože obnova mění instalaci (kap. 5).
 4. Obnova zálohy z emulátoru Androidu (PG, 0.3.0) na simulátoru a opačně, po opravě verze (kap. 1.1).
 5. PDF účtenky: sdílení (Tisk v nabídce zůstal), Soubory, úklid po 24 h.
 6. Při startu se neukáže dialog Bluetooth (B2).
@@ -626,7 +640,7 @@ Kroky 1–5 jsou nedestruktivní: soubory jdou do nové složky `Pokladna-test` 
 3. **Přechod na pozadí** během uložení, ověření a sdílení zálohy (tlačítko Domů hned po potvrzení): po návratu je výsledek dokončený, nebo chyba, nikdy rozpracovaný soubor vydávaný za ověřený.
 4. Sdílení PDF a zálohy do Mailu a Zpráv, zamčení telefonu během sdílení.
 5. **Klávesnice u hesla `.p12`** (podmínka sloučení B1b): bez QuickType, bez učení, zabezpečené pole.
-6. **Obnova na iPhonu – jen s předchozím souhlasem autora.** Obnova jde jen na telefonu bez tržeb, takže je nutné smazat ladicí aplikaci, a to je destruktivní pro data ladicí aplikace. Keychain přitom zůstane. Dialog se zeptá před krokem. **Alternativa bez souhlasu: jen simulátor (11.2/3, 4).** Po souhlasu: záloha ladicí aplikace → smazání ladicí aplikace → instalace → obnova → fronta posílá bez nového `.p12` (klíč z Keychainu, po iOS-A).
+6. **Obnova na iPhonu – jen s předchozím souhlasem autora.** Obnova jde jen na telefonu bez tržeb, takže je nutné smazat ladicí aplikaci, a to je destruktivní pro data ladicí aplikace. Dialog se zeptá před krokem. **Alternativa bez souhlasu: jen simulátor (11.2/3, 4).** Po souhlasu: záloha ladicí aplikace → smazání ladicí aplikace → instalace → obnova → data sedí → aplikace chce nový import `.p12` (klíč z Keychainu se kvůli změně instalace nepoužije, kap. 5) → po importu fronta posílá.
 7. B2: dialog Bluetooth až po „Povolit“, zamítnutí → Nastavení, Bluetooth vypnutý, hledání PT-210, zkušební tisk, účtenka, tisk po restartu aplikace (`retrievePeripherals`), přechod na pozadí během tisku → `PRERUSENO`. Výsledky do `09` S5 (iOS) a `10`.
 
 ---
