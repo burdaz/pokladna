@@ -4,6 +4,8 @@
 
 **Změna 19. 12. 2026 (R22, `45`):** vývojářský režim je zrušený (`povoleneDb()` je bez parametru). V release smí oddělený proces `:zkouska` otevřít PG/`PLNY` bez odesílání. Nové kódy blokace: **P7** = zkušební proces v ladicím sestavení, **P8** = jiný proces. Přepis hotový v T3 (20. 12. 2026): vývojářský režim a jeho scope jsou ve zbytku textu nahrazené zkušebním provozem (`Provoz.ZKUSEBNI`); kde se text liší, platí `45` a kód.
 
+**Změna 25. 12. 2026 (`54` kap. 4, Q1 A):** nový povinný vstup `VstupyPojistky.instalace` (`InstalaceIos`) a kódy blokace **P9–P12**. PRODUKCE na iPhonu se povolí jen v instalaci z TestFlightu nebo App Storu; simulátor (P9), Mac (P10), instalace z Xcode (P11) i nezjištěný stav (P12) se zablokují. Android a ladicí sestavení beze změny. Tím je nahrazené rozhodnutí P5 A (kap. 6).
+
 **Vazby:** `13` bod 3, `16` kap. 7 (R1, R22, vrstvy ochrany), `22` (`NesouladProstredi`, `NesouladRezimu`), `20` kap. 3.5 (Koin `EetOdesilacFactory`, B-2), `21` kap. 6 (bundle ID, `check-bundle-id.sh`), `11` (logování), `17` kap. 6.
 
 **Značení:** **[R]** rozhodnuto jinde · **[D]** drobnost, zvolena doporučená varianta · **[P n]** rozhodne autor (kap. 6) · **[rev]** nález review (`op` oponent, `bz` bezpecak, `ke` kontrolor-eet).
@@ -109,7 +111,8 @@ class SestaveniInfo(overene: OvereneProstredi) { val jeLadici: Boolean = overene
 |---|---|---|
 | typ | `(applicationInfo.flags and FLAG_DEBUGGABLE) != 0` | `Platform.isDebugBinary` |
 | ID | `applicationContext.packageName` (applicationId s příponou; `namespace` se nepoužívá) | `NSBundle.mainBundle.bundleIdentifier` (nil → null) |
-| výjimka | každé čtení zvlášť v `runCatching` → null + `chybaCteni` | totéž |
+| výjimka | každé čtení zvlášť v `runCatching` → null + `chybaCteni` | totéž (u instalace `NEZJISTENO`, ne `chybaCteni`) |
+| instalace (`54` kap. 4.1) | vždy `NEPOUZIVA_SE` | `prostredi/InstalaceIos.kt`, v tomto pořadí: simulátor (určený při kompilaci) → `isiOSAppOnMac` → existence `embedded.mobileprovision` v balíku (`VYVOJOVA`, chybí = `OBCHOD`) → jinak `NEZJISTENO`; soubor se nečte |
 
 - Porovnání **přesné** (`==`, citlivé na velikost písmen, bez `trim`, bez prefixu).
 - `jeLadiciSestaveni(...)` (dnes veřejné v `Logovani.*.kt`) se přesune do adaptéru jako `internal`. Odpadne tím druhý zdroj pravdy [D].
@@ -132,7 +135,7 @@ class SestaveniInfo(overene: OvereneProstredi) { val jeLadici: Boolean = overene
   - obojí zakáže CI (kap. 4.3) a za běhu to chytí pojistka (P5/P6);
   - komentář `tools/release/check-bundle-id.sh:6` („KFBT by přebilo typ binárky“) je nepřesný a opraví se v rámci tohoto PR. Kontrola KFBT v projektu zůstává jako neškodná.
 - **iOS – další případy:**
-  - Run v konfiguraci Release z Xcode dá release binárku s produkčním ID → `Povoleno(PRODUKCE)`; je to konzistentní, ale ladit jde nad produkčním kontejnerem [P5];
+  - Run v konfiguraci Release z Xcode dá release binárku s produkčním ID → od 25. 12. 2026 `Zablokovano` P11 (telefon), P9 (simulátor) nebo P10 (Mac), `54` kap. 4;
   - rozšíření (budoucí) mají vlastní `mainBundle` → P4;
   - testovací binárka na simulátoru → `Zablokovano` (kap. 4.2).
 
@@ -220,7 +223,20 @@ Pořadí vyhodnocení: `chybaCteni` → typ null → ID null → ID mimo {produk
 | 7 | – | `null` | cokoli | Zablokovano P2 |
 | 8 | `!= null` (i prázdná `""`) | cokoli | cokoli | Zablokovano P1 |
 
-Invariant: `Povoleno` ⇔ ř. 1 nebo 2.
+Invariant: `Povoleno` ⇔ ř. 1 nebo 2; na ř. 2 navíc musí projít instalace.
+
+**Instalace na iPhonu** (`54` kap. 4.3) se vyhodnotí až po P1–P8 a jen na ř. 2:
+
+| `InstalaceIos` | Výsledek |
+|---|---|
+| `OBCHOD` (TestFlight, App Store) | beze změny, `Povoleno(PRODUKCE)` |
+| `NEPOUZIVA_SE` (jen Android, hlídá CI) | beze změny, `Povoleno(PRODUKCE)` |
+| `SIMULATOR` | Zablokovano P9 |
+| `MAC` | Zablokovano P10 |
+| `VYVOJOVA` (z Xcode) | Zablokovano P11 |
+| `NEZJISTENO` | Zablokovano P12 |
+
+Obrazovka blokace má pro P9–P12 vlastní text (`54` kap. 4.3) místo textu o chybném sestavení a bez bodu o aktualizaci z obchodu.
 
 **`povoleneDb`:**
 
@@ -277,6 +293,8 @@ Shell podle `kontrola-sql.sh`: `set -euo pipefail`, `git grep`, bez `eval`, prá
    - v `**/*.kts` a manifestech žádné `"-g"` ani `debuggable`/`isDebuggable`; v `**/gradle.properties` navíc ani volné `-g`.
 7. **P7 shoda ID:** `ID_PRODUKCE`/`ID_LADICI` (`OvereneProstredi.kt`) = `applicationId` + `applicationIdSuffix` v `androidApp/build.gradle.kts` = `release_id` (a `.debug`) v `check-bundle-id.sh`. Ten už ověřuje vyhodnocené iOS ID.
 
+8. **P9 instalace na iPhonu** (`54` kap. 4.1): zjišťování (profil, Mac, simulátor) jen v `prostredi/InstalaceIos.kt`, iOS adaptéru a v dvou souborech s hodnotou simulátoru při kompilaci (`iosSimulatorArm64Main`, `iosArm64Main`); hodnoty `InstalaceIos` jen v pojistce a adaptérech; `NEPOUZIVA_SE` jen v `OvereneProstredi.kt` a v Android adaptéru. (Číslo P8 ve skriptu hlídá vývojové náhrady, `32` kap. 8a.2.)
+
 Literály `EetEnvironment.PRODUKCE`/`PLAYGROUND` v porovnáních (UI, B-2, pruh TEST) jsou legitimní a nehlídají se. `--samotest` ověří pravidla na dočasném git repu.
 
 ### 4.4 Kontrola artefaktu
@@ -323,7 +341,7 @@ Release se ručně testuje **jen na zařízení bez produkčního onboardingu a 
 
 - root/jailbreak, repackaging, patch bajtkódu, hooking, podvržené `ApplicationInfo`. Kdo ovládá zařízení nebo binárku, obejde libovolnou kontrolu v aplikaci;
 - privátní konstruktor a CI skript jsou **pojistka proti omylu, ne bezpečnostní hranice**;
-- iOS Release spuštěný z Xcode (vývojový podpis, `get-task-allow`) jde ladit nad produkčním kontejnerem a Keychainem [P5]. Android analogii nemá: release podepsaný vlastním klíčem není debuggable a jinak podepsaný build se přes produkční nenainstaluje.
+- iOS Release spuštěný z Xcode (vývojový podpis, `get-task-allow`): ostrý provoz v něm od 25. 12. 2026 blokuje P11. **Zbytkové riziko** (`54` kap. 4.5): kdo má Mac s podpisovou identitou autora a odemčený spárovaný iPhone, nainstaluje vlastní build se stejným ID a týmem, tedy se stejnou skupinou Keychainu, a pojistku vynechá. Na produkční iPhone proto z Xcode nic s `cz.ok3nko.pokladna` neinstalovat. Android analogii nemá: release podepsaný vlastním klíčem není debuggable a jinak podepsaný build se přes produkční nenainstaluje.
 
 **Nová rizika pojistky:**
 
@@ -337,7 +355,7 @@ Release se ručně testuje **jen na zařízení bez produkčního onboardingu a 
 
 ## 6. Rozhodnutí a otevřené otázky
 
-**Rozhodnutí autora 14. 12. 2026:** P1 A, P2 A, P3 A, P4 A, P5 A (riziko přijato, zdokumentováno, znovu posoudit před pilotem – fáze 6). Tabulka otázek níže zůstává pro dohledatelnost.
+**Rozhodnutí autora 14. 12. 2026:** P1 A, P2 A, P3 A, P4 A, P5 A (riziko přijato, zdokumentováno, znovu posoudit před pilotem – fáze 6). **P5 znovu posouzeno 25. 12. 2026:** platí `54` Q1 A (vývojová instalace se blokuje, P11). Tabulka otázek níže zůstává pro dohledatelnost.
 
 Bez otázky [D]:
 
