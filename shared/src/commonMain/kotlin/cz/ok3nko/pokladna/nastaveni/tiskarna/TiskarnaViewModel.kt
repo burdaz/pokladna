@@ -257,8 +257,10 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         mStav.update {
             it.copy(
                 tisk = TiskUi.Nic,
-                // BLE: ověřenému profilu zbývá větší blok bez přeskakování; SPP už nemá co zrychlit
-                lzeZrychlit = it.profil?.let { p -> p.overeno && PruvodceTisku.zrychli(p, it.blokNedostupny) != null } == true,
+                // BLE s blokem pod 180 B: ověřenému profilu zbývá větší blok; jinak už není co zrychlit
+                lzeZrychlit = it.profil?.let { p ->
+                    p.overeno && PruvodceTisku.zrychli(p, it.blokNedostupny) != null
+                } == true,
                 zprava = if (it.chybaUlozeni) it.zprava else ZpravaTiskarny.JednotkaNesedi,
             )
         }
@@ -378,10 +380,14 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     private suspend fun vrat(nepovedlo: Boolean): Boolean {
         val puvodni = navrat ?: return true
         val selhalo = nepovedlo && duvod == DuvodPokusu.ZRYCHLENI
-        val ulozeno = vratUlozeny(puvodni, tisteny)
+        val ulozeno = vratUlozeny(puvodni, tisteny, rozsypano = selhalo)
         if (ulozeno) navrat = null
         nactiProfil()
-        val zprava = if (selhalo) ZpravaTiskarny.ZrychleniSelhalo else ZpravaTiskarny.Vraceno
+        val zprava = when {
+            !selhalo -> ZpravaTiskarny.Vraceno
+            puvodni.rezim == RezimTisku.TEXT_BEZ_DIAKRITIKY -> ZpravaTiskarny.ZustavaText
+            else -> ZpravaTiskarny.ZrychleniSelhalo
+        }
         mStav.update {
             it.copy(
                 zprava = if (ulozeno) zprava else it.zprava,
@@ -392,13 +398,19 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         return ulozeno
     }
 
-    /** Vrátí předchozí profil, jen když je uložený pořád ten zkoušený. */
-    private suspend fun vratUlozeny(puvodni: ProfilTiskarny, zkouseny: ProfilTiskarny?): Boolean =
+    /**
+     * Vrátí předchozí profil, jen když je uložený pořád ten zkoušený.
+     *
+     * @param rozsypano stránka po větších blocích nevyšla (nebo se to neví): BLE tiskárna může čekat na zbytek
+     * pruhu, i když přenos skončil bez chyby. Další úloha proto začne výplní.
+     */
+    private suspend fun vratUlozeny(puvodni: ProfilTiskarny, zkouseny: ProfilTiskarny?, rozsypano: Boolean): Boolean =
         tisk.uloziste.uprav { aktualni ->
             if (zkouseny != null && aktualni.stejnyTisk(zkouseny)) {
                 // příznaky, které mění služba při tisku, se nevracejí
                 puvodni.copy(
-                    mozneRozpracovano = aktualni.mozneRozpracovano,
+                    mozneRozpracovano = aktualni.mozneRozpracovano ||
+                        (rozsypano && aktualni.druh == DruhPripojeni.BLE),
                     potvrzujeKonec = aktualni.potvrzujeKonec,
                 )
             } else {
@@ -607,7 +619,8 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         // zrychlení bez potvrzení nesmí zůstat
         val puvodni = navrat ?: return
         val zkouseny = tisteny
-        aplikacniScope.launch { vratUlozeny(puvodni, zkouseny) }
+        val rozsypano = mStav.value.maOtazku && duvod == DuvodPokusu.ZRYCHLENI
+        aplikacniScope.launch { vratUlozeny(puvodni, zkouseny, rozsypano) }
     }
 
     private suspend fun nactiProfil() {

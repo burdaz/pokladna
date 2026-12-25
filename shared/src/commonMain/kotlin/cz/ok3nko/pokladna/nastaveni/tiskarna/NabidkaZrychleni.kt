@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.nastaveni.tiskarna
 
 import cz.ok3nko.pokladna.printing.DruhPripojeni
+import cz.ok3nko.pokladna.printing.PosunEscJ
 import cz.ok3nko.pokladna.printing.ProfilTiskarny
 import cz.ok3nko.pokladna.printing.RezimTisku
 
@@ -34,11 +35,20 @@ object NabidkaZrychleni {
         return lzeZrychlit || trvale
     }
 
-    /** „Tisknout s diakritikou“ z textového režimu rovnou s větším blokem; `null` = obyčejný návrat. */
+    /**
+     * „Tisknout s diakritikou“ z textového režimu rovnou s větším blokem; `null` = obyčejný návrat. Zkouší se jen
+     * blok: přeskakování s neověřenou jednotkou se vypne, jinak by se obsluha ptala na značky.
+     */
     fun sDiakritikouSBlokem(p: ProfilTiskarny, selhalo: Boolean, blokNedostupny: Boolean): ProfilTiskarny? {
         val smiZkusit = !selhalo && !blokNedostupny
         val lze = p.rezim == RezimTisku.TEXT_BEZ_DIAKRITIKY && smiZkusit && jeKrokBloku(p) && lzeBlokRovnou(p)
-        return if (lze) p.copy(rezim = RezimTisku.RASTR, paketB = cilovyBlok(p), overeno = false) else null
+        if (!lze) return null
+        return p.copy(
+            rezim = RezimTisku.RASTR,
+            paketB = cilovyBlok(p),
+            preskakovatPrazdne = p.preskakovatPrazdne && p.posunEscJ != PosunEscJ.NEOVERENO,
+            overeno = false,
+        )
     }
 
     /** Větší blok bez předchozího „V pořádku“: jen BLE s odezvou a nezpomalený. */

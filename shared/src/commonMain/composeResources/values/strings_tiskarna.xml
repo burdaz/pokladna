@@ -102,6 +102,7 @@
     <string name="printer_manual_width">Jiná šířka nepomohla. Zadejte šířku ručně v Pokročilých a vytiskněte zkušební stránku.</string>
     <string name="printer_reverted">Vráceno předchozí nastavení.</string>
     <string name="printer_speed_up_failed">Zrychlení se nepovedlo, nastavení je zpět na předchozím. Znovu ho nabídneme po zkušebním tisku s odpovědí „V pořádku“.</string>
+    <string name="printer_text_kept">Tisk s většími bloky dat se nepovedl, zůstává rychlý text. „Tisknout s diakritikou“ teď zkusí původní, pomalejší nastavení.</string>
     <string name="printer_profile_changed">Nastavení tiskárny se mezitím změnilo. Vytiskněte zkušební stránku znovu.</string>
     <string name="printer_save_failed">Nastavení tiskárny se nepodařilo uložit.</string>
 

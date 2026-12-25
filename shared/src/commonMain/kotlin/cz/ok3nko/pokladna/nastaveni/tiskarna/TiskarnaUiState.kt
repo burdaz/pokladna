@@ -110,6 +110,9 @@ sealed interface ZpravaTiskarny {
     /** Zrychlení se nepovedlo a nabídka se skryla. */
     data object ZrychleniSelhalo : ZpravaTiskarny
 
+    /** Návrat k diakritice s větším blokem se nepovedl, vrátil se rychlý text. */
+    data object ZustavaText : ZpravaTiskarny
+
     /** Uložený profil už není ten, který se tiskl. */
     data object ProfilZmenen : ZpravaTiskarny
 

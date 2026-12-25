@@ -437,7 +437,7 @@ enum class ChybaTisku {
 
   Když nic nepomůže: „Tiskárna asi nepodporuje ESC/POS rastr“, nabídka rychlého textového režimu, odkaz na návod (kap. 12.2) a na systémový tisk.
 
-- **Zrychlit tisk** (po „V pořádku“): zkušební tisk se zapnutým přeskakováním prázdných řádků, u BLE navíc s blokem `min(maxZapisB, 180)`. Uloží se jen po „V pořádku“, jinak se vrátí předchozí hodnoty. Nejdřív přijde otázka na značky: „Jsou mezery mezi horním a dolním párem čar stejně velké?“ Ne → přeskakování vypnout, `posunEscJ = NESEDI`, u SPP se „Zrychlit tisk“ už nenabízí (kap. 13.4, O3, Q13 A); Ano → `SEDI` a běžné „Jak vypadá?“.
+- **Zrychlit tisk** (u BLE **nahrazeno kap. 13.7**: nejdřív jen blok do 360 B, nabídka trvalá) (po „V pořádku“): zkušební tisk se zapnutým přeskakováním prázdných řádků, u BLE navíc s blokem `min(maxZapisB, 180)`. Uloží se jen po „V pořádku“, jinak se vrátí předchozí hodnoty. Nejdřív přijde otázka na značky: „Jsou mezery mezi horním a dolním párem čar stejně velké?“ Ne → přeskakování vypnout, `posunEscJ = NESEDI`, u SPP se „Zrychlit tisk“ už nenabízí (kap. 13.4, O3, Q13 A); Ano → `SEDI` a běžné „Jak vypadá?“.
 - **Rychlý tisk bez diakritiky** (Q10): přepne `rezim` na `TEXT_BEZ_DIAKRITIKY` po zkušební stránce v tomto režimu. Ukázka je „Prilis zlutoucky kun“. Kdykoli jde vrátit. Vlastní text účtenky (`51`) se v něm tiskne bez velikosti a tučného, zarovnání řeší mezery, logo se netiskne.
 - **Pokročilé (sbalené):**
   - šířka: předvolby 58/80 mm nebo ruční zadání, násobek 8 v rozsahu 256–832 (D7);
@@ -1188,7 +1188,7 @@ Kde se kód liší od kap. 5.1, 5.3, 7.1 a 13.4, platí toto:
   - před každým připojením (BLE i SPP) služba hledání v procesu ukončí (`TransportTisku.zastavHledani`), výběr tiskárny navíc počká na konec hledání (`cancelAndJoin`). Tím je hotové i zastavení skenu před SPP z 13.2.
 - **Potvrzení B1** platí i pro BLE: bez známé služby se před prvním zkušebním tiskem zeptá.
 - **Zápis s odezvou v Pokročilých:** přepínač je jen u BLE se zjištěným cílem (po prvním zkušebním tisku). Mění cíl přes `sCilem` (zruší ověření, srovná výchozí prodlevu). Nenabízí-li tiskárna zvolený typ, vybere se při dalším tisku znovu (13.1).
-- **Zrychlit tisk u BLE:** `paketB = max(paketB, 180)`, blok spojení = `min(paketB, maxZapisB)`. Otázka na značky (O3) platí i pro BLE. Po „Ne“ se vrátí ověřený profil a „Zrychlit tisk“ se nabídne znovu, už jen s větším blokem (u SPP se nenabízí).
+- **Zrychlit tisk u BLE (velikost bloku a postup nahrazuje kap. 13.7):** `paketB = max(paketB, 180)`, blok spojení = `min(paketB, maxZapisB)`. Otázka na značky (O3) platí i pro BLE. Po „Ne“ se vrátí ověřený profil a „Zrychlit tisk“ se nabídne znovu, už jen s větším blokem (u SPP se nenabízí).
   - **Třetí odpověď „Stránka je nečitelná“ (autor 23. 12. 2026, varianta A, pro SPP i BLE):** stránka se zrychlením se rozsypala nebo nevyjela, typicky kvůli většímu bloku u BLE, a jednotku z ní nejde posoudit. Vrátí se předchozí (ověřený) profil se zprávou „vráceno“ a `posunEscJ` se nemění. Bez téhle odpovědi by „Ne“ trvale uložilo `NESEDI` a „Ano“ `SEDI` z nečitelné stránky. „Zrychlit tisk“ se hned znovu nenabízí, protože stejné zrychlení by se nejspíš rozsypalo znovu. Nabídne se po dalším zkušebním tisku s odpovědí „V pořádku“ a pak se znovu zeptá na značky. Když se vrácení nepodaří uložit, otázka zůstane (jde odpovědět znovu) a „vráceno“ se neukáže. Totéž nově platí pro vrácení po jiné odpovědi než „V pořádku“. Hlavní zrychlení BLE je větší blok (kap. 6.4: 20 B ≈ 45–60 s, 180 B ≈ 5–7 s).
 - **Mazání `mozneRozpracovano` po zrušení u BLE (13.4 O2):** jen u zápisu s odezvou. Bez odezvy nic nepotvrzuje, že dopsaný pruh a `ESC @` opustily frontu telefonu, takže příznak zůstane a další úloha začne výplní (≈ 2,5 kB). Po normálním konci se maže jako dosud.
 - **Kalibrace jednotky `ESC J` (Z-B, Q13) je odložená:** potřebuje novou stránku se třemi kandidáty, UI výběru, přepočet a testy, tedy ne jednoduchou změnu. U BLE stačí na zrychlení větší blok. Rozhodne se podle S5 krok 3: pokud je BLE s větším blokem a bez přeskakování pořád pomalé.
@@ -1259,6 +1259,10 @@ Větší blok jako výchozí se nenavrhuje (Q4, `CLAUDE.md`).
 - Ručně (Motorola, iPhone, PTP-II): 20 / 180 / 360 B, z logu `maxZapisB`, `blok` a doba; dlouhá účtenka s logem: vyjel celý konec a další výtisk začal čistě.
 
 **Oponent (25. 12. 2026):** schválit V1 s úpravami, nic neblokuje; důležité nálezy 1–6 jsou zapracované v bodech 3 a 5–8.
+
+**Upřesnění po review kódu:**
+- Po nepovedené stránce s větším blokem (i po odchodu z obrazovky u nezodpovězené otázky) se s vráceným BLE profilem uloží `mozneRozpracovano = true`. Přenos mohl skončit bez chyby, ale tiskárna čeká na zbytek pruhu; další úloha proto začne výplní.
+- Nepovede-li se návrat z textu, ukáže se místo `printer_speed_up_failed` věta `printer_text_kept`. Při návratu se zkouší jen blok: přeskakování s neověřenou jednotkou se vypne.
 
 **Rozhodnutí autora (25. 12. 2026):**
 - **Q14 Jak zrychlení nabízet: A.** Trvalá nabídka v Nastavení › Tiskárna před rychlým textem, tisk jen po ťuknutí; „Tisknout s diakritikou“ z textového režimu zkusí rovnou větší blok, při neúspěchu zpět rychlý text. (Nevybráno: automatická druhá stránka; jen úprava UI.)

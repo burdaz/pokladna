@@ -304,6 +304,10 @@ class PruvodceTiskuTest {
             NabidkaZrychleni.sDiakritikouSBlokem(p, selhalo, nedostupny)
 
         assertEquals(text.copy(rezim = RezimTisku.RASTR, paketB = 360, overeno = false), zpet(text))
+        // ručně zapnuté přeskakování zůstane jen s ověřenou jednotkou
+        val preskakuje = text.copy(preskakovatPrazdne = true)
+        assertFalse(zpet(preskakuje)!!.preskakovatPrazdne)
+        assertTrue(zpet(preskakuje.copy(posunEscJ = PosunEscJ.SEDI))!!.preskakovatPrazdne)
         assertNull(zpet(text, selhalo = true))
         assertNull(zpet(text, nedostupny = true))
         assertNull(zpet(text.copy(paketB = 180)))
