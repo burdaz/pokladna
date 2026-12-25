@@ -1195,6 +1195,75 @@ Kde se kód liší od kap. 5.1, 5.3, 7.1 a 13.4, platí toto:
 - **Zkušební režim:** Kable se ve zkušebním procesu inicializuje ručně už od PT2a (`ZkusebniProces.inicializujKnihovny`). Hledání ani připojení BLE tam proto nespadne. Chyby hledání (oprávnění, vypnutý Bluetooth) jdou do UI jako „Hledání se nepodařilo“, ne jako pád.
 - **Soukromí:** `PRIVACY.md`, `zasady.md` a `web/soukromi.html` už okolní zařízení i „nikdy k určení polohy“ pokrývají (PT2a). Krátké hledání podle adresy při tisku je „nalezení tiskárny“, proto beze změny.
 
+### 13.7 Návrh: nabídnout větší BLE blok dřív (25. 12. 2026, čeká na schválení)
+
+**Problém:** rastr po 20 B trvá přes BLE minuty. „Zrychlit tisk“ se nabídne jen hned po „V pořádku“; po odchodu z obrazovky nebo přepnutí na rychlý text zmizí. `printer_slow` přitom vede rovnou k textu bez diakritiky (a bez loga). Ručně zadaných 500 B bylo na iPhonu i Motorole „pomalé, ale použitelné“.
+
+**Zjištění k velikosti bloku:**
+- **Android:** `maxZapisB` = MTU − 3, dlouhý zápis tedy nevznikne. Zadaných 500 B znamená jen „kolik dovolí MTU“; skutečný blok je v logu (`blok=`).
+- **iOS:** adaptér vrací přímo hodnotu CoreBluetooth. Pro zápis s odezvou to podle vývojářských fór (ne dokumentace Apple) bývá 512 **bez ohledu na MTU** a delší data jdou dlouhým zápisem (prepare/execute write). Ten tiskárna nemusí umět a rychlost nepřidá: každá část se potvrzuje zvlášť a navíc přijde execute. Při MTU 185 by 500 B stálo 4 výměny (125 B na výměnu), 182 B jednu.
+- **Neověřeno:** MTU tiskárny PTP-II, skutečný blok autorových tisků a zda je 180 B pomalejší než 500 B.
+
+| | Varianta | Cena | Riziko |
+|---|---|---|---|
+| **V1 (doporučeno)** | Trvalá nabídka odvozená z profilu, blok zvlášť od přeskakování, návrat z textu rovnou s větším blokem, cíl 512 B omezený na MTU − 3 i na iOS | malá až střední: ViewModel, průvodce, obsah, texty, 1 řádek v iosMain | blok nad 180 B může zahltit slabší tiskárnu (viz Rizika) |
+| V2 | Jen UI: nabídka trvalá a před rychlým textem; dál 180 B spolu s přeskakováním | nejmenší | otázka na značky zdržuje; nečitelná stránka neřekne, zda vadí blok, nebo přeskakování; 180 B možná nestačí |
+| V3 | Jako V1, ale po „V pořádku“ se stránka s větším blokem vytiskne sama | střední (nový stav průvodce) | papír navíc bez pokynu, nečekaný tisk; po neúspěchu matoucí |
+
+Větší blok jako výchozí se nenavrhuje (Q4, `CLAUDE.md`).
+
+**Řešení V1**
+
+1. **Zrychlení po krocích** (`PruvodceTisku.zrychli`, BLE): je-li `paketB < 180`, zvětší **jen blok**; otázka na značky odpadá. Teprve další krok zapne přeskakování jako dnes. SPP se nemění.
+2. **Cíl bloku:** 512 B při zápisu s odezvou, 180 B bez odezvy (tok nic neřídí). Skutečný blok je dál `min(paketB, maxZapisB)`. Na iOS nově `maxZapis(sOdezvou = true) = min(hodnota s odezvou, hodnota bez odezvy)`; druhá podle fór odpovídá MTU − 3. Android 12–13 si vyžádá MTU 515 místo 183, Android 14+ žádá vždy 517.
+3. **Kdy nabídnout:** „Zrychlit tisk“ se ukáže, když je profil ověřený, `zrychli(p) != null` a platí jedno z (čistá funkce mimo Composable):
+   - `lzeZrychlit` (hned po „V pořádku“, jako dnes, i SPP a zápis bez odezvy);
+   - BLE **s odezvou**, výchozí prodleva, `!zrychleniSelhalo` a (`paketB == 20` nebo `jePomaly`). Platí i po znovuotevření obrazovky. Zvýšená prodleva znamená, že průvodce tisk zpomalil kvůli chybám. Bez odezvy to z prodlevy poznat nejde (výchozí 25 ms = první krok průvodce), proto se tam trvale nenabízí.
+4. **Pořadí na obrazovce:** nabídky nad kartou stavu tiskárny. Při pomalém tisku varování → „Zrychlit tisk“ (plné tlačítko) → „Rychlý tisk bez diakritiky“ (sekundární). Není-li co zrychlit, zůstává dnešní `printer_slow`.
+5. **Návrat z textu:** `sDiakritikou()` u BLE s odezvou, `paketB < 180`, výchozí prodlevou a `!zrychleniSelhalo` použije `zkusit { RASTR + cílový blok }`; bez „V pořádku“ se vrátí předchozí textový profil. Jinak dnešní cesta.
+6. **Po neúspěchu** se vždy vrátí předchozí profil. Důvod pokusu (zrychlení / textový režim) si ViewModel pamatuje výslovně, neodvozuje ho z bloků.
+   - `zrychleniSelhalo` (jen v `TiskarnaUiState`, formát profilu se nemění) nastaví špatná odpověď, „Stránka je nečitelná“ a chyba `PRERUSENO` nebo `JINA`, a to po kterémkoli kroku zrychlení i po návratu z textu. Trvalá nabídka zmizí, `printer_slow` nabídne rovnou text a „Tisknout s diakritikou“ jde s původním blokem.
+   - **Nenastaví ho** chyba, při které se blok nevyzkoušel (tiskárna spí, vypnutý Bluetooth, oprávnění, tiskne se jinde, zrušeno, tisk se nespustil), ani odpověď „mezery jsou různé“: nabídka zůstane.
+   - Zruší ho „V pořádku“ na **rastrové** stránce (textová má asi 1 kB a o bloku nic neříká), změna profilu, jiná tiskárna a nové otevření obrazovky. Ručně jde blok zadat vždy.
+7. **Uloží se jen ověřený blok:** `StavTisku.Hotovo` nově nese skutečný blok spojení a „V pořádku“ uloží `paketB = min(paketB, skutečný)`. Jinak by stránka mohla projít po 20 B a účtenka jet po neověřených 182 B. Nedovolí-li spojení aspoň 180 B, nabídka většího bloku se pro tuto obrazovku skryje.
+8. **Dotisk u BLE s blokem > 20 B:** před zavřením spojení čekat `max(doba tisku, rezerva podle rychlosti)` jako u SPP (O1). Rychle přenesená data mohou ještě ležet v modulu a odpojení by useklo konec účtenky. U 20 B beze změny.
+
+**Texty** (`strings_tiskarna.xml`)
+
+| Klíč | Text |
+|---|---|
+| `printer_speed_up_block_hint` (nový) | Vytiskne zkušební stránku s většími bloky dat. Diakritika i logo zůstanou. Uloží se jen po odpovědi „V pořádku“. |
+| `printer_speed_up_hint` (beze změny) | i pro krok přeskakování u BLE; `printer_speed_up_hint_ble` se zruší |
+| `printer_slow_speed_up` (nový) | Tisk účtenky bude trvat dlouho. Zkuste nejdřív „Zrychlit tisk“. Když nepomůže, použijte rychlý text bez háčků, čárek a loga. |
+| `printer_back_to_raster_hint` (nový, jen bod 5) | Vytiskne zkušební stránku s diakritikou a většími bloky dat. Když nebude v pořádku, zůstane rychlý text. |
+| `printer_speed_up_failed` (nový, `ZpravaTiskarny.ZrychleniSelhalo`, jen s příznakem; jinak dnešní „Vráceno“) | Zrychlení se nepovedlo, nastavení je zpět na předchozím. Znovu ho nabídneme po zkušebním tisku s odpovědí „V pořádku“. |
+
+**Rizika:**
+- Odezva potvrzuje příjem v modulu, ne v tiskárně. Zkušební stránka má asi 12 kB, účtenka asi 38 kB (s logem víc), takže stránka může projít a účtenka se rozsypat. Ověřit dlouhou účtenkou s logem před sloučením; při potížích nebo malém rozdílu rychlosti snížit cíl na 180 B (jedna konstanta). Pro tento případ dostane pole bloku v Pokročilých větu „Když se dlouhá účtenka rozsype, zadejte menší blok.“
+- Tiskárna, která větší blok neumí, uvidí nabídku po každém otevření obrazovky (přijato, tiskne se jen po ťuknutí).
+- iOS: hodnota bez odezvy může být těsně po připojení ještě nízká. Pak se tiskne pomalu, ale správně; ukáže to `maxZapisB` v logu. Ručně nastavených 500 B se na iPhonu nově zkrátí na MTU − 3.
+
+**Dotčené soubory:** `PruvodceTisku`, `TiskarnaViewModel`, `TiskarnaUiState`, `TiskarnaObsah`, `ZpravyTiskarny`, `PreviewsTiskarna`, `ProfilTiskarny` (jen dotaz „výchozí prodleva“, bez nového pole), `PeriferieIos`, `TiskovaSluzba` a `StavTisku` (body 7 a 8), `strings_tiskarna.xml`. Po schválení upravit kap. 7.1, 13.6, TI6 a `53` (řádek `PlatformaBleIos`, až po #193).
+
+**Testy:**
+- `PruvodceTiskuTest`: BLE nejdřív blok, pak přeskakování; cíl podle typu zápisu; `NESEDI`; SPP beze změny.
+- `TiskarnaBleViewModelTest`:
+  - nabídka u ověřeného profilu 20 B po novém otevření; žádná u zvýšené prodlevy a bez odezvy;
+  - špatná odpověď a `PRERUSENO` vrátí profil a nabídku skryjí (i u přeskakování s 500 B); `NEDOSTUPNA`, `ZRUSENO`, nespuštěný tisk a „různé mezery“ ji nechají;
+  - neúspěch → rychlý text → „V pořádku“ → „Tisknout s diakritikou“ jde po 20 B;
+  - z textu: úspěch uloží RASTR a skutečný blok; neúspěch a `onCleared` (za tisku i při otázce) vrátí text;
+  - skutečný blok menší než `paketB` → uloží se ten menší;
+  - upravit testy, které čekají 180 B a otázku na značky v prvním kroku.
+- `TiskovaSluzbaTest`: dotisk BLE s velkým blokem čeká rezervu, 20 B beze změny.
+- `PeriferieIosTest`: s odezvou menší z obou hodnot. `BleTransportTest`: `paketB` 512 → MTU 515.
+- Ručně (Motorola, iPhone, PTP-II): 20 / 180 / 512 B, z logu `maxZapisB`, `blok` a doba; dlouhá účtenka s logem: vyjel celý konec a další výtisk začal čistě.
+
+**Oponent (25. 12. 2026):** schválit V1 s úpravami, nic neblokuje; důležité nálezy 1–6 jsou zapracované v bodech 3 a 5–8.
+
+**Otázky pro autora:**
+- **Q14 Jak zrychlení nabízet?** (A) V1 trvalá nabídka, tisk až po ťuknutí (Recommended); (B) V3 automatická druhá stránka; (C) V2 jen úprava UI.
+- **Q15 Cílový blok?** (A) největší podle spojení, nejvýš 512 B, na iPhonu bez dlouhých zápisů (Recommended); (B) zůstat na 180 B; (C) nejdřív změřit 180 a 512 B na PTP-II, pak rozhodnout.
+
 ## 14. Rozhodnutí (TI) – shrnutí
 
 | # | Rozhodnutí | Stav |
