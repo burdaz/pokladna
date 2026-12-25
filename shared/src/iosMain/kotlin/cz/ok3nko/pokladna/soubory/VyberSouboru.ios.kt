@@ -7,24 +7,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import cz.ok3nko.pokladna.export.PristupUrlIos
+import cz.ok3nko.pokladna.export.smazCil
+import cz.ok3nko.pokladna.export.vytvorZastupce
 import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.ObjCObjectVar
-import kotlinx.cinterop.alloc
-import kotlinx.cinterop.memScoped
-import kotlinx.cinterop.ptr
-import kotlinx.cinterop.value
 import kotlinx.coroutines.channels.Channel
-import platform.Foundation.NSData
-import platform.Foundation.NSFileManager
-import platform.Foundation.NSNumber
-import platform.Foundation.NSTemporaryDirectory
-import platform.Foundation.NSURL
-import platform.Foundation.NSURLIsRegularFileKey
-import platform.Foundation.URLByAppendingPathComponent
-import platform.Foundation.create
-import platform.Foundation.writeToURL
 import platform.UIKit.UIApplication
 import platform.UIKit.UIDocumentPickerViewController
 import platform.UIKit.UISceneActivationStateForegroundActive
@@ -140,29 +127,6 @@ private fun predstavUlozeni(delegat: DelegatVyberu, odkaz: OdkazNaPicker, nazev:
     picker?.delegate = delegat
     picker?.presentationController?.delegate = delegat
     return picker != null && prezentuj(presenter, picker, odkaz)
-}
-
-internal fun vytvorZastupce(
-    nazev: String,
-    pripona: String?,
-    adresar: NSURL = NSURL.fileURLWithPath(NSTemporaryDirectory(), isDirectory = true),
-): NSURL? = adresar.URLByAppendingPathComponent(nazevZastupce(nazev, pripona))
-    ?.takeIf { NSData().writeToURL(it, true) }
-
-/**
- * UIDocumentPicker pro export vytvoří na vybraném místě prázdný soubor; mažeme ho (jako FileKit), ale jen když je
- * to **regulární soubor** (`removeItemAtURL` maže i adresáře rekurzivně). Kontrolu „mimo kontejner aplikace“
- * (`PristupUrlIos.povolena`) tady nedělá: cíl uvnitř kontejneru `SouboryExportuIos` stejně odmítne, než do něj zapíše.
- * `stop…` jen po úspěšném `start…`. Vrací `true`, když se smazalo.
- */
-internal fun smazCil(url: NSURL): Boolean = PristupUrlIos.sPristupem(url) {
-    if (jeRegularniSoubor(url)) NSFileManager.defaultManager.removeItemAtURL(url, null) else false
-}
-
-private fun jeRegularniSoubor(url: NSURL): Boolean = memScoped {
-    val v = alloc<ObjCObjectVar<Any?>>()
-    url.getResourceValue(v.ptr, forKey = NSURLIsRegularFileKey, error = null) &&
-        (v.value as? NSNumber)?.boolValue == true
 }
 
 /**

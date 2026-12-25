@@ -2,6 +2,8 @@
 
 package cz.ok3nko.pokladna.soubory
 
+import cz.ok3nko.pokladna.export.smazCil
+import cz.ok3nko.pokladna.export.vytvorZastupce
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileSize

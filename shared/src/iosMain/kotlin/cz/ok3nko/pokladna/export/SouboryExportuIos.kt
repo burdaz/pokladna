@@ -35,6 +35,7 @@ import platform.Foundation.NSFileTypeRegular
 import platform.Foundation.NSNumber
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
+import platform.Foundation.URLByAppendingPathComponent
 import platform.Foundation.create
 import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.writeToFile
@@ -212,4 +213,32 @@ internal class SouboryExportuIos(
     }
 
     private fun typ(e: Throwable): String = e::class.simpleName ?: "Throwable"
+}
+
+/**
+ * Zástupný prázdný soubor pro saver (`UIDocumentPickerViewController(forExportingURLs)`) v [adresar] (výchozí kořen
+ * `NSTemporaryDirectory()`; uklízí ho [SouboryExportuIos]). Souborové operace výběru souboru jsou záměrně tady
+ * (kontrola SQL Z12/Z12b).
+ */
+internal fun vytvorZastupce(
+    nazev: String,
+    pripona: String?,
+    adresar: NSURL = NSURL.fileURLWithPath(NSTemporaryDirectory(), isDirectory = true),
+): NSURL? = adresar.URLByAppendingPathComponent(cz.ok3nko.pokladna.soubory.nazevZastupce(nazev, pripona))
+    ?.takeIf { NSData().writeToURL(it, true) }
+
+/**
+ * UIDocumentPicker pro export vytvoří na vybraném místě prázdný soubor; mažeme ho (jako FileKit), ale jen když je
+ * to **regulární soubor** (`removeItemAtURL` maže i adresáře rekurzivně). Kontrolu „mimo kontejner aplikace“
+ * (`PristupUrlIos.povolena`) tady nedělá: cíl uvnitř kontejneru [SouboryExportuIos] stejně odmítne, než do něj zapíše.
+ * `stop…` jen po úspěšném `start…`. Vrací `true`, když se smazalo.
+ */
+internal fun smazCil(url: NSURL): Boolean = PristupUrlIos.sPristupem(url) {
+    if (jeRegularniSoubor(url)) NSFileManager.defaultManager.removeItemAtURL(url, null) else false
+}
+
+private fun jeRegularniSoubor(url: NSURL): Boolean = memScoped {
+    val v = alloc<ObjCObjectVar<Any?>>()
+    url.getResourceValue(v.ptr, forKey = platform.Foundation.NSURLIsRegularFileKey, error = null) &&
+        (v.value as? NSNumber)?.boolValue == true
 }
