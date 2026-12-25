@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.certifikat
 import cz.ok3nko.eet.crypto.MAX_P12_B
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -108,6 +109,25 @@ class SouborP12Test {
         val s = SouborP12()
         s.nacti({ "a.p12" }, { -1 }, { prectiNejvys(it) { PocitanyZdroj(3000, 1000, chybaPo = 1000) } })
         assertEquals(ChybaSouboru.NECITELNY, s.chyba)
+    }
+
+    /** Opuštěná obrazovka: čtení skončí po rozečteném bloku, zdroj se zavře a chyba se neukáže. */
+    @Test
+    fun zruseniUkonciCteniPoBloku() = runTest {
+        val zdroj = PocitanyZdroj(DESET_MIB)
+        val s = SouborP12()
+        lateinit var cteni: Job
+        val rusici = object : RawSource by zdroj {
+            override fun readAtMostTo(sink: Buffer, byteCount: Long): Long =
+                zdroj.readAtMostTo(sink, byteCount).also { cteni.cancel() }
+        }
+        cteni = launch { s.nacti({ "a.p12" }, { -1 }, { prectiNejvys(it) { rusici } }) }
+        cteni.join()
+        assertTrue(cteni.isCancelled)
+        assertEquals(8192L, zdroj.precteno)
+        assertEquals(1, zdroj.zavreno)
+        assertNull(s.chyba)
+        assertNull(s.bajty)
     }
 
     /** „Příliš velký“ u staršího výběru se neukáže u novějšího souboru. */
