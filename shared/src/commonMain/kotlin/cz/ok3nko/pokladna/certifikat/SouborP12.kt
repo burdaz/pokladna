@@ -8,8 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import cz.ok3nko.eet.crypto.MAX_P12_B
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import cz.ok3nko.pokladna.soubory.rememberVyberSouboru
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.size
 import io.github.vinceglb.filekit.source
@@ -95,11 +94,11 @@ internal fun rememberVyberP12(onVybrano: () -> Unit): Pair<SouborP12, () -> Unit
     val scope = rememberCoroutineScope()
     DisposableEffect(soubor) { onDispose { soubor.zahod() } }
     // Bez filtru přípon: Android převádí přípony na MIME typy a .p12/.pfx by mohly být nevybratelné.
-    val picker = rememberFilePickerLauncher(type = FileKitType.File(), onError = {}) { file ->
+    val picker = rememberVyberSouboru { file ->
         if (file != null) {
             onVybrano()
             scope.launch { soubor.nacti({ file.name }, { file.size() }, { prectiNejvys(it) { file.source() } }) }
         }
     }
-    return soubor to { picker.launch() }
+    return soubor to picker
 }

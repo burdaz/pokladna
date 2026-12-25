@@ -118,6 +118,19 @@ Verze v2, 24. 12. 2026, architekt. Zapracované posudky kontrolora EET, oponenta
 - B: vlastní `UIDocumentPickerViewController` přes `LocalUIViewController.current` (`androidx.compose.ui.uikit`) a delegát v iosMain. Plná kontrola (`asCopy`), ale duplikuje FileKit a společný kód by potřeboval `expect` launcher. Záloha pro Q14 B a pro R1.
 - C: Swift most (`UIViewControllerRepresentable` + callback). Ne.
 
+#### Vlastní výběr souboru na iOS (fix po pádu, 25. 12. 2026)
+
+- **Příčina:** v FileKitu (0.15.0 i 0.17.1) `callPicker` převede delegáta `UIDocumentPickerViewController` na `suspendCancellableCoroutine` a bez jednorázového příznaku volá `continuation.resume`. UIKit volá delegáta z dokončení zavírací animace (`_callDelegateWithSelectedURLsAndDismiss`) a při dvojím výběru přijde druhé `resume`; `alreadyResumedError` projde přes hranici Objective-C a proces skončí SIGABRT. Stejný vzor má saver (`forExportingURLs`) a PHPicker.
+- **Řešení (rozhodnutí autora, varianta A):** společné `expect` `rememberVyberSouboru` a `rememberUlozeniSouboru` (`shared/.../soubory/VyberSouboru.kt`). Android `actual` je dnešní launcher FileKitu beze změny. iOS `actual` (`DelegatVyberu`, `SpoustecVyberu`) má vlastní picker s jednorázovým (atomickým) příznakem v delegátu, výsledek přes `Channel.trySend`, bez výjimky z bloku Objective-C, silnou referencí na delegáta po dobu výběru, ignorováním druhého spuštění a zavřením gestem jako zrušením. Výsledek zůstává `PlatformFile?`, navazující kód se nemění.
+- **Zobrazení je asynchronní (nález ručního průchodu 25. 12. 2026):** `UIDocumentPickerViewController` čeká na vzdálenou službu, naměřeno 4 s po čistém startu. Do té doby jsou `presentedViewController` i `presentingViewController` nil. První verze opravy se ptala hned po `presentViewController`, picker označila za nezobrazený, uvolnila delegáta a výběr se ztratil. Teď se předem ověří, že presenter nic nezobrazuje (jinak `onError`), a načítající se picker platí za viditelný (`OdkazNaPicker`, zastaralý až po 30 s bez `completion`).
+- **Ověřeno skutečným UIKitem** (dočasný simulátor iOS 27.2, XCUITest mimo repo): při dvojklepnutí na soubor přijde `didPick` skutečně dvakrát, druhý se ignoruje.
+- **Opuštění obrazovky** (pojistka; klepnutí na „Zpět“ během načítání se v průchodu neprovedlo, zavření pickeru proto ověřují jen unit testy): otevřený picker se zavře, načítající se hned po zobrazení; delegát do té doby žije, aby se uklidil cíl saveru. Picker jiné obrazovky, který se teprve načítá, nový výběr odmítne (`onError`).
+- **Známá omezení:** načítání delší než 30 s s novým klepnutím zahodí výsledek starého pickeru; klepnutí během zavírací animace skončí `onError` (u `.p12` a obnovy bez hlášky, stačí klepnout znovu).
+- **Log:** jen druh události a počet souborů, tag `Ui`; nikdy název ani cesta.
+- **Saver** zachovává chování FileKitu (Q14 A, úklid v `SouboryExportuIos`, `export_err_write_ios`): prázdný zástupný soubor s navrženým názvem v kořeni `NSTemporaryDirectory()`, po výběru se vybraný cíl smaže, výsledek `PlatformFile(nsUrl)`.
+- **Logo** (`FileKitType.Image`, PHPicker) zůstává na FileKitu: na iOS je výběr nedosažitelný (dekodér `podporovano = false`, tlačítko „Vybrat“ se nezobrazí, docs/51). Do B3 se vrací.
+- **Upstream** se nehlásí (rozhodnutí autora).
+
 ### 2.2 `PristupUrlIos` (shared/iosMain, nový interní helper)
 
 Jediné místo, kde `SouboryExportuIos` čte a píše **cizí** URL (z výběru).
@@ -212,6 +225,8 @@ internal object UlohaNaPozadiIos {
 ### 4.1 `SouboryExportuIos` (shared/iosMain)
 
 Smlouva `SouboryExportu` se nemění (`40` kap. 6.3).
+
+Výjimka kontroly SQL Z12/Z12b pro `SouboryExportuIos.kt` pokrývá i funkce výběru souboru (kap. 2.1): `vytvorZastupce` (prázdný zástupný soubor saveru v kořeni `tmp/`) a `smazCil` (smazání vybraného cíle, jen regulární soubor).
 
 ```kotlin
 class SouboryExportuIos(
@@ -654,6 +669,14 @@ Pro unit testy a kontrolu sestavení stačí build bez podpisu.
 5. PDF účtenky: sdílení (Tisk v nabídce zůstal), Soubory, úklid po 24 h.
 6. Při startu se neukáže dialog Bluetooth (B2).
 7. Paměťová špička obnovy 64MiB zálohy (Instruments).
+8. **Vlastní výběr souboru (kap. 2.1, podmínka sloučení `fix/ios-vyber-souboru`, splněno 25. 12. 2026, výsledky `09` kap. 12a):**
+   - dvojí rychlé klepnutí na soubor u `.p12`, obnovy i v Diagnostice: bez pádu, soubor se načte jednou;
+   - zavření gestem dolů i tlačítkem „Zrušit“, hned potom znovu otevřít: picker se otevře;
+   - export „Uložit“ i „Zrušit“, hned potom znovu „Uložit“;
+   - druhý import `.p12` hned po prvním;
+   - scénář původního pádu: obnova zálohy z Androidu, pak import `.p12`.
+
+   Unit testy pokrývají jen logiku za seamem. Skutečný UIKit (prezentace, `presentedViewController`, zavírací animace) ověří jen tento průchod.
 
 ### 11.3 Na fyzickém iPhonu autora (iPhone 16 Pro, jen ladicí aplikace `cz.ok3nko.pokladna.debug`, PLAYGROUND)
 
