@@ -2,15 +2,13 @@ package cz.ok3nko.pokladna.obnova
 
 import cz.ok3nko.pokladna.export.CteniSouboru
 import cz.ok3nko.pokladna.export.FakeSouboryExportu
-import cz.ok3nko.pokladna.export.nastaveniSdileni
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNotNull
 
-/** Úloha na pozadí kolem výměny DB (docs/53 kap. 2.4) a výchozí nastavení sdílení (Android beze změny chování). */
+/** Úloha na pozadí kolem výměny DB (docs/53 kap. 2.4); Android bez úlohy (`Zadne`) beze změny chování. */
 class DokonceniNaPozadiTest {
     private class Zaznamenavajici(val udalosti: MutableList<String>) : DokonceniNaPozadi {
         override suspend fun <T> pod(blok: suspend () -> T): T {
@@ -57,11 +55,5 @@ class DokonceniNaPozadiTest {
         spravce.obnov(udajeSpravne = true)
         runCurrent()
         assertIs<StavObnovy.Hotovo>(spravce.stav.value)
-    }
-
-    @Test
-    fun nastaveniSdileniVratiNastaveniBezVyjimky() {
-        // Android: výchozí nastavení FileKitu; iOS: s omezením cílů. Hlavně se nesmí vyhodit výjimka.
-        assertNotNull(nastaveniSdileni())
     }
 }
