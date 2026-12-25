@@ -147,11 +147,11 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 ## Fáze „iOS release“ (autor 15. 12. 2026: až po Androidu)
 
 - [ ] Fyzický iPhone: `09` S2, S3, S4 se S9 (HTTP/1.1 z Darwin) a S10 (skutečné TLS, proxy/user CA)
-- [ ] iOS část PR 7 (PR A v `main` (#166); **PR B ve větvi `feat/ios-pozadi` (24. 12. 2026), nesloučeno; S8 a skutečné BGTask čekají na iPhone**; ověření na iPhonu čeká): BGTaskScheduler (při spuštění, v popředí, oportunisticky), skutečný `ZarizeniTrezor` v Keychainu, iOS ochrana souborů (`CompleteUntilFirstUserAuthentication`), S8 (zamčený telefon)
+- [ ] iOS část PR 7 (PR A v `main` (#166); **PR B v `main` (#170); S8 a skutečné BGTask čekají na iPhone**; ověření na iPhonu čeká): BGTaskScheduler (při spuštění, v popředí, oportunisticky), skutečný `ZarizeniTrezor` v Keychainu, iOS ochrana souborů (`CompleteUntilFirstUserAuthentication`), S8 (zamčený telefon)
 - [ ] Certifikát na iPhonu (`31`; PR A v `main` (#166); ověření na iPhonu čeká): Keychain `AfterFirstUnlockThisDeviceOnly` po restartu a před prvním odemčením, C7 (export klíče – znovu posoudit), ruční průchod diagnostikou
 - [x] (25. 12. 2026, `fix/ios-navigace`, `52` kap. 16 bod 11) Kontrola, že se celý navigační graf sestaví na iOS (`GrafTrasIosTest`, `TypyTrasHostTest`); oprava pádu při startu kvůli enumům v argumentech tras
 - [ ] Pojistka prostředí na iPhonu (`27`, ruční checklist `11`), P5 (iOS Release z Xcode) – znovu posoudit
-- [ ] Zápis pádu do lokálního logu na iPhonu (`42` B-D5; Android hotový v `ZachytPadu.kt`, na iOS `setUnhandledExceptionHook`)
+- [ ] Zápis pádu do lokálního logu a hodiny na iPhonu (`42` B-D5, `52` kap. 7, 8, 18): **PR D ve větvi `feat/ios-pad-verze` (24. 12. 2026), nesloučeno**; `setUnhandledExceptionHook`, `CLOCK_MONOTONIC_RAW` (`52` Q15), přepočet po změně systémového času. Čeká ověření na iPhonu (kroky 12–13). Verzi aplikace dělá iOS-B v PR B1b (`53` Q13)
 - [ ] Přehled licencí (Android i iPhone): doplnit **ThreeTenBP** (BSD 3-Clause, Stephen Colebourne & Michael Nascimento Santos; kód `kotlin.time` ve stdlib Kotlinu na všech platformách) s plným zněním (`53` kap. 7, nález oponenta B0)
 - [ ] Soubory a sdílení na iPhonu (iOS-B, `53`):
   - B0 licence (#169) a B1a ZIP a obnova v `core` (#173) jsou v `main`.
