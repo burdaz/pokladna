@@ -3,10 +3,67 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    // Volba režimu den/noc: uložená hodnota svetly/tmavy přepíše systém; bez ní se řídí systémem.
+    (function () {
+      var KLIC = "pokladna-rezim";
+      var BARVY = { svetly: "#fffcf5", tmavy: "#28221b" };
+      var koren = document.documentElement;
+      var tmavySystem = window.matchMedia("(prefers-color-scheme: dark)");
+
+      function nacti() {
+        try {
+          var hodnota = localStorage.getItem(KLIC);
+          return hodnota === "svetly" || hodnota === "tmavy" ? hodnota : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function aktualni() {
+        return koren.dataset.rezim || (tmavySystem.matches ? "tmavy" : "svetly");
+      }
+
+      var volba = nacti();
+      if (volba) {
+        koren.dataset.rezim = volba;
+      }
+
+      function obnov() {
+        var rezim = aktualni();
+        var znacky = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = 0; i < znacky.length; i++) {
+          znacky[i].setAttribute("content", BARVY[rezim]);
+        }
+        var tlacitko = document.getElementById("prepinac");
+        if (tlacitko) {
+          tlacitko.setAttribute("aria-pressed", rezim === "tmavy" ? "true" : "false");
+        }
+      }
+
+      document.addEventListener("DOMContentLoaded", function () {
+        var tlacitko = document.getElementById("prepinac");
+        if (tlacitko) {
+          tlacitko.hidden = false;
+          tlacitko.addEventListener("click", function () {
+            var dalsi = aktualni() === "tmavy" ? "svetly" : "tmavy";
+            koren.dataset.rezim = dalsi;
+            try {
+              localStorage.setItem(KLIC, dalsi);
+            } catch (e) {}
+            obnov();
+          });
+        }
+        obnov();
+      });
+
+      tmavySystem.addEventListener("change", obnov);
+    })();
+  </script>
   <title>Zásady ochrany osobních údajů: Stánková pokladna</title>
   <meta name="description" content="Aplikace Stánková pokladna neposílá žádná data autorovi ani třetím stranám. Co ukládá v telefonu a co odesílá Finanční správě.">
-  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0C1520" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#FFFCF5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#28221B" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="ikona.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styl.css">
 </head>
@@ -22,6 +79,7 @@
       <a href="navod.html">Návod</a>
       <a href="soukromi.html" aria-current="page">Soukromí</a>
     </nav>
+    <button type="button" class="prepinac" id="prepinac" aria-pressed="false" hidden>☾ Tmavý režim</button>
   </div>
 </header>
 

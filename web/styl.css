@@ -1,50 +1,78 @@
-/* Stánková pokladna – web. Barvy podle ikony (#0A2A4F, #FFE9B0) a tématu aplikace. Žádné cizí zdroje ani písma. */
+/* Stánková pokladna – web. Teplý papír a tiskařská čerň, akcent cihlová; ikona (#0A2A4F, #FFE9B0) zůstává jen jako focus a úvodní pás. Žádné cizí zdroje ani písma.
+   Režim: výchozí podle systému, vynucení atributem data-rezim="svetly|tmavy" na <html> (nastavuje skript v <head>). Tmavé hodnoty jsou kvůli čistému CSS dvakrát. */
 
 :root {
-  color-scheme: light dark;
-  --pozadi: #ffffff;
-  --plocha: #eef3fa;
-  --text: #16202c;
-  --tlumeny: #465362;
-  --nadpis: #0a2a4f;
-  --odkaz: #0b4a8f;
-  --linka: #c4cad1;
+  color-scheme: light;
+  --pozadi: #fffcf5;
+  --plocha: #f5eedd;
+  --text: #2b2118;
+  --tlumeny: #5c4f40;
+  --nadpis: #1f1710;
+  --odkaz: #a4361a;
+  --linka: #cdbfa6;
+  --fokus: #0a2a4f;
   --uvod: #ffe9b0;
-  --uvod-text: #0a2a4f;
-  --papir: #0a2a4f;
+  --uvod-text: #2b2118;
+  --papir: #2b2118;
   --papir-text: #ffe9b0;
-  --tlacitko: #0a2a4f;
+  --tlacitko: #a4361a;
   --tlacitko-text: #ffffff;
-  --ok: #d7f0dc;
-  --ok-text: #0b3d1a;
-  --ceka: #ffe9b0;
-  --ceka-text: #3d2a00;
-  --chyba: #ffdad9;
-  --chyba-text: #5c0010;
+  --ok: #d9efd8;
+  --ok-text: #143a1b;
+  --ceka: #ffe3a0;
+  --ceka-text: #3d2800;
+  --chyba: #fadad3;
+  --chyba-text: #5e1208;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --pozadi: #0c1520;
-    --plocha: #16222f;
-    --text: #e6ebf1;
-    --tlumeny: #b3bfcc;
+  :root:not([data-rezim="svetly"]) {
+    color-scheme: dark;
+    --pozadi: #28221b;
+    --plocha: #352d24;
+    --text: #f4ecde;
+    --tlumeny: #d2c6b0;
     --nadpis: #ffe9b0;
-    --odkaz: #a9ceff;
-    --linka: #3a4857;
-    --uvod: #0a2a4f;
+    --odkaz: #ffb98a;
+    --linka: #5f5242;
+    --fokus: #ffe9b0;
+    --uvod: #4b3b1d;
     --uvod-text: #ffe9b0;
-    --papir: #ffe9b0;
-    --papir-text: #0a2a4f;
-    --tlacitko: #ffe9b0;
-    --tlacitko-text: #0a2a4f;
-    --ok: #11431f;
-    --ok-text: #c9f0d2;
-    --ceka: #4a3500;
-    --ceka-text: #ffe2a0;
-    --chyba: #5c0010;
-    --chyba-text: #ffdad9;
+    --papir: #fff3d6;
+    --papir-text: #2b2118;
+    --tlacitko: #ffb98a;
+    --tlacitko-text: #2b1405;
+    --ok: #27472b;
+    --ok-text: #d5f2d9;
+    --ceka: #5a4412;
+    --ceka-text: #ffe6a8;
+    --chyba: #6e2a28;
+    --chyba-text: #ffddd8;
   }
+}
+
+:root[data-rezim="tmavy"] {
+  color-scheme: dark;
+  --pozadi: #28221b;
+  --plocha: #352d24;
+  --text: #f4ecde;
+  --tlumeny: #d2c6b0;
+  --nadpis: #ffe9b0;
+  --odkaz: #ffb98a;
+  --linka: #5f5242;
+  --fokus: #ffe9b0;
+  --uvod: #4b3b1d;
+  --uvod-text: #ffe9b0;
+  --papir: #fff3d6;
+  --papir-text: #2b2118;
+  --tlacitko: #ffb98a;
+  --tlacitko-text: #2b1405;
+  --ok: #27472b;
+  --ok-text: #d5f2d9;
+  --ceka: #5a4412;
+  --ceka-text: #ffe6a8;
+  --chyba: #6e2a28;
+  --chyba-text: #ffddd8;
 }
 
 *,
@@ -76,7 +104,8 @@ body {
 
 h1,
 h2,
-h3 {
+h3,
+h4 {
   color: var(--nadpis);
   line-height: 1.2;
   text-wrap: balance;
@@ -99,6 +128,11 @@ h2 {
 h3 {
   margin: 1.75rem 0 0.5rem;
   font-size: 1.2rem;
+}
+
+h4 {
+  margin: 1.25rem 0 0.4rem;
+  font-size: 1.1rem;
 }
 
 p,
@@ -124,8 +158,9 @@ a {
 }
 
 a:focus-visible,
-summary:focus-visible {
-  outline: 3px solid currentColor;
+summary:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--fokus);
   outline-offset: 3px;
   border-radius: 4px;
 }
@@ -194,6 +229,33 @@ code {
   text-decoration-thickness: 3px;
 }
 
+/* Přepínač den/noc (tlačítko odkryje skript; bez JS zůstane skryté) */
+.prepinac {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.9rem;
+  border: 2px solid var(--linka);
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--nadpis);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.prepinac[hidden] {
+  display: none;
+}
+
+.prepinac[aria-pressed="true"] {
+  border-color: var(--nadpis);
+  background: var(--plocha);
+}
+
 /* Úvod s účtenkou */
 .uvod {
   background: var(--uvod);
@@ -241,6 +303,39 @@ code {
 .tlacitko.druhe {
   background: transparent;
   color: var(--nadpis);
+}
+
+/* Rozcestník v návodu: velké plochy pod sebou, na široku vedle sebe */
+.rozcestnik {
+  display: grid;
+  gap: 0.75rem;
+  max-width: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.rozcestnik li {
+  margin: 0;
+}
+
+.rozcestnik a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  padding: 0.5rem 1.25rem;
+  border: 2px solid var(--tlacitko);
+  border-radius: 0.75rem;
+  background: var(--tlacitko);
+  color: var(--tlacitko-text);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+.rozcestnik a:hover {
+  text-decoration: underline;
 }
 
 .tlacitko:hover {
@@ -402,9 +497,167 @@ code {
   padding-top: 2.5rem;
 }
 
-.text h2 {
+.text > section > h2 {
   padding-top: 1rem;
   border-top: 3px solid var(--nadpis);
+}
+
+/* Návod: skupina (h2 jako pás) > část (h3 s linkou) > podnadpis (h4) */
+.text > .skupina {
+  padding-top: 3rem;
+}
+
+.text > .skupina > h2 {
+  margin-bottom: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-top: 0;
+  border-left: 0.5rem solid var(--odkaz);
+  border-radius: 0.25rem;
+  background: var(--plocha);
+}
+
+.text section section {
+  padding-top: 1.5rem;
+}
+
+.text section section > h3 {
+  margin: 0 0 0.75rem;
+  padding-top: 1rem;
+  border-top: 2px solid var(--nadpis);
+  font-size: clamp(1.3rem, 1.2rem + 0.5vw, 1.5rem);
+}
+
+/* Tabulka stavů: na širokém displeji tabulka, na úzkém karty pod sebou */
+.tabulka {
+  max-width: 60rem;
+  margin: 1.25rem 0;
+}
+
+.prehled {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 0.5rem;
+}
+
+.prehled th,
+.prehled td {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.prehled thead th {
+  padding-block: 0.25rem;
+  color: var(--tlumeny);
+  font-size: 1rem;
+}
+
+.prehled tbody th {
+  font-weight: 400;
+}
+
+.prehled tbody tr > :first-child {
+  border-radius: 0.75rem 0 0 0.75rem;
+}
+
+.prehled tbody tr > :last-child {
+  border-radius: 0 0.75rem 0.75rem 0;
+}
+
+.prehled .ui {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.prehled tr.ok > * {
+  background: var(--ok);
+  color: var(--ok-text);
+}
+
+.prehled tr.ceka > * {
+  background: var(--ceka);
+  color: var(--ceka-text);
+}
+
+.prehled tr.chyba > * {
+  background: var(--chyba);
+  color: var(--chyba-text);
+}
+
+.prehled a {
+  color: inherit;
+}
+
+@media (max-width: 40rem) {
+  .prehled,
+  .prehled tbody,
+  .prehled tr,
+  .prehled th,
+  .prehled td {
+    display: block;
+    width: 100%;
+  }
+
+  .prehled thead {
+    position: absolute;
+    left: -999rem;
+  }
+
+  .prehled tbody tr {
+    margin-bottom: 0.75rem;
+    border-radius: 0.75rem;
+    overflow: hidden;
+  }
+
+  .prehled tbody tr > * {
+    border-radius: 0;
+  }
+
+  .prehled td {
+    padding-block: 0.25rem;
+  }
+
+  .prehled td:last-child {
+    padding-bottom: 0.75rem;
+  }
+
+  .prehled td::before {
+    content: attr(data-popis) ": ";
+    font-weight: 700;
+  }
+}
+
+/* Rámeček „zapište si“ */
+.zapiste {
+  max-width: 42rem;
+  margin: 1.25rem 0;
+  padding: 1rem 1.25rem;
+  border: 2px solid var(--nadpis);
+  border-radius: 0.75rem;
+  background: var(--plocha);
+}
+
+.zapiste > :last-child {
+  margin-bottom: 0;
+}
+
+/* Rejstřík hlášek */
+.rejstrik {
+  padding: 0;
+  list-style: none;
+}
+
+.rejstrik li {
+  margin: 0;
+  border-bottom: 1px solid var(--linka);
+}
+
+.rejstrik a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-block: 0.4rem;
 }
 
 /* Stavy evidence */
@@ -509,6 +762,12 @@ details > :last-child {
   margin-bottom: 0;
 }
 
+@media (min-width: 40rem) {
+  .rozcestnik {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (min-width: 52rem) {
   .uvod .sirka {
     grid-template-columns: minmax(0, 1fr) 21rem;
@@ -535,6 +794,8 @@ details > :last-child {
 @media print {
   .hlavicka nav,
   .obsah,
+  .prepinac,
+  .rozcestnik,
   .preskocit {
     display: none;
   }
