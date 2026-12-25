@@ -55,6 +55,14 @@ class InstalaceIosTest {
     }
 
     @Test
+    fun vyjimkaPriZjistovaniJeNezjisteno() {
+        val obchod = { InstalaceIos.OBCHOD }
+        assertEquals(InstalaceIos.NEZJISTENO, urciInstalaci({ error("simulator") }, { false }, obchod))
+        assertEquals(InstalaceIos.NEZJISTENO, urciInstalaci({ false }, { error("mac") }, obchod))
+        assertEquals(InstalaceIos.NEZJISTENO, urciInstalaci({ false }, { false }, { error("profil") }))
+    }
+
+    @Test
     fun bezProfiluJeObchod() {
         assertEquals(InstalaceIos.OBCHOD, instalaceZProfilu(koren))
     }

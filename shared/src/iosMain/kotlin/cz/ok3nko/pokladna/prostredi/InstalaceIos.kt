@@ -22,25 +22,25 @@ internal expect fun jeSimulatorIos(): Boolean
 
 private const val SOUBOR_PROFILU = "embedded.mobileprovision"
 
-/** Skutečné zjištění; jakákoli výjimka = `NEZJISTENO`. */
-internal fun zjistiInstalaci(): InstalaceIos = runCatching {
-    urciInstalaci(
-        simulator = ::jeSimulatorIos,
-        mac = { NSProcessInfo.processInfo.isiOSAppOnMac() },
-        profil = { instalaceZProfilu(NSBundle.mainBundle.bundlePath) },
-    )
-}.getOrDefault(InstalaceIos.NEZJISTENO)
+/** Skutečné zjištění. */
+internal fun zjistiInstalaci(): InstalaceIos = urciInstalaci(
+    simulator = ::jeSimulatorIos,
+    mac = { NSProcessInfo.processInfo.isiOSAppOnMac() },
+    profil = { instalaceZProfilu(NSBundle.mainBundle.bundlePath) },
+)
 
 /**
- * Pořadí: simulátor → Mac → profil. Mac musí být před profilem: aplikace pro iPhone na Macu profil nemá
- * a vypadala by jako instalace z obchodu.
+ * Pořadí: simulátor → Mac → profil; jakákoli výjimka = `NEZJISTENO`. Mac musí být před profilem: aplikace
+ * pro iPhone na Macu profil nemá a vypadala by jako instalace z obchodu.
  */
 internal fun urciInstalaci(simulator: () -> Boolean, mac: () -> Boolean, profil: () -> InstalaceIos): InstalaceIos =
-    when {
-        simulator() -> InstalaceIos.SIMULATOR
-        mac() -> InstalaceIos.MAC
-        else -> profil()
-    }
+    runCatching {
+        when {
+            simulator() -> InstalaceIos.SIMULATOR
+            mac() -> InstalaceIos.MAC
+            else -> profil()
+        }
+    }.getOrDefault(InstalaceIos.NEZJISTENO)
 
 /**
  * Vývojový profil v balíku: existuje (i jako odkaz) → `VYVOJOVA`; chybí a balík sám existuje → `OBCHOD`;

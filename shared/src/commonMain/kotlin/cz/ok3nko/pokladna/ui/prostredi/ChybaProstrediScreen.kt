@@ -20,6 +20,7 @@ import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.env_block_code
 import cz.ok3nko.pokladna.resources.env_block_deadline
 import cz.ok3nko.pokladna.resources.env_block_keep_data
+import cz.ok3nko.pokladna.resources.env_block_keep_data_install
 import cz.ok3nko.pokladna.resources.env_block_share_failed
 import cz.ok3nko.pokladna.resources.env_block_share_log
 import cz.ok3nko.pokladna.resources.env_block_text
@@ -42,8 +43,18 @@ internal fun ChybaProstrediRoute(viewModel: ChybaProstrediViewModel = koinViewMo
     ChybaProstrediObsah(uiState = uiState, onSdiletLog = viewModel::sdilejLog)
 }
 
-/** Texty chybové obrazovky závislé na důvodu; [vyzvaKAktualizaci] = bod „aktualizujte z obchodu“. */
-internal data class TextyBlokace(val text: StringResource, val vyzvaKAktualizaci: Boolean)
+/**
+ * Texty chybové obrazovky závislé na důvodu; [zachovejteData] = bod „neodinstalovávejte“,
+ * [vyzvaKAktualizaci] = bod „aktualizujte z obchodu“.
+ */
+internal data class TextyBlokace(
+    val text: StringResource,
+    val zachovejteData: StringResource,
+    val vyzvaKAktualizaci: Boolean,
+)
+
+private fun textyInstalace(text: StringResource) =
+    TextyBlokace(text, Res.string.env_block_keep_data_install, vyzvaKAktualizaci = false)
 
 /** Chybné sestavení (P1–P8) radí aktualizaci, blokace podle instalace (P9–P12, docs/54 kap. 4.3) ne. */
 internal fun textyBlokace(duvod: DuvodBlokace): TextyBlokace = when (duvod) {
@@ -55,17 +66,15 @@ internal fun textyBlokace(duvod: DuvodBlokace): TextyBlokace = when (duvod) {
     DuvodBlokace.VYDANI_BINARKA_LADICI_ID,
     DuvodBlokace.ZKOUSKA_V_LADICI_BINARCE,
     DuvodBlokace.JINY_PROCES,
-    -> TextyBlokace(Res.string.env_block_text, vyzvaKAktualizaci = true)
+    -> TextyBlokace(Res.string.env_block_text, Res.string.env_block_keep_data, vyzvaKAktualizaci = true)
 
     DuvodBlokace.PRODUKCE_NA_SIMULATORU,
     DuvodBlokace.PRODUKCE_NA_MACU,
-    -> TextyBlokace(Res.string.env_block_text_not_iphone, vyzvaKAktualizaci = false)
+    -> textyInstalace(Res.string.env_block_text_not_iphone)
 
-    DuvodBlokace.VYVOJOVA_INSTALACE ->
-        TextyBlokace(Res.string.env_block_text_dev_install, vyzvaKAktualizaci = false)
+    DuvodBlokace.VYVOJOVA_INSTALACE -> textyInstalace(Res.string.env_block_text_dev_install)
 
-    DuvodBlokace.INSTALACE_NEZJISTENA ->
-        TextyBlokace(Res.string.env_block_text_unknown_install, vyzvaKAktualizaci = false)
+    DuvodBlokace.INSTALACE_NEZJISTENA -> textyInstalace(Res.string.env_block_text_unknown_install)
 }
 
 /**
@@ -94,7 +103,7 @@ internal fun ChybaProstrediObsah(
             color = MaterialTheme.colorScheme.error,
         )
         Text(text = stringResource(texty.text), style = MaterialTheme.typography.bodyLarge)
-        Bod(stringResource(Res.string.env_block_keep_data), zvyraznit = true)
+        Bod(stringResource(texty.zachovejteData), zvyraznit = true)
         if (texty.vyzvaKAktualizaci) Bod(stringResource(Res.string.env_block_update))
         Bod(stringResource(Res.string.env_block_deadline), zvyraznit = true)
         Text(
