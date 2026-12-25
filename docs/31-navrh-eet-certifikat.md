@@ -859,6 +859,7 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 5. `P12Loader` mimo testy jen v diagnostice.
 6. Literály `"eet-pg-"`/`"eet-prod-"` jen v `AliasKlice.kt`, `.sq` a testech.
 7. **Mimo `src/*Test` zakázané:** `TestovaciApiEet`, `NactenyP12.testovaci`, `@OptIn`/`@file:OptIn` s `TestovaciApiEet`; v `*.gradle.kts` `optIn`/`-opt-in` s `TestovaciApiEet`; `@Suppress("INVISIBLE_REFERENCE")`/`("INVISIBLE_MEMBER")` kdekoli v `*Main` (bz d6).
+8. (K8, 25. 12. 2026) `KlicoveUloziste(` a `::KlicoveUloziste` mimo testy jen v `ModulyProstredi.kt`, `DiagnostikaScreen.kt`, `AndroidZarizeniTrezor.kt` a `ZarizeniTrezorIos.kt` (přesné cesty); žádný alias importu ani `typealias`. Doplňuje testy grafu zkušební části (`45` kap. 3.2), které vidí jen závislosti z Koinu. Seznam souborů pro `shared` má i P3 v `kontrola-prostredi.sh`; měnit oba.
 
 ---
 
