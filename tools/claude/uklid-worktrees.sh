@@ -9,12 +9,13 @@
 #   tools/claude/uklid-worktrees.sh tmp [--ano]                soubory sessions v /tmp (viz níže)
 #   tools/claude/uklid-worktrees.sh --samotest                 ověří logiku na dočasném git repu a dočasném /tmp
 #
-# Režim tmp maže jen: /tmp/pokladna/<x> bez worktree .claude/worktrees/<x>; v kořeni /tmp soubory zadani-*.md,
-# pr-*-body*.md, postup-*.md a složky *-dd s info.plist a Build/ (Xcode DerivedData) – to vše jen po DNI dnech
-# beze změny; /tmp/android-<uživatel>/emulator-* (ne emu-crash-*.db) jen bez běžícího qemu-system a po hodině
-# beze změny. Vždy ponechá: cizí vlastník (i uvnitř složky), symbolický odkaz (ani nadřazený), cokoli
-# otevřeného procesem nebo s jeho pracovní složkou (lsof), cokoli, co nejde zkontrolovat. /tmp se bere jako
-# /private/tmp bez sledování odkazů; vypisují se jen názvy, ne obsah.
+# Režim tmp maže jen: /tmp/pokladna/<x> bez worktree .claude/worktrees/<x> (kromě rizeni = řídicí session) po
+# DNI_UKOL (výchozí 14) dnech beze změny; v kořeni /tmp soubory zadani-*.md, pr-*-body*.md, postup-*.md a složky
+# *-dd s info.plist a Build/ (Xcode DerivedData) po DNI dnech beze změny; /tmp/android-<uživatel>/emulator-*
+# (ne emu-crash-*.db) jen bez běžícího qemu-system a po hodině beze změny. Vždy ponechá: cizí vlastník (i uvnitř
+# složky), symbolický odkaz (ani nadřazený), název mimo tisknutelné ASCII, cokoli otevřeného procesem nebo s jeho
+# pracovní složkou (lsof), cokoli, co nejde zkontrolovat. /tmp se bere jako /private/tmp bez sledování odkazů;
+# vypisují se jen názvy, ne obsah.
 #
 # Bez --ano se vždy jen vypisuje. Nepotřebný worktree = vzdálená větev už neexistuje (GitHub ji maže
 # po sloučení PR; předem `git fetch --prune`), nebo se v něm DNI (výchozí 3) dní nic nezměnilo.
@@ -28,6 +29,7 @@ set -u
 export LC_ALL=C GIT_OPTIONAL_LOCKS=0
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
 DNI="${DNI:-3}"
+DNI_UKOL="${DNI_UKOL:-14}"   # tmp: /tmp/pokladna/<x> bez worktree (zadání může čekat na spuštění session)
 LP=androidApp/local.properties
 NL=$'\n'
 
@@ -166,11 +168,11 @@ zabrana_tmp() {
   if [ -L "$p" ]; then DUVOD="je to symbolický odkaz"; return; fi
   if [ ! -f "$p" ] && [ ! -d "$p" ]; then DUVOD="není to soubor ani složka"; return; fi
   if [ ! -O "$p" ]; then DUVOD="patří jinému uživateli"; return; fi
-  if ! s="$(find "$p" ! -user "$(id -u)" -print -quit)" || [ -n "$s" ]; then DUVOD="obsahuje cizí soubory nebo nejde prohledat"; return; fi
   if [ $OTEVRENE_OK -ne 1 ]; then DUVOD="nejde zjistit otevřené soubory (lsof)"; return; fi
   if printf '%s\n' "$OTEVRENE" | W="$p" awk '$0==ENVIRON["W"] || index($0, ENVIRON["W"] "/")==1 {n=1} END{exit !n}'; then
     DUVOD="používá ho proces (otevřený soubor nebo pracovní složka)"; return
   fi
+  if ! s="$(find "$p" ! -user "$(id -u)" -print -quit)" || [ -n "$s" ]; then DUVOD="obsahuje cizí soubory nebo nejde prohledat"; return; fi
   if [ "$3" = emu ] && bezi_emulator; then return; fi
   if ! s="$(find "$p" -mmin "-$min" -print -quit)"; then DUVOD="nejde prohledat"; return; fi
   if [ -n "$s" ]; then
@@ -179,6 +181,9 @@ zabrana_tmp() {
 }
 
 tmp_nazev() { printf '/tmp/%s' "${1#"$TMP_KOREN"/}"; }
+# Název s řídicím znakem nebo mimo ASCII: lsof ho vypíše jako \xNN, kontrola otevřených by ho minula.
+divny_nazev() { case "$1" in *[![:print:]]*) return 0 ;; esac; return 1; }
+ma_worktree() { [ -e "$HLAVNI/.claude/worktrees/${1##*/}" ] || [ -L "$HLAVNI/.claude/worktrees/${1##*/}" ]; }
 ponechat_tmp() { [ "$TICHO" = 1 ] || echo "ponechat   $(tmp_nazev "$1"): $2"; }
 kandidat() { TMP_P+=("$1"); TMP_M+=("$2"); TMP_E+=("$3"); TMP_D+=("$4"); }
 velikost() { awk -v k="$1" 'BEGIN{ if (k < 1024) printf "%d kB", k; else printf "%d MB", (k + 512) / 1024 }'; }
@@ -194,21 +199,22 @@ slozka_tmp() {
 sber_tmp() {
   local k="$TMP_KOREN" p n d dni=$((DNI * 1440))
   TMP_P=(); TMP_M=(); TMP_E=(); TMP_D=()
-  # Složky úkolů /tmp/pokladna/<oblast> bez worktree
+  # Složky úkolů /tmp/pokladna/<oblast> bez worktree; rizeni = řídicí session v hlavní kopii (worktree nemá)
   if slozka_tmp "$k/pokladna"; then
     for p in "$k"/pokladna/* "$k"/pokladna/.[!.]*; do
       [ -e "$p" ] || [ -L "$p" ] || continue
       n="${p##*/}"
-      case "$n" in *"$NL"*) ponechat_tmp "$k/pokladna/$(printf '%q' "$n")" "nový řádek v názvu"; continue ;; esac
-      if [ -e "$HLAVNI/.claude/worktrees/$n" ] || [ -L "$HLAVNI/.claude/worktrees/$n" ]; then ponechat_tmp "$p" "worktree existuje"; continue; fi
-      kandidat "$p" "$dni" "" "worktree neexistuje"
+      if divny_nazev "$n"; then ponechat_tmp "$k/pokladna/$(printf '%q' "$n")" "název mimo tisknutelné ASCII"; continue; fi
+      if [ "$n" = rizeni ]; then ponechat_tmp "$p" "složka řídicí session"; continue; fi
+      if ma_worktree "$p"; then ponechat_tmp "$p" "worktree existuje"; continue; fi
+      kandidat "$p" "$((DNI_UKOL * 1440))" "" "worktree neexistuje"
     done
   fi
   # Volně ležící soubory sessions a DerivedData; jen přesné vzory
   for p in "$k"/zadani-*.md "$k"/pr-*-body*.md "$k"/postup-*.md "$k"/*-dd; do
     [ -e "$p" ] || [ -L "$p" ] || continue
     n="${p##*/}"
-    case "$n" in *"$NL"*) ponechat_tmp "$k/$(printf '%q' "$n")" "nový řádek v názvu"; continue ;; esac
+    if divny_nazev "$n"; then ponechat_tmp "$k/$(printf '%q' "$n")" "název mimo tisknutelné ASCII"; continue; fi
     case "$n" in
       *-dd)
         if [ -L "$p" ] || [ ! -d "$p" ] || [ -L "$p/info.plist" ] || [ ! -f "$p/info.plist" ] || [ -L "$p/Build" ] || [ ! -d "$p/Build" ]; then
@@ -225,7 +231,7 @@ sber_tmp() {
   if slozka_tmp "$d"; then
     for p in "$d"/emulator-*; do
       [ -e "$p" ] || [ -L "$p" ] || continue
-      case "${p##*/}" in *"$NL"*) ponechat_tmp "$d/$(printf '%q' "${p##*/}")" "nový řádek v názvu"; continue ;; esac
+      if divny_nazev "${p##*/}"; then ponechat_tmp "$d/$(printf '%q' "${p##*/}")" "název mimo tisknutelné ASCII"; continue; fi
       kandidat "$p" 60 emu "dočasný soubor emulátoru"
     done
   fi
@@ -247,6 +253,7 @@ uklid_tmp() {
     if [ "$ano" = 1 ]; then
       # Znovu těsně před mazáním: mezitím mohl soubor někdo otevřít nebo změnit.
       nacti_otevrene; zabrana_tmp "$p" "${TMP_M[$((i - 1))]}" "${TMP_E[$((i - 1))]}"
+      if [ -z "$DUVOD" ] && [ "${p%/*}" = "$TMP_KOREN/pokladna" ] && ma_worktree "$p"; then DUVOD="worktree existuje"; fi
       if [ -n "$DUVOD" ]; then ponechat_tmp "$p" "$DUVOD"; continue; fi
       rm -rf -- "$p" || { echo "CHYBA      $(tmp_nazev "$p")"; chyby=$((chyby + 1)); continue; }
       a="smazáno   "
@@ -278,6 +285,7 @@ smaz_oblast() {
 uklid() {
   local rezim=vypis ano=0 jen="" a w n vetev duvod pozn mb celkem=0 pocet=0 chyby=0 vyber=""
   case "$DNI" in ""|*[!0-9]*|0*|?????*) chyba "DNI musí být celé číslo 1 až 9999"; return 2 ;; esac
+  case "$DNI_UKOL" in ""|*[!0-9]*|0*|?????*) chyba "DNI_UKOL musí být celé číslo 1 až 9999"; return 2 ;; esac
   for a in "$@"; do
     case "$a" in
       buildy|worktrees|tmp)
@@ -408,8 +416,10 @@ samotest() {
 
   # Dočasný /tmp: složky úkolů, soubory sessions (i cizí vzory), DerivedData, odkazy, emulátor
   mkdir -p "$k/pokladna/stary" "$k/pokladna/novy" "$k/pokladna/sirotek/pod" "$k/pokladna/sirotek-novy" "$k/stary-dd/Build" \
-    "$k/cwd-dd/Build" "$k/spatny-dd/Build" "$k/zadani-adresar.md" "$e/emulator-adr" "$t/bez-emu" "$t/s-emu" || return 1
+    "$k/cwd-dd/Build" "$k/spatny-dd/Build" "$k/zadani-adresar.md" "$e/emulator-adr" "$t/bez-emu" "$t/s-emu" \
+    "$k/pokladna/rizeni" "$k/pokladna/pet-dni" || return 1
   for n in pokladna/stary/zadani.md pokladna/novy/zadani.md pokladna/sirotek/pod/pr-body.md pokladna/sirotek-novy/zadani.md \
+      pokladna/rizeni/x pokladna/pet-dni/zadani.md zadani-úklid.md \
       zadani-stare.md zadani-nove.md pr-x-body.md pr-y-body-2.md postup-z.md postup-otevreny.md jiny-vzor.md zadani-x.txt \
       xpr-x-body.md stary-dd/info.plist cwd-dd/info.plist "${e##*/}/emulator-a.qcow2" "${e##*/}/emulator-novy.qcow2" \
       "${e##*/}/emu-crash-1.db" "${e##*/}/emulator-adr/x"; do
@@ -418,6 +428,7 @@ samotest() {
   ln -s "$t/venku" "$k/pokladna/odkazem"; ln -s "$t/venku/build/venku" "$k/zadani-odkaz.md"; ln -s "$t/venku" "$k/odkaz-dd"
   find "$k" -exec touch -h -t 202001010000 {} +
   touch "$k/zadani-nove.md" "$k/pokladna/sirotek-novy/zadani.md" "$e/emulator-novy.qcow2"
+  touch -t "$(date -v-5d +%Y%m%d%H%M)" "$k/pokladna/pet-dni/zadani.md"   # starší než DNI, mladší než DNI_UKOL
   sleep 300 < "$k/postup-otevreny.md" & p2=$!
   (cd "$k/cwd-dd/Build" && exec sleep 300) & p3=$!
   printf '#!/bin/sh\n/bin/ps "$@" | grep -v qemu-system\n' > "$t/bez-emu/ps"
@@ -493,9 +504,12 @@ samotest() {
   v="$(PATH="$t/bin:$t/bez-emu:$PATH" "$s" tmp --ano 2>&1)"; rm "$t/bin/id"
   over "tmp: cizí vlastník: vše zůstává" '[ "$(pocet_tmp)" = "$c" ] && echo "$v" | grep -q "^ponechat   /tmp/stary-dd: obsahuje cizí"'
   # du běží mezi první kontrolou a mazáním: změna souboru těsně před smazáním
-  printf '#!/bin/sh\ntouch "%s/pr-y-body-2.md"\nexec /usr/bin/du "$@"\n' "$k" > "$t/bin/du"; chmod +x "$t/bin/du"
-  v="$(PATH="$t/bin:$t/s-emu:$PATH" "$s" tmp --ano)"; rm "$t/bin/du"
-  over "tmp --ano: smazáni jen kandidáti" '[ ! -e "$k/pokladna/sirotek" ] && [ ! -e "$k/zadani-stare.md" ] && [ ! -e "$k/pr-x-body.md" ] && [ ! -e "$k/postup-z.md" ] && [ ! -e "$k/stary-dd" ] \
+  printf '#!/bin/sh\ntouch "%s/pr-y-body-2.md"; mkdir -p "%s/sirotek"\nexec /usr/bin/du "$@"\n' "$k" "$w" > "$t/bin/du"; chmod +x "$t/bin/du"
+  v="$(PATH="$t/bin:$t/s-emu:$PATH" "$s" tmp --ano)"; rm "$t/bin/du"; rmdir "$w/sirotek"
+  over "tmp --ano: worktree vzniklý těsně před mazáním" '[ -d "$k/pokladna/sirotek" ] && echo "$v" | grep -q "^ponechat   /tmp/pokladna/sirotek: worktree existuje"'
+  over "tmp --ano: rizeni, DNI_UKOL a název mimo ASCII zůstaly" '[ -d "$k/pokladna/rizeni" ] && [ -d "$k/pokladna/pet-dni" ] && [ -f "$k/zadani-úklid.md" ] \
+    && echo "$v" | grep -q "^ponechat   /tmp/pokladna/rizeni: složka řídicí session" && echo "$v" | grep -q "^ponechat   /tmp/.*: název mimo tisknutelné ASCII"'
+  over "tmp --ano: smazáni jen kandidáti" '[ ! -e "$k/zadani-stare.md" ] && [ ! -e "$k/pr-x-body.md" ] && [ ! -e "$k/postup-z.md" ] && [ ! -e "$k/stary-dd" ] \
     && echo "$v" | grep -q "^smazáno    /tmp/stary-dd: "'
   over "tmp --ano: změna těsně před mazáním" '[ -f "$k/pr-y-body-2.md" ] && echo "$v" | grep -q "^ponechat   /tmp/pr-y-body-2.md: změna"'
   over "tmp --ano: běžící emulátor: emulator-* zůstávají" '[ -f "$e/emulator-a.qcow2" ] && [ -d "$e/emulator-adr" ] && echo "$v" | grep -q "emulator-a.qcow2: běží emulátor"'
@@ -506,7 +520,7 @@ samotest() {
   v="$(PATH="$t/bin:$PATH" "$s" tmp --ano)"; rm "$t/bin/ps"
   over "tmp --ano: selhání ps: emulator-* zůstávají" '[ -f "$e/emulator-a.qcow2" ] && echo "$v" | grep -q "emulator-a.qcow2: nejde zjistit běžící procesy"'
   PATH="$t/bez-emu:$PATH" "$s" tmp --ano >/dev/null
-  over "tmp --ano bez emulátoru: smazány jen staré emulator-*" '[ ! -e "$e/emulator-a.qcow2" ] && [ ! -e "$e/emulator-adr" ] && [ -f "$e/emulator-novy.qcow2" ] && [ -f "$e/emu-crash-1.db" ]'
+  over "tmp --ano bez emulátoru: smazány jen staré emulator-* a sirotek" '[ ! -e "$k/pokladna/sirotek" ] && [ ! -e "$e/emulator-a.qcow2" ] && [ ! -e "$e/emulator-adr" ] && [ -f "$e/emulator-novy.qcow2" ] && [ -f "$e/emu-crash-1.db" ]'
 
   "$s" worktrees > "$t/vypis"
   over "výpis celých: zmíní i složku úkolu" 'grep -q "^ke smazání stary: .*; i /tmp/pokladna/stary)" "$t/vypis"'
