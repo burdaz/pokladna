@@ -23,6 +23,7 @@ import okhttp3.Dns
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.TlsVersion
 import okhttp3.internal.OkHttpInternalApi
 import okhttp3.internal.connection.RealCall
 import okhttp3.internal.tls.OkHostnameVerifier
@@ -116,6 +117,8 @@ class OkHttpTransportOkrajeTest {
         assertEquals(POJISTKA_MS.toInt(), c.writeTimeoutMillis)
         assertEquals(POJISTKA_MS.toInt(), c.callTimeoutMillis)
         assertEquals(listOf(ConnectionSpec.MODERN_TLS), c.connectionSpecs)
+        // Obsah MODERN_TLS (docs/19 F5) se může změnit s verzí OkHttp – hlídat aspoň verze TLS
+        assertEquals(listOf(TlsVersion.TLS_1_3, TlsVersion.TLS_1_2), ConnectionSpec.MODERN_TLS.tlsVersions)
         assertTrue(c.certificatePinner.pins.isEmpty())
         assertIs<OkHostnameVerifier>(c.hostnameVerifier)
         assertEquals(vychozi.x509TrustManager?.javaClass, c.x509TrustManager?.javaClass)
