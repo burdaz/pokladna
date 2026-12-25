@@ -2,6 +2,8 @@
 
 package cz.ok3nko.pokladna.soubory
 
+import co.touchlab.kermit.Logger
+import cz.ok3nko.pokladna.core.log.Tagy
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSURL
 import platform.UIKit.UIAdaptivePresentationControllerDelegateProtocol
@@ -28,8 +30,10 @@ internal class DelegatVyberu(private val doruc: (List<NSURL>?) -> Unit) :
     private val hotovo = AtomicBoolean(false)
 
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    fun dokonci(urls: List<NSURL>?) {
-        if (!hotovo.compareAndSet(expectedValue = false, newValue = true)) return
+    private fun dokonci(udalost: String, urls: List<NSURL>?) {
+        val prvni = hotovo.compareAndSet(expectedValue = false, newValue = true)
+        zalogujVyber("$udalost, počet ${urls?.size ?: 0}${if (prvni) "" else ", ignorováno"}")
+        if (!prvni) return
         try {
             doruc(urls?.takeIf { it.isNotEmpty() })
         } catch (e: Throwable) {
@@ -38,11 +42,17 @@ internal class DelegatVyberu(private val doruc: (List<NSURL>?) -> Unit) :
     }
 
     override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) =
-        dokonci(didPickDocumentsAtURLs.filterIsInstance<NSURL>())
+        dokonci("didPick", didPickDocumentsAtURLs.filterIsInstance<NSURL>())
 
-    override fun documentPickerWasCancelled(controller: UIDocumentPickerViewController) = dokonci(null)
+    override fun documentPickerWasCancelled(controller: UIDocumentPickerViewController) = dokonci("wasCancelled", null)
 
-    override fun presentationControllerDidDismiss(presentationController: UIPresentationController) = dokonci(null)
+    override fun presentationControllerDidDismiss(presentationController: UIPresentationController) =
+        dokonci("didDismiss", null)
+}
+
+/** Jen druh události a počet; nikdy název, cesta ani obsah souboru. Nehází (volá se z bloků Objective-C). */
+internal fun zalogujVyber(zprava: String) {
+    runCatching { Logger.i(tag = Tagy.UI) { "Výběr souboru: $zprava" } }
 }
 
 /**
@@ -88,6 +98,8 @@ internal class SpoustecVyberu(
             chyba = e
             false
         }
+        val duvod = chyba?.let { it::class.simpleName } ?: "presenter není volný"
+        zalogujVyber(if (predstaveno) "otevírá se" else "nejde otevřít, $duvod")
         if (!predstaveno && drzak === delegat) {
             drzak = null
             probiha.store(false)

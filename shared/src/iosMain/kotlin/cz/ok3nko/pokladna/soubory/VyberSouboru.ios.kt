@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
+@file:OptIn(ExperimentalForeignApi::class)
 
 package cz.ok3nko.pokladna.soubory
 
@@ -19,8 +19,9 @@ import platform.UIKit.UIViewController
 import platform.UIKit.UIWindowScene
 import platform.UIKit.presentationController
 import platform.UniformTypeIdentifiers.UTTypeItem
-import kotlin.experimental.ExperimentalNativeApi
-import kotlin.native.ref.WeakReference
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 @Composable
 internal actual fun rememberVyberSouboru(
@@ -29,7 +30,7 @@ internal actual fun rememberVyberSouboru(
 ): () -> Unit {
     val kanal = rememberKanalVyberu(onError, onVysledek)
     val odkaz = remember { OdkazNaPicker() }
-    val spoustec = remember(kanal) { SpoustecVyberu(doruc = { kanal.trySend(it) }, pickerVisi = odkaz::visi) }
+    val spoustec = remember(kanal) { SpoustecVyberu(doruc = { odkaz.predej(kanal, it) }, pickerVisi = odkaz::visi) }
     return remember(spoustec) {
         {
             spoustec.spust { predstavOtevreni(it, odkaz) }
@@ -47,7 +48,7 @@ internal actual fun rememberUlozeniSouboru(
     val odkaz = remember { OdkazNaPicker() }
     val spoustec = remember(kanal) {
         SpoustecVyberu(
-            doruc = { kanal.trySend(it) },
+            doruc = { odkaz.predej(kanal, it) },
             poVyberu = { urls -> urls.firstOrNull()?.let(::smazCil) },
             pickerVisi = odkaz::visi,
         )
@@ -81,45 +82,71 @@ private fun rememberKanalVyberu(
     return kanal
 }
 
-/** Slabý odkaz na naposledy prezentovaný picker: pozná, že „probíhající“ výběr už nevisí (tichý neúspěch). */
-internal class OdkazNaPicker {
-    private var odkaz: WeakReference<UIViewController>? = null
+/**
+ * Naposledy spuštěný picker: pozná, že „probíhající“ výběr už nevisí a příznak je zastaralý.
+ *
+ * `UIDocumentPickerViewController` se zobrazuje **asynchronně** (čeká na vzdálenou službu; naměřeno 4 s po čistém
+ * startu, docs/53 kap. 2.1): do dokončení prezentace jsou `presentedViewController` i `presentingViewController` nil.
+ * Picker, který se načítá, proto platí za viditelný; až po [NACITANI_NEJVYS] se bere jako tichý neúspěch.
+ */
+internal class OdkazNaPicker(
+    private val cas: TimeSource = TimeSource.Monotonic,
+    private val jeVidet: (UIViewController) -> Boolean = ::jeVidet,
+) {
+    private var picker: UIViewController? = null
+    private var spusten: TimeMark? = null
+    private var zobrazen = false
 
-    fun nastav(picker: UIViewController) {
-        odkaz = WeakReference(picker)
+    fun nastav(novy: UIViewController) {
+        picker = novy
+        spusten = cas.markNow()
+        zobrazen = false
+    }
+
+    /** Z `completion` prezentace; pozdní volání staršího pickeru se ignoruje. */
+    fun zobrazen(ktery: UIViewController) {
+        if (picker == ktery) zobrazen = true
+    }
+
+    fun uvolni() {
+        picker = null
     }
 
     fun visi(): Boolean {
-        val picker = odkaz?.value ?: return false
-        // i zavírající se picker ještě visí: klepnutí během animace nesmí přepsat příznak (pozdní výsledek se doručí)
-        return picker.presentingViewController != null || picker.isBeingPresented() || picker.isBeingDismissed()
+        val p = picker ?: return false
+        val nacitaSe = !zobrazen && spusten?.let { it.elapsedNow() < NACITANI_NEJVYS } == true
+        return nacitaSe || jeVidet(p)
+    }
+
+    companion object {
+        val NACITANI_NEJVYS = 30.seconds
     }
 }
 
-/**
- * `presentViewController` může potichu selhat (presenter už prezentuje nebo se zavírá) a žádný delegát se pak nezavolá;
- * proto se po prezentaci ověří, že picker skutečně visí, jinak `false` (doručí se chyba a uvolní příznak).
- * Porovnání je `==` (`isEqual:`), **ne** `===`: objekt Objective-C po průchodu přes ObjC dostane v Kotlin/Native nový
- * kotlinový obal a `===` by vrátilo `false` i pro tentýž picker.
- */
-internal fun prezentuj(
-    zobraz: () -> Unit,
-    prezentovany: () -> UIViewController?,
-    picker: UIViewController,
-    odkaz: OdkazNaPicker,
-): Boolean {
-    zobraz()
-    val ok = prezentovany() == picker
-    if (ok) odkaz.nastav(picker)
-    return ok
+/** Konec výběru: uvolní picker a předá výsledek do Compose (`trySend` nehází). */
+private fun OdkazNaPicker.predej(kanal: Channel<VysledekVyberu>, vysledek: VysledekVyberu) {
+    uvolni()
+    kanal.trySend(vysledek)
 }
 
-private fun prezentuj(presenter: UIViewController, picker: UIViewController, odkaz: OdkazNaPicker): Boolean = prezentuj(
-    zobraz = { presenter.presentViewController(picker, animated = true, completion = null) },
-    prezentovany = { presenter.presentedViewController },
-    picker = picker,
-    odkaz = odkaz,
-)
+/** I zavírající se picker je vidět: klepnutí během animace nesmí přepsat příznak (pozdní výsledek se doručí). */
+private fun jeVidet(picker: UIViewController): Boolean =
+    picker.presentingViewController != null || picker.isBeingPresented() || picker.isBeingDismissed()
+
+/**
+ * Zobrazí picker. `false` (doručí se chyba), když [presenter] už něco zobrazuje: UIKit by žádost potichu zahodil a
+ * delegáta nezavolal. Ověřuje se **předem**; kontrola hned po `presentViewController` by selhala i u pickeru, který se
+ * teprve načítá, delegát by se uvolnil a výběr by se ztratil (nález ručního průchodu 25. 12. 2026).
+ */
+private fun prezentuj(presenter: UIViewController, picker: UIViewController, odkaz: OdkazNaPicker): Boolean {
+    if (presenter.presentedViewController != null) return false
+    odkaz.nastav(picker)
+    presenter.presentViewController(picker, animated = true) {
+        odkaz.zobrazen(picker)
+        zalogujVyber("zobrazen")
+    }
+    return true
+}
 
 private fun predstavOtevreni(delegat: DelegatVyberu, odkaz: OdkazNaPicker): Boolean {
     val presenter = nejvyssiViewController() ?: return false

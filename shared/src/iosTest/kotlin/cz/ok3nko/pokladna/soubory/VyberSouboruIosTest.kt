@@ -22,6 +22,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 /** Delegát a spouštěč výběru souboru bez UIKit prezentace (pád po dvojím volání delegáta, docs/53 kap. 2.1). */
 class VyberSouboruIosTest {
@@ -87,30 +89,45 @@ class VyberSouboruIosTest {
     }
 
     @Test
-    fun identitaObjcPoPruchoduJeRovnostNeIdentita() {
-        val pole = NSMutableArray()
-        pole.addObject(picker)
-        val zpet = pole.objectAtIndex(0u) as UIViewController
-        assertTrue(zpet == picker, "isEqual: platí pro tentýž objekt")
-        // pojistka předpokladu: `===` po průchodu přes ObjC vrací false (nový kotlinový obal, ověřeno pokusem
-        // 25. 12. 2026). Kdyby Kotlin/Native začal obaly sdílet, tento řádek selže a regresní test prezentace je
-        // potřeba přehodnotit.
-        assertFalse(zpet === picker, "=== nad objektem ObjC po průchodu ObjC")
+    fun nacitajiciSePickerPlatiZaViditelny() {
+        // UIKit zobrazuje picker asynchronně: než se načte, nikde visící není (naměřeno 4 s)
+        val cas = TestTimeSource()
+        val odkaz = OdkazNaPicker(cas) { false }
+        assertFalse(odkaz.visi(), "nic se nespustilo")
+        odkaz.nastav(picker)
+        assertTrue(odkaz.visi())
+        cas += OdkazNaPicker.NACITANI_NEJVYS - 1.seconds
+        assertTrue(odkaz.visi(), "stále se načítá")
+        cas += 1.seconds
+        assertFalse(odkaz.visi(), "tichý neúspěch: příznak je zastaralý")
     }
 
     @Test
-    fun prezentujPoznaPickerPoPruchoduPresVrstvuObjc() {
+    fun poZobrazeniRozhodujeSkutecnyStavPickeru() {
+        var vidi = true
+        val odkaz = OdkazNaPicker(TestTimeSource()) { vidi }
+        odkaz.nastav(picker)
+        odkaz.zobrazen(pruchodObjc(picker))
+        assertTrue(odkaz.visi())
+        vidi = false
+        assertFalse(odkaz.visi(), "zobrazený picker, který zmizel bez výsledku")
+    }
+
+    @Test
+    fun pozdniZobrazeniStarehoPickeruSeIgnoruje() {
+        val odkaz = OdkazNaPicker(TestTimeSource()) { false }
+        odkaz.nastav(UIDocumentPickerViewController(forOpeningContentTypes = listOfNotNull(UTTypeItem)))
+        odkaz.zobrazen(picker)
+        assertTrue(odkaz.visi(), "nový se dál načítá")
+        odkaz.uvolni()
+        assertFalse(odkaz.visi())
+    }
+
+    /** Objekt z Objective-C dostane nový kotlinový obal: platí `==`, ne `===`. */
+    private fun pruchodObjc(vc: UIViewController): UIViewController {
         val pole = NSMutableArray()
-        pole.addObject(picker)
-        val odkaz = OdkazNaPicker()
-        val ok = prezentuj(
-            zobraz = {},
-            prezentovany = { pole.objectAtIndex(0u) as UIViewController },
-            picker = picker,
-            odkaz = odkaz,
-        )
-        assertTrue(ok)
-        assertFalse(prezentuj(zobraz = {}, prezentovany = { null }, picker = picker, odkaz = odkaz))
+        pole.addObject(vc)
+        return pole.objectAtIndex(0u) as UIViewController
     }
 
     @Test
