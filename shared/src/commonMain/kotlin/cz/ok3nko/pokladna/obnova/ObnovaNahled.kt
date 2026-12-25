@@ -49,7 +49,10 @@ import cz.ok3nko.pokladna.resources.restore_preview_sales
 import cz.ok3nko.pokladna.resources.restore_preview_seller
 import cz.ok3nko.pokladna.resources.restore_preview_unit
 import cz.ok3nko.pokladna.resources.restore_preview_waiting
+import cz.ok3nko.pokladna.resources.restore_preview_waiting_period
+import cz.ok3nko.pokladna.resources.restore_preview_waiting_sums
 import cz.ok3nko.pokladna.resources.restore_sending_note
+import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.StringResource
@@ -114,6 +117,13 @@ private fun Pocty(n: NahledUi) {
         Text(stringResource(Res.string.restore_preview_last_sale, cislo, datumACas(cas)), style = styl)
     }
     Text(stringResource(Res.string.restore_preview_waiting, n.ceka, n.odmitnuto), style = styl)
+    n.cekajici?.let { c ->
+        Text(
+            stringResource(Res.string.restore_preview_waiting_sums, formatKc(c.kladne), formatKc(c.zaporne)),
+            style = styl,
+        )
+        Text(stringResource(Res.string.restore_preview_waiting_period, obdobi(c.od, c.doo)), style = styl)
+    }
     n.qr?.let { qr ->
         val castka = qr.castkaQr
         Text(
@@ -125,6 +135,13 @@ private fun Pocty(n: NahledUi) {
             style = styl,
         )
     }
+}
+
+/** „3. 1. 2027“, u různých dnů „30. 12. 2026 – 2. 1. 2027“ (pražský čas). */
+internal fun obdobi(od: Long, doo: Long): String {
+    val prvni = formatDatum(od)
+    val posledni = formatDatum(doo)
+    return if (prvni == posledni) prvni else "$prvni – $posledni"
 }
 
 /** IBAN bez mezer a velkými písmeny, aby šlo porovnat dva zápisy téhož účtu. */
