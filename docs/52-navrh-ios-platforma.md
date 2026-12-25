@@ -853,6 +853,11 @@ V `main`; iPhone kroky 1–4, 9 a měření `fullfsync` čekají na ruční test
 8. Zámek trezoru na úrovni procesu (`ZAMEK_PROCESU`).
 9. Výjimka Z12b v `kontrola-sql.pl` pro `writeToFile` v `SondaOchranyIos.kt` (autor, 23. 12. 2026).
 10. `iosApp` `OTHER_LDFLAGS` `-lsqlite3` (oprava sestavení `iosApp`; chyba byla už na `main`).
+11. **Pád při startu, enum v argumentech tras (`fix/ios-navigace`, 25. 12. 2026):** mimo PR A, chyba byla už na `main`. Navigation Compose 2.9.2 odvodí typ enumu jen na Androidu, na iOS spadlo sestavení grafu.
+    - Enum v trase musí mít `@Serializable` a záznam v `TYPY_TRAS` (`NavTypEnumu.kt`); samotný `typeMap` na iOS nestačí. Ukládá se název konstanty.
+    - Neznámá hodnota dá výchozí, ne pád: první krok onboardingu, Historie bez filtru, zásady soukromí. Pád by se při obnově zásobníku opakoval při každém startu.
+    - Android do 0.3.0 ukládal enum jako `Serializable`; `nazevZeStarsiVerze` ho po aktualizaci aplikace přečte.
+    - Graf staví `grafTras` mimo Compose, `GrafTrasIosTest` ho sestaví celý. iOS testy v CI běžně neběží, proto enumy v trasách hlídá i `TypyTrasHostTest` na hostiteli.
 
 **Zbytková rizika z review (bez změny kódu):**
 - `SIMULATOR_DEVICE_NAME` je proměnná prostředí za běhu (bezpecak D1).

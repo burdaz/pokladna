@@ -1,5 +1,10 @@
 package cz.ok3nko.pokladna.ui.navigation
 
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.runtime.Composable
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
 import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.oaplikaci.DruhDokumentu
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
@@ -154,3 +159,11 @@ internal val TRASY_BEZ_ZKOUSKY: Set<KClass<*>> =
 
 /** Smí být [trasa] v grafu daného provozu? Mimo zkoušku vždy (její vlastní podmínky řeší `PokladnaNavHost`). */
 internal fun trasaDostupna(trasa: KClass<*>, zkusebni: Boolean): Boolean = !(zkusebni && trasa in TRASY_BEZ_ZKOUSKY)
+
+/** Trasa do grafu jen tam, kde smí být ([trasaDostupna]); trasy z [TRASY_BEZ_ZKOUSKY] se ve zkoušce nepřidají. */
+internal inline fun <reified T : Any> NavGraphBuilder.trasa(
+    zkusebni: Boolean,
+    noinline obsah: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+) {
+    if (trasaDostupna(T::class, zkusebni)) composable<T>(typeMap = TYPY_TRAS, content = obsah)
+}
