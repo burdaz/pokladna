@@ -343,3 +343,16 @@ Simulátor iPhone 17 (iOS 27.2), ladicí sestavení s ad-hoc podpisem (`docs/53`
   - Potom aplikace hlásí „Klíč certifikátu v tomto telefonu chybí“.
   - To je očekávané: obnova mění instalaci a na iOS se klíč uzná jen se shodnou instalací (K2 A, `docs/53` kap. 5).
 - **Obnova zálohy z emulátoru Androidu** (PG 0.3.0, 9 tržeb): OK, data sedí, bez hlášky „novější verze“ (`kodVerze`).
+
+### 12a. Vlastní výběr souboru na iOS (`fix/ios-vyber-souboru`, 25. 12. 2026)
+
+Stejný simulátor, build `4585673c`, provedl autor podle `docs/53` 11.2 bod 8. Vše OK:
+
+- **`.p12`:** výběr, heslo, načtení a výměna certifikátu.
+- **Záloha:** „Uložit“ (zkontrolováno); „Zrušit“ těsně před uložením → „Neuloženo“ a výběr jde hned znovu otevřít.
+- **Neúplný export** s „Nahradit“ existujícího souboru.
+- **Scénář původního pádu:** čistá instalace → obnova zálohy z Androidu → hned import `.p12`: bez pádu, certifikát načten.
+
+Automaticky (XCUITest mimo repo, dočasný simulátor iOS 27.2) prošel i dvojklik na soubor a na tlačítko, zavření gestem dolů a nové otevření a „Zpět“ během načítání pickeru. Log potvrdil, že při dvojkliku na soubor iOS volá `didPick` dvakrát.
+
+Neověřeno: druhý import `.p12` hned po prvním, sdílení exportu, fyzický iPhone.
