@@ -42,8 +42,8 @@ internal fun periferieKableIos(inzerat: PlatformAdvertisement?, id: Uuid, log: L
 internal class PlatformaBleIos(
     private val central: CentralBluetooth,
     logger: Logger? = null,
-    private val skener: (Logger?) -> Scanner<PlatformAdvertisement> = ::skenerKable,
     private val periferieKable: (PlatformAdvertisement?, Uuid, Logger?) -> PeriferieKable = ::periferieKableIos,
+    private val skener: (Logger?) -> Scanner<PlatformAdvertisement> = ::skenerKable,
 ) : PlatformaBle {
     private val log = logger?.withTag(Tagy.TISK)
 

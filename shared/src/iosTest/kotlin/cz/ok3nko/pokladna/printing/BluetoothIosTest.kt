@@ -229,14 +229,17 @@ class BluetoothIosTest {
 
                     OpravneniBt.POVOLENO -> when (radio) {
                         StavRadia.VYPNUTO -> ChybaTisku.BT_VYPNUTY
+
                         StavRadia.NEPODPOROVANO -> ChybaTisku.BT_NEPODPOROVAN
-                        StavRadia.NEPOVOLENO -> ChybaTisku.CHYBI_OPRAVNENI
-                        StavRadia.ZAPNUTO, StavRadia.NEZNAMY, null -> null
+
+                        // `unauthorized` je při povoleném přístupu zastaralý: čeká se na další stav
+                        StavRadia.NEPOVOLENO, StavRadia.ZAPNUTO, StavRadia.NEZNAMY, null -> null
                     }
                 }
                 val pred = testScheduler.currentTime
                 assertEquals(cil, StavBluetoothIos(z.central).over(DruhPripojeni.BLE), "$opravneni $radio")
-                val ceka = opravneni == OpravneniBt.POVOLENO && (radio == null || radio == StavRadia.NEZNAMY)
+                val neustalene = radio == null || radio == StavRadia.NEZNAMY || radio == StavRadia.NEPOVOLENO
+                val ceka = opravneni == OpravneniBt.POVOLENO && neustalene
                 assertEquals(if (ceka) 2_000L else 0L, testScheduler.currentTime - pred, "$opravneni $radio")
             }
         }
