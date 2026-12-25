@@ -323,3 +323,35 @@ Odchylky a doplnění proti kap. 1–8:
 **Vztah k připomenutí ročního exportu** (`40` kap. 5, #144, doplněno při sloučení s `main`): pruh `VELMI_BRZY` připomenutí skryje, `BRZY` ne. Prošlý certifikát a kód 4 ho skrývají jako blokace.
 
 Známé omezení: Detail může na kartu ve Stavu EET odkázat až o hodinu dřív, než se tam karta objeví.
+
+## 13. Výzva k aktualizaci aplikace (25. 12. 2026)
+
+Rozhodnutí autora 25. 12. 2026: pruh a notifikace. FS může změnit vydavatele certifikátu, kterým podepisuje odpovědi (`37` kap. 6.6). Aplikace pak potvrzení neumí ověřit, tržby správně čekají a pomůže jen její aktualizace. Obsluha to má vědět dřív než z upozornění po 24 h.
+
+**Jen informace.** Klasifikace, brána B-2, fronta, backoff ani schéma DB se nemění. Neověřená odpověď se dál nepřijme a tržba čeká (fail-closed).
+
+### 13.1 Kdy
+
+- Jen PRODUKCE. V PLAYGROUNDU nikdy.
+- Poslední **2 potvrzení FS po sobě** skončila `PODPIS_NEOVEREN` s důvodem `VYDAVATEL` nebo `PLATNOST`. Počítají se i dvě odpovědi k téže tržbě.
+- Výpadky spojení a chybové kódy se přeskočí, výzvu nedají ani nezruší. Jiný důvod neověření (např. `DIGEST`, `PODPIS`) řadu přeruší.
+- Zmizí po prvním ověřeném potvrzení.
+- Zdroj je `pokus_odeslani.text` (`podpis: <důvod>…`, `37` kap. 8.2), takže výzva platí i po restartu. Čte ho `VyzvaAktualizace` při přepočtu fronty → `StavFronty.vyzvaAktualizace`.
+
+### 13.2 Kde
+
+| Místo | Zobrazení |
+|---|---|
+| Prodej | červený pruh hned za pruhem fronty, ťuknutí otevře Stav EET; prodej neblokuje, nejde zavřít |
+| Stav EET | karta s postupem |
+| Android | notifikace v kanálu evidence, jen při změně stavu |
+| iPhone | místní oznámení `eet-aktualizace-PRODUKCE`; v popředí ho systém nezobrazí, proto se jednou za proces zadá znovu při odchodu z aplikace |
+
+Texty: `update_*` v `strings_upozorneni.xml`, `notif_update_*` v `strings_pozadi.xml`. Připomenutí ročního exportu se při výzvě neukazuje.
+
+### 13.3 Omezení
+
+- Po aktualizaci výzva trvá do prvního ověřeného potvrzení. Čekající tržba může mít odklad až 1 h, proto postup říká „Odeslat nyní“; uspíší to i nový prodej.
+- Smazaná notifikace se po restartu procesu může ukázat znovu (jako `52` kap. 4.8).
+- S vypnutými oznámeními zbývá jen pruh a karta.
+- `VYDAVATEL` i `PLATNOST` může způsobit také chyba na straně FS (prošlý certifikát). Aplikace to nerozliší, tržby v obou případech čekají a výzva po nápravě zmizí sama.

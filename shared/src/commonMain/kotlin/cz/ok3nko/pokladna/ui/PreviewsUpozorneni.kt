@@ -30,13 +30,14 @@ private fun Obal(pismo: Float, obsah: @Composable () -> Unit) {
     }
 }
 
-/** Všechny tři pruhy ťuknutelné celou plochou: certifikát, blokace a opakovaná chyba 8. */
+/** Pruhy ťuknutelné celou plochou: certifikát, blokace, opakovaná chyba 8 a výzva k aktualizaci. */
 @Composable
 private fun PruhyProdej(pismo: Float) = Obal(pismo) {
     val prosly = KonecCertifikatu(PasmoCertifikatu.NEPOUZITELNY, KONEC)
     ProdejPruhy(
         listOf(
             PruhProdeje.Fronta(Blokace.CERT_NEPOUZITELNY, 0, 0, 0, 2, konecCertifikatu = prosly),
+            PruhProdeje.Aktualizace,
             PruhProdeje.Certifikat(KonecCertifikatu(PasmoCertifikatu.VELMI_BRZY, KONEC)),
         ),
         onZavriUpozorneni = {},
@@ -48,6 +49,7 @@ private fun PruhStavEet(pismo: Float) = Obal(pismo) {
     val fronta = StavFronty(
         AktivitaFronty.Necinna, 2, 0, 2, 0, 0, 2, null, emptySet(), null, null, null,
         konecCertifikatu = KonecCertifikatu(PasmoCertifikatu.BRZY, KONEC),
+        vyzvaAktualizace = true,
     )
     StavEetObsah(StavEetUiState(fronta = fronta, chip = ChipFronty.CekaPres24h(2)), StavEetAkce.Zadne)
 }

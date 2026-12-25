@@ -475,6 +475,7 @@
         <p>Najděte hlášku, kterou vidíte v aplikaci:</p>
         <ul class="rejstrik">
           <li><a href="#opakovane">„FS tržbu opakovaně nezpracovala“</a></li>
+          <li><a href="#p-aktualizace">„Aplikace neumí ověřit podpis Finanční správy“</a></li>
           <li><a href="#p-cas">„Čas telefonu nevypadá správně“</a></li>
           <li><a href="#p-heslo">„Špatné heslo, nebo soubor není certifikát .p12“</a></li>
           <li><a href="#p-jednotka">„FS hlásí neplatnou evidenční jednotku“</a></li>
@@ -493,6 +494,14 @@
           <li>Nechte telefon zapnutý a připojený k internetu.</li>
           <li>V Nastavení ťukněte na <span class="ui">Otestovat spojení</span>. Ukáže-li chybu v údajích nebo certifikátu, opravte ji. Oprava údajů platí jen pro další tržby.</li>
           <li>Když tržba čeká dál, i když test prošel nebo hlásí dočasnou chybu, opište si z jejího detailu číslo dokladu a u pokusu s kódem 8 čas a ID. Obraťte se na <a href="https://eet.gov.cz/cs/podpora">podporu EET</a> (953 109 109, Po–Čt 9–17, Pá 9–14). Chybu <a href="https://github.com/burdaz/pokladna/issues">nahlaste i nám</a>, bez EIČ a čísel dokladů.</li>
+        </ol>
+
+        <h4 id="p-aktualizace">„Aplikace neumí ověřit podpis Finanční správy“</h4>
+        <p>Finanční správa nejspíš změnila certifikát, kterým podepisuje odpovědi, a tahle verze aplikace ho ještě nezná. Tržby jsou uložené, jen je zatím nejde potvrdit. Řešte to ještě dnes, tržba má být zaevidovaná do 48 hodin od prodeje. Odesílá se i potom.</p>
+        <ol>
+          <li>Nainstalujte <a href="index.html#stazeni">novou verzi</a> přes starou. <strong>Aplikaci neodinstalovávejte a nemažte její data</strong>, přišli byste o uložené tržby.</li>
+          <li>Po aktualizaci ťukněte ve Stavu EET na <span class="ui">Odeslat nyní</span>. Upozornění zmizí, jakmile se potvrdí první tržba.</li>
+          <li>Když nová verze ještě není, zkuste to později. Tržby nezadávejte znovu a kvůli této chybě je nestornujte.</li>
         </ol>
 
         <h4 id="p-cas">„Čas telefonu nevypadá správně“ a nejde prodávat</h4>

@@ -85,6 +85,10 @@ internal class PrepocetStavu(
     @Volatile
     private var hraniceUpozorneni: Long? = null
 
+    /** Naposledy předaná výzva k aktualizaci (`null` = v tomto procesu ještě nic). */
+    @Volatile
+    private var vyzvaPredana: Boolean? = null
+
     /** Jen testy: mezi spočítáním a zápisem stavu (řízený souběh se [zastav] a s dalším přepočtem). */
     @Volatile
     internal var hakPredZapisem: (() -> Unit)? = null
@@ -129,6 +133,7 @@ internal class PrepocetStavu(
         // uvnitř `update`: proběhne-li [zastav] mezi ní a zápisem, zápis se opakuje a podmínku vyhodnotí znovu
         _stav.update { if (otevreno) s.stav else it }
         if (otevreno) casovac(s)
+        predejVyzvu(s.stav.vyzvaAktualizace)
         upozorneni(s) // i po zavření: plán upozornění 24 h (R7) žije v systému, ne v instanci
     }
 
@@ -182,6 +187,7 @@ internal class PrepocetStavu(
                 snimek = sn,
                 posledniPrijeti = pokusQueries.posledniPrijeti().executeAsOneOrNull()?.ukonceno,
                 sit = FrontaEet.opakovanaChybaSite(this),
+                vyzvaAktualizace = VyzvaAktualizace.plati(this, prostredi),
                 hranice = h,
                 backoffTrzeb = trzbaQueries.minDalsiPokus().executeAsOne().pristi,
             )
@@ -205,6 +211,7 @@ internal class PrepocetStavu(
             posledniPrijeti = r.posledniPrijeti,
             backoffDoMs = f.backoff.zbyva()?.inWholeMilliseconds,
             opakovanaChybaSite = r.sit,
+            vyzvaAktualizace = r.vyzvaAktualizace,
             odmitnutePo24h = r.odmitnutePo24h,
             odmitnutePo48h = r.odmitnutePo48h,
             konecCertifikatu = r.snimek.certifikat?.let { c ->
@@ -254,6 +261,7 @@ internal class PrepocetStavu(
         val snimek: SnimekBlokaci,
         val posledniPrijeti: Long?,
         val sit: Boolean,
+        val vyzvaAktualizace: Boolean,
         val hranice: Long?,
         val backoffTrzeb: Long?,
     )
@@ -322,6 +330,23 @@ internal class PrepocetStavu(
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // plánovač je platformní kód (PR 7)
             log?.w { "Plán upozornění: ${e::class.simpleName}" }
+        }
+    }
+
+    /**
+     * Notifikace výzvy k aktualizaci (docs/49 kap. 13), jen PRODUKCE a jen při změně. První přepočet v procesu předá
+     * i `false`: zruší notifikaci, kterou zobrazil předchozí proces.
+     */
+    private fun predejVyzvu(plati: Boolean) {
+        if (prostredi != EetEnvironment.PRODUKCE || vyzvaPredana == plati) return
+        try {
+            planovac.vyzvaAktualizace(prostredi, plati)
+            vyzvaPredana = plati
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // plánovač je platformní kód
+            log?.w { "Výzva k aktualizaci: ${e::class.simpleName}" }
         }
     }
 

@@ -70,6 +70,7 @@ private fun jeKriticky(pruh: PruhProdeje): Boolean = when (pruh) {
     // BRZY trvá až 30 dní a není naléhavé; prošlý certifikát nese pruh blokace (docs/49 kap. 2.2)
     is PruhProdeje.Certifikat -> pruh.konec.pasmo != PasmoCertifikatu.BRZY
 
+    PruhProdeje.Aktualizace,
     is PruhProdeje.CasVarovani,
     is PruhProdeje.CasPosledniMereni,
     is PruhProdeje.CasKriticke,

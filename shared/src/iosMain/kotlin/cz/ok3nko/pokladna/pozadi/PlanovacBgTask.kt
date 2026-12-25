@@ -25,6 +25,9 @@ internal val HRANICE_LHUTY: Duration = 48.hours
 /** Naplánovaný plán pozadí se při `naplanuj(p, d)` se zkrácenou prodlevou doplní ještě o zpracování se sítí. */
 private val PRAH_ZPRACOVANI_SIT: Duration = 60.seconds
 
+/** Výzva k aktualizaci termín nemá: stálá hodnota, aby se čekající ani doručené oznámení nezadalo podruhé. */
+internal const val TERMIN_AKTUALIZACE = 0L
+
 /** Nejdelší čekání na zadání oznámení před dokončením úlohy na pozadí (O1). */
 internal val STROP_OZNAMENI: Duration = 3.seconds
 
@@ -47,7 +50,7 @@ internal fun casovacJadra(stav: StavFronty, tedS: Long): Duration? {
  *
  * Oznámení jsou jen v PRODUKCI (v PG nic) a nenesou částky ani čísla.
  */
-@Suppress("TooManyFunctions") // rozhraní PlanovacPozadi (5) + pomocné metody odchodu, dávky a znovuplánování
+@Suppress("TooManyFunctions") // rozhraní PlanovacPozadi (6) + pomocné metody odchodu, dávky a znovuplánování
 internal class PlanovacBgTask(
     private val ulohy: PlanovacUlohIos,
     private val oznameni: OznameniEvidenceIos,
@@ -59,6 +62,9 @@ internal class PlanovacBgTask(
     private val zamek = ZamekIos()
     private val posledniR7 = HashMap<EetEnvironment, Long>()
     private val posledniLhuta = HashMap<EetEnvironment, Long>()
+
+    /** Prostředí, kde se výzva k aktualizaci v tomto procesu už zadala při odchodu z aplikace. */
+    private val vyzvaPriOdchodu = HashSet<EetEnvironment>()
 
     /** Poslední zadání úlohy: (čas zadání, termín) v s od epochy – pro [naplanujNejvyse] (O9). */
     private val naposledy = HashMap<DruhUlohy, Pair<Long, Long>>()
@@ -127,8 +133,25 @@ internal class PlanovacBgTask(
         zamek.pod {
             posledniR7.remove(p)
             posledniLhuta.remove(p)
+            vyzvaPriOdchodu.remove(p)
         }
         bezpecne("zrus") { DruhOznameni.entries.forEach { oznameni.zrus(p, it) } }
+    }
+
+    /**
+     * Výzva k aktualizaci (docs/49 kap. 13), jen PRODUKCE. V popředí ji systém nezobrazí (tam je pruh), proto se
+     * jednou za proces zadá znovu při odchodu z aplikace ([priOdchodu]).
+     */
+    override fun vyzvaAktualizace(p: EetEnvironment, plati: Boolean) {
+        if (!jeProdukce(p)) return
+        if (!plati) zamek.pod { vyzvaPriOdchodu.remove(p) }
+        bezpecne("vyzvaAktualizace") {
+            if (plati) {
+                oznameni.naplanuj(p, DruhOznameni.AKTUALIZACE, 0, TERMIN_AKTUALIZACE)
+            } else {
+                oznameni.zrus(p, DruhOznameni.AKTUALIZACE)
+            }
+        }
     }
 
     /** Jen start procesu a jen při čekajících tržbách; při startu DB ještě není otevřená, takže zpravidla nic. */
@@ -193,6 +216,7 @@ internal class PlanovacBgTask(
                 oznameni.zrus(p, DruhOznameni.PRIPOMINKA)
             }
         }
+        if (stav.vyzvaAktualizace && zamek.pod { vyzvaPriOdchodu.add(p) }) vyzvaAktualizace(p, plati = true)
         lhuta(p, stav)
     }
 

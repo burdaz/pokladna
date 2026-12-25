@@ -31,6 +31,10 @@ internal class PlanovacOdesilaniImpl(
         bezpecne("zrusUpozorneni") { pozadi.zrusUpozorneni(prostredi) }
     }
 
+    override fun vyzvaAktualizace(prostredi: EetEnvironment, plati: Boolean) {
+        bezpecne("vyzvaAktualizace") { pozadi.vyzvaAktualizace(prostredi, plati) }
+    }
+
     private inline fun bezpecne(co: String, blok: () -> Unit) {
         try {
             blok()

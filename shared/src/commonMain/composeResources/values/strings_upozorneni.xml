@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Upozornění obsluze: konec certifikátu a opakovaná chyba 8 (docs/49 kap. 5). -->
+<!-- Upozornění obsluze: konec certifikátu, opakovaná chyba 8, výzva k aktualizaci (docs/49 kap. 5, 13). -->
 <resources>
     <string name="cert_end_soon">Certifikát platí jen do %1$s.</string>
     <string name="cert_end_very_soon">Certifikát platí už jen do %1$s. Bez nového se tržby přestanou evidovat.</string>
@@ -14,4 +14,9 @@
     <string name="repeated8_steps">1. Tržbu nezadávejte znovu a kvůli této chybě ji nestornujte. Storno udělejte, jen když zákazníkovi opravdu vracíte peníze.\n2. Nechte telefon zapnutý a připojený k internetu.\n3. V Nastavení ťukněte na „Otestovat spojení“. Ukáže-li chybu v údajích nebo certifikátu, opravte ji. Oprava údajů platí jen pro další tržby.\n4. Když tržba čeká dál, i když test prošel nebo hlásí dočasnou chybu, opište si z jejího detailu číslo dokladu a u pokusu s kódem 8 čas a ID. Obraťte se na podporu EET: eet.gov.cz/cs/podpora.</string>
     <string name="repeated8_open">Zobrazit čekající tržby</string>
     <string name="repeated8_detail">Finanční správa tuto tržbu opakovaně nezpracovala a zatím ji nepotvrdila. Aplikace ji zkouší odeslat dál sama. Řešte to ještě dnes, tržba má být zaevidovaná do 48 hodin od prodeje. Odesílá se i potom. Nezadávejte ji znovu a kvůli této chybě ji nestornujte. Postup je ve Stavu EET, čas a ID pro podporu najdete níže u pokusu s kódem 8.</string>
+    <!-- aplikace neumí ověřit podpis FS (docs/49 kap. 13) -->
+    <string name="update_strip">Aplikace neumí ověřit podpis Finanční správy, aktualizujte ji. Tržby jsou uložené, nemažte data.</string>
+    <string name="update_title">Aktualizujte aplikaci</string>
+    <string name="update_text">Aplikace neumí ověřit podpis Finanční správy, proto nejde potvrdit, že jsou tržby zaevidované. Všechny jsou uložené. Řešte to ještě dnes, tržba má být zaevidovaná do 48 hodin od prodeje. Odesílá se i potom.</string>
+    <string name="update_steps">1. Nainstalujte novou verzi aplikace přes starou. Aplikaci neodinstalovávejte a nemažte její data, přišli byste o uložené tržby.\n2. Po aktualizaci tady ťukněte na „Odeslat nyní“. Upozornění zmizí, jakmile se potvrdí první tržba.\n3. Když nová verze ještě není, zkuste to později. Tržby nezadávejte znovu a kvůli této chybě je nestornujte.</string>
 </resources>
