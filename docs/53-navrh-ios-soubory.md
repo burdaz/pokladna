@@ -645,7 +645,7 @@ Pro unit testy a kontrolu sestavení stačí build bez podpisu.
 5. PDF účtenky: sdílení (Tisk v nabídce zůstal), Soubory, úklid po 24 h.
 6. Při startu se neukáže dialog Bluetooth (B2).
 7. Paměťová špička obnovy 64MiB zálohy (Instruments).
-8. **Vlastní výběr souboru (kap. 2.1, podmínka sloučení `fix/ios-vyber-souboru`):**
+8. **Vlastní výběr souboru (kap. 2.1, podmínka sloučení `fix/ios-vyber-souboru`, splněno 25. 12. 2026, výsledky `09` kap. 12a):**
    - dvojí rychlé klepnutí na soubor u `.p12`, obnovy i v Diagnostice: bez pádu, soubor se načte jednou;
    - zavření gestem dolů i tlačítkem „Zrušit“, hned potom znovu otevřít: picker se otevře;
    - export „Uložit“ i „Zrušit“, hned potom znovu „Uložit“;
