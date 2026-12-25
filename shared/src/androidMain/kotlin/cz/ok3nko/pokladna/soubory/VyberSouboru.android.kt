@@ -11,9 +11,14 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 @Composable
 internal actual fun rememberVyberSouboru(
     onError: (Throwable) -> Unit,
+    druh: DruhSouboru,
     onVysledek: (PlatformFile?) -> Unit,
 ): () -> Unit {
-    val launcher = rememberFilePickerLauncher(type = FileKitType.File(), onError = onError, onResult = onVysledek)
+    val typ = when (druh) {
+        DruhSouboru.LIBOVOLNY -> FileKitType.File()
+        DruhSouboru.OBRAZEK_LOGA -> FileKitType.Image
+    }
+    val launcher = rememberFilePickerLauncher(type = typ, onError = onError, onResult = onVysledek)
     return remember(launcher) { { launcher.launch() } }
 }
 

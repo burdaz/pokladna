@@ -335,6 +335,17 @@ class VyberSouboruIosTest {
     }
 
     @Test
+    fun typyObsahuProLogoJsouJenPngAJpeg() {
+        assertEquals(listOf("public.png", "public.jpeg"), typyObsahu(DruhSouboru.OBRAZEK_LOGA).map { it.identifier })
+    }
+
+    @Test
+    fun typyObsahuProLibovolnySouborJeItemAAzNikdyPrazdne() {
+        assertEquals(listOf("public.item"), typyObsahu(DruhSouboru.LIBOVOLNY).map { it.identifier })
+        for (druh in DruhSouboru.entries) assertTrue(typyObsahu(druh).isNotEmpty())
+    }
+
+    @Test
     fun nazevZastupceJakoFileKit() {
         assertEquals("zaloha.zip", nazevZastupce("zaloha", "zip"))
         assertEquals("zaloha.csv", nazevZastupce("zaloha", " .csv "))

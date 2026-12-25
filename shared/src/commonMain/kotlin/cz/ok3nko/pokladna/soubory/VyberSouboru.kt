@@ -12,15 +12,20 @@ import io.github.vinceglb.filekit.PlatformFile
  * - iOS: vlastní `UIDocumentPickerViewController` s jednorázovým delegátem (FileKit 0.15 při dvojím volání delegáta
  *   dvakrát obnoví tutéž coroutine a aplikace spadne, docs/53 kap. 2.1).
  *
- * Výběr loga ([cz.ok3nko.pokladna.nastaveni.uctenka.UctenkaTextyRoute], `FileKitType.Image`) zůstává na FileKitu:
- * na iOS je nedosažitelný (dekodér loga `podporovano = false`, tlačítko „Vybrat“ se nezobrazí, docs/51); vrátí se
- * do B3.
+ * [druh] je jen filtr systémového výběru, obsah se vždy ověřuje podle bajtů. Výběr loga
+ * ([cz.ok3nko.pokladna.nastaveni.uctenka.UctenkaTextyRoute], [DruhSouboru.OBRAZEK_LOGA]): Android Photo Picker
+ * (`FileKitType.Image`), iOS Soubory jen s PNG a JPEG (stejný vlastní výběr jako u ostatních souborů).
+ * [druh] se za běhu nemění (launcher se vytvoří jednou).
  */
 @Composable
 internal expect fun rememberVyberSouboru(
     onError: (Throwable) -> Unit = {},
+    druh: DruhSouboru = DruhSouboru.LIBOVOLNY,
     onVysledek: (PlatformFile?) -> Unit,
 ): () -> Unit
+
+/** Filtr systémového výběru souboru; obsah se vždy ověřuje podle bajtů, ne podle filtru. */
+internal enum class DruhSouboru { LIBOVOLNY, OBRAZEK_LOGA }
 
 /**
  * Systémový výběr místa pro uložení (název bez přípony, přípona bez tečky nebo `null`); stejné chování a výsledky
