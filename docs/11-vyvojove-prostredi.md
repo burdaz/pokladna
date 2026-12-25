@@ -218,6 +218,18 @@ Plný log a HTML reporty (`*/build/reports/tests/`) otevírat jen při ladění 
 
 Změna šablon v `EetXml` musí projít `verify_template.py` (a `GoldenTest`, `SignatureJvmTest`).
 
+### Ikony iOS
+
+```bash
+.venv/bin/python tools/ikony/generuj_ikony_ios.py              # přepíše PNG v Assets.xcassets
+.venv/bin/python tools/ikony/generuj_ikony_ios.py --kontrola   # jen porovná PNG s vektory Androidu
+```
+
+- Zdrojem jsou vektory adaptivní ikony Androidu (`ic_launcher_background`, `ic_launcher_foreground`); PNG se ručně neupravují. Po změně vektorů skript spustit a výsledek commitnout. Jen standardní knihovna, CI ho nespouští.
+- Release = `AppIcon` (z `main`), Debug = `AppIconTest` (z `debug`, červené pozadí); sadu vybírá `ASSETCATALOG_COMPILER_APPICON_NAME` podle konfigurace.
+- Výřez je středových 72 dp ze 108 dp, tedy totéž, co ukazuje launcher Androidu. PNG nemají alfa kanál (vyžaduje App Store).
+- Vlastní tmavá a tónovaná varianta (iOS 18+) zatím není, odvozuje ji systém.
+
 ### Ověření závislostí (verification-metadata)
 
 Soubor `gradle/verification-metadata.xml` (v repu) obsahuje sha256 všech závislostí a pluginů. Platí **lokálně i v CI, strict**: neznámý nebo změněný artefakt shodí build. Konfigurace: jen `sha256` (`verify-signatures=false`, bez PGP; pro kritické skupiny přehodnotit před 1.0), `verify-metadata=true`, `trusted-artifacts` jen `-sources`/`-javadoc` (kvůli IDE). Důvěra = stav artefaktu při prvním zápisu; pozdější změna obsahu stejné verze se odhalí. Verifikace nepokrývá, co jde mimo Gradle resolution: Konan LLVM/sysroot (download.jetbrains.com), JDK, Android SDK.
