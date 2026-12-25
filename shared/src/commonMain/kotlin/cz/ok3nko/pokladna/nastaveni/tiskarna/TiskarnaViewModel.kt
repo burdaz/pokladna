@@ -258,7 +258,7 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
             it.copy(
                 tisk = TiskUi.Nic,
                 // BLE: ověřenému profilu zbývá větší blok bez přeskakování; SPP už nemá co zrychlit
-                lzeZrychlit = it.profil?.let { p -> p.overeno && PruvodceTisku.zrychli(p) != null } == true,
+                lzeZrychlit = it.profil?.let { p -> p.overeno && PruvodceTisku.zrychli(p, it.blokNedostupny) != null } == true,
                 zprava = if (it.chybaUlozeni) it.zprava else ZpravaTiskarny.JednotkaNesedi,
             )
         }
@@ -322,14 +322,14 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
                 tisk = TiskUi.Nic,
                 chybaUlozeni = false,
                 zprava = if (shoda) ZpravaTiskarny.Overeno else ZpravaTiskarny.ProfilZmenen,
-                lzeZrychlit = shoda && it.profil?.let(PruvodceTisku::zrychli) != null,
+                lzeZrychlit = shoda && it.profil?.let { p -> PruvodceTisku.zrychli(p, it.blokNedostupny) } != null,
                 // textová stránka je malá a o bloku nic neříká
                 zrychleniSelhalo = it.zrychleniSelhalo && !(shoda && vytisteny.rezim == RezimTisku.RASTR),
             )
         }
     }
 
-    fun zrychlit() = zkusit(DuvodPokusu.ZRYCHLENI, PruvodceTisku::zrychli)
+    fun zrychlit() = zkusit(DuvodPokusu.ZRYCHLENI) { PruvodceTisku.zrychli(it, mStav.value.blokNedostupny) }
 
     fun rychlyTisk() = zkusit(DuvodPokusu.TEXTOVY_REZIM) {
         it.copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY, overeno = false)

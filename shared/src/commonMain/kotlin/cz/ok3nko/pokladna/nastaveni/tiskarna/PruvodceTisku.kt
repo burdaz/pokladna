@@ -200,10 +200,12 @@ object PruvodceTisku {
      * Profil pro „Zrychlit tisk“ (`overeno=false`); `null` = není co zrychlit. U BLE s blokem pod 180 B se zvětší
      * jen blok (docs/47 kap. 13.7); teprve další krok zapne přeskakování. U tiskárny, jejíž jednotka `ESC J`
      * neodpovídá bodu ([PosunEscJ.NESEDI]), se přeskakování nezapíná.
+     *
+     * @param blokNedostupny spojení větší blok nedovolilo: krok s blokem se vynechá
      */
-    fun zrychli(p: ProfilTiskarny): ProfilTiskarny? {
+    fun zrychli(p: ProfilTiskarny, blokNedostupny: Boolean = false): ProfilTiskarny? {
         if (p.rezim != RezimTisku.RASTR) return null
-        val rychly = if (NabidkaZrychleni.jeKrokBloku(p)) {
+        val rychly = if (NabidkaZrychleni.jeKrokBloku(p) && !blokNedostupny) {
             p.copy(paketB = NabidkaZrychleni.cilovyBlok(p))
         } else {
             p.copy(preskakovatPrazdne = p.preskakovatPrazdne || p.posunEscJ != PosunEscJ.NESEDI)

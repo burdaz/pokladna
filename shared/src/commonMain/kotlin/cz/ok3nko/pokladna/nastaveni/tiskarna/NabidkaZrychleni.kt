@@ -25,11 +25,10 @@ object NabidkaZrychleni {
      * pomalém tisku.
      *
      * @param selhalo zrychlení se na této obrazovce nepovedlo
-     * @param blokNedostupny spojení nedovolilo blok aspoň 180 B
+     * @param blokNedostupny spojení nedovolilo blok aspoň 180 B: zbývá jen přeskakování
      */
     fun nabidnout(p: ProfilTiskarny, lzeZrychlit: Boolean, selhalo: Boolean, blokNedostupny: Boolean): Boolean {
-        val marne = blokNedostupny && jeKrokBloku(p)
-        if (!p.overeno || PruvodceTisku.zrychli(p) == null || marne) return false
+        if (!p.overeno || PruvodceTisku.zrychli(p, blokNedostupny) == null) return false
         val pomalyPrenos = p.paketB == ProfilTiskarny.PAKET_BLE || PruvodceTisku.jePomaly(p)
         val trvale = !selhalo && lzeBlokRovnou(p) && pomalyPrenos
         return lzeZrychlit || trvale

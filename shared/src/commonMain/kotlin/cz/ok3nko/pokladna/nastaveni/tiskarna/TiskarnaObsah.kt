@@ -146,7 +146,7 @@ private fun Nabidky(uiState: TiskarnaUiState, profil: ProfilTiskarny, akce: Akce
         StavovyPruh(UrovenStavu.VAROVANI, stringResource(text))
     }
     if (zrychlit) {
-        val napoveda = if (NabidkaZrychleni.jeKrokBloku(profil)) {
+        val napoveda = if (NabidkaZrychleni.jeKrokBloku(profil) && !uiState.blokNedostupny) {
             Res.string.printer_speed_up_block_hint
         } else {
             Res.string.printer_speed_up_hint

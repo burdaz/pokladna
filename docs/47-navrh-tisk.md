@@ -1225,7 +1225,7 @@ Větší blok jako výchozí se nenavrhuje (Q4, `CLAUDE.md`).
    - `zrychleniSelhalo` (jen v `TiskarnaUiState`, formát profilu se nemění) nastaví špatná odpověď, „Stránka je nečitelná“ a chyba `PRERUSENO` nebo `JINA`, a to po kterémkoli kroku zrychlení i po návratu z textu. Trvalá nabídka zmizí, `printer_slow` nabídne rovnou text a „Tisknout s diakritikou“ jde s původním blokem.
    - **Nenastaví ho** chyba, při které se blok nevyzkoušel (tiskárna spí, vypnutý Bluetooth, oprávnění, tiskne se jinde, zrušeno, tisk se nespustil), ani odpověď „mezery jsou různé“: nabídka zůstane.
    - Zruší ho „V pořádku“ na **rastrové** stránce (textová má asi 1 kB a o bloku nic neříká), změna profilu, jiná tiskárna a nové otevření obrazovky. Ručně jde blok zadat vždy.
-7. **Uloží se jen ověřený blok:** `StavTisku.Hotovo` nově nese skutečný blok spojení a „V pořádku“ uloží `paketB = min(paketB, skutečný)`. Jinak by stránka mohla projít po 20 B a účtenka jet po neověřených 182 B. Nedovolí-li spojení aspoň 180 B, nabídka většího bloku se pro tuto obrazovku skryje.
+7. **Uloží se jen ověřený blok:** `StavTisku.Hotovo` nově nese skutečný blok spojení a „V pořádku“ uloží `paketB = min(paketB, skutečný)`. Jinak by stránka mohla projít po 20 B a účtenka jet po neověřených 182 B. Nedovolí-li spojení aspoň 180 B, pro tuto obrazovku se krok s blokem vynechá a „Zrychlit tisk“ nabídne rovnou přeskakování prázdných řádků.
 8. **Dotisk u BLE s blokem > 20 B:** před zavřením spojení čekat `max(doba tisku, rezerva podle rychlosti)` jako u SPP (O1). Rychle přenesená data mohou ještě ležet v modulu a odpojení by useklo konec účtenky. U 20 B beze změny.
 
 **Texty** (`strings_tiskarna.xml`)
