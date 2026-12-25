@@ -8,7 +8,9 @@ import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
 import cz.ok3nko.pokladna.pozadi.PlanovacBgTask
 import cz.ok3nko.pokladna.pozadi.Popredi
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
+import cz.ok3nko.pokladna.prostredi.DruhProcesu
 import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
+import cz.ok3nko.pokladna.prostredi.InstalaceIos
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.PovolenaDb
 import cz.ok3nko.pokladna.prostredi.VstupyPojistky
@@ -26,6 +28,8 @@ import kotlin.test.assertTrue
  * vydané aplikace (PRODUKCE) DB neotevře (`NepovolenaDb`) a nesáhne na úložiště.
  */
 class PlatformaPozadiIosTest {
+    private fun vydanaZObchodu() = VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.HLAVNI, InstalaceIos.OBCHOD)
+
     @Test
     fun produkceNaIosNeniPovolena() {
         val p = platformaPozadi()
@@ -35,7 +39,7 @@ class PlatformaPozadiIosTest {
 
     @Test
     fun relaceProdukceSeNaIosNeotevre() = runTest {
-        val overene = OvereneProstredi.vyhodnot(VstupyPojistky(ladiciBinarka = false, idAplikace = ID_PRODUKCE))
+        val overene = OvereneProstredi.vyhodnot(vydanaZObchodu())
         val app = koinApplication {
             modules(modulyGrafu(overene) + platformniModulPovoleno(overene, platformaPozadi(), emptyList()))
         }
@@ -78,7 +82,7 @@ class PlatformaPozadiIosTest {
                 p.chranenaDataDostupna()
             },
         )
-        val overene = OvereneProstredi.vyhodnot(VstupyPojistky(ladiciBinarka = false, idAplikace = ID_PRODUKCE))
+        val overene = OvereneProstredi.vyhodnot(vydanaZObchodu())
         val app = koinApplication {
             modules(modulyGrafu(overene) + platformniModulPovoleno(overene, obalena, emptyList()))
         }

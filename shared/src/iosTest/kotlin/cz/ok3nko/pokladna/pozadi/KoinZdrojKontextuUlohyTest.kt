@@ -4,8 +4,10 @@ import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.Zalozeni
 import cz.ok3nko.pokladna.di.platformaPozadi
 import cz.ok3nko.pokladna.di.platformniModulPovoleno
+import cz.ok3nko.pokladna.prostredi.DruhProcesu
 import cz.ok3nko.pokladna.prostredi.ID_LADICI
 import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
+import cz.ok3nko.pokladna.prostredi.InstalaceIos
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.PovolenaDb
 import cz.ok3nko.pokladna.prostredi.StavStartu
@@ -32,7 +34,9 @@ import kotlin.test.assertTrue
  */
 class KoinZdrojKontextuUlohyTest {
     private val pg = OvereneProstredi.vyhodnot(VstupyPojistky(ladiciBinarka = true, idAplikace = ID_LADICI))
-    private val prod = OvereneProstredi.vyhodnot(VstupyPojistky(ladiciBinarka = false, idAplikace = ID_PRODUKCE))
+    private val prod = OvereneProstredi.vyhodnot(
+        VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.HLAVNI, InstalaceIos.OBCHOD),
+    )
     private val blok = OvereneProstredi.vyhodnot(VstupyPojistky(ladiciBinarka = true, idAplikace = ID_PRODUKCE))
 
     private class Relace(scope: CoroutineScope, povolene: Set<PovolenaDb> = setOf(DB_PG)) {

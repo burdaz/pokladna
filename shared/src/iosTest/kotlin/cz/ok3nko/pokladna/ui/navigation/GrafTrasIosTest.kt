@@ -13,6 +13,7 @@ import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
 import cz.ok3nko.pokladna.prostredi.DruhProcesu
 import cz.ok3nko.pokladna.prostredi.ID_LADICI
 import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
+import cz.ok3nko.pokladna.prostredi.InstalaceIos
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.StavStartu
@@ -27,7 +28,8 @@ import kotlin.test.assertEquals
  */
 class GrafTrasIosTest {
     private val ladici = VstupyPojistky(ladiciBinarka = true, idAplikace = ID_LADICI)
-    private val zkouska = VstupyPojistky(false, ID_PRODUKCE, druhProcesu = DruhProcesu.ZKOUSKA)
+    private val zkouska =
+        VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.ZKOUSKA, InstalaceIos.OBCHOD)
 
     private fun controller(
         vstupy: VstupyPojistky = ladici,

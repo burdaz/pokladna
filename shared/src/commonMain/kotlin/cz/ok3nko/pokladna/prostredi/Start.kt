@@ -38,7 +38,7 @@ internal fun provedStart(
     val logovani: Logovani? = when (stav) {
         is StavStartu.Povoleno -> initLogu(stav.overene.jeLadici, stav.typBinarky).also { l ->
             l.zaznamenejProstredi(stav.overene.prostredi)
-            l.logger.i(tag = TAG_PROSTREDI) { "start: binarka=${stav.typBinarky}" }
+            l.logger.i(tag = TAG_PROSTREDI) { "start: binarka=${stav.typBinarky} instalace=${vstupy.instalace.name}" }
         }
 
         is StavStartu.Zablokovano -> logovaniPriBlokaci(stav, initLogu)?.also { l ->
@@ -96,7 +96,7 @@ private fun modulyProvozu(provoz: Provoz): List<Module> = when (provoz) {
 }
 
 /**
- * Řádek logu při blokaci: `pojistka: ZABLOKOVANO kod=P5 binarka=debug id=… [chyba=…]`.
+ * Řádek logu při blokaci: `pojistka: ZABLOKOVANO kod=P5 binarka=debug id=… [chyba=…] instalace=…`.
  * ID a název výjimky se zapíšou doslova jen při shodě s `[A-Za-z0-9._-]{1,100}`; žádné zprávy výjimek ani cesty.
  */
 internal fun radekBlokace(stav: StavStartu.Zablokovano, vstupy: VstupyPojistky): String = buildString {
@@ -104,6 +104,7 @@ internal fun radekBlokace(stav: StavStartu.Zablokovano, vstupy: VstupyPojistky):
     append(" binarka=").append(stav.typBinarky)
     append(" id=").append(sanitizuj(vstupy.idAplikace))
     vstupy.chybaCteni?.let { append(" chyba=").append(sanitizuj(it)) }
+    append(" instalace=").append(vstupy.instalace.name)
 }
 
 internal fun sanitizuj(hodnota: String?): String = when {

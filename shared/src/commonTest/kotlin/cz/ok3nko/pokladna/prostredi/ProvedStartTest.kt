@@ -89,6 +89,18 @@ class ProvedStartTest {
         return stav to app
     }
 
+    private fun vydaniSInstalaci(instalace: InstalaceIos) =
+        VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.HLAVNI, instalace)
+
+    @Test
+    fun radekStartuNeseInstalaci() {
+        spust(vydaniSInstalaci(InstalaceIos.OBCHOD))
+        assertTrue(
+            "log:Info:Prostredi:start: binarka=release instalace=OBCHOD" in udalosti,
+            udalosti.toString(),
+        )
+    }
+
     @Test
     fun povolenoPoradiVyhodnoceniLogKoin() {
         val (stav, app) = spust(VstupyPojistky(true, ID_LADICI))
@@ -152,7 +164,10 @@ class ProvedStartTest {
         assertEquals(DuvodBlokace.LADICI_BINARKA_PRODUKCNI_ID, assertIs<StavStartu.Zablokovano>(stav).duvod)
         val warn = udalosti.filter { it.startsWith("log:Warn:Prostredi:") }
         assertEquals(
-            listOf("log:Warn:Prostredi:pojistka: ZABLOKOVANO kod=P5 binarka=debug id=cz.ok3nko.pokladna"),
+            listOf(
+                "log:Warn:Prostredi:pojistka: ZABLOKOVANO kod=P5 binarka=debug id=cz.ok3nko.pokladna " +
+                    "instalace=NEPOUZIVA_SE",
+            ),
             warn,
         )
         // při blokaci se prostředí nezaznamená a start se nehlásí
@@ -223,6 +238,10 @@ class ProvedStartTest {
             DuvodBlokace.ZKOUSKA_V_LADICI_BINARCE to
                 VstupyPojistky(true, ID_LADICI, druhProcesu = DruhProcesu.ZKOUSKA),
             DuvodBlokace.JINY_PROCES to VstupyPojistky(false, ID_PRODUKCE, druhProcesu = DruhProcesu.JINY),
+            DuvodBlokace.PRODUKCE_NA_SIMULATORU to vydaniSInstalaci(InstalaceIos.SIMULATOR),
+            DuvodBlokace.PRODUKCE_NA_MACU to vydaniSInstalaci(InstalaceIos.MAC),
+            DuvodBlokace.VYVOJOVA_INSTALACE to vydaniSInstalaci(InstalaceIos.VYVOJOVA),
+            DuvodBlokace.INSTALACE_NEZJISTENA to vydaniSInstalaci(InstalaceIos.NEZJISTENO),
         )
         assertEquals(DuvodBlokace.entries.toSet(), vstupy.keys)
         for ((duvod, v) in vstupy) {

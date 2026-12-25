@@ -16,14 +16,16 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Stav chybové obrazovky pojistky prostředí. [kod] = kód důvodu (`P5`); prefix `PROSTŘEDÍ-` doplní UI.
- * Bez hotových textů – texty z Compose resources.
+ * Bez hotových textů – texty z Compose resources vybírá UI podle [duvod].
  */
 data class ChybaProstrediUiState(
-    val kod: String,
+    val duvod: DuvodBlokace,
     val sdileniDostupne: Boolean,
     val sdileniBezi: Boolean = false,
     val chybaSdileni: Boolean = false,
-)
+) {
+    val kod: String get() = duvod.kod
+}
 
 /**
  * ViewModel chybové obrazovky (docs/27 kap. 2.5). Jediná akce je sdílení logu – nic jiného (DB, trezor,
@@ -41,7 +43,7 @@ class ChybaProstrediViewModel internal constructor(
         sdileni = logovani?.let { l -> suspend { l.sdilejLog() } },
     )
 
-    private val _uiState = MutableStateFlow(ChybaProstrediUiState(kod = duvod.kod, sdileniDostupne = sdileni != null))
+    private val _uiState = MutableStateFlow(ChybaProstrediUiState(duvod = duvod, sdileniDostupne = sdileni != null))
     val uiState: StateFlow<ChybaProstrediUiState> = _uiState.asStateFlow()
 
     /** Spustí export a systémové sdílení logu; chyba se jen promítne do stavu (a do logu bez zprávy). */

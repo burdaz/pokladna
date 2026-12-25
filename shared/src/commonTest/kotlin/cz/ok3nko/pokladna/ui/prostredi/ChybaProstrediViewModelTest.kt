@@ -2,6 +2,11 @@ package cz.ok3nko.pokladna.ui.prostredi
 
 import cz.ok3nko.pokladna.prostredi.DuvodBlokace
 import cz.ok3nko.pokladna.prostredi.logovaniProTest
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.env_block_text
+import cz.ok3nko.pokladna.resources.env_block_text_dev_install
+import cz.ok3nko.pokladna.resources.env_block_text_not_iphone
+import cz.ok3nko.pokladna.resources.env_block_text_unknown_install
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,13 +46,29 @@ class ChybaProstrediViewModelTest {
         }
     }
 
+    /** P1–P8 mají původní text a výzvu k aktualizaci; P9–P12 vlastní text bez ní (P9 a P10 společný). */
+    @Test
+    fun textyPodleDuvodu() {
+        val chybneSestaveni = TextyBlokace(Res.string.env_block_text, vyzvaKAktualizaci = true)
+        val neIphone = TextyBlokace(Res.string.env_block_text_not_iphone, vyzvaKAktualizaci = false)
+        val ocekavane = DuvodBlokace.entries.associateWith { chybneSestaveni } + mapOf(
+            DuvodBlokace.PRODUKCE_NA_SIMULATORU to neIphone,
+            DuvodBlokace.PRODUKCE_NA_MACU to neIphone,
+            DuvodBlokace.VYVOJOVA_INSTALACE to
+                TextyBlokace(Res.string.env_block_text_dev_install, vyzvaKAktualizaci = false),
+            DuvodBlokace.INSTALACE_NEZJISTENA to
+                TextyBlokace(Res.string.env_block_text_unknown_install, vyzvaKAktualizaci = false),
+        )
+        assertEquals(ocekavane, DuvodBlokace.entries.associateWith { textyBlokace(it) })
+    }
+
     @Test
     fun bezLogovaniSdileniNedostupne() = runTest(dispatcher) {
         val vm = ChybaProstrediViewModel(DuvodBlokace.CIZI_ID, logovani = null)
         assertFalse(vm.uiState.value.sdileniDostupne)
         vm.sdilejLog()
         testScheduler.advanceUntilIdle()
-        assertEquals(ChybaProstrediUiState(kod = "P4", sdileniDostupne = false), vm.uiState.value)
+        assertEquals(ChybaProstrediUiState(duvod = DuvodBlokace.CIZI_ID, sdileniDostupne = false), vm.uiState.value)
     }
 
     @Test
@@ -74,7 +95,12 @@ class ChybaProstrediViewModelTest {
         hotovo.complete(Unit)
         testScheduler.advanceUntilIdle()
         assertEquals(
-            ChybaProstrediUiState(kod = "P5", sdileniDostupne = true, sdileniBezi = false, chybaSdileni = false),
+            ChybaProstrediUiState(
+                duvod = DuvodBlokace.LADICI_BINARKA_PRODUKCNI_ID,
+                sdileniDostupne = true,
+                sdileniBezi = false,
+                chybaSdileni = false,
+            ),
             vm.uiState.value,
         )
     }
