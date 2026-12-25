@@ -304,7 +304,7 @@ class TiskovaSluzba(
         if (u.zrusit.value) return chyba(u, ChybaTisku.ZRUSENO)
         val vydana = vysledek.hodnota
         return odesli(u, p, odesilac, spojeni, obsah(vydana.uctenka, p)) { o, nepotvrzeny ->
-            hotovo(u, vydana, o.dobaMs, nepotvrzeny)
+            hotovo(u, vydana, o, nepotvrzeny)
         }
     }
 
@@ -324,14 +324,16 @@ class TiskovaSluzba(
         else -> ChybaTisku.ZAPIS_VYDANI
     }
 
-    private fun hotovo(u: Uloha, v: VydanaUctenka, dobaMs: Long, nepotvrzenyKonec: Boolean) = StavTisku.Hotovo(
-        u.zadani,
-        kopie = v.jeKopie,
-        nouzove = !v.zaznamenano,
-        dobaMs = dobaMs,
-        vydana = v,
-        nepotvrzenyKonec = nepotvrzenyKonec,
-    )
+    private fun hotovo(u: Uloha, v: VydanaUctenka, o: VysledekOdeslani.Odeslano, nepotvrzenyKonec: Boolean) =
+        StavTisku.Hotovo(
+            u.zadani,
+            kopie = v.jeKopie,
+            nouzove = !v.zaznamenano,
+            dobaMs = o.dobaMs,
+            vydana = v,
+            nepotvrzenyKonec = nepotvrzenyKonec,
+            blokB = o.blokB,
+        )
 
     /** Tiskne se vydaná účtenka, ne náhled; proti limitu se už neporovnává. */
     private fun obsah(uctenka: ObsahUctenky, p: ProfilTiskarny): ObsahTisku = when (p.rezim) {
@@ -363,6 +365,7 @@ class TiskovaSluzba(
                 nouzove = false,
                 dobaMs = o.dobaMs,
                 nepotvrzenyKonec = nepotvrzeny,
+                blokB = o.blokB,
             )
         }
     }
@@ -458,7 +461,9 @@ class TiskovaSluzba(
         zruseno: () -> Boolean,
     ): KonecUlohy? = chybySpojeni<KonecUlohy?>(priChybe = { null }) {
         if (prijem == null) {
-            delay(dobaTiskuMs)
+            // po větších blocích mohou data ještě ležet v modulu a odpojení by useklo konec (docs/47 kap. 13.7)
+            val velkyBlok = p.druh == DruhPripojeni.BLE && vysledek.blokB > ProfilTiskarny.PAKET_BLE
+            delay(if (velkyBlok) maxOf(dobaTiskuMs, rezerva(vysledek)) else dobaTiskuMs)
             return@chybySpojeni KonecUlohy.BEZ_DOTAZU
         }
         val limit = if (p.potvrzujeKonec) limitPotvrzeni(vysledek.bajtu) else rezerva(vysledek)
