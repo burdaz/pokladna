@@ -53,19 +53,32 @@ internal class DelegatVyberu(private val doruc: (List<NSURL>?) -> Unit) :
 internal class SpoustecVyberu(
     private val doruc: (VysledekVyberu) -> Unit,
     private val poVyberu: (List<NSURL>) -> Unit = {},
+    private val pickerVisi: () -> Boolean = { true },
 ) {
     private val probiha = AtomicBoolean(false)
     private var drzak: DelegatVyberu? = null
 
-    /** `false` = výběr už běží (ignorováno), nebo se nepodařilo prezentovat (doručena [VysledekVyberu.chyba]). */
+    /**
+     * `false` = výběr už běží (ignorováno), nebo se nepodařilo prezentovat (doručena [VysledekVyberu.chyba]).
+     * Příznak „probíhá“ bez viditelného pickeru ([pickerVisi] = `false`, delegát se nezavolal) je zastaralý a
+     * přepíše se;
+     * případný pozdní výsledek starého delegáta se jen uklidí ([poVyberu]) a nedoručí.
+     */
     @Suppress("TooGenericExceptionCaught")
     fun spust(predstav: (DelegatVyberu) -> Boolean): Boolean {
-        if (!probiha.compareAndSet(expectedValue = false, newValue = true)) return false
-        val delegat = DelegatVyberu { urls ->
+        if (probiha.load() && !pickerVisi()) {
             drzak = null
             probiha.store(false)
+        }
+        if (!probiha.compareAndSet(expectedValue = false, newValue = true)) return false
+        lateinit var delegat: DelegatVyberu
+        delegat = DelegatVyberu { urls ->
             runCatching { urls?.let(poVyberu) }
-            doruc(VysledekVyberu(urls))
+            if (drzak === delegat) {
+                drzak = null
+                probiha.store(false)
+                doruc(VysledekVyberu(urls))
+            }
         }
         drzak = delegat
         var chyba: Throwable? = null
@@ -75,7 +88,7 @@ internal class SpoustecVyberu(
             chyba = e
             false
         }
-        if (!predstaveno) {
+        if (!predstaveno && drzak === delegat) {
             drzak = null
             probiha.store(false)
             doruc(VysledekVyberu(null, chyba ?: IllegalStateException("Výběr souboru nelze zobrazit")))

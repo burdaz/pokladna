@@ -3,6 +3,10 @@
 package cz.ok3nko.pokladna.soubory
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileSize
+import platform.Foundation.NSNumber
+import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.UIKit.UIDocumentPickerViewController
 import platform.UIKit.UIPresentationController
@@ -68,9 +72,73 @@ class VyberSouboruIosTest {
 
     @Test
     fun vyjimkaZDoruceniNevyleti() {
-        val d = DelegatVyberu { error("chyba v obsluze") }
+        var volani = 0
+        val d = DelegatVyberu {
+            volani++
+            error("chyba v obsluze")
+        }
         d.documentPicker(picker, didPickDocumentsAtURLs = listOf(adresa))
         d.documentPicker(picker, didPickDocumentsAtURLs = listOf(adresa))
+        assertEquals(1, volani)
+    }
+
+    @Test
+    fun tichyNeuspechPrezentaceUvolniPriznak() {
+        val v = mutableListOf<VysledekVyberu>()
+        val spoustec = SpoustecVyberu(doruc = { v += it })
+        assertFalse(spoustec.spust { false })
+        assertEquals(1, v.size)
+        assertTrue(spoustec.spust { true })
+    }
+
+    @Test
+    fun zastaralyPickerJdePrepsatAStarySDelegatSeIgnoruje() {
+        val v = mutableListOf<VysledekVyberu>()
+        var visi = true
+        val spoustec = SpoustecVyberu(doruc = { v += it }, pickerVisi = { visi })
+        val stary = spoustec.otevri()
+        assertFalse(spoustec.spust { true }, "picker visí, druhé spuštění se ignoruje")
+        visi = false
+        val novy = spoustec.otevri()
+        visi = true
+        stary.documentPicker(picker, didPickDocumentsAtURLs = listOf(adresa))
+        assertTrue(v.isEmpty(), "pozdní výsledek přepsaného delegáta se nedoručí")
+        assertFalse(spoustec.spust { true }, "nový výběr stále běží")
+        novy.documentPickerWasCancelled(picker)
+        assertEquals(1, v.size)
+    }
+
+    @Test
+    fun zastupceJePrazdnyKorenovySoubor() {
+        val adresar = NSURL.fileURLWithPath(NSTemporaryDirectory(), isDirectory = true)
+        val url = assertNotNull(vytvorZastupce("zaloha-test-vyber", "zip", adresar))
+        val cesta = assertNotNull(url.path)
+        try {
+            assertEquals(NSTemporaryDirectory().trimEnd('/') + "/zaloha-test-vyber.zip", cesta)
+            val atributy = NSFileManager.defaultManager.attributesOfItemAtPath(cesta, null)
+            assertEquals(0L, (atributy?.get(NSFileSize) as? NSNumber)?.longLongValue)
+        } finally {
+            NSFileManager.defaultManager.removeItemAtPath(cesta, null)
+        }
+    }
+
+    @Test
+    fun smazCilSmazeJenRegularniSoubor() {
+        val tmp = NSTemporaryDirectory().trimEnd('/')
+        val soubor = "$tmp/smaz-cil-test.bin"
+        val adresar = "$tmp/smaz-cil-test-dir"
+        val fm = NSFileManager.defaultManager
+        fm.createFileAtPath(soubor, null, null)
+        fm.createDirectoryAtPath(adresar, true, null, null)
+        try {
+            assertTrue(smazCil(NSURL.fileURLWithPath(soubor)))
+            assertFalse(fm.fileExistsAtPath(soubor))
+            assertFalse(smazCil(NSURL.fileURLWithPath(adresar, isDirectory = true)))
+            assertTrue(fm.fileExistsAtPath(adresar))
+        } finally {
+            fm.removeItemAtPath(adresar, null)
+            fm.removeItemAtPath(soubor, null)
+        }
     }
 
     @Test
@@ -148,5 +216,6 @@ class VyberSouboruIosTest {
         assertEquals("zaloha", nazevZastupce("zaloha", null))
         assertEquals("zaloha", nazevZastupce("zaloha", "  "))
         assertEquals("a:b.zip", nazevZastupce("a/b", "zip"))
+        assertEquals("a.z:ip", nazevZastupce("a", "z/ip"))
     }
 }

@@ -24,7 +24,9 @@ internal expect fun rememberVyberSouboru(
 
 /**
  * Systémový výběr místa pro uložení (název bez přípony, přípona bez tečky nebo `null`); stejné chování a výsledky
- * jako [rememberVyberSouboru]. Na obou platformách vrací zvolený cíl bez obsahu (iOS: zástupný soubor smazán).
+ * jako [rememberVyberSouboru]. Vrací zvolený cíl bez obsahu: na iOS se po výběru
+ * smaže prázdný soubor, který picker v cíli vytvořil
+ * (zástupný soubor z `tmp/` se při uložení přesune, po zrušení zůstává a uklízí ho `SouboryExportuIos`).
  */
 @Composable
 internal expect fun rememberUlozeniSouboru(
