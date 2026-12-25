@@ -8,6 +8,7 @@ import cz.ok3nko.pokladna.nastaveni.uctenka.logo.ObrazkyProTestIos.PNG
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.runBlocking
 import platform.CoreGraphics.CGContextFillRect
+import platform.CoreGraphics.CGContextRef
 import platform.CoreGraphics.CGContextSetRGBFillColor
 import platform.CoreGraphics.CGRectMake
 import kotlin.math.abs
@@ -25,10 +26,15 @@ class DekoderObrazkuIosTest {
 
     private fun jas(ok: VysledekDekodovani.Ok, x: Int, y: Int) = ok.jas[y * ok.sirka + x].toInt() and 0xFF
 
-    private fun vypln(k: platform.CoreGraphics.CGContextRef, r: Double, g: Double, b: Double, a: Double, x: Int, y: Int, w: Int, h: Int) {
-        CGContextSetRGBFillColor(k, r, g, b, a)
+    /** Vyplní obdélník (počátek vlevo dole) barvou [r] [g] [b] 0.0–1.0. */
+    private fun vypln(k: CGContextRef, r: Double, g: Double, b: Double, x: Int, y: Int, w: Int, h: Int) {
+        CGContextSetRGBFillColor(k, r, g, b, 1.0)
         CGContextFillRect(k, CGRectMake(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble()))
     }
+
+    private fun cerna(k: CGContextRef, x: Int, y: Int, w: Int, h: Int) = vypln(k, 0.0, 0.0, 0.0, x, y, w, h)
+
+    private fun bila(k: CGContextRef, x: Int, y: Int, w: Int, h: Int) = vypln(k, 1.0, 1.0, 1.0, x, y, w, h)
 
     private class Barva(val nazev: String, val r: Int, val g: Int, val b: Int)
 
@@ -46,7 +52,14 @@ class DekoderObrazkuIosTest {
         for (typ in listOf(PNG, JPEG)) {
             val tolerance = if (typ == PNG) 1 else 4
             for (c in barvy) {
-                val obr = ObrazkyProTestIos.jednobarevny(60, 40, c.r / 255.0, c.g / 255.0, c.b / 255.0, bezAlfy = typ == JPEG)
+                val obr = ObrazkyProTestIos.jednobarevny(
+                    60,
+                    40,
+                    c.r / 255.0,
+                    c.g / 255.0,
+                    c.b / 255.0,
+                    bezAlfy = typ == JPEG,
+                )
                 val bajty = try {
                     ObrazkyProTestIos.zakoduj(obr, typ = typ)
                 } finally {
@@ -69,7 +82,8 @@ class DekoderObrazkuIosTest {
         try {
             val a = assertIs<VysledekDekodovani.Ok>(dekoder.dekoduj(ObrazkyProTestIos.zakoduj(prazdny, typ = PNG)))
             assertTrue(a.jas.all { (it.toInt() and 0xFF) == 255 }, "plně průhledné body mají být bílé")
-            val b = assertIs<VysledekDekodovani.Ok>(dekoder.dekoduj(ObrazkyProTestIos.zakoduj(polopruhledny, typ = PNG)))
+            val polo = ObrazkyProTestIos.zakoduj(polopruhledny, typ = PNG)
+            val b = assertIs<VysledekDekodovani.Ok>(dekoder.dekoduj(polo))
             val nejhorsi = b.jas.maxOf { abs((it.toInt() and 0xFF) - 127) }
             assertTrue(nejhorsi <= 2, "černá s alfou 128 ≈ 127, odchylka $nejhorsi")
         } finally {
@@ -107,8 +121,8 @@ class DekoderObrazkuIosTest {
     fun exifOrientaceSestOtociNaVyskuACernaJeNahore(): Unit = runBlocking {
         // 200 × 100, vlevo černá polovina; orientace 6 (otočit o 90° po směru) → na výšku, černá nahoře
         val obr = ObrazkyProTestIos.obrazek(200, 100, bezAlfy = true) { k ->
-            vypln(k, 1.0, 1.0, 1.0, 1.0, 0, 0, 200, 100)
-            vypln(k, 0.0, 0.0, 0.0, 1.0, 0, 0, 100, 100)
+            bila(k, 0, 0, 200, 100)
+            cerna(k, 0, 0, 100, 100)
         }
         val bajty = try {
             ObrazkyProTestIos.zakoduj(obr, typ = JPEG, orientace = 6, kvalita = 0.95)
@@ -125,8 +139,8 @@ class DekoderObrazkuIosTest {
     fun beziOrientaceSeObrazNepreklapi(): Unit = runBlocking {
         // značka nahoře (CG kreslí zdola: y vyšší = nahoře)
         val obr = ObrazkyProTestIos.obrazek(100, 100) { k ->
-            vypln(k, 1.0, 1.0, 1.0, 1.0, 0, 0, 100, 100)
-            vypln(k, 0.0, 0.0, 0.0, 1.0, 0, 50, 100, 50)
+            bila(k, 0, 0, 100, 100)
+            cerna(k, 0, 50, 100, 50)
         }
         val bajty = try {
             ObrazkyProTestIos.zakoduj(obr, typ = PNG)
@@ -141,10 +155,11 @@ class DekoderObrazkuIosTest {
     @Test
     fun stranaNad12000PrilisVelkeRozmery(): Unit = runBlocking {
         // platné 1bitové PNG s plnými (malými) daty: ImageIO vlastnosti vrátí a mez se vyhodnotí před dekódováním
-        assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(ObrazkyProTestIos.pngCernyJedenBit(12_001, 1)))
-        assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(ObrazkyProTestIos.pngCernyJedenBit(1, 12_001)))
-        assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(ObrazkyProTestIos.pngCernyJedenBit(30_000, 8)))
-        // jen hlavička 30 000 × 30 000: ImageIO vlastnosti nevrátí (Poskozeny) nebo je vrátí (PrilisVelkeRozmery), Ok nikdy
+        for ((sirka, vyska) in listOf(12_001 to 1, 1 to 12_001, 30_000 to 8)) {
+            val png = ObrazkyProTestIos.pngCernyJedenBit(sirka, vyska)
+            assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(png), "$sirka x $vyska")
+        }
+        // jen hlavička 30 000 × 30 000: ImageIO vlastnosti nevrátí (Poskozeny) nebo je vrátí (PrilisVelke), Ok nikdy
         val jenHlavicka = dekoder.dekoduj(ObrazkyProTestIos.pngJenHlavicka(30_000, 30_000))
         assertTrue(
             jenHlavicka == VysledekDekodovani.Poskozeny || jenHlavicka == VysledekDekodovani.PrilisVelkeRozmery,
@@ -159,8 +174,10 @@ class DekoderObrazkuIosTest {
      */
     @Test
     fun hranicePlochy40MpxNaPlatnemPng(): Unit = runBlocking {
-        assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(ObrazkyProTestIos.pngCernyJedenBit(12_000, 3_334)))
-        val naHranici = assertIs<VysledekDekodovani.Ok>(dekoder.dekoduj(ObrazkyProTestIos.pngCernyJedenBit(12_000, 3_333)))
+        val nad = ObrazkyProTestIos.pngCernyJedenBit(12_000, 3_334)
+        assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(nad))
+        val hranice = ObrazkyProTestIos.pngCernyJedenBit(12_000, 3_333)
+        val naHranici = assertIs<VysledekDekodovani.Ok>(dekoder.dekoduj(hranice))
         assertTrue(naHranici.jas.all { (it.toInt() and 0xFF) < 10 }, "černý obrázek zůstane černý")
     }
 
@@ -177,7 +194,10 @@ class DekoderObrazkuIosTest {
             for (y in 0 until 300 step 3) {
                 for (x in 0 until 300 step 3) {
                     n = n * 1_103_515_245 + 12_345
-                    vypln(k, ((n ushr 8) and 0xFF) / 255.0, ((n ushr 16) and 0xFF) / 255.0, ((n ushr 4) and 0xFF) / 255.0, 1.0, x, y, 3, 3)
+                    val r = ((n ushr 8) and 0xFF) / 255.0
+                    val g = ((n ushr 16) and 0xFF) / 255.0
+                    val b = ((n ushr 4) and 0xFF) / 255.0
+                    vypln(k, r, g, b, x, y, 3, 3)
                 }
             }
         }
@@ -188,7 +208,7 @@ class DekoderObrazkuIosTest {
                 for (cast in 1..3) {
                     val vysledek = dekoder.dekoduj(cely.copyOf(cely.size * cast / 4))
                     println("DekoderObrazkuIosTest: $typ useknutý na $cast/4 → $vysledek")
-                    // ImageIO nehlásí useknutí vždy (viz KDoc DekoderObrazkuIos): přijatelné je Poskozeny, nebo Ok bez pádu
+                    // ImageIO useknutí nehlásí (viz KDoc DekoderObrazkuIos): přijatelné je Poskozeny, nebo Ok bez pádu
                     assertTrue(
                         vysledek == VysledekDekodovani.Poskozeny || vysledek is VysledekDekodovani.Ok,
                         "$typ useknutý na $cast/4: $vysledek",
@@ -260,8 +280,8 @@ class DekoderObrazkuIosTest {
         // čára široká 1 bod zdroje se průměrováním nutně zesvětlí, ale nesmí zmizet (< 250)
         for ((sirkaCary, prah) in listOf(8 to 128, 1 to 250)) {
             val obr = ObrazkyProTestIos.obrazek(4_000, 2_000, bezAlfy = true) { k ->
-                vypln(k, 1.0, 1.0, 1.0, 1.0, 0, 0, 4_000, 2_000)
-                vypln(k, 0.0, 0.0, 0.0, 1.0, 2_000, 0, sirkaCary, 2_000)
+                bila(k, 0, 0, 4_000, 2_000)
+                cerna(k, 2_000, 0, sirkaCary, 2_000)
             }
             val bajty = try {
                 ObrazkyProTestIos.zakoduj(obr, typ = PNG)

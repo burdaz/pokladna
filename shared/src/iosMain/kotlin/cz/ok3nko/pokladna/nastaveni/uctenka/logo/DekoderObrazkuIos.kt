@@ -4,6 +4,7 @@ package cz.ok3nko.pokladna.nastaveni.uctenka.logo
 
 import cz.ok3nko.pokladna.core.uctenka.PrevodLoga
 import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.UByteVar
 import kotlinx.cinterop.addressOf
@@ -15,6 +16,7 @@ import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import platform.CoreFoundation.CFDataCreate
+import platform.CoreFoundation.CFDataRef
 import platform.CoreFoundation.CFDictionaryRef
 import platform.CoreFoundation.CFRelease
 import platform.CoreFoundation.CFRetain
@@ -23,9 +25,11 @@ import platform.CoreGraphics.CGBitmapContextCreate
 import platform.CoreGraphics.CGBitmapContextGetBytesPerRow
 import platform.CoreGraphics.CGBitmapContextGetData
 import platform.CoreGraphics.CGColorSpaceCreateWithName
+import platform.CoreGraphics.CGColorSpaceRef
 import platform.CoreGraphics.CGColorSpaceRelease
 import platform.CoreGraphics.CGContextDrawImage
 import platform.CoreGraphics.CGContextFillRect
+import platform.CoreGraphics.CGContextRef
 import platform.CoreGraphics.CGContextRelease
 import platform.CoreGraphics.CGContextSetInterpolationQuality
 import platform.CoreGraphics.CGContextSetRGBFillColor
@@ -83,136 +87,119 @@ class DekoderObrazkuIos : PlatformniDekoder {
         withContext(Dispatchers.Default) { autoreleasepool { dekodujBlokujici(bajty, format) } }
 
     private fun dekodujBlokujici(bajty: ByteArray, format: FormatObrazku): VysledekDekodovani {
-        if (bajty.isEmpty()) return VysledekDekodovani.Poskozeny
-        val data = bajty.usePinned { pin ->
-            CFDataCreate(null, pin.addressOf(0).reinterpret<UByteVar>(), bajty.size.convert())
-        } ?: return VysledekDekodovani.Poskozeny
+        val data = vytvorData(bajty) ?: return VysledekDekodovani.Poskozeny
         try {
-            val zdroj = sVolbami(mapOf<Any?, Any?>(klic(kCGImageSourceShouldCache) to false)) {
-                CGImageSourceCreateWithData(data, it)
-            } ?: return VysledekDekodovani.Poskozeny
-            try {
-                return zZdroje(zdroj, format)
-            } finally {
-                CFRelease(zdroj)
-            }
+            return zData(data, format)
         } finally {
             CFRelease(data)
+        }
+    }
+
+    /** Kopie [bajty] jako `CFData` (10 MiB), po odpinování pole na Kotlin nic neukazuje. */
+    private fun vytvorData(bajty: ByteArray): CFDataRef? = bajty.takeIf { it.isNotEmpty() }?.usePinned { pin ->
+        CFDataCreate(null, pin.addressOf(0).reinterpret<UByteVar>(), bajty.size.convert())
+    }
+
+    private fun zData(data: CFDataRef, format: FormatObrazku): VysledekDekodovani {
+        val zdroj = sVolbami(mapOf<Any?, Any?>(klic(kCGImageSourceShouldCache) to false)) {
+            CGImageSourceCreateWithData(data, it)
+        } ?: return VysledekDekodovani.Poskozeny
+        try {
+            return zZdroje(zdroj, format)
+        } finally {
+            CFRelease(zdroj)
         }
     }
 
     private fun zZdroje(zdroj: CGImageSourceRef, format: FormatObrazku): VysledekDekodovani {
         // GetType je Get: nepřebírá se a neuvolňuje
         val typ = CGImageSourceGetType(zdroj)?.let { CFBridgingRelease(CFRetain(it)) as? String }
-        val ocekavany = if (format == FormatObrazku.PNG) TYP_PNG else TYP_JPEG
-        if (typ != ocekavany) return VysledekDekodovani.NepodporovanyFormat
-        if (CGImageSourceGetCount(zdroj) < 1u) return VysledekDekodovani.Poskozeny
+        val typOk = typ == if (format == FormatObrazku.PNG) TYP_PNG else TYP_JPEG
+        val rozmery = if (typOk) rozmeryZVlastnosti(zdroj) else null
+        return when {
+            !typOk -> VysledekDekodovani.NepodporovanyFormat
+            rozmery == null -> VysledekDekodovani.Poskozeny
+            !MezeRozmeru.vyhovuje(rozmery.first, rozmery.second) -> VysledekDekodovani.PrilisVelkeRozmery
+            else -> nahledAJas(zdroj, maxOf(rozmery.first, rozmery.second))
+        }
+    }
 
-        val (sirka, vyska) = rozmeryZVlastnosti(zdroj) ?: return VysledekDekodovani.Poskozeny
-        if (!MezeRozmeru.vyhovuje(sirka, vyska)) return VysledekDekodovani.PrilisVelkeRozmery
-
+    /** Thumbnail snímku 0 (EXIF otočení, nejvýš 2048 bodů) a z něj jas; vše CF se uvolní. */
+    private fun nahledAJas(zdroj: CGImageSourceRef, delsiStrana: Int): VysledekDekodovani {
         val volby = mutableMapOf<Any?, Any?>(
             klic(kCGImageSourceCreateThumbnailFromImageAlways) to true,
             klic(kCGImageSourceCreateThumbnailWithTransform) to true,
             klic(kCGImageSourceThumbnailMaxPixelSize) to MAX_PRVNI_KROK,
             klic(kCGImageSourceShouldCache) to false,
         )
-        val faktor = vzorek(maxOf(sirka, vyska))
+        val faktor = vzorek(delsiStrana)
         if (faktor > 1) volby[klic(kCGImageSourceSubsampleFactor)] = faktor
         val nahled = sVolbami(volby) { CGImageSourceCreateThumbnailAtIndex(zdroj, 0u, it) }
             ?: return VysledekDekodovani.Poskozeny
         try {
             // stav se čte až po dekódování (u zdroje z dat je do té doby neúplný)
-            if (CGImageSourceGetStatusAtIndex(zdroj, 0u) != kCGImageStatusComplete) return VysledekDekodovani.Poskozeny
-            return nakresliJas(nahled)
+            val uplny = CGImageSourceGetStatusAtIndex(zdroj, 0u) == kCGImageStatusComplete
+            return if (uplny) nakresliJas(nahled) else VysledekDekodovani.Poskozeny
         } finally {
             CGImageRelease(nahled)
         }
     }
 
-    /** Surové rozměry (před EXIF otočením) z vlastností zdroje, nebo `null` (chybí, ≤ 0, mimo rozsah). */
+    /** Surové rozměry (před EXIF otočením) z vlastností snímku 0, nebo `null` (chybí, ≤ 0). */
     private fun rozmeryZVlastnosti(zdroj: CGImageSourceRef): Pair<Int, Int>? {
+        if (CGImageSourceGetCount(zdroj) < 1u) return null
         val vlastnosti = sVolbami(mapOf<Any?, Any?>(klic(kCGImageSourceShouldCache) to false)) {
             CGImageSourceCopyPropertiesAtIndex(zdroj, 0u, it)
-        } ?: return null
+        }
         // Copy: vlastnictví přebírá CFBridgingRelease
-        val mapa = CFBridgingRelease(vlastnosti) as? Map<*, *> ?: return null
-        val s = cislo(mapa[klic(kCGImagePropertyPixelWidth)])
-        val v = cislo(mapa[klic(kCGImagePropertyPixelHeight)])
-        if (s == null || v == null || s <= 0L || v <= 0L) return null
-        // nad Int (a tedy nad MezeRozmeru) se hodnota ořízne na „příliš velké“ bez přetečení
-        return minOf(s, Int.MAX_VALUE.toLong()).toInt() to minOf(v, Int.MAX_VALUE.toLong()).toInt()
+        val mapa = vlastnosti?.let { CFBridgingRelease(it) as? Map<*, *> }
+        val sirka = kladne(cislo(mapa?.get(klic(kCGImagePropertyPixelWidth))))
+        val vyska = kladne(cislo(mapa?.get(klic(kCGImagePropertyPixelHeight))))
+        return if (sirka != null && vyska != null) sirka to vyska else null
     }
 
-    private fun cislo(hodnota: Any?): Long? = when (hodnota) {
-        is NSNumber -> hodnota.longValue
-        is Number -> hodnota.toLong()
-        else -> null
-    }
-
-    /** Zmenší [nahled] do rámečku loga na bílém pozadí a vrátí jas. Vše CF se uvolní (kromě [nahled], patří volajícímu). */
+    /** Zmenší [nahled] do rámečku loga na bílém pozadí a vrátí jas; [nahled] patří volajícímu. */
     private fun nakresliJas(nahled: CGImageRef): VysledekDekodovani {
-        val tw = CGImageGetWidth(nahled).toLong()
-        val th = CGImageGetHeight(nahled).toLong()
-        if (tw <= 0L || th <= 0L || tw > MezeRozmeru.MAX_STRANA || th > MezeRozmeru.MAX_STRANA) {
-            return VysledekDekodovani.Poskozeny
-        }
-        val (cs, cv) = PrevodLoga.cilovaVelikost(tw.toInt(), th.toInt())
-        val prostor = CGColorSpaceCreateWithName(kCGColorSpaceSRGB) ?: return VysledekDekodovani.Poskozeny
+        val sirka = CGImageGetWidth(nahled).coerceAtMost(Int.MAX_VALUE.toULong()).toInt()
+        val vyska = CGImageGetHeight(nahled).coerceAtMost(Int.MAX_VALUE.toULong()).toInt()
+        if (!MezeRozmeru.vyhovuje(sirka, vyska)) return VysledekDekodovani.Poskozeny
+        val (cs, cv) = PrevodLoga.cilovaVelikost(sirka, vyska)
+        val prostor = CGColorSpaceCreateWithName(kCGColorSpaceSRGB)
         try {
-            val info = CGImageAlphaInfo.kCGImageAlphaPremultipliedLast.value or kCGBitmapByteOrder32Big
-            val kontext = CGBitmapContextCreate(null, cs.convert(), cv.convert(), 8u.convert(), 0u.convert(), prostor, info)
-                ?: return VysledekDekodovani.Poskozeny
-            try {
-                val buffer = CGBitmapContextGetData(kontext)?.reinterpret<UByteVar>()
-                    ?: return VysledekDekodovani.Poskozeny
-                val radek = CGBitmapContextGetBytesPerRow(kontext).toLong()
-                if (radek < cs.toLong() * BAJTU_NA_BOD) return VysledekDekodovani.Poskozeny
-                CGContextSetRGBFillColor(kontext, 1.0, 1.0, 1.0, 1.0)
-                CGContextFillRect(kontext, CGRectMake(0.0, 0.0, cs.toDouble(), cv.toDouble()))
-                CGContextSetInterpolationQuality(kontext, kCGInterpolationHigh)
-                CGContextDrawImage(kontext, CGRectMake(0.0, 0.0, cs.toDouble(), cv.toDouble()), nahled)
-                // řádky shora (CGBitmapContextGetData je shora), každý řádek může mít výplň
-                val jas = ByteArray(cs * cv)
-                for (y in 0 until cv) {
-                    val zacatek = y.toLong() * radek
-                    for (x in 0 until cs) {
-                        val o = zacatek + x.toLong() * BAJTU_NA_BOD
-                        jas[y * cs + x] = jasNadBilou(
-                            buffer[o].toInt(),
-                            buffer[o + 1].toInt(),
-                            buffer[o + 2].toInt(),
-                            buffer[o + 3].toInt(),
-                        ).toByte()
-                    }
-                }
-                return VysledekDekodovani.Ok(cs, cv, jas)
-            } finally {
-                CGContextRelease(kontext)
-            }
+            return if (prostor == null) VysledekDekodovani.Poskozeny else vKontextu(prostor, nahled, cs, cv)
         } finally {
-            CGColorSpaceRelease(prostor)
+            if (prostor != null) CGColorSpaceRelease(prostor)
         }
     }
 
-    /** Klíč `CFStringRef` jako Kotlin objekt do slovníku voleb (Get konstanta: retain a bridging release se vyrovnají). */
-    private fun klic(k: CFStringRef?): Any? = CFBridgingRelease(CFRetain(k))
-
-    /** Slovník voleb jako CF objekt jen po dobu volání [blok]; vždy se uvolní. */
-    private inline fun <T> sVolbami(volby: Map<Any?, Any?>, blok: (CFDictionaryRef?) -> T): T {
-        val ref = CFBridgingRetain(volby)
+    private fun vKontextu(prostor: CGColorSpaceRef, nahled: CGImageRef, cs: Int, cv: Int): VysledekDekodovani {
+        // buffer vlastní CG (null); řádek může mít výplň, čte se podle bytesPerRow
+        val info = CGImageAlphaInfo.kCGImageAlphaPremultipliedLast.value or kCGBitmapByteOrder32Big
+        val kontext = CGBitmapContextCreate(null, cs.convert(), cv.convert(), 8u.convert(), 0u.convert(), prostor, info)
+            ?: return VysledekDekodovani.Poskozeny
         try {
-            return blok(ref?.reinterpret())
+            return jasZKontextu(kontext, nahled, cs, cv)
         } finally {
-            CFRelease(ref)
+            CGContextRelease(kontext)
         }
+    }
+
+    private fun jasZKontextu(kontext: CGContextRef, nahled: CGImageRef, cs: Int, cv: Int): VysledekDekodovani {
+        val buffer = CGBitmapContextGetData(kontext)?.reinterpret<UByteVar>()
+        val radek = CGBitmapContextGetBytesPerRow(kontext).toLong()
+        if (buffer == null || radek < cs.toLong() * BAJTU_NA_BOD) return VysledekDekodovani.Poskozeny
+        val cil = CGRectMake(0.0, 0.0, cs.toDouble(), cv.toDouble())
+        CGContextSetRGBFillColor(kontext, 1.0, 1.0, 1.0, 1.0)
+        CGContextFillRect(kontext, cil)
+        CGContextSetInterpolationQuality(kontext, kCGInterpolationHigh)
+        CGContextDrawImage(kontext, cil, nahled)
+        return VysledekDekodovani.Ok(cs, cv, jasZBufferu(buffer, radek, cs, cv))
     }
 
     internal companion object {
         const val MAX_PRVNI_KROK = 2048
         private const val TYP_PNG = "public.png"
         private const val TYP_JPEG = "public.jpeg"
-        private const val BAJTU_NA_BOD = 4
         private const val NEJVETSI_FAKTOR = 8
 
         /** Podvzorkování 1/2/4/8 podle delší strany (jako `vzorek()` na Androidu, nejvýš 8). */
@@ -221,5 +208,43 @@ class DekoderObrazkuIos : PlatformniDekoder {
             while (delsiStrana / v > MAX_PRVNI_KROK && v < NEJVETSI_FAKTOR) v *= 2
             return v
         }
+    }
+}
+
+private const val BAJTU_NA_BOD = 4
+
+/** Číslo z vlastností ImageIO (`NSNumber`), nebo `null`. */
+private fun cislo(hodnota: Any?): Long? = when (hodnota) {
+    is NSNumber -> hodnota.longValue
+    is Number -> hodnota.toLong()
+    else -> null
+}
+
+/** Kladné číslo oříznuté na `Int` (nad [MezeRozmeru] se tak jen odmítne, bez přetečení), jinak `null`. */
+private fun kladne(hodnota: Long?): Int? = hodnota?.takeIf { it > 0L }?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()
+
+/** `CGBitmapContextGetData` vrací řádky shora, každý řádek má [radek] bajtů (RGBA, premultiplikované). */
+private fun jasZBufferu(buffer: CPointer<UByteVar>, radek: Long, cs: Int, cv: Int): ByteArray {
+    val jas = ByteArray(cs * cv)
+    for (y in 0 until cv) {
+        for (x in 0 until cs) {
+            val o = y.toLong() * radek + x.toLong() * BAJTU_NA_BOD
+            // pozadí je neprůhledné bílé, alfa je tedy vždy 255 a premultiplikace výsledek neovlivní
+            jas[y * cs + x] = jasNadBilou(buffer[o].toInt(), buffer[o + 1].toInt(), buffer[o + 2].toInt()).toByte()
+        }
+    }
+    return jas
+}
+
+/** Klíč `CFStringRef` jako Kotlin objekt do slovníku voleb (Get konstanta: retain a bridging release se vyrovnají). */
+private fun klic(k: CFStringRef?): Any? = CFBridgingRelease(CFRetain(k))
+
+/** Slovník voleb jako CF objekt jen po dobu volání [blok]; vždy se uvolní. */
+private inline fun <T> sVolbami(volby: Map<Any?, Any?>, blok: (CFDictionaryRef?) -> T): T {
+    val ref = CFBridgingRetain(volby)
+    try {
+        return blok(ref?.reinterpret())
+    } finally {
+        CFRelease(ref)
     }
 }

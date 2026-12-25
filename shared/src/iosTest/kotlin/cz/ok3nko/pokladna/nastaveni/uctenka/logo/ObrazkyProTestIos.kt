@@ -14,11 +14,15 @@ import platform.CoreGraphics.CGBitmapContextCreateImage
 import platform.CoreGraphics.CGColorSpaceCreateDeviceGray
 import platform.CoreGraphics.CGColorSpaceCreateWithName
 import platform.CoreGraphics.CGColorSpaceRelease
+import platform.CoreGraphics.CGContextFillRect
 import platform.CoreGraphics.CGContextRef
 import platform.CoreGraphics.CGContextRelease
+import platform.CoreGraphics.CGContextSetGrayFillColor
+import platform.CoreGraphics.CGContextSetRGBFillColor
 import platform.CoreGraphics.CGImageAlphaInfo
 import platform.CoreGraphics.CGImageRef
 import platform.CoreGraphics.CGImageRelease
+import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.kCGBitmapByteOrder32Big
 import platform.CoreGraphics.kCGColorSpaceSRGB
 import platform.Foundation.CFBridgingRelease
@@ -48,9 +52,8 @@ internal object ObrazkyProTestIos {
         } else {
             CGImageAlphaInfo.kCGImageAlphaPremultipliedLast
         }
-        val kontext = checkNotNull(
-            CGBitmapContextCreate(null, sirka.toULong(), vyska.toULong(), 8u, 0u, prostor, alfa.value or kCGBitmapByteOrder32Big),
-        )
+        val info = alfa.value or kCGBitmapByteOrder32Big
+        val kontext = checkNotNull(CGBitmapContextCreate(null, sirka.toULong(), vyska.toULong(), 8u, 0u, prostor, info))
         try {
             kresli(kontext)
             return checkNotNull(CGBitmapContextCreateImage(kontext))
@@ -63,12 +66,11 @@ internal object ObrazkyProTestIos {
     /** 8bitový šedotónový obrázek (DeviceGray) vyplněný hodnotou [sedost] 0.0–1.0. */
     fun sedyObrazek(sirka: Int, vyska: Int, sedost: Double): CGImageRef {
         val prostor = CGColorSpaceCreateDeviceGray()
-        val kontext = checkNotNull(
-            CGBitmapContextCreate(null, sirka.toULong(), vyska.toULong(), 8u, 0u, prostor, CGImageAlphaInfo.kCGImageAlphaNone.value),
-        )
+        val info = CGImageAlphaInfo.kCGImageAlphaNone.value
+        val kontext = checkNotNull(CGBitmapContextCreate(null, sirka.toULong(), vyska.toULong(), 8u, 0u, prostor, info))
         try {
-            platform.CoreGraphics.CGContextSetGrayFillColor(kontext, sedost, 1.0)
-            platform.CoreGraphics.CGContextFillRect(kontext, platform.CoreGraphics.CGRectMake(0.0, 0.0, sirka.toDouble(), vyska.toDouble()))
+            CGContextSetGrayFillColor(kontext, sedost, 1.0)
+            CGContextFillRect(kontext, cely(sirka, vyska))
             return checkNotNull(CGBitmapContextCreateImage(kontext))
         } finally {
             CGContextRelease(kontext)
@@ -76,22 +78,33 @@ internal object ObrazkyProTestIos {
         }
     }
 
-    /** Jednobarevný neprůhledný nebo průhledný obrázek (složky 0.0–1.0, [a] = alfa, kreslí se jako premultiplikovaná). */
-    fun jednobarevny(sirka: Int, vyska: Int, r: Double, g: Double, b: Double, a: Double = 1.0, bezAlfy: Boolean = false) =
-        obrazek(sirka, vyska, bezAlfy) { k ->
-            platform.CoreGraphics.CGContextSetRGBFillColor(k, r, g, b, a)
-            platform.CoreGraphics.CGContextFillRect(k, platform.CoreGraphics.CGRectMake(0.0, 0.0, sirka.toDouble(), vyska.toDouble()))
-        }
+    private fun cely(sirka: Int, vyska: Int) = CGRectMake(0.0, 0.0, sirka.toDouble(), vyska.toDouble())
+
+    /** Jednobarevný obrázek (složky 0.0–1.0, [a] = alfa, kreslí se jako premultiplikovaná). */
+    fun jednobarevny(
+        sirka: Int,
+        vyska: Int,
+        r: Double,
+        g: Double,
+        b: Double,
+        a: Double = 1.0,
+        bezAlfy: Boolean = false,
+    ) = obrazek(sirka, vyska, bezAlfy) { k ->
+        CGContextSetRGBFillColor(k, r, g, b, a)
+        CGContextFillRect(k, cely(sirka, vyska))
+    }
 
     /**
-     * Zakóduje [obrazky] do PNG ([typ] = [PNG]) nebo JPEG ([JPEG]); [orientace] (EXIF 1–8) a [kvalita] jdou do vlastností
-     * prvního snímku. Obrázky se neuvolňují (patří volajícímu). Nepovedené kódování = výjimka testu.
+     * Zakóduje [obrazky] do PNG ([typ] = [PNG]) nebo JPEG ([JPEG]); [orientace] (EXIF 1–8) a [kvalita] jdou do
+     * vlastností. Obrázky se neuvolňují (patří volajícímu). Nepovedené kódování = výjimka testu.
      */
     fun zakoduj(vararg obrazky: CGImageRef, typ: String, orientace: Int? = null, kvalita: Double? = null): ByteArray {
         val data = NSMutableData()
         val cfData = CFBridgingRetain(data)
         val cfTyp = CFBridgingRetain(typ)
-        val cil = checkNotNull(CGImageDestinationCreateWithData(cfData?.reinterpret(), cfTyp?.reinterpret(), obrazky.size.toULong(), null))
+        val cil = checkNotNull(
+            CGImageDestinationCreateWithData(cfData?.reinterpret(), cfTyp?.reinterpret(), obrazky.size.toULong(), null),
+        )
         try {
             val vlastnosti = mutableMapOf<Any?, Any?>()
             if (orientace != null) vlastnosti[klic(kCGImagePropertyOrientation)] = orientace
@@ -134,7 +147,8 @@ internal object ObrazkyProTestIos {
         return (b shl 16) or a
     }
 
-    private fun ByteArray.plusInt(v: Int) = this + byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte())
+    private fun ByteArray.plusInt(v: Int) =
+        this + byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte())
 
     private fun chunk(typ: String, data: ByteArray): ByteArray {
         val telo = typ.encodeToByteArray() + data
@@ -192,15 +206,19 @@ internal object ObrazkyProTestIos {
 
     private val PODPIS_PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
 
-    private fun ihdr(sirka: Int, vyska: Int, bitu: Int, typBarvy: Int) =
-        chunk("IHDR", ByteArray(0).plusInt(sirka).plusInt(vyska) + byteArrayOf(bitu.toByte(), typBarvy.toByte(), 0, 0, 0))
+    private fun ihdr(sirka: Int, vyska: Int, bitu: Int, typBarvy: Int): ByteArray {
+        val zbytek = byteArrayOf(bitu.toByte(), typBarvy.toByte(), 0, 0, 0)
+        return chunk("IHDR", ByteArray(0).plusInt(sirka).plusInt(vyska) + zbytek)
+    }
 
     /** PNG jen s hlavičkou RGBA 8 bit a krátkým IDAT (jeden nulový řádek): dekodér má selhat až při dekódování dat. */
     fun pngJenHlavicka(sirka: Int, vyska: Int): ByteArray =
-        PODPIS_PNG + ihdr(sirka, vyska, 8, 6) + chunk("IDAT", zlibBezKomprese(ByteArray(17))) + chunk("IEND", ByteArray(0))
+        PODPIS_PNG + ihdr(sirka, vyska, 8, 6) + chunk("IDAT", zlibBezKomprese(ByteArray(17))) +
+            chunk("IEND", ByteArray(0))
 
     /**
-     * Paletový PNG 8 × 8 (8 bit): vlevo 4 sloupce index 0 = červená (alfa 255), vpravo index 1 = modrá s alfou 0 (`tRNS`).
+     * Paletový PNG 8 × 8 (8 bit): vlevo 4 sloupce index 0 = červená (alfa 255), vpravo index 1 = modrá s alfou 0
+     * (`tRNS`).
      */
     fun pngPaletaSPruhlednosti(): ByteArray {
         // řádek = filtr 0 + 8 indexů: 4× index 0, pak 4× index 1

@@ -29,6 +29,7 @@ import platform.CoreGraphics.CGColorSpaceCreateDeviceGray
 import platform.CoreGraphics.CGColorSpaceRelease
 import platform.CoreGraphics.CGContextAddLineToPoint
 import platform.CoreGraphics.CGContextMoveToPoint
+import platform.CoreGraphics.CGContextRef
 import platform.CoreGraphics.CGContextRelease
 import platform.CoreGraphics.CGContextSetInterpolationQuality
 import platform.CoreGraphics.CGContextSetLineWidth
@@ -79,7 +80,6 @@ class PdfUctenkyIos(
     private val ted: () -> Long = { NSDate().timeIntervalSince1970.toLong() },
 ) : PdfUctenky {
     private companion object {
-        const val BILA: UByte = 255u
         const val BITU_NA_SLOZKU: ULong = 8u
     }
 
@@ -215,22 +215,10 @@ class PdfUctenkyIos(
                 prostor,
                 CGImageAlphaInfo.kCGImageAlphaNone.value,
             )
-            val buffer = kontext?.let { CGBitmapContextGetData(it)?.reinterpret<UByteVar>() }
-            if (kontext == null || buffer == null) {
+            try {
+                kontext?.takeIf { zapisLogo(it, logo) }?.let { CGBitmapContextCreateImage(it) }
+            } finally {
                 if (kontext != null) CGContextRelease(kontext)
-                null
-            } else {
-                try {
-                    val radek = CGBitmapContextGetBytesPerRow(kontext).toLong()
-                    for (y in 0 until logo.vyska) {
-                        for (x in 0 until logo.sirka) {
-                            buffer[y * radek + x] = if (logo.cerny(x, y)) 0u else BILA
-                        }
-                    }
-                    CGBitmapContextCreateImage(kontext)
-                } finally {
-                    CGContextRelease(kontext)
-                }
             }
         } finally {
             CGColorSpaceRelease(prostor)
@@ -261,4 +249,18 @@ class PdfUctenkyIos(
             if (zmeneno != null && zmeneno < hranice) fm.removeItemAtPath(cesta, error = null)
         }
     }
+}
+
+private const val BILA_BAJT: UByte = 255u
+
+/** Zapíše 1 bit loga do bufferu [kontext] po řádcích podle `bytesPerRow`; `false`, chybí-li buffer. */
+private fun zapisLogo(kontext: CGContextRef, logo: LogoUctenky): Boolean {
+    val buffer = CGBitmapContextGetData(kontext)?.reinterpret<UByteVar>()
+    val radek = CGBitmapContextGetBytesPerRow(kontext).toLong()
+    if (buffer != null) {
+        for (y in 0 until logo.vyska) {
+            for (x in 0 until logo.sirka) buffer[y * radek + x] = if (logo.cerny(x, y)) 0u else BILA_BAJT
+        }
+    }
+    return buffer != null
 }

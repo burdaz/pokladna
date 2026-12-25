@@ -82,7 +82,11 @@ class DekoderObrazkuAndroid : PlatformniDekoder {
             return ByteArray(pixely.size) { jasBodu(pixely[it]).toByte() }
         }
 
-        fun jasBodu(argb: Int): Int =
-            jasNadBilou((argb shr 16) and BAJT, (argb shr 8) and BAJT, argb and BAJT, (argb ushr 24) and BAJT)
+        fun jasBodu(argb: Int): Int {
+            val a = (argb ushr 24) and BAJT
+            val r = (argb shr 16) and BAJT
+            val g = (argb shr 8) and BAJT
+            return jasNadBilou(r, g, argb and BAJT, a)
+        }
     }
 }
