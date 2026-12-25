@@ -137,7 +137,7 @@ Testovací třídy `KontraktZarizeniBeh1Test` / `Beh2Test` v `core/iosTest` bě�
 ### 3.2 Spuštění (Q2 A)
 
 ```text
-T/ios/kontrakt-zarizeni.sh <UDID> beh1|beh2         # jen řídicí session na Macu, ne CI
+T/ios/kontrakt-zarizeni.sh <UDID> beh1|beh2|uklid   # jen řídicí session na Macu, ne CI; uklid = po přerušeném běhu
  1  tools/claude/gradle.sh :core:linkDebugTestIosArm64 :eet:linkDebugTestIosArm64
  2  jednou: T/ios/kontrakt/KontraktHost.xcodeproj (prázdná aplikace, ID cz.ok3nko.pokladna.kontrakt,
     TEAM_ID z Config.local.xcconfig) → xcodebuild -allowProvisioningUpdates → profil a identita
@@ -150,6 +150,7 @@ T/ios/kontrakt-zarizeni.sh <UDID> beh1|beh2         # jen řídicí session na M
 ```
 
 - Do konverzace jen souhrn (počty, selhané třídy); plný log v `build/` (už v `.gitignore`).
+- Realizace C0: každá testovací třída se spouští jako samostatný proces (kratší běh kvůli F7), nejdřív `eet`, potom `core`, které zůstane nainstalované pro `beh2`. Soubory `*TestovacimP12*` se pro `iosArm64` nepřekládají (`eet/build.gradle.kts`). Skript jde celý vyzkoušet bez iPhonu: `--simulator <UDID>` a `--samotest` (`11`).
 - Nejisté (F7): proces bez `UIApplicationMain` doběhne dřív, než ho systém ukončí; ověří první spuštění. Limit 3 aplikací jen [PT].
 
 ### 3.3 Když kontrakt selže

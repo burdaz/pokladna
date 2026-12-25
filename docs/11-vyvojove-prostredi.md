@@ -107,6 +107,10 @@ EET_PLAYGROUND=1 ./gradlew :eet:jvmTest --tests '*PlaygroundIT*'   # reálně na
 # modul core (podle 16 kap. 2 a 8)
 ./gradlew :core:jvmTest                      # doména a DB testy na JVM (JdbcSqliteDriver)
 ./gradlew :core:iosSimulatorArm64Test        # smoke test DB na iOS simulátoru
+# kontrakt trezoru na skutečném iPhonu (docs/54 kap. 3); jen řídicí session s autorem, TEAM_ID v iosApp/Configuration/Config.local.xcconfig (mimo git)
+tools/ios/kontrakt-zarizeni.sh <UDID> beh1                # sestaví, podepíše, nainstaluje cz.ok3nko.pokladna.kontrakt a spustí testy; pak RESTART telefonu
+tools/ios/kontrakt-zarizeni.sh <UDID> beh2                # ověří přežití restartu, uklidí vlastní položky a odinstaluje (uklid = po přerušeném běhu)
+tools/ios/kontrakt-zarizeni.sh --simulator <UDID> beh1    # totéž na simulátoru, bez iPhonu a podpisu; --samotest = jen stráže
 ./gradlew :core:connectedAndroidDeviceTest   # instrumentované testy DB na všech připojených zařízeních (emulátor i telefon)
 ./gradlew :core:verifySqlDelightMigration    # ověření schématu a migrací .sqm proti 1.db (= :core:verifyCommonMainPokladnaDbMigration)
 rm core/src/commonMain/sqldelight/databases/1.db && ./gradlew :core:generateCommonMainPokladnaDbSchema   # přegenerovat 1.db po změně DDL v .sq (samostatný běh Gradlu)
