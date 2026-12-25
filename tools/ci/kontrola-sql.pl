@@ -29,6 +29,10 @@
 # PT2a (docs/47 kap. 7.3, autor 22. 12. 2026) – profil tiskárny noBackupFilesDir/tiskarna.cfg, jen přesné tvary:
 #   shared/src/androidMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnySoubor.kt   Z12 jen tmp.renameTo(soubor)
 #                                          a soubor.delete(), Z12b jen FileOutputStream(tmp)
+# iOS-B B2 (docs/53 kap. 6.2, Q5 A, autor 24. 12. 2026) – tentýž profil na iPhonu (Application Support/tiskarna.cfg,
+#   .tmp → rename, „Zapomenout tiskárnu“), jen tyto tokeny:
+#   shared/src/iosMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnyIos.kt   Z12 jen removeItemAtPath a rename
+#                                          (i import platform.posix.rename), Z12b jen writeToFile (i import)
 # PT4 (docs/47 kap. 13.5, autor 23. 12. 2026) – systémový tisk: zápis PDF do deskriptoru tiskové fronty (ne soubor):
 #   shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/SystemovyTisk.android.kt   Z12b jen FileOutputStream(fd)
 # iOS-A (docs/52 kap. 3.4, autor 23. 12. 2026) – sonda chráněných dat Application Support/sonda-ochrany (1 B, mimo
@@ -150,6 +154,7 @@ sub relativni {
 # Z12/Z12b: jen .kt; výjimky vázané na přesné cesty (viz hlavička)
 my $BALICEK = 'kotlin/cz/ok3nko/pokladna/core';
 my $PROFIL_TISKARNY = 'shared/src/androidMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnySoubor.kt';
+my $PROFIL_TISKARNY_IOS = 'shared/src/iosMain/kotlin/cz/ok3nko/pokladna/printing/UlozisteTiskarnyIos.kt';
 my $SYSTEMOVY_TISK = 'shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/SystemovyTisk.android.kt';
 my $SONDA_OCHRANY = "core/src/iosMain/$BALICEK/db/SondaOchranyIos.kt";
 sub vyjimka_souboru {
@@ -216,7 +221,10 @@ my @ZAKAZY = (
                   && $m =~ /^ks\s*\.\s*deleteEntry\s*\(\s*a\s*\)$/)
               # PT2a (docs/47 kap. 7.3): profil tiskárny – zápis .tmp → rename a „Zapomenout tiskárnu“
               || (relativni($f) eq $PROFIL_TISKARNY
-                  && $m =~ /^(?:tmp\s*\.\s*renameTo\s*\(\s*soubor\s*\)|soubor\s*\.\s*delete\s*\(\s*\))$/);
+                  && $m =~ /^(?:tmp\s*\.\s*renameTo\s*\(\s*soubor\s*\)|soubor\s*\.\s*delete\s*\(\s*\))$/)
+              # B2 (docs/53 kap. 6.2): profil tiskárny na iPhonu
+              || (relativni($f) eq $PROFIL_TISKARNY_IOS
+                  && $m =~ /^(?:removeItemAtPath|platform\.posix\.rename|rename\s*\()$/);
       } },
     # Z12b: přepis obsahu, zkrácení, kopie a přesun souborů (bz 1); stejné výjimky jako Z12.
     #       appendText záměrně ne (koliduje s MiniXml / StringBuilder).
@@ -227,6 +235,7 @@ my @ZAKAZY = (
           vyjimka_souboru($f)
               || (relativni($f) eq "core/src/androidMain/$BALICEK/platform/SouborTrezoru.android.kt" && $m =~ /^FileOutputStream\s*\(\s*tmp\s*\)$/)
               || (relativni($f) eq $PROFIL_TISKARNY && $m =~ /^FileOutputStream\s*\(\s*tmp\s*\)$/)
+              || (relativni($f) eq $PROFIL_TISKARNY_IOS && $m eq 'writeToFile')
               # PT4: PrintDocumentAdapter.onWrite zapisuje do deskriptoru, který dal tiskový systém
               || (relativni($f) eq $SYSTEMOVY_TISK && $m =~ /^FileOutputStream\s*\(\s*fd\s*\)$/)
               # iOS-A (docs/52 kap. 3.4): založení sondy chráněných dat bez přepisu (NSDataWritingWithoutOverwriting)
