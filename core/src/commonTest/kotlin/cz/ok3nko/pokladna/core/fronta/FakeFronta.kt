@@ -123,6 +123,7 @@ internal class FakePlanovac : PlanovacOdesilani {
     val plany = AtomicReference<List<Duration>>(emptyList())
     val upozorneni = AtomicReference<List<Long>>(emptyList())
     val zruseni = AtomicInt(0)
+    val vyzvy = AtomicReference<List<Boolean>>(emptyList())
 
     /** Výjimka z [naplanuj] (platformní chyba plánovače); plán se pak nezaznamená. */
     var vyjimka: Throwable? = null
@@ -133,6 +134,8 @@ internal class FakePlanovac : PlanovacOdesilani {
     }
 
     override fun naplanujUpozorneni(prostredi: EetEnvironment, cas: Long) = upozorneni.update { it + cas }
+
+    override fun vyzvaAktualizace(prostredi: EetEnvironment, plati: Boolean) = vyzvy.update { it + plati }
 
     override fun zrusUpozorneni(prostredi: EetEnvironment) {
         zruseni.fetchAndIncrement()

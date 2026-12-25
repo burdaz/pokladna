@@ -9,6 +9,8 @@ import cz.ok3nko.pokladna.resources.notif_late_text
 import cz.ok3nko.pokladna.resources.notif_late_title
 import cz.ok3nko.pokladna.resources.notif_reminder_text
 import cz.ok3nko.pokladna.resources.notif_reminder_title
+import cz.ok3nko.pokladna.resources.notif_update_text
+import cz.ok3nko.pokladna.resources.notif_update_title
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +39,9 @@ internal enum class DruhOznameni(val predpona: String) {
 
     /** Nejstarší čekající tržba + 40 h. */
     LHUTA("eet-lhuta"),
+
+    /** Aplikace neumí ověřit podpis FS, pomůže jen aktualizace (docs/49 kap. 13); hned, bez termínu. */
+    AKTUALIZACE("eet-aktualizace"),
 }
 
 internal fun idOznameni(p: EetEnvironment, druh: DruhOznameni): String = "${druh.predpona}-${p.name}"
@@ -178,4 +183,7 @@ private suspend fun textyZResources(druh: DruhOznameni): TextOznameni = when (dr
 
     DruhOznameni.LHUTA ->
         TextOznameni(getString(Res.string.notif_deadline_title), getString(Res.string.notif_deadline_text))
+
+    DruhOznameni.AKTUALIZACE ->
+        TextOznameni(getString(Res.string.notif_update_title), getString(Res.string.notif_update_text))
 }

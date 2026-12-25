@@ -17,6 +17,9 @@
     <string name="display_keep_title">Nezhasínat displej, dokud čekají tržby</string>
     <string name="display_keep_warning">Telefon se mezitím sám nezamkne. Nenechávejte ho bez dozoru.</string>
     <string name="display_keep_error">Volbu se nepodařilo uložit. Zkuste to znovu.</string>
+    <!-- aplikace neumí ověřit podpis FS (docs/49 kap. 13) -->
+    <string name="notif_update_title">Aktualizujte Pokladnu</string>
+    <string name="notif_update_text">Aplikace neumí ověřit podpis Finanční správy. Tržby jsou uložené, nemažte data.</string>
     <string name="notif_stopped_title">Evidence neběží</string>
     <string name="notif_stopped_text">Evidence tržeb neběží – otevřete aplikaci.</string>
     <string name="notif_old_db_title">Starší databáze</string>

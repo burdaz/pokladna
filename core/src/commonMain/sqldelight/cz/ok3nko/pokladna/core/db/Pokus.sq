@@ -307,6 +307,12 @@ SELECT EXISTS (SELECT 1 FROM pokus_odeslani WHERE stav = 'PRIJATO' AND prvni_zas
 poslednichSText:
 SELECT stav, duvod, text FROM pokus_odeslani WHERE stav != 'PROBIHA' ORDER BY id DESC LIMIT :n;
 
+-- Výzva k aktualizaci (docs/49 kap. 13): poslední potvrzení FS, přijatá i s neověřeným podpisem; jen čtení pro UI
+posledniPotvrzeniFs:
+SELECT id, duvod, text FROM pokus_odeslani
+WHERE stav = 'PRIJATO' OR (stav = 'NEPLATNA_ODPOVED' AND duvod = 'PODPIS_NEOVEREN')
+ORDER BY id DESC LIMIT :n;
+
 -- Audit BLOKACE v transakci výsledku: pokus, je-li relevantní (N6, bez ohledu na pri_blokaci)
 relevantniPokus:
 SELECT id, stav, duvod, kod_chyby, certifikat_id, trzba_id, ukonceno FROM pokus_odeslani

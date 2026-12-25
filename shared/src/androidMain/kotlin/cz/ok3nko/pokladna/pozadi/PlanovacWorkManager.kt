@@ -18,6 +18,7 @@ import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.prostredi.PovolenaDb
+import kotlinx.coroutines.runBlocking
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
@@ -30,7 +31,7 @@ import kotlin.time.Duration.Companion.seconds
  * se nepřepisuje**: `naplanuj` za běhu jen uloží odložený plán a worker ho po doběhnutí zapíše (REPLACE ruší i běžící
  * práci). Žádná metoda nehází; `naplanujUpozorneni` neblokuje (sériový executor).
  */
-@Suppress("TooManyFunctions") // rozhraní PlanovacPozadi (5) + ochrana běžícího doslání a pomocné zápisy práce
+@Suppress("TooManyFunctions") // rozhraní PlanovacPozadi (6) + ochrana běžícího doslání a pomocné zápisy práce
 internal class PlanovacWorkManager(
     context: Context,
     private val mono: () -> Long,
@@ -127,6 +128,19 @@ internal class PlanovacWorkManager(
     override fun zrusUpozorneni(p: EetEnvironment) = bezpecne("zrusUpozorneni") {
         manager().cancelUniqueWork(PREFIX_UPOZORNENI + p.name)
         notifikace.zrus(p, DuvodNotifikace.TRZBY_CEKAJI)
+    }
+
+    /** Hned na sériovém executoru (texty se čtou ze zdrojů); pořadí zobrazení a zrušení zůstává. */
+    override fun vyzvaAktualizace(p: EetEnvironment, plati: Boolean) = bezpecne("vyzvaAktualizace") {
+        executor.execute {
+            bezpecne("vyzvaAktualizace") {
+                if (plati) {
+                    runBlocking { notifikace.zobraz(p, DuvodNotifikace.AKTUALIZACE) }
+                } else {
+                    notifikace.zrus(p, DuvodNotifikace.AKTUALIZACE)
+                }
+            }
+        }
     }
 
     override fun poStartu(povolene: Set<PovolenaDb>) = bezpecne("poStartu") {

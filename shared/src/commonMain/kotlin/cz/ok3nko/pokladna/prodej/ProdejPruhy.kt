@@ -71,6 +71,7 @@ import cz.ok3nko.pokladna.resources.time_hint_hours
 import cz.ok3nko.pokladna.resources.time_last_measurement
 import cz.ok3nko.pokladna.resources.time_open_settings
 import cz.ok3nko.pokladna.resources.time_warning
+import cz.ok3nko.pokladna.resources.update_strip
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.datumACas
@@ -97,6 +98,14 @@ internal fun ProdejPruhy(
         pruhy.forEach { p ->
             when (p) {
                 is PruhProdeje.Fronta -> PruhFronty(p, onCertifikat, onStavEet)
+
+                PruhProdeje.Aktualizace -> StavovyPruh(
+                    UrovenStavu.CHYBA,
+                    stringResource(Res.string.update_strip),
+                    akce = stringResource(Res.string.repeated8_action),
+                    onAkce = onStavEet,
+                    celyKlikaci = true,
+                )
 
                 // zkouška certifikát nemá (docs/49 kap. 4)
                 is PruhProdeje.Certifikat -> if (!LocalZkusebni.current) PruhCertifikatu(p.konec, onCertifikat)

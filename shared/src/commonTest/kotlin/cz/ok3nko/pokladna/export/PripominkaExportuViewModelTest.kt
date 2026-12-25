@@ -425,6 +425,7 @@ class PripominkaExportuViewModelTest {
         assertFalse(pripominkaNerusi(ui(fronta(blokace = Blokace.EIC)), ok))
         assertFalse(pripominkaNerusi(ui(fronta(po48h = 1)), ok))
         assertFalse(pripominkaNerusi(ui(fronta(opakovana8 = 1)), ok))
+        assertFalse(pripominkaNerusi(ui(PruhProdeje.Aktualizace), ok))
         assertFalse(pripominkaNerusi(ui(PruhProdeje.CasKriticke(600, NapovedaCasu.Zadna)), ok))
         assertFalse(pripominkaNerusi(ui(PruhProdeje.CasVarovani(600, NapovedaCasu.Zadna)), ok))
         assertFalse(pripominkaNerusi(upozorneni(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false)), ok))

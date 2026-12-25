@@ -141,6 +141,11 @@ data class StavFronty(
      * přepočtu ho hlídá jen v běžícím procesu, iOS podle něj naplánuje úlohu na pozadí. Používá jen iOS.
      */
     val konecBackoffuTrzeb: Long? = null,
+    /**
+     * PRODUKCE: aplikace opakovaně neumí ověřit podpis odpovědí FS z důvodu, který řeší jen její aktualizace
+     * (docs/49 kap. 13). Jen informace pro obsluhu; tržby dál čekají a odesílají se.
+     */
+    val vyzvaAktualizace: Boolean = false,
 ) {
     /** Hlavní blokace (nejnižší priorita), nebo `null`. */
     val hlavniBlokace: Blokace? get() = blokace.minByOrNull { it.priorita }

@@ -18,11 +18,24 @@ import cz.ok3nko.pokladna.resources.notif_old_db_text
 import cz.ok3nko.pokladna.resources.notif_old_db_title
 import cz.ok3nko.pokladna.resources.notif_stopped_text
 import cz.ok3nko.pokladna.resources.notif_stopped_title
+import cz.ok3nko.pokladna.resources.notif_update_text
+import cz.ok3nko.pokladna.resources.notif_update_title
 import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.getString
 
-/** Důvod notifikace; každý má na prostředí vlastní pevné ID (docs/32 kap. 7.8). */
-internal enum class DuvodNotifikace { TRZBY_CEKAJI, EVIDENCE_NEBEZI, ODLOZENE_DB }
+/**
+ * Důvod notifikace; každý má na prostředí vlastní pevné ID (docs/32 kap. 7.8). [posun] stávajících důvodů se nemění,
+ * jinak by nová verze aplikace nepoznala notifikaci, kterou zobrazila stará.
+ */
+@Suppress("MagicNumber") // pevné posuny ID
+internal enum class DuvodNotifikace(val posun: Int) {
+    TRZBY_CEKAJI(0),
+    EVIDENCE_NEBEZI(1),
+    ODLOZENE_DB(2),
+
+    /** Aplikace neumí ověřit podpis FS, pomůže jen aktualizace (docs/49 kap. 13). */
+    AKTUALIZACE(10),
+}
 
 /** Titulek a text notifikace. */
 internal class TextNotifikace(val titulek: String, val text: String, val kanal: String)
@@ -64,6 +77,7 @@ internal class NotifikaceEvidence(
                 .setSmallIcon(android.R.drawable.stat_sys_warning)
                 .setContentTitle(t.titulek)
                 .setContentText(t.text)
+                .setStyle(Notification.BigTextStyle().bigText(t.text)) // jinak systém delší větu ořízne
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
                 .setContentIntent(akce)
@@ -118,15 +132,19 @@ internal const val KANAL_EVIDENCE = "evidence"
 
 private const val ID_ZAKLAD = 9100
 
+/** Odstup ID mezi prostředími. */
+private const val ID_NA_PROSTREDI = 3
+
 /** Pevné ID na prostředí a důvod. */
 internal fun idNotifikace(p: EetEnvironment, duvod: DuvodNotifikace): Int =
-    ID_ZAKLAD + p.ordinal * DuvodNotifikace.entries.size + duvod.ordinal
+    ID_ZAKLAD + p.ordinal * ID_NA_PROSTREDI + duvod.posun
 
 private suspend fun textyZResources(duvod: DuvodNotifikace): TextNotifikace {
     val (titulek, text) = when (duvod) {
         DuvodNotifikace.TRZBY_CEKAJI -> Res.string.notif_late_title to Res.string.notif_late_text
         DuvodNotifikace.EVIDENCE_NEBEZI -> Res.string.notif_stopped_title to Res.string.notif_stopped_text
         DuvodNotifikace.ODLOZENE_DB -> Res.string.notif_old_db_title to Res.string.notif_old_db_text
+        DuvodNotifikace.AKTUALIZACE -> Res.string.notif_update_title to Res.string.notif_update_text
     }
     return TextNotifikace(getString(titulek), getString(text), getString(Res.string.notif_channel_name))
 }

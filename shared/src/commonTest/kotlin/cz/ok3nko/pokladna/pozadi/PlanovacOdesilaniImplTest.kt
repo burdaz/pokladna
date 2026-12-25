@@ -41,5 +41,16 @@ class PlanovacOdesilaniImplTest {
         impl.naplanuj(PG, 10.seconds)
         impl.naplanujUpozorneni(PG, 1_000)
         impl.zrusUpozorneni(PG)
+        impl.vyzvaAktualizace(PG, plati = true)
+    }
+
+    /** Výzva k aktualizaci se předá pozadí (výchozí implementace v `core` nic nedělá). */
+    @Test
+    fun vyzvaAktualizaceSePreda() = runTest {
+        val h = PoprediPomoc(testScheduler, backgroundScope)
+        val impl = PlanovacOdesilaniImpl(h.planovac, h.pozadi)
+        impl.vyzvaAktualizace(PG, plati = true)
+        impl.vyzvaAktualizace(PG, plati = false)
+        assertEquals(listOf(PG to true, PG to false), h.pozadi.vyzvy)
     }
 }

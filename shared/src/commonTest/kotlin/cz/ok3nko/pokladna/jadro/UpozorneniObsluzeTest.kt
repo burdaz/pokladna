@@ -119,11 +119,24 @@ class UpozorneniObsluzeTest {
         assertEquals(1, fronta(klid.copy(cekajici = 1, po24h = 1)).po24h)
     }
 
+    /** Výzva k aktualizaci (docs/49 kap. 13) jde hned za pruh fronty; ukáže se i bez něj. */
+    @Test
+    fun vyzvaAktualizaceZaPruhemFronty() {
+        assertTrue(pruhy(klid.copy(cekajici = 2)).isEmpty())
+        assertEquals(listOf(PruhProdeje.Aktualizace), pruhy(klid.copy(cekajici = 2, vyzvaAktualizace = true)))
+        val cas = StavCasu(PasmoCasu.VAROVANI, 120, 1, true, false, false, null, emptySet())
+        val p = pruhy(klid.copy(cekajici = 2, po48h = 1, vyzvaAktualizace = true, konecCertifikatu = brzy), cas)
+        assertIs<PruhProdeje.Fronta>(p[0])
+        assertEquals(PruhProdeje.Aktualizace, p[1])
+        assertEquals(4, p.size)
+    }
+
     /** Zkouška (docs/49 kap. 4): náhradní fronta nedá ani pruh certifikátu, ani opakovanou chybu 8. */
     @Test
     fun zkouskaNicNeukaze() {
         val s = ZkusebniFronta().stav.value
         assertNull(s.konecCertifikatu)
+        assertEquals(false, s.vyzvaAktualizace)
         assertNull(s.blizkyKonecCertifikatu())
         assertEquals(0, s.opakovana8KZobrazeni())
         assertTrue(pruhy(s).isEmpty())
