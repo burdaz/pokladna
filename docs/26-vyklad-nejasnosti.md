@@ -10,7 +10,7 @@ Stav 14. 12. 2026, verze 1.
 - riziko, pokud by FS věc vykládala jinak;
 - dopad na kód.
 
-Jediný bod, který rozhodne autor, je D1 (náprava odmítnuté tržby, před ostrým provozem). D10 ověříme sami, D11 dořeší návrh fáze 5; D9 je uzavřené (automatická obnova se nedělá, autor 22. 12. 2026).
+D1 (náprava odmítnuté tržby) autor rozhodl 20. 12. 2026: oprava se nestaví (`46` kap. 0.2); kdyby se stavěla, platí varianta (a). D10 ověříme sami, D11 dořeší návrh fáze 5; D9 je uzavřené (automatická obnova se nedělá, autor 22. 12. 2026).
 
 Nahrazuje seznam „Dotazy na FS“ (`16` kap. 15) a sloupec „Pracovní řešení“ v `00` (Rozpory a nejasnosti). Mapování je v kap. 3.
 
@@ -34,7 +34,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 
 | # | Bod | Stav | Kde se projeví |
 |---|---|---|---|
-| D1 | Náprava tržby odmítnuté kritickou chybou 2/3/6/7 | **rozhodne autor** před ostrým provozem (`12` fáze 6), doporučena varianta (a) | R17, schéma, UI fáze 4 |
+| D1 | Náprava tržby odmítnuté kritickou chybou 2/3/6/7 | **rozhodnuto 20. 12. 2026:** oprava se nestaví (`46` kap. 0.2); kdyby se stavěla, varianta (a) | R17, schéma, UI fáze 4 |
 | D2 | Chyba 4 a nepoužitelný certifikát | rozhodnuto (beze změny R17, R27) | blokace, upozornění |
 | D3 | SOAP Fault, chyba 8, chybějící odpověď | rozhodnuto (beze změny R20, R28) | klasifikace |
 | D4 | Opakované zaslání: UUID a POK u duplicity | rozhodnuto (nové UUID) | – |
@@ -50,7 +50,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 
 ## 2. Body
 
-### D1 – Náprava tržby odmítnuté kritickou chybou (2, 3, 6, 7) – **rozhodne autor**
+### D1 – Náprava tržby odmítnuté kritickou chybou (2, 3, 6, 7) – **rozhodnuto, oprava se nestaví**
 
 > **Rozhodnutí (autor 20. 12. 2026):** oprava se nestaví, chybné EIČ se předchází (EIČ s chybným kontrolním součtem nejde uložit, kromě shodného s certifikátem). Co FS skutečně odmítá: `46` kap. 0. Varianta (a) níže platí, kdyby se oprava někdy stavěla.
 

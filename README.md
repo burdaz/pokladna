@@ -5,14 +5,18 @@ Jednoduchá open-source pokladna pro prodejce ve stánku s evidencí tržeb **EE
 **Umí:**
 
 - prodej na pár ťuknutí, číselník a vlastní tlačítka pro zboží, bez účtu a přihlašování;
-- platbu hotově a převodem přes QR kód (SPAYD); jestli platba dorazila, kontroluje prodejce;
+- platbu hotově, převodem přes QR kód (SPAYD) i kombinovanou (část hotově, zbytek přes QR); jestli platba dorazila, kontroluje prodejce;
 - odeslání každé tržby do EET 2.0; bez signálu tržba počká v telefonu a odešle se, až se připojení vrátí;
-- storno, vratku bez dokladu, historii a uzávěrku směny;
-- export tržeb do CSV a nešifrovanou zálohu dat do souboru.
+- storno (i části prodeje), vratku bez dokladu, historii a uzávěrku směny s kontrolou hotovosti;
+- účtenku pro zákazníka: tisk na 58/80mm tiskárně ESC/POS přes Bluetooth (LE i Classic), systémový tisk Androidu nebo PDF k odeslání, s vlastním textem a logem;
+- export tržeb do CSV, nešifrovanou zálohu dat do souboru a obnovu ze zálohy v telefonu bez tržeb;
+- zkušební režim bez certifikátu, který nic neodesílá.
 
-**Zatím neumí:** účtenku pro zákazníka, obnovu dat ze zálohy, tisk. Verze pro iPhone zatím není, sdílený kód se pro ni ale průběžně překládá a testuje.
+**Neumí:** DPH (jen pro neplátce), platební karty, ověření platby přes QR v bance, sklad a účetnictví, víc telefonů v jedné pokladně, přepínání telefonu mezi evidenčními jednotkami.
 
-> **Stav:** připravuje se první veřejné vydání, aplikace zatím není ke stažení. Vydání na Google Play se připravuje. Verzi 0.1.0 autor 19. 12. 2026 vyzkoušel v ostrém prostředí Finanční správy ([docs/39](docs/39-prvni-ostry-test.md)).
+**iPhone:** verze pro iPhone zatím vydaná není. V `main` už jsou hotové její části (mimo jiné export, záloha a obnova přes soubory a tisk přes Bluetooth LE) a sdílený kód se pro ni průběžně překládá a testuje.
+
+> **Stav:** Android verze 0.3.0 (24. 12. 2026) je ke stažení jako soubor APK na [pokladna.ok3nko.cz](https://pokladna.ok3nko.cz), včetně otisku podpisového certifikátu pro ověření pravosti. Vydání na Google Play se připravuje. Verzi 0.1.0 autor 19. 12. 2026 vyzkoušel v ostrém prostředí Finanční správy ([docs/39](docs/39-prvni-ostry-test.md)).
 
 ## Technologie
 

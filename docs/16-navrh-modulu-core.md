@@ -41,7 +41,7 @@ Návrh fronty EET: `28-navrh-core-fronta.md` (v3.2, schváleno 14. 12. 2026; kap
 
 ### 0.0e Verze 3.8 oproti v3.7 (PR 5a `feat/core-prodej`, `25`, 14. 12. 2026)
 
-Návrh a implementace prodeje, číselné řady a kontroly hodin: `25-navrh-core-prodej.md` (v3, schváleno 14. 12. 2026; odchylky implementace kap. 0.8). Rozhodnutí autora: **P1–P8 vše varianta A**; zaokrouhlení hotovosti na celé Kč **polovina od nuly** (symetricky pro prodej i storno). R1–R29 se nemění. **R17 (náprava odmítnuté tržby) zůstává neschválená:** P8 A (trigger `trzba_shoda_cisla` jen pro první tržbu k číslu) variantě (a) „stejné `porad_cis` s opravenými Daty“ jen nebrání; o (a) rozhodne autor před zmrazením schématu v1.
+Návrh a implementace prodeje, číselné řady a kontroly hodin: `25-navrh-core-prodej.md` (v3, schváleno 14. 12. 2026; odchylky implementace kap. 0.8). Rozhodnutí autora: **P1–P8 vše varianta A**; zaokrouhlení hotovosti na celé Kč **polovina od nuly** (symetricky pro prodej i storno). R1–R29 se nemění. **R17 (náprava odmítnuté tržby) zůstává neschválená:** P8 A (trigger `trzba_shoda_cisla` jen pro první tržbu k číslu) variantě (a) „stejné `porad_cis` s opravenými Daty“ jen nebrání. Rozhodnuto 20. 12. 2026: oprava se nestaví (`26` D1, `46` kap. 0.2); kdyby se stavěla, varianta (a).
 
 - **PR 5 rozdělen (P7 A):** **5a hotovo** (prodej hotově, QR rezervace, storno, číselná řada, kontrola hodin, stav řady v trezoru, audit), **5b** = volba Z, `zalozPokladnu`/`upravPokladnu`, `navrhZ`, ruční vyloučení, `id_pokl`.
 - **Kap. 3.3, 3.4:** `ProdejService` s `ProdejVysledek<T>`, `KonfiguracePokladny`, `nactiVolbuZ(rucne)`, `zvolZ`, `potvrdCasTelefonu(token)`; `ZarizeniTrezor.casFs`/`ulozCasFs` [P1 A]; smlouva PR 7 (nepřepisovat nečitelné úložiště, vyklízení podle roku, vadná položka bez trvalé blokace).
@@ -1791,6 +1791,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | Uživatelská CA na iOS | A2 | přijaté riziko A (Android: NSC bez uživatelských CA) |
 | Transport zopakuje POST | A2 | E6 |
 | Vadný certifikát, přechodné chyby úložiště klíčů | A2 | blokace (5.3) s automatickým pokusem, import s kontrolou |
+| Poloprůhledné nebo částečné překrytí cizí aplikace (U3, tapjacking) přes potvrzení storna, výměny certifikátu nebo obnovy zálohy | A1, A2 | **přijaté riziko** (autor 25. 12. 2026): vyžaduje škodlivou aplikaci, které uživatel povolil „Zobrazení přes jiné aplikace“, a přesné načasování. Android 12+ zahodí dotyk procházející cizím překrytím s krytím nad 80 %; poloprůhledné překrytí a překrytí jen části obrazovky mimo místo dotyku ne. Nechtěné storno je zaznamenané a napravitelné novou tržbou, obnova jde jen do telefonu bez tržeb, roční mazání chrání opsání roku. Ochrana (`setHideOverlayWindows`, filtr zakrytých dotyků) se nestaví |
 | Únik osobních údajů z logů, exportu, zálohy | A5 | D-3, upozornění u zálohy, neutralizace vzorců v CSV |
 | Výpis chyb SQLiteru (SQL, texty RAISE, stack trace) do logu zařízení na iOS | A5 | SQLiter na iOS bez výpisu (tichý logger, autor 15. 12. 2026 – A); chyby DB jen přes výjimky do core a Kermit s redakcí (typ a kód) |
 | Rozdíl SQLite mezi platformami | A2 | dialekt 3.30, testy na iOS, kontrolní bod na Androidu 12 |

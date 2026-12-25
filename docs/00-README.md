@@ -2,7 +2,7 @@
 
 Pracovní složka projektu: open-source Android aplikace pro prodejce ve stánku (hotovost + okamžitá QR platba), s evidencí tržeb v EET 2.0 a s offline frontou, která se dosynchronizuje po obnovení připojení.
 
-Stav podkladů: **24. 12. 2026** (MVP pro Android v `main` včetně ostrého provozu s ověřením podpisu, zálohy a obnovy; pro 0.3.0 přibyly mimo jiné roční mazání, kombinovaná platba a tisk účtenky, #145–#164; čeká ruční ověření S5 a brány releasu; plán a stav v `12`). Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
+Stav podkladů: **24. 12. 2026** (MVP pro Android v `main` včetně ostrého provozu s ověřením podpisu, zálohy a obnovy; pro 0.3.0 přibyly mimo jiné roční mazání, kombinovaná platba a tisk účtenky, #145–#164; verze 0.3.0 zveřejněná 25. 12. 2026 jako GitHub Pre-release a APK na webu, Google Play zatím ne; plán a stav v `12`). Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
 
 ## Obsah složky
 
@@ -29,7 +29,7 @@ Stav podkladů: **24. 12. 2026** (MVP pro Android v `main` včetně ostrého pro
 | `18-navrh-eet-odpoved.md` | **návrh parseru odpovědi FS** (PR 3a, schváleno 12. 12. 2026, implementováno): typy `EetResult`, pravidla `EetResponseParser` a zpevněného `MiniXml`, Fault bez kódu, mapování na klasifikaci `16` kap. 5.2, odchylky implementace |
 | `19-navrh-eet-transport.md` | **návrh transportu EET** (PR 3c, schváleno a implementováno 12. 12. 2026): konfigurace OkHttp a Darwin, jeden POST bez opakování, limit těla 64 KiB, brána ostrého provozu B-2, pinning (O1), HTTP/1.1 na iOS (O3), model hrozeb, odchylky implementace |
 | `20-navrh-eet-odesilani.md` | **návrh odesílání EET** (PR 3b, v2.3, schváleno 12.–13. 12. 2026, implementováno): `EetOdesilac` `priprav`/`odesli`, typované chyby podpisu, stáří zprávy podle monotónních i reálných hodin, limit 12 000 B, brána B-2, úkoly pro PR 6 |
-| `21-vydani-a-podpis.md` | **verzování, podpis a vydání**: `version.properties`, keystore a zálohy, lokální release build (`build-release.sh`), Google Play (PEPK), GitHub Releases, iOS, CI, checklist vydání, ztráta klíče |
+| `21-vydani-a-podpis.md` | **verzování, podpis a vydání**: `version.properties`, keystore a zálohy, lokální release build (`build-release.sh` včetně kontrol artefaktu), R8 vypnuté, Google Play (PEPK, ověření otisku), GitHub Releases, iOS, CI, checklist vydání, ztráta klíče |
 | `22-navrh-core-otevreni.md` | **návrh otevření DB** (PR 2b, v2.1, schváleno 13. 12. 2026, implementováno; klon a restart řady = `24`, PR 2c): dostupnost, poškození (příznak, odložení, nikdy mazání), `quick_check`, migrace se snímkem, registr a zavírání, D2 = B1, obnova po pádu, rozhodnutí Q1–Q10, odchylky implementace |
 | `23-navrh-pretool-hook.md` | **PreToolUse hook `bash-guard`** (v2.1, schváleno 13. 12. 2026): past na omyly a naivní prompt injection pro push a zápisové `gh` i ve tvaru `sh -c`/absolutní cesty; prototyp `tools/claude/hooks/`, aktivace v `~/.claude/settings.json` podle kap. 8 |
 | `24-navrh-core-klon.md` | **návrh detekce klonu a restartu řady** (PR 2c, v3, schváleno 13. 12. 2026, implementováno): krok 7 otevření DB, `rozhodnutiZarizeni`, `nactiVolbuZ`, `ZarizeniTrezor` (smlouva pro PR 7), rozhodovací tabulka, potlačení, zpevněné čtení odložených DB, rozhodnutí K1–K6 (vše A), požadavky na PR 5 a 7, odchylky implementace |
