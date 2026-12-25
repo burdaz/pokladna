@@ -512,7 +512,7 @@ Vstup: debug i release APK z `output-metadata.json` (`aapt2 dump xmltree --file 
 | M9 | `FILE_PROVIDER_PATHS` provideru FileKitu → `@xml/filekit_file_paths` jen s `cache-path export-logu/` [BZ-13] |
 | M10 | (zdrojová část skriptu, `*Main` všech modulů) žádné `setForeground(`, `setForegroundAsync(` ani přepsání `getForegroundInfo` [BZ-21] |
 
-Zdrojový grep je jen levná první vrstva; rozhoduje artefakt (`27` kap. 4.4). Volání `--aab` nad podepsaným AAB doplní autor do `build-release.sh` a checklistu `21` (Dopad).
+Zdrojový grep je jen levná první vrstva; rozhoduje artefakt (`27` kap. 4.4). Volání `--aab` nad podepsaným AAB je v `build-release.sh` od 25. 12. 2026, checklist `21` (Dopad) se upraví samostatně.
 
 ### 6.3 Ověření `PRIVACY.md` (ručně) [BZ-4]
 
@@ -1049,7 +1049,7 @@ Doporučená varianta je první. **Autor rozhodl 15. 12. 2026** (u každé otáz
 | `15`, `30` | podmínka merge PR měnících schéma: `OtiskSchematuTest` + `OtiskMigraceTest` na API 31 [EET-3]; testy na zařízení jen v knihovnách (`androidApp` by smazal debug data) [OP-4] | po merge 7b, 7d2 |
 | `16` | 3.4: `SystemoveHodiny` (Android příznak `false` do pilotu), trezor Android, kódy, `odlozVadnyStav`, `produkcni`, `Konektivita` zrušit; 3.5: odmítnutí neprodukčního trezoru pro PRODUKCI; 3.5: kroky otisku (před migrací, 6c); 5.12 → `32`; 11: hrozby kap. 10 | po merge |
 | `17` | doslání po obnovení sítě (`SIT`, 30 s), force-stop/hibernace zastaví doslání do otevření; kap. 1 (hodiny): odchylka od FS do pilotu jen varuje (Q5 B) | po merge 7a, 7d2 |
-| `21` | checklist: `kontrola-manifestu.sh --aab` nad podepsaným AAB, volání v `build-release.sh` (doplní autor) [BZ-3]; `build-apks` jen ladicím/testovacím klíčem, nikdy produkčním, heslo nikdy v argumentech [BZ-22]; při vydání `OTISKY_VYDANE[v] := OTISKY[v]` z commitu tagu (`OtiskSchematuVydane.kt`) a volání `tools/ci/kontrola-otisku.sh` v release skriptu (7b, kap. 5.6) | po merge 7c |
+| `21` | checklist: `kontrola-manifestu.sh --aab` nad podepsaným AAB, volání v `build-release.sh` (doplněno 25. 12. 2026) [BZ-3]; `build-apks` jen ladicím/testovacím klíčem, nikdy produkčním, heslo nikdy v argumentech [BZ-22]; při vydání `OTISKY_VYDANE[v] := OTISKY[v]` z commitu tagu (`OtiskSchematuVydane.kt`) a volání `tools/ci/kontrola-otisku.sh` v release skriptu (7b, kap. 5.6) | po merge 7c |
 | `22` | 2.1/4: `SchemaNeodpovida`, záznam neshody (vedle DB vznikne jeden soubor `NeshodaSchematu`, DB beze změny) [BZ-19]; 15: řádky PR 7 → splněno / fáze 4 / iOS release; brána „žádná produkční DB před PR 7“ padá po merge 7a, 7c, 7d2 [OP-16] | po merge 7b, 7d2 |
 | `24` | 2.2: Android úložiště, kódy, regex mazání, vlastnost `produkcni` (PRODUKCE jen s produkčním trezorem); 14: řádky PR 7 splněny | po merge 7a |
 | `25` | 11: `MereniProdejeTest` (7a: kostra, vzorky zbývají); 17: řádek „PR 7 (Q7-1)“ podle Q6 (kap. 3.10) | po merge 7a |

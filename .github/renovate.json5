@@ -16,7 +16,8 @@
   // verification-metadata při prvním zápisu (TOFU) nezachytí
   minimumReleaseAge: "7 days",
   // Zranitelnosti podle osv.dev (Dependabot alerts nevidí Gradle závislosti). Jen přímé závislosti, ne
-  // tranzitivní; volba je v Renovate experimentální. Opravný PR „… [SECURITY]“ přijde hned: mimo schedule,
+  // tranzitivní, a ne androidx.sqlite (enabled: false níže – kontrolovat ručně se SQLDelight); volba je
+  // v Renovate experimentální. Opravný PR „… [SECURITY]“ přijde hned: mimo schedule,
   // skupiny, prConcurrentLimit i minimumReleaseAge – o to pečlivěji zkontrolovat verzi a diff metadat.
   osvVulnerabilityAlerts: true,
   packageRules: [
