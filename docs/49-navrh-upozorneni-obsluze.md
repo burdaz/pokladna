@@ -360,3 +360,7 @@ Texty: `update_*` v `strings_upozorneni.xml`, `notif_update_*` v `strings_pozadi
 ### 13.4 Posudky
 
 `kontrolor-eet`, `bezpecak` a `oponent` nad diffem 25. 12. 2026, bez [BLOKUJE] a [KRITICKÉ]. Převzato: v textu, že se smí prodávat dál, odkud novou verzi vzít a co dělat, když není nebo chybí tlačítko; notifikace až s novým pokusem po restartu; test restartu a notifikace na Androidu.
+
+### 13.5 Ověření
+
+Emulátor API 37 (411 dp, písmo 1,0), PLAYGROUND s dočasně vynucenou výzvou, 25. 12. 2026: pruh v Prodeji (tři řádky, celý čitelný), ťuknutí na Stav EET, karta s postupem na jedné obrazovce, rozbalená notifikace. `NotifikaceAktualizaceTest` prošel tamtéž. Neověřeno: větší písmo, oznámení na skutečném iPhonu, skutečná odpověď FS s jiným vydavatelem. Návod na webu se doplní až s vydáním.
