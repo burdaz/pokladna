@@ -55,6 +55,7 @@ internal fun inicializujLogovani(ladiciBuild: Boolean, typBinarky: String): Logo
         Logger.setLogWriters(logovani.writery)
         Logger.setMinSeverity(logovani.minUroven)
         problemy.forEach { logovani.logger.w(tag = Tagy.LOG) { it } }
+        zapniZachytPaduIos(n.adresar, logovani.logger, verzeAplikace())
         val platforma = PlatformaExportu(
             adresar = NSTemporaryDirectory().trimEnd('/') + "/export-logu",
             hlavicka = { hlavicka(typBinarky) },
@@ -103,13 +104,23 @@ private fun pripravAdresarLogu(): Pair<String, List<String>> {
     return cesta to problemy
 }
 
-private fun hlavicka(typBinarky: String): HlavickaExportu {
+/** `verze (sestavení)` z Info.plist pro hlavičku exportu a záznam pádu; chybějící nebo nečitelná hodnota = `?`. */
+private fun verzeAplikace(): String = try {
     val info = NSBundle.mainBundle.infoDictionary
     val verze = info?.get("CFBundleShortVersionString") as? String ?: "?"
     val sestaveni = info?.get("CFBundleVersion") as? String ?: "?"
+    "$verze ($sestaveni)"
+} catch (
+    // čtení verze nesmí shodit start
+    @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception,
+) {
+    "?"
+}
+
+private fun hlavicka(typBinarky: String): HlavickaExportu {
     val zarizeni = UIDevice.currentDevice
     return HlavickaExportu(
-        verzeAplikace = "$verze ($sestaveni)",
+        verzeAplikace = verzeAplikace(),
         os = "${zarizeni.systemName} ${zarizeni.systemVersion}",
         model = identifikatorModelu(),
         typBuildu = typBinarky,
