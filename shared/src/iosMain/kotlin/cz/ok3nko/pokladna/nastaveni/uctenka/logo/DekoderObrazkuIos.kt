@@ -237,7 +237,7 @@ private fun jasZBufferu(buffer: CPointer<UByteVar>, radek: Long, cs: Int, cv: In
 }
 
 /** Klíč `CFStringRef` jako Kotlin objekt do slovníku voleb (Get konstanta: retain a bridging release se vyrovnají). */
-private fun klic(k: CFStringRef?): Any? = CFBridgingRelease(CFRetain(k))
+private fun klic(k: CFStringRef?): Any? = CFBridgingRelease(CFRetain(checkNotNull(k)))
 
 /** Slovník voleb jako CF objekt jen po dobu volání [blok]; vždy se uvolní. */
 private inline fun <T> sVolbami(volby: Map<Any?, Any?>, blok: (CFDictionaryRef?) -> T): T {

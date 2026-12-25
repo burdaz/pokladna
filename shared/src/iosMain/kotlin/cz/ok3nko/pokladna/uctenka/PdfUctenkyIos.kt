@@ -253,14 +253,13 @@ class PdfUctenkyIos(
 
 private const val BILA_BAJT: UByte = 255u
 
-/** Zapíše 1 bit loga do bufferu [kontext] po řádcích podle `bytesPerRow`; `false`, chybí-li buffer. */
+/** Zapíše 1 bit loga do bufferu [kontext] po řádcích podle `bytesPerRow`; `false` bez bufferu nebo s krátkým řádkem. */
 private fun zapisLogo(kontext: CGContextRef, logo: LogoUctenky): Boolean {
     val buffer = CGBitmapContextGetData(kontext)?.reinterpret<UByteVar>()
     val radek = CGBitmapContextGetBytesPerRow(kontext).toLong()
-    if (buffer != null) {
-        for (y in 0 until logo.vyska) {
-            for (x in 0 until logo.sirka) buffer[y * radek + x] = if (logo.cerny(x, y)) 0u else BILA_BAJT
-        }
+    if (buffer == null || radek < logo.sirka) return false
+    for (y in 0 until logo.vyska) {
+        for (x in 0 until logo.sirka) buffer[y * radek + x] = if (logo.cerny(x, y)) 0u else BILA_BAJT
     }
-    return buffer != null
+    return true
 }

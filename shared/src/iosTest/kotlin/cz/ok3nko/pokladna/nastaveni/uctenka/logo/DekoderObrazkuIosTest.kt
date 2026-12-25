@@ -250,6 +250,8 @@ class DekoderObrazkuIosTest {
         val bila = ObrazkyProTestIos.jednobarevny(50, 50, 1.0, 1.0, 1.0)
         try {
             val bajty = ObrazkyProTestIos.zakoduj(cerna, bila, typ = PNG)
+            // soubor je opravdu animované PNG (chunk acTL), jinak by test nic neověřil
+            assertTrue("acTL" in bajty.decodeToString(), "PNG nemá víc snímků")
             val ok = assertIs<VysledekDekodovani.Ok>(dekoder.dekoduj(bajty))
             assertTrue(ok.jas.all { (it.toInt() and 0xFF) < 10 }, "snímek 0 je černý")
         } finally {
@@ -281,7 +283,8 @@ class DekoderObrazkuIosTest {
         for ((sirkaCary, prah) in listOf(8 to 128, 1 to 250)) {
             val obr = ObrazkyProTestIos.obrazek(4_000, 2_000, bezAlfy = true) { k ->
                 bila(k, 0, 0, 4_000, 2_000)
-                cerna(k, 2_000, 0, sirkaCary, 2_000)
+                // lichá souřadnice: čára nesmí přežít jen díky vybírání každého druhého bodu (SubsampleFactor 2)
+                cerna(k, 2_001, 0, sirkaCary, 2_000)
             }
             val bajty = try {
                 ObrazkyProTestIos.zakoduj(obr, typ = PNG)
