@@ -16,7 +16,7 @@ koin = "4.2.2"
 kotlin = "2.4.21"  # ≥ 2.4.20 kvůli CVE-2026-53914 (build cache, CWE-502); 2.4.20+ = oficiální podpora Gradle 9.6.1
 kotlinx-coroutines = "1.11.0"
 ktlint = "1.8.0"  # ne 2.0.0 (7. 12. 2026): příliš čerstvá, nová group
-ktor = "3.5.1"
+ktor = "3.6.3"  # ≥ 3.6.2: opravy klienta (OkHttp, Darwin); OkHttp tranzitivně 5.5.1
 kable = "0.46.0"  # ne 0.46.1: klib postavená Kotlinem 2.5, s Kotlinem 2.4 se na iOS nenačte (docs/08)
 kermit = "2.2.1"  # kermit-io: rotační log (core/log); RollingFileLogWriter ověřen proti zdroji 2.2.1
 filekit = "0.15.0"  # ne 0.16+: vyžaduje Compose MP 1.12 (docs/08)

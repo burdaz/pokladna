@@ -23,6 +23,7 @@ import okhttp3.Dns
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.internal.OkHttpInternalApi
 import okhttp3.internal.connection.RealCall
 import okhttp3.internal.tls.OkHostnameVerifier
 import java.io.IOException
@@ -64,6 +65,8 @@ class OkHttpTransportOkrajeTest {
         @Volatile var url: String? = null
         val volani = AtomicInteger()
 
+        // RealCall.client je od OkHttp 5.5 za opt-in (jen test: ověřuje klienta, kterého sestaví Ktor)
+        @OptIn(OkHttpInternalApi::class)
         override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
             volani.incrementAndGet()
             klient = (chain.call() as RealCall).client

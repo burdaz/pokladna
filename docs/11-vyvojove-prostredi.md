@@ -73,9 +73,13 @@ Jediný úplný seznam příkazů projektu. `CLAUDE.md` obsahuje jen nejčastěj
 git config core.hooksPath "$PWD/tools/git-hooks"   # v hlavní kopii, ABSOLUTNÍ cesta: worktree pak spouští hooky hlavní kopie (na main), ne svou upravitelnou verzi; 14, kap. 2
 git config blame.ignoreRevsFile .git-blame-ignore-revs   # git blame přeskočí čistě formátovací commity (Lint: ktlint a detekt); GitHub soubor čte sám
 
-# Gradle wrapper – jen pokud v repu chybí (je commitnutý, 9.6.1). Generovat v prázdném adresáři:
-# starší systémový Gradle neumí AGP 9, v kořeni repa by build selhal. Pak commitnout.
-mkdir /tmp/w && cd /tmp/w && gradle wrapper --gradle-version 9.6.1 && cp -R gradlew gradlew.bat gradle ~/git/eet/
+# Gradle wrapper je commitnutý (9.9.4). Jen pokud v repu chybí: generovat v prázdném adresáři
+# (starší systémový Gradle neumí AGP 9, v kořeni repa by build selhal), pak commitnout.
+mkdir /tmp/w && cd /tmp/w && gradle wrapper --gradle-version 9.9.4 && cp -R gradlew gradlew.bat gradle ~/git/eet/
+# Aktualizace wrapperu (v repu): sha256 z https://services.gradle.org/distributions/gradle-<v>-bin.zip.sha256,
+#   ./gradlew wrapper --gradle-version <v> --gradle-distribution-sha256-sum <sha>
+# pak tools/verification-metadata.sh (nový Gradle mění classpath buildu) a wrapper spustit znovu, už novou verzí –
+# teprve druhý běh zapíše gradle-wrapper.jar nové verze; jeho sha256 porovnat s …/gradle-<v>-wrapper.jar.sha256.
 
 # Python venv (i v každém novém worktree)
 python3 -m venv .venv
