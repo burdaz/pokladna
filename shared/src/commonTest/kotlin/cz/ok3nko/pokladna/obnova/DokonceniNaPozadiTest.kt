@@ -34,19 +34,17 @@ class DokonceniNaPozadiTest {
     fun vymenaDbJdePresDokonceniNaPozadi() = runTest {
         val obnova = FakeObnovaPristup()
         val relace = FakeObnovaRelace()
-        val udalosti = mutableListOf<String>()
         val soubory = FakeSouboryExportu().also { it.cteni = { CteniSouboru.Ok(byteArrayOf(1, 2, 3)) } }
-        val spravce = novySpravce(this, obnova, soubory, relace, dokonceni = Zaznamenavajici(udalosti))
+        // jeden společný seznam: pořadí ukáže, že relace (výměna DB) leží celá uvnitř úlohy na pozadí
+        val spravce = novySpravce(this, obnova, soubory, relace, dokonceni = Zaznamenavajici(relace.udalosti))
         spravce.vybrano(umisteni())
         runCurrent()
         assertIs<StavObnovy.Nahled>(spravce.stav.value)
         spravce.obnov(udajeSpravne = true)
         runCurrent()
         assertIs<StavObnovy.Hotovo>(spravce.stav.value)
-        // celá výměna (relace i obnov) běží uvnitř úlohy na pozadí
-        assertEquals(listOf("pod-start", "pod-konec"), udalosti)
+        assertEquals(listOf("pod-start", "relace-start", "relace-konec", "pod-konec"), relace.udalosti)
         assertEquals(1, obnova.pocetObnov)
-        assertEquals(listOf("relace-start", "relace-konec"), relace.udalosti)
     }
 
     @Test
