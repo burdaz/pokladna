@@ -138,6 +138,7 @@ internal fun novySpravce(
     soubory: SouboryExportu,
     relace: ObnovaRelace,
     limitCteni: Duration = 60.seconds,
+    dokonceni: DokonceniNaPozadi = DokonceniNaPozadi.Zadne,
 ) = SpravceObnovy(
     obnova,
     soubory,
@@ -145,4 +146,5 @@ internal fun novySpravce(
     scope.backgroundScope,
     io = StandardTestDispatcher(scope.testScheduler),
     limitCteni = limitCteni,
+    dokonceni = dokonceni,
 )

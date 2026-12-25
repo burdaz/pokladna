@@ -83,6 +83,7 @@ class SpravceObnovy internal constructor(
     private val logger: Logger? = null,
     private val io: CoroutineDispatcher = Dispatchers.Default,
     private val limitCteni: Duration = LIMIT_CTENI,
+    private val dokonceni: DokonceniNaPozadi = DokonceniNaPozadi.Zadne,
 ) {
     private val stavFlow = MutableStateFlow<StavObnovy>(StavObnovy.Klid)
     val stav: StateFlow<StavObnovy> = stavFlow.asStateFlow()
@@ -245,7 +246,8 @@ class SpravceObnovy internal constructor(
     private suspend fun proved(nahled: NahledUi) {
         var vysledek: StavObnovy = StavObnovy.Chyba(ChybaObnovy(DruhChybyObnovy.CHYBA_PRI_OBNOVE, poVymene = true))
         try {
-            vysledek = mapuj(relace.sObnovou { obnova.obnov() }, nahled)
+            // výměna DB je nejdelší a nejcitlivější krok: na iOS pod systémovou úlohou na pozadí (Android: beze změny)
+            vysledek = mapuj(dokonceni.pod { relace.sObnovou { obnova.obnov() } }, nahled)
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {

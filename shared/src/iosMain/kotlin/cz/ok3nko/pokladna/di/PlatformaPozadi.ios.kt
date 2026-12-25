@@ -21,10 +21,22 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.koin.mp.KoinPlatform
+import platform.Foundation.NSBundle
 
-// TODO PR D (docs/52 kap. 8): skutečná verze z CFBundleShortVersionString; do té doby konstanta (produkce na iOS je
-// zakázaná, PG verzi používá jen pro uvolnění blokací).
-private const val VERZE_APLIKACE_IOS = 1
+/** Neznámá verze: obnova kontrolu „záloha z novější verze“ přeskočí a blokace „po aktualizaci“ se neuvolní. */
+private const val VERZE_NEZNAMA = 0
+
+/**
+ * Kód verze z `CFBundleShortVersionString` (= `MARKETING_VERSION` z `version.properties`) stejným schématem jako
+ * Android `versionCode` (docs/53 kap. 1.1). Neplatný tvar (nemá nastat, hlídá ho `check-version.sh`) = [VERZE_NEZNAMA]
+ * a varování do logu; do ostrého běhu se tím nic neotevře, jen se přeskočí kontrola verze zálohy.
+ */
+internal fun verzeAplikaceIos(): Int {
+    val text = NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String
+    val kod = kodVerze(text.orEmpty())
+    if (kod == null) Logger.w { "Verze aplikace v Info.plist má neplatný tvar, kontrola verze zálohy se přeskočí." }
+    return kod ?: VERZE_NEZNAMA
+}
 
 /**
  * Může iOS otevřít PRODUKCI? **Ne** do PR C (BZ-16); drží ji zavřenou jen tento příznak, hlídá
@@ -62,7 +74,7 @@ internal fun platformaPozadi(povolene: Set<PovolenaDb> = emptySet()): PlatformaP
         hodiny = systemoveHodiny(),
         stavPopredi = StavPoprediIos(),
         pozadi = plan,
-        verzeAplikace = { VERZE_APLIKACE_IOS },
+        verzeAplikace = ::verzeAplikaceIos,
         produkcePovolena = PRODUKCE_POVOLENA_IOS,
         prepinacZkousky = PrepinacNedostupny,
         chranenaDataDostupna = { chranenaDataDostupnaIos() },

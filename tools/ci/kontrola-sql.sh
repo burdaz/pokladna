@@ -300,7 +300,13 @@ ocekavej 0 "Z12 v SouboryExportuAndroid.kt (přesná cesta)" "$(vzorekCesta "$SE
 ocekavej 1 "Z12 jiný soubor v export/" "$(vzorekCesta shared/src/androidMain/kotlin/cz/ok3nko/pokladna/export/A.kt 'f.delete()')"
 ocekavej 1 "Z12 SouboryExportuAndroid.kt v jiném source setu" "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/export/SouboryExportuAndroid.kt 'f.delete()')"
 ocekavej 1 "Z12 SouboryExportuAndroid.kt v podadresáři" "$(vzorekCesta shared/src/androidMain/kotlin/cz/ok3nko/pokladna/export/x/SouboryExportuAndroid.kt 'f.delete()')"
-ocekavej 1 "Z12 SouboryExportuIos.kt bez výjimky" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/export/SouboryExportuIos.kt 'fm.removeItemAtPath(c, e)')"
+# docs/53 kap. 4.1 (autor 24. 12. 2026): iOS obdoba exportu – výjimka jen pro přesnou cestu SouboryExportuIos.kt
+SEI=shared/src/iosMain/kotlin/cz/ok3nko/pokladna/export/SouboryExportuIos.kt
+ocekavej 0 "Z12 v SouboryExportuIos.kt (přesná cesta)" "$(vzorekCesta "$SEI" 'fm.removeItemAtPath(c, e); rename(a, b)')"
+ocekavej 1 "Z12 jiný soubor v iOS export/" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/export/A.kt 'fm.removeItemAtPath(c, e)')"
+ocekavej 1 "Z12 SouboryExportuIos.kt v jiném source setu" "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/export/SouboryExportuIos.kt 'fm.removeItemAtPath(c, e)')"
+ocekavej 1 "Z12 SouboryExportuIos.kt v podadresáři" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/export/x/SouboryExportuIos.kt 'fm.removeItemAtPath(c, e)')"
+ocekavej 1 "Z12 SouboryExportuAndroid.kt v iosMain" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/export/SouboryExportuAndroid.kt 'fm.removeItemAtPath(c, e)')"
 # bz (ověření oprav 2b): výjimka kotvená ^ od kořene repa, ne podle konce cesty
 ocekavej 1 "Z12 přesná cesta pod jiným adresářem" "$(vzorekCesta "x/$UF" 'Files.deleteIfExists(p)')"
 ocekavej 1 "Z12b core/log pod jiným adresářem" "$(vzorekCesta "shared/$LOG" 'SystemFileSystem.sink(p)')"
@@ -789,6 +795,11 @@ ocekavej 0 "Z12b v UpravySouboruIos.kt"  "$(vzorekCesta "$UI" 'data.writeToFile(
 ocekavej 0 "Z12b v PdfUctenkyAndroid.kt" "$(vzorekCesta "$PUA" 'FileOutputStream(f).use { }; Files.move(a, b)')"
 ocekavej 0 "Z12b v PdfUctenkyIos.kt"     "$(vzorekCesta "$PUI" 'data.writeToFile(c, options = 0u, error = e)')"
 ocekavej 0 "Z12b v SouboryExportuAndroid.kt" "$(vzorekCesta "$SEA" 'FileOutputStream(f).use { }; Files.move(a, b)')"
+ocekavej 0 "Z12b v SouboryExportuIos.kt" "$(vzorekCesta "$SEI" 'data.writeToFile(c, options = 0u, error = e); data.writeToURL(u, 0u, e)')"
+ocekavej 1 "Z12b jiný soubor v iOS export/" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/export/A.kt 'data.writeToURL(u, 0u, e)')"
+ocekavej 1 "Z12b SouboryExportuIos.kt v jiném source setu" "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/export/SouboryExportuIos.kt 'data.writeToURL(u, 0u, e)')"
+ocekavej 1 "Z12b SouboryExportuIos.kt v podadresáři" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/export/x/SouboryExportuIos.kt 'data.writeToURL(u, 0u, e)')"
+ocekavej 1 "Z12b SouboryExportuAndroid.kt v iosMain" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/export/SouboryExportuAndroid.kt 'data.writeToURL(u, 0u, e)')"
 ocekavej 1 "Z12b jiný soubor v export/"  "$(vzorekCesta shared/src/androidMain/kotlin/cz/ok3nko/pokladna/export/A.kt 'FileOutputStream(f).use { }')"
 ocekavej 1 "Z12b jiný soubor v uctenka/" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/uctenka/A.kt 'data.writeToFile(c, options = 0u, error = e)')"
 ocekavej 0 "Z12b v core/log"             "$(vzorekCesta "$LOG" 'SystemFileSystem.sink(p); fs.atomicMove(a, b)')"

@@ -7,3 +7,5 @@ actual fun platformName(): String =
     "${UIDevice.currentDevice.systemName} ${UIDevice.currentDevice.systemVersion}, ${UIDevice.currentDevice.model}"
 
 internal actual fun stavOchranySouboru(): String? = stavOchranySouboruIos()
+
+internal actual fun jeIos(): Boolean = true

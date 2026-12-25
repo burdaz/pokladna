@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import platform.UIKit.UIApplication
 import platform.UIKit.UIBackgroundTaskInvalid
-import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -30,9 +30,10 @@ internal interface SystemovePozadi {
     fun zbyvaS(): Double
 }
 
-internal object UIKitSystemovePozadi : SystemovePozadi {
+/** [nazev] úlohy je vidět v diagnostice systému (doslání tržeb × soubory exportu). */
+internal class UIKitSystemovePozadi(private val nazev: String = NAZEV_DOSLANI) : SystemovePozadi {
     override fun zacni(priVypsreni: () -> Unit): ULong? {
-        val id = UIApplication.sharedApplication.beginBackgroundTaskWithName("cz.ok3nko.pokladna.doslani") {
+        val id = UIApplication.sharedApplication.beginBackgroundTaskWithName(nazev) {
             priVypsreni()
         }
         return id.takeIf { it != UIBackgroundTaskInvalid }
@@ -41,6 +42,47 @@ internal object UIKitSystemovePozadi : SystemovePozadi {
     override fun skonci(id: ULong) = UIApplication.sharedApplication.endBackgroundTask(id)
 
     override fun zbyvaS(): Double = UIApplication.sharedApplication.backgroundTimeRemaining
+
+    companion object {
+        const val NAZEV_DOSLANI = "cz.ok3nko.pokladna.doslani"
+        const val NAZEV_SOUBORY = "cz.ok3nko.pokladna.soubory"
+    }
+}
+
+/**
+ * Jedna systémová úloha na pozadí s právě jedním ukončením (stav v jednom atomickém poli): když expiration handler
+ * doběhne dřív, než `zacni` vrátí `id`, ukončí se úloha hned po přiřazení.
+ */
+internal class JednaUloha(private val system: SystemovePozadi) {
+    private val stav = AtomicLong(NEZACATO)
+
+    /** `false` = systém úlohu nedal. [priVypsreni] se volá z handleru; úloha se ukončí sama po něm. */
+    fun zacni(priVypsreni: () -> Unit): Boolean {
+        val id = system.zacni {
+            priVypsreni()
+            skonci()
+        } ?: return false
+        // handler mohl doběhnout před přiřazením id: pak je stav SKONCENO a ukončí se tady
+        if (!stav.compareAndSet(NEZACATO, id.toLong())) system.skonci(id)
+        return true
+    }
+
+    /** Idempotentní. */
+    fun skonci() {
+        while (true) {
+            val s = stav.load()
+            if (s == SKONCENO) return
+            if (stav.compareAndSet(s, SKONCENO)) {
+                if (s != NEZACATO) system.skonci(s.toULong())
+                return
+            }
+        }
+    }
+
+    private companion object {
+        const val NEZACATO = -1L
+        const val SKONCENO = -2L
+    }
 }
 
 private val REZERVA_SYSTEMU: Duration = 5.seconds
@@ -89,12 +131,9 @@ internal class PokracovaniNaPozadi(
     }
 
     private fun pokracuj(p: EetEnvironment, f: EetFronta, davka: Boolean) {
-        val skoncilo = AtomicBoolean(false)
-        var id: ULong? = null
-        val skonci = {
-            if (skoncilo.compareAndSet(expectedValue = false, newValue = true)) id?.let(system::skonci)
-        }
-        id = system.zacni { skonci() } ?: return
+        val uloha = JednaUloha(system)
+        val skonci = uloha::skonci
+        if (!uloha.zacni {}) return
         val limit = minOf((system.zbyvaS() - REZERVA_SYSTEMU.inWholeSeconds).seconds, MAX_PO_ODCHODU)
         // změna sítě se spotřebuje jen při skutečné dávce
         val spoustec = when {

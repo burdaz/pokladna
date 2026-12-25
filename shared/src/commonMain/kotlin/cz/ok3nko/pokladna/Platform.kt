@@ -8,3 +8,6 @@ expect fun platformName(): String
  * souborů nepoužívá, iOS v tomto běhu ještě neověřil); `""` = v pořádku; jinak technické tokeny druhů a počtů.
  */
 internal expect fun stavOchranySouboru(): String?
+
+/** `true` na iPhonu: jen pro výběr znění textů, které se liší podle systému (např. Soubory × Stažené). */
+internal expect fun jeIos(): Boolean

@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.uctenka
 
+import cz.ok3nko.pokladna.export.nastaveniSdileni
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.shareFile
@@ -15,7 +16,7 @@ import kotlinx.coroutines.withContext
  * @throws io.github.vinceglb.filekit.dialogs.FileKitDialogException sdílení nejde spustit
  */
 suspend fun sdilejUctenku(cesta: String) {
-    FileKit.shareFile(PlatformFile(cesta))
+    FileKit.shareFile(PlatformFile(cesta), nastaveniSdileni())
 }
 
 /**

@@ -7,3 +7,5 @@ actual fun platformName(): String =
 
 /** Android ochranu souborů iOS nepoužívá (adresář DB chrání sandbox a `allowBackup=false`). */
 internal actual fun stavOchranySouboru(): String? = null
+
+internal actual fun jeIos(): Boolean = false

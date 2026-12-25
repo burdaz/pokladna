@@ -2,8 +2,6 @@ package cz.ok3nko.pokladna.di
 
 import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.cas.modulNastaveniCasu
-import cz.ok3nko.pokladna.export.SouboryExportu
-import cz.ok3nko.pokladna.export.SouboryExportuIos
 import cz.ok3nko.pokladna.log.inicializujLogovani
 import cz.ok3nko.pokladna.nastaveni.uctenka.logo.BezpecnyDekoder
 import cz.ok3nko.pokladna.nastaveni.uctenka.logo.DekoderObrazku
@@ -34,7 +32,7 @@ fun startPokladnaDi() {
         initLogu = { ladici, typ -> inicializujLogovani(ladiciBuild = ladici, typBinarky = typ) },
         platformniModul = { stav, logovani ->
             module {
-                single<SouboryExportu> { SouboryExportuIos() }
+                includes(modulSouboruIos())
                 single<PdfUctenky> { PdfUctenkyIos() }
                 single<DekoderObrazku> { BezpecnyDekoder(DekoderObrazkuIos(), getOrNull<Logger>()) }
                 if (logovani != null) {
@@ -60,5 +58,6 @@ fun startPokladnaDi() {
         // PDF účtenek starší 24 h (docs/34 kap. 8); mimo hlavní vlákno, `uklid` je best-effort
         val uctenky = koin.get<PdfUctenky>()
         koin.get<CoroutineScope>(NAZEV_SCOPE_APLIKACE).launch(Dispatchers.Default) { uctenky.uklid() }
+        uklidSouboruNaPozadi(koin)
     }
 }

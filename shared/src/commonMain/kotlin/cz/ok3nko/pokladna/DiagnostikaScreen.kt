@@ -160,7 +160,7 @@ internal fun DiagnostikaScreen() {
                 label = { Text("Heslo k .p12") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(enabled = !zaneprazdneno && p12Bytes != null, onClick = {

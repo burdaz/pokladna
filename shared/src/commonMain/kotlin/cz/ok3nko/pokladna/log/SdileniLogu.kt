@@ -5,6 +5,7 @@ package cz.ok3nko.pokladna.log
 
 import cz.ok3nko.pokladna.core.log.HlavickaExportu
 import cz.ok3nko.pokladna.core.log.Logovani
+import cz.ok3nko.pokladna.export.nastaveniSdileni
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.shareFile
@@ -28,5 +29,5 @@ internal expect fun platformaExportu(): PlatformaExportu
 suspend fun Logovani.sdilejLog() {
     val platforma = platformaExportu()
     val cesta = pripravExport(platforma.hlavicka(), platforma.adresar)
-    FileKit.shareFile(PlatformFile(cesta))
+    FileKit.shareFile(PlatformFile(cesta), nastaveniSdileni())
 }

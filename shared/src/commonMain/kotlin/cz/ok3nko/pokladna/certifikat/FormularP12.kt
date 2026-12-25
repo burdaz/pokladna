@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.certifikat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.AlertDialog
@@ -13,6 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import cz.ok3nko.eet.certifikat.VarovaniCertifikatu
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.cert_confirm_title
@@ -77,6 +79,8 @@ internal fun FormularP12(
     OutlinedSecureTextField(
         state = heslo,
         label = { Text(stringResource(Res.string.cert_password)) },
+        // heslo k .p12: bez návrhů a učení klávesnice (docs/53 kap. 3)
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth(),
     )
     PlnaAkce(

@@ -25,9 +25,9 @@ suspend fun uklidZalohyPoOtevreni(zdroj: ZdrojJadra, logger: Logger?) {
 }
 
 /**
- * Přehled pro kartu „Záloha“ a nabídku po uzávěrce (docs/41 kap. 6.1): [Skryto] (iOS, `JEN_OVERENI`, záloha
- * nepodporovaná) × [Nezjisteno] (DB nedostupná, chyba nebo výjimka při čtení: karta zůstane s funkčními tlačítky) ×
- * [Zname].
+ * Přehled pro kartu „Záloha“ a nabídku po uzávěrce (docs/41 kap. 6.1): [Skryto] (`JEN_OVERENI`, záloha
+ * nepodporovaná na platformě; iOS ji od B1b podporuje) × [Nezjisteno] (DB nedostupná, chyba nebo výjimka při čtení:
+ * karta zůstane s funkčními tlačítky) × [Zname].
  */
 sealed interface PrehledZalohyUi {
     data object Skryto : PrehledZalohyUi
