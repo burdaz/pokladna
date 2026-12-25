@@ -240,7 +240,66 @@ class PruvodceTiskuTest {
         assertEquals(spp.copy(preskakovatPrazdne = true, overeno = false), rychly)
         assertNull(PruvodceTisku.zrychli(rychly))
         assertNull(PruvodceTisku.zrychli(spp.copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY)))
-        assertEquals(180, PruvodceTisku.zrychli(ble)!!.paketB)
+        assertEquals(360, PruvodceTisku.zrychli(ble)!!.paketB)
+    }
+
+    @Test
+    fun zrychleniBleNejdrivBlokPakPreskakovani() {
+        val blok = assertNotNull(PruvodceTisku.zrychli(ble))
+        assertEquals(ble.copy(paketB = 360, overeno = false), blok, "první krok mění jen blok")
+        val preskakovani = assertNotNull(PruvodceTisku.zrychli(blok))
+        assertEquals(blok.copy(preskakovatPrazdne = true), preskakovani)
+        assertNull(PruvodceTisku.zrychli(preskakovani))
+        // od 180 B už se blok nemění
+        assertEquals(180, PruvodceTisku.zrychli(ble.copy(paketB = 180))!!.paketB)
+        assertEquals(360, PruvodceTisku.zrychli(ble.copy(paketB = 179))!!.paketB)
+        assertEquals(500, PruvodceTisku.zrychli(ble.copy(paketB = 500))!!.paketB)
+    }
+
+    @Test
+    fun cilBlokuPodleTypuZapisu() {
+        val bezOdezvy = ble.sCilem(cil.copy(sOdezvou = false))
+        assertEquals(180, PruvodceTisku.zrychli(bezOdezvy)!!.paketB)
+        assertEquals(180, PruvodceTisku.zrychli(ble.copy(ble = null))!!.paketB, "cíl ještě neznáme")
+    }
+
+    @Test
+    fun trvalaNabidkaZrychleni() {
+        val overeny = ble.copy(overeno = true)
+        fun nabidnout(p: ProfilTiskarny, lze: Boolean = false, selhalo: Boolean = false, nedostupny: Boolean = false) =
+            NabidkaZrychleni.nabidnout(p, lze, selhalo, nedostupny)
+
+        assertTrue(nabidnout(overeny), "po 20 B")
+        assertFalse(nabidnout(ble), "neověřený")
+        assertFalse(nabidnout(overeny.copy(prodlevaMs = 25)), "průvodce tisk zpomalil")
+        val bezOdezvy = overeny.sCilem(cil.copy(sOdezvou = false)).copy(overeno = true)
+        assertFalse(nabidnout(bezOdezvy), "bez odezvy to z prodlevy poznat nejde")
+        assertTrue(nabidnout(bezOdezvy, lze = true), "hned po „V pořádku“ jako dřív")
+        assertFalse(nabidnout(overeny, selhalo = true))
+        assertFalse(nabidnout(overeny, lze = true, nedostupny = true), "spojení větší blok nedovolí")
+        // s větším blokem jen u pomalého tisku
+        val vetsi = overeny.copy(paketB = 200)
+        assertFalse(nabidnout(vetsi))
+        assertTrue(nabidnout(vetsi.copy(zmerenoBps = 500)))
+        assertTrue(nabidnout(vetsi.copy(zmerenoBps = 500), nedostupny = true), "přeskakování blok nemění")
+        // SPP beze změny: jen po „V pořádku“
+        assertFalse(nabidnout(spp.copy(zmerenoBps = 500)))
+        assertTrue(nabidnout(spp, lze = true))
+    }
+
+    @Test
+    fun navratKDiakriticeSVetsimBlokem() {
+        val text = ble.copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY, overeno = true)
+        fun zpet(p: ProfilTiskarny, selhalo: Boolean = false, nedostupny: Boolean = false) =
+            NabidkaZrychleni.sDiakritikouSBlokem(p, selhalo, nedostupny)
+
+        assertEquals(text.copy(rezim = RezimTisku.RASTR, paketB = 360, overeno = false), zpet(text))
+        assertNull(zpet(text, selhalo = true))
+        assertNull(zpet(text, nedostupny = true))
+        assertNull(zpet(text.copy(paketB = 180)))
+        assertNull(zpet(text.copy(prodlevaMs = 25)))
+        assertNull(zpet(text.sCilem(cil.copy(sOdezvou = false))))
+        assertNull(zpet(spp.copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY)))
     }
 
     @Test
@@ -250,7 +309,7 @@ class PruvodceTiskuTest {
         val bleNesedi = ble.copy(posunEscJ = PosunEscJ.NESEDI, paketB = 20)
         val rychly = assertNotNull(PruvodceTisku.zrychli(bleNesedi))
         assertFalse(rychly.preskakovatPrazdne)
-        assertEquals(180, rychly.paketB, "u BLE jen větší blok")
+        assertEquals(360, rychly.paketB, "u BLE jen větší blok")
         // ověřená jednotka přeskakování povolí jako dřív
         assertTrue(PruvodceTisku.zrychli(spp.copy(posunEscJ = PosunEscJ.SEDI))!!.preskakovatPrazdne)
         // už zapnuté ruční přeskakování zrychlení nevypíná

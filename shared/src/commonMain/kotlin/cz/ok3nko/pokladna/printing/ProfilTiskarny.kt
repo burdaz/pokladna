@@ -61,6 +61,9 @@ data class ProfilTiskarny(
 ) {
     override fun toString() = "ProfilTiskarny(druh=$druh, rezim=$rezim, overeno=$overeno)"
 
+    /** Prodleva odpovídá typu zápisu; jiná znamená, že tisk zpomalil průvodce nebo obsluha. */
+    val maVychoziProdlevu: Boolean get() = prodlevaMs == vychoziProdleva(ble)
+
     /**
      * Profil s jiným cílem BLE zápisu (zjištěným, nebo přepnutým v průvodci): není ověřený a výchozí prodleva se
      * řídí typem zápisu. Prodleva, kterou nastavila obsluha, zůstává.

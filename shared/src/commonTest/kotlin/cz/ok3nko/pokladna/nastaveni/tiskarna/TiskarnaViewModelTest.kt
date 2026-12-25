@@ -381,7 +381,7 @@ class TiskarnaViewModelTest {
         assertFalse(s.uloziste.profil!!.preskakovatPrazdne)
         assertTrue(s.uloziste.profil!!.overeno)
         assertEquals(PosunEscJ.SEDI, s.uloziste.profil!!.posunEscJ, "ověřená jednotka se nevrací")
-        assertEquals(ZpravaTiskarny.Vraceno, s.stav.zprava)
+        assertEquals(ZpravaTiskarny.ZrychleniSelhalo, s.stav.zprava)
         assertEquals(TiskUi.Nic, s.stav.tisk)
     }
 
@@ -425,7 +425,7 @@ class TiskarnaViewModelTest {
         assertEquals(overeny, s.uloziste.profil, "vrátil se ověřený profil, jednotka zůstává neověřená")
         assertEquals(PosunEscJ.NEOVERENO, s.uloziste.profil!!.posunEscJ)
         assertEquals(TiskUi.Nic, s.stav.tisk)
-        assertEquals(ZpravaTiskarny.Vraceno, s.stav.zprava)
+        assertEquals(ZpravaTiskarny.ZrychleniSelhalo, s.stav.zprava)
         assertFalse(s.stav.chybaUlozeni)
     }
 

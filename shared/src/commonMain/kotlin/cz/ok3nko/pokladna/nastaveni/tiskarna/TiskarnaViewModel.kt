@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.nastaveni.tiskarna
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.ok3nko.pokladna.printing.BleTransport
+import cz.ok3nko.pokladna.printing.ChybaTisku
 import cz.ok3nko.pokladna.printing.DruhPripojeni
 import cz.ok3nko.pokladna.printing.KandidatTiskarny
 import cz.ok3nko.pokladna.printing.PosunEscJ
@@ -47,6 +48,12 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
 
     /** Nepotvrzené zrychlení nebo textový režim: profil, ke kterému se jinak vrátit. */
     private var navrat: ProfilTiskarny? = null
+
+    /** Co se s [navrat] zkouší; jen neúspěšné zrychlení skryje nabídku (docs/47 kap. 13.7). */
+    private var duvod = DuvodPokusu.ZRYCHLENI
+
+    /** Blok spojení z poslední zkušební stránky: ověřený je jen ten. */
+    private var blokStranky: Int? = null
     private var sber: Job? = null
 
     /** Hledání v okolí (BLE); připojení ho vždy nejdřív ukončí. */
@@ -209,7 +216,8 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
             OdpovedZnacek.RUZNE -> zamitniJednotku(vytisteny)
 
             // nepodařené vrácení nechá otázku, odpověď jde zopakovat (zkoušený profil nesmí zůstat bez povšimnutí)
-            OdpovedZnacek.NECITELNE -> if (vrat()) mStav.update { it.copy(tisk = TiskUi.Nic, lzeZrychlit = false) }
+            OdpovedZnacek.NECITELNE ->
+                if (vrat(nepovedlo = true)) mStav.update { it.copy(tisk = TiskUi.Nic, lzeZrychlit = false) }
         }
     }
 
@@ -234,7 +242,8 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         if (puvodni != null) {
             // i přeskakování zapnuté ručně v Pokročilých: s touto jednotkou zužuje mezery
             navrat = puvodni.copy(posunEscJ = PosunEscJ.NESEDI, preskakovatPrazdne = false)
-            vrat()
+            // různé mezery o bloku nic neříkají, nabídka zůstane
+            vrat(nepovedlo = false)
         } else {
             tisk.uloziste.uprav { aktualni ->
                 if (aktualni.stejnyTisk(vytisteny)) {
@@ -258,7 +267,7 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     private suspend fun dalsiPokus(vytisteny: ProfilTiskarny, odpoved: OdpovedTisku) {
         // zrychlení a textový režim se nezkoušejí dál, jen se vrátí; nepodařené vrácení nechá otázku
         if (navrat != null) {
-            if (vrat()) mStav.update { it.copy(tisk = TiskUi.Nic) }
+            if (vrat(nepovedlo = true)) mStav.update { it.copy(tisk = TiskUi.Nic) }
             return
         }
         mStav.update { it.copy(tisk = TiskUi.Nic) }
@@ -291,10 +300,13 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
     }
 
     private suspend fun potvrdVPoradku(vytisteny: ProfilTiskarny) {
+        // ověřený je jen blok, po kterém stránka opravdu jela (docs/47 kap. 13.7); SPP se nemění
+        val paketB = blokStranky?.takeIf { vytisteny.druh == DruhPripojeni.BLE }
+            ?.let { minOf(vytisteny.paketB, it) } ?: vytisteny.paketB
         var shoda = false
         val ulozeno = tisk.uloziste.uprav { aktualni ->
             shoda = aktualni.stejnyTisk(vytisteny)
-            if (shoda) aktualni.copy(overeno = true) else null
+            if (shoda) aktualni.copy(overeno = true, paketB = paketB) else null
         }
         if (!ulozeno) {
             // otázka zůstane, odpověď jde zopakovat
@@ -303,6 +315,7 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         }
         navrat = null
         historie = HistoriePruvodce()
+        tisteny = vytisteny.copy(paketB = paketB)
         nactiProfil()
         mStav.update {
             it.copy(
@@ -310,43 +323,71 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
                 chybaUlozeni = false,
                 zprava = if (shoda) ZpravaTiskarny.Overeno else ZpravaTiskarny.ProfilZmenen,
                 lzeZrychlit = shoda && it.profil?.let(PruvodceTisku::zrychli) != null,
+                // textová stránka je malá a o bloku nic neříká
+                zrychleniSelhalo = it.zrychleniSelhalo && !(shoda && vytisteny.rezim == RezimTisku.RASTR),
             )
         }
     }
 
-    fun zrychlit() = zkusit(PruvodceTisku::zrychli)
+    fun zrychlit() = zkusit(DuvodPokusu.ZRYCHLENI, PruvodceTisku::zrychli)
 
-    fun rychlyTisk() = zkusit { it.copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY, overeno = false) }
-
-    /** Zkusí jiné nastavení; bez „V pořádku“ se vrátí to předchozí. */
-    private fun zkusit(uprava: (ProfilTiskarny) -> ProfilTiskarny?) = zmena {
-        val puvodni = tisk.uloziste.nacti() ?: return@zmena
-        val novy = uprava(puvodni) ?: return@zmena
-        if (!uloz(novy)) return@zmena
-        navrat = puvodni
-        mStav.update { it.copy(zprava = null, lzeZrychlit = false, pokrocile = null) }
-        // nespustilo se: zkoušené nastavení nesmí zůstat uložené
-        if (!spustTisk(novy)) vrat()
+    fun rychlyTisk() = zkusit(DuvodPokusu.TEXTOVY_REZIM) {
+        it.copy(rezim = RezimTisku.TEXT_BEZ_DIAKRITIKY, overeno = false)
     }
 
-    /** Zpět na tisk s diakritikou; ověří se novou zkušební stránkou. */
+    /** Zkusí jiné nastavení; bez „V pořádku“ se vrátí to předchozí. */
+    private fun zkusit(proc: DuvodPokusu, uprava: (ProfilTiskarny) -> ProfilTiskarny?) = zmena {
+        val puvodni = tisk.uloziste.nacti() ?: return@zmena
+        val novy = uprava(puvodni) ?: return@zmena
+        zkusNastaveni(proc, puvodni, novy)
+    }
+
+    private suspend fun zkusNastaveni(proc: DuvodPokusu, puvodni: ProfilTiskarny, novy: ProfilTiskarny) {
+        if (!uloz(novy)) return
+        navrat = puvodni
+        duvod = proc
+        mStav.update { it.copy(zprava = null, lzeZrychlit = false, pokrocile = null) }
+        // nespustilo se: zkoušené nastavení nesmí zůstat uložené
+        if (!spustTisk(novy)) vrat(nepovedlo = false)
+    }
+
+    /**
+     * Zpět na tisk s diakritikou; ověří se novou zkušební stránkou. U BLE po 20 B rovnou s větším blokem a bez
+     * „V pořádku“ se vrátí textový režim (docs/47 kap. 13.7).
+     */
     fun sDiakritikou() = zmena {
         val profil = tisk.uloziste.nacti() ?: return@zmena
+        val s = mStav.value
+        val rychly = NabidkaZrychleni.sDiakritikouSBlokem(profil, s.zrychleniSelhalo, s.blokNedostupny)
+        historie = HistoriePruvodce()
+        if (rychly != null) {
+            zkusNastaveni(DuvodPokusu.ZRYCHLENI, profil, rychly)
+            return@zmena
+        }
         val novy = profil.copy(rezim = RezimTisku.RASTR, overeno = false)
         if (!uloz(novy)) return@zmena
-        historie = HistoriePruvodce()
         mStav.update { it.copy(zprava = null, lzeZrychlit = false) }
         spustTisk(novy)
     }
 
-    /** `false` = zápis se nepodařil: zůstal zkoušený profil a „vráceno“ se neukáže (jen chyba uložení). */
-    private suspend fun vrat(): Boolean {
+    /**
+     * `false` = zápis se nepodařil: zůstal zkoušený profil a „vráceno“ se neukáže (jen chyba uložení).
+     *
+     * @param nepovedlo stránka se zkoušeným nastavením nevyšla (ne jen nezkusila)
+     */
+    private suspend fun vrat(nepovedlo: Boolean): Boolean {
         val puvodni = navrat ?: return true
+        val selhalo = nepovedlo && duvod == DuvodPokusu.ZRYCHLENI
         val ulozeno = vratUlozeny(puvodni, tisteny)
         if (ulozeno) navrat = null
         nactiProfil()
+        val zprava = if (selhalo) ZpravaTiskarny.ZrychleniSelhalo else ZpravaTiskarny.Vraceno
         mStav.update {
-            it.copy(zprava = if (ulozeno) ZpravaTiskarny.Vraceno else it.zprava, chybaUlozeni = !ulozeno)
+            it.copy(
+                zprava = if (ulozeno) zprava else it.zprava,
+                chybaUlozeni = !ulozeno,
+                zrychleniSelhalo = it.zrychleniSelhalo || selhalo,
+            )
         }
         return ulozeno
     }
@@ -408,6 +449,15 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
         val ulozeny = tisk.uloziste.nacti()
         val vytisteny = tisteny?.let { po(it, ulozeny) }
         tisteny = vytisteny
+        blokStranky = s.blokB
+        val blok = s.blokB
+        if (vytisteny != null && vytisteny.druh == DruhPripojeni.BLE && blok != null) {
+            if (!NabidkaZrychleni.jeMalyBlok(blok)) {
+                mStav.update { it.copy(blokNedostupny = false) }
+            } else if (!NabidkaZrychleni.jeKrokBloku(vytisteny)) {
+                mStav.update { it.copy(blokNedostupny = true) }
+            }
+        }
         tisk.sluzba.potvrd(ZadaniTisku.ZkusebniStranka)
         val dalsi = when {
             vytisteny == null -> TiskUi.Nic
@@ -419,7 +469,8 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
 
     private suspend fun chyba(s: StavTisku.Chyba) = zamek.withLock {
         tisk.sluzba.potvrd(ZadaniTisku.ZkusebniStranka)
-        vrat()
+        // jen tehdy se zkoušené nastavení opravdu vyzkoušelo (spící tiskárna, Bluetooth nebo zrušení ne)
+        vrat(nepovedlo = s.druh == ChybaTisku.PRERUSENO || s.druh == ChybaTisku.JINA)
         nactiProfil()
         mStav.update { it.copy(tisk = TiskUi.Chyba(s.druh)).bezZkousim() }
     }
@@ -527,6 +578,8 @@ class TiskarnaViewModel(private val tisk: TiskPlatformy, private val aplikacniSc
                 tisk = if (zmeneno) TiskUi.Nic else s.tisk,
                 zprava = if (zmeneno) null else s.zprava,
                 lzeZrychlit = s.lzeZrychlit && !zmeneno,
+                zrychleniSelhalo = s.zrychleniSelhalo && !zmeneno,
+                blokNedostupny = s.blokNedostupny && !zmeneno,
             )
         }
         return ulozeno
@@ -592,8 +645,18 @@ internal fun ProfilTiskarny.stejnyTisk(jiny: ProfilTiskarny): Boolean = bezStavu
 private fun TiskarnaUiState.sProfilem(p: ProfilTiskarny?): TiskarnaUiState {
     val stejny = p != null && profil?.stejnyTisk(p) == true
     val novePokrocile = if (stejny || pokrocile == null) pokrocile else p?.let { PokrocileUi(texty(it)) }
-    return copy(profil = p, pokrocile = novePokrocile)
+    // příznaky o zrychlení patří jedné tiskárně
+    val jinaTiskarna = profil != null && (profil.druh != p?.druh || profil.adresa != p.adresa)
+    return copy(
+        profil = p,
+        pokrocile = novePokrocile,
+        zrychleniSelhalo = zrychleniSelhalo && !jinaTiskarna,
+        blokNedostupny = blokNedostupny && !jinaTiskarna,
+    )
 }
+
+/** Co se zkouší s možností vrácení. */
+private enum class DuvodPokusu { ZRYCHLENI, TEXTOVY_REZIM }
 
 /** „Zkouším: …“ patří jen k běžícímu tisku. */
 private fun TiskarnaUiState.bezZkousim() = if (zprava is ZpravaTiskarny.Zkousim) copy(zprava = null) else this
