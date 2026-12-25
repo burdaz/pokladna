@@ -233,7 +233,8 @@ maskuj() {
     -e "s/${TEAM:-__zadny_tym__}/<TEAM>/g" \
     -e "s/(Apple Development|Apple Distribution|iPhone Developer|iPhone Distribution):[^\"']*/\1: <skryto>/g" \
     -e 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/<email>/g' \
-    -e "s/([Tt]eam) (\"|')[^\"']*(\"|')/\1 <skryto>/g" \
+    -e "s/([Tt]eam( ID)?[:,]?) *(\"|')[^\"']*(\"|')/\1 <skryto>/g" \
+    -e 's/([Tt]eam( ID)?:) .*/\1 <skryto>/g' \
     -e 's/\([A-Z0-9]{10}\)/(<id>)/g'
 }
 
@@ -481,7 +482,13 @@ souhrn_a_konec() {
 }
 
 beh1() {
-  local modul tridy
+  local modul tridy zmeny
+  # na telefon jen commitnutý kód; SHA do logu patří k zápisu v docs/09
+  if [ "$SIMULATOR" = 0 ]; then
+    zmeny=$(git status --porcelain) || straz_selhala "git status selhal"
+    [ -z "$zmeny" ] || straz_selhala "pracovní strom není čistý (git status)"
+  fi
+  echo "commit $(git rev-parse HEAD)" >>"$LOG"
   sestav_binarky
   [ "$SIMULATOR" = 1 ] || sestav_hostitele
   # core až druhé: zůstane nainstalované pro beh2
@@ -516,6 +523,8 @@ dokonceni() {
     exit 2
   fi
   spust_skupinu "$trida"
+  # přerušený beh1 mohl nechat nainstalovaný modul eet, který úklid nemá
+  [ -z "$SELHANE" ] || echo "Aplikaci neodinstalovávejte ručně. Neběžel-li žádný test, spusťte znovu beh1 a pak uklid."
   souhrn_a_konec
   odinstaluj
   echo "v pořádku, aplikace $ID odinstalovaná."
@@ -630,6 +639,10 @@ samotest() {
   done
   zkus "řetězce: chybějící soubor" 2 over_retezce "$tmp/nic"
   zkus "binárka: nm neuspěje" 2 over_binarku "$tmp/bin"
+  cat /usr/bin/true >"$tmp/macho"
+  zkus "binárka čistá" 0 over_binarku "$tmp/macho"
+  printf 'EET_P12' >>"$tmp/macho"
+  zkus "binárka: zakázaný řetězec, nm v pořádku" 2 over_binarku "$tmp/macho"
 
   # Config.local.xcconfig
   cfg() { # $1 = popis, $2 = očekávaný exit, $3 = obsah
@@ -709,10 +722,29 @@ $konec"
   vyp "jiná třída" 1 0 "[ RUN      ] a.b.Jina.x
 $start
 $konec"
+  vyp "třída se stejným začátkem" 1 0 "[ RUN      ] ${t}2.x
+$start
+$konec"
+  vyp "chybí řádek OK" 1 0 "[ RUN      ] $t.prvni
+[       OK ] $t.prvni (1 ms)
+[ RUN      ] $t.druhy
+$konec"
+  vyp "FAILED při souhlasných počtech" 1 0 "$start
+[  FAILED  ] $t.druhy
+$konec"
+  # skutečný tvar výpisu K/N s @Ignore: „ran“ počítá i přeskočený test
+  vyp "@Ignore" 1 0 "[==========] Running 1 tests from 54 test cases.
+[ RUN      ] $t.prvni
+[       OK ] $t.prvni (1 ms)
+[==========] 2 tests from 1 test cases ran. (2 ms total)
+[  PASSED  ] 1 tests.
+[  SKIPPED ] 1 test, listed below:
+[  SKIPPED ] $t.druhy"
 
   # maskování
   local m
-  m=$(TEAM=$tym; printf '%s\n' "$tym.$ID Apple Development: Jan Novak (QWERT12345)" "jan.novak@example.com" | maskuj)
+  m=$(TEAM=$tym; printf '%s\n' "$tym.$ID Apple Development: Jan Novak (QWERT12345)" "jan.novak@example.com" \
+    'team ID "QWERT12345"' 'Team: Jan Novak (Personal Team)' 'development team, "Jan Novak"' | maskuj)
   case "$m" in
     *"$tym"* | *Novak* | *novak* | *QWERT12345*)
       echo "samotest ✖ maskování" >&2

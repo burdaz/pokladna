@@ -26,6 +26,8 @@ import platform.Security.kSecAttrAccessGroup
 import platform.Security.kSecAttrAccount
 import platform.Security.kSecAttrApplicationTag
 import platform.Security.kSecAttrService
+import platform.Security.kSecAttrSynchronizable
+import platform.Security.kSecAttrSynchronizableAny
 import platform.Security.kSecClass
 import platform.Security.kSecClassGenericPassword
 import platform.Security.kSecClassKey
@@ -58,7 +60,10 @@ internal object TrezorKeychainTestPomoc {
     }
 
     private fun smazSluzbu(sluzba: String) {
-        val s = dotaz(sluzba, null) { SecItemDelete(slovnik) }
+        val s = dotaz(sluzba, null) {
+            nastav(kSecAttrSynchronizable, kSecAttrSynchronizableAny)
+            SecItemDelete(slovnik)
+        }
         check(s == 0 || s == NENALEZENO) { "SecItemDelete $s" }
     }
 
@@ -83,6 +88,7 @@ internal object TrezorKeychainTestPomoc {
                 val s = dotazCf {
                     nastav(kSecClass, kSecClassKey)
                     text(kSecAttrAccessGroup, skupina)
+                    nastav(kSecAttrSynchronizable, kSecAttrSynchronizableAny)
                     data(kSecAttrApplicationTag, t.encodeToByteArray())
                     SecItemDelete(slovnik)
                 }

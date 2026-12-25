@@ -114,6 +114,8 @@ internal class KontraktZarizeniBeh2Test {
             assertEquals(Trezor.Nalezeno(checkNotNull(stavProd.casFs)), t.casFs(prod))
             assertEquals(Trezor.Nalezeno(emptyList()), t.stavyRady(pg))
             assertEquals(Trezor.Nalezeno(checkNotNull(stavPg.casFs)), t.casFs(pg))
+            // značka a stav obou prostředí + záznam běhu 1, nic navíc (např. odložený stav)
+            assertEquals(5, StrazKeychainu.viditelne().size, "počet položek po restartu")
         }
         TrezorKeychainTestPomoc.uklidVse()
         assertEquals(0, StrazKeychainu.viditelne().size, "po úklidu nic nezbylo")

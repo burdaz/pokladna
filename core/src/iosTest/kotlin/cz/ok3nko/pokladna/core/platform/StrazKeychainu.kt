@@ -51,7 +51,9 @@ import platform.Security.kSecValueData
  * i synchronizované) ověří, že žádná viditelná položka nemá jinou skupinu. Jinak chyba a nic dalšího se neprovede:
  * [skupina] hází při každém volání znovu, takže se nespustí ani úklid.
  *
- * Kontrola proběhne jednou za proces. `eet/iosTest` má vlastní obdobu (testovací kód modulů se nesdílí).
+ * Další skupinu, ve které zatím nic není, výčet nepozná; tu vylučuje přesná kontrola entitlements před instalací
+ * (`tools/ios/kontrakt-zarizeni.sh`). Kontrola proběhne jednou za proces. `eet/iosTest` má vlastní obdobu
+ * (testovací kód modulů se nesdílí).
  */
 internal object StrazKeychainu {
     /** ID testovací aplikace na iPhonu (`tools/ios/kontrakt-zarizeni.sh`). */
