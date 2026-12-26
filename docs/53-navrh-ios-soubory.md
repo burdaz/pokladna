@@ -1,6 +1,6 @@
 # 53 – Návrh: soubory, sdílení a tisk na iPhonu (iOS-B)
 
-Verze v2, 24. 12. 2026, architekt. Zapracované posudky kontrolora EET, oponenta a bezpecaka (kolo 1 ze 2, kap. 0.1). **Stav: schváleno autorem 24. 12. 2026, Q1–Q12 a Q14 varianta A.** U Q13 změna: opravu verze udělá iOS-B v B1b, protože iOS-A skončilo. Výjimka Z12/Z12b pro `SouboryExportuIos.kt` a `UlozisteTiskarnyIos.kt` je schválená na přesné cesty se samotestem. Stav PR:
+Verze v2, 24. 12. 2026, architekt. Zapracované posudky kontrolora EET, oponenta a bezpecaka (kolo 1 ze 2, kap. 0.1). **Stav: schváleno autorem 24. 12. 2026, Q1–Q12 a Q14 varianta A; 26. 12. 2026 změna na Q14 B (kap. 4.1, oprava uložení do iCloud Drive a Nextcloudu).** U Q13 změna: opravu verze udělá iOS-B v B1b, protože iOS-A skončilo. Výjimka Z12/Z12b pro `SouboryExportuIos.kt` a `UlozisteTiskarnyIos.kt` je schválená na přesné cesty se samotestem. Stav PR:
 - B0 sloučené (#169).
 - B1a sloučené (#173).
 - B1b hotové ve větvi `feat/ios-soubory` 25. 12. 2026.
@@ -224,9 +224,9 @@ internal object UlohaNaPozadiIos {
 
 ### 4.1 `SouboryExportuIos` (shared/iosMain)
 
-Smlouva `SouboryExportu` se nemění (`40` kap. 6.3).
+Smlouva `SouboryExportu` se nemění (`40` kap. 6.3). Od 26. 12. 2026 (Q14 B) má navíc `pripravUlozeni`/`uvolniUlozeni` s výchozí implementací (Android no-op). Tabulka níže popisuje původní stav B1b; platné chování uložení je v odstavci „Změna na Q14 B“ níže.
 
-Výjimka kontroly SQL Z12/Z12b pro `SouboryExportuIos.kt` pokrývá i funkce výběru souboru (kap. 2.1): `vytvorZastupce` (prázdný zástupný soubor saveru v kořeni `tmp/`) a `smazCil` (smazání vybraného cíle, jen regulární soubor).
+Výjimka kontroly SQL Z12/Z12b pro `SouboryExportuIos.kt` pokrývá i funkce výběru souboru (kap. 2.1): od Q14 B `kopieProVyber` (hotová kopie v `tmp/export-ulozeni`) a smazání kopie po výběru (`unlink` podle známé cesty); `vytvorZastupce` a `smazCil` zanikly.
 
 ```kotlin
 class SouboryExportuIos(
@@ -268,6 +268,35 @@ Sdílení přes „Uložit do Souborů“ je sdílený export: jen vypne připom
   - Na iOS se ale změní pořadí toku: zápis před výběrem. To znamená `expect VyberUmisteni` ve `commonMain` a iOS větev v `TokUlozeni` (cíl = už zapsaná kopie, pak jen ověření čtením).
   - Odhad +1 d, oponent znovu nad `TokUlozeni`.
 - C: na iOS jen sdílení, bez výběru umístění. Roční mazání by nemělo podklad. Ne.
+
+**Změna na Q14 B (rozhodnutí autora 26. 12. 2026, `fix/ios-export-cloud`).** Ruční průchod na iPhonu (iOS 27.3) ukázal:
+
+| Cíl | Export CSV | Záloha |
+|---|---|---|
+| Na mém iPhonu | OK | OK |
+| Nextcloud | OK | ověřovací čtení `NSFileProviderErrorDomain:-1004` |
+| iCloud Drive | `NeplatnyCil` | `NeplatnyCil` |
+
+- **Příčiny:**
+  - **Nextcloud** (klasický `NSFileProviderExtension`, ověřeno ve zdroji `nextcloud/ios`): přesun z pickeru je `importDocument` zástupce 0 B. Náš zápis mimo vědomí poskytovatele pak spustí `itemChanged` a ověřovací čtení `startProvidingItem`. Ten při rozpracovaném nahrání a neshodě `etag` stahuje ze serveru, a když stažení nejde spustit, vrátí `serverUnreachable` (−1004). Malé CSV se stihne nahrát, větší záloha ne. Stažení navíc může čerstvý lokální soubor přepsat starší verzí.
+  - **iCloud Drive:** `povolena` volala `realpath(3)` mimo security scope. `realpath` čte metadata každé složky cesty a sandbox předky v `Mobile Documents` nepustí (u „Na mém iPhonu“ a Nextcloudu je cesta ve sdíleném `AppGroup`). Výsledek ověří diagnostika `export cil neplatny op=… duvod=…` v logu.
+- **Řešení:**
+  - Tok uložení na iOS:
+    1. `TokUlozeni` po kontrole `JizBezi` zavolá `SouboryExportu.pripravUlozeni(nazev, bajty)`. Na iOS vznikne hotová kopie v `tmp/export-ulozeni` (`.tmp` → `rename`, `NSFileProtectionComplete`, úklid po 24 h). Android má výchozí no-op.
+    2. Picker `forExportingURLs: [kopie], asCopy = true`. Soubor do cíle zapíše systém nebo poskytovatel svou vlastní cestou. Zástupný soubor ani `smazCil` už nejsou.
+    3. Po výběru (i zrušeném) tok kopii smaže `uvolniUlozeni` podle známé cesty. Smazání musí uspět **před** ověřením, jinak `Chyba(Zapis)` a ověření se nespustí.
+    4. `zapis` na iOS nic nezapisuje, jen ověří `file://`. Ověření dál čte vrácenou URL.
+  - Aplikace mimo vlastní kontejner **nezapisuje**.
+  - „Nahradit“ přepíše starý soubor až hotovou kopií, takže riziko ztráty staré zálohy (výše) odpadá.
+- **R9 přes deskriptor:** `precti` otevře `newURL` z koordinovaného čtení (`O_RDONLY|O_NONBLOCK|O_CLOEXEC`) a přes `fstat` ověří, že jde o regulární soubor. `fcntl(F_GETPATH)` vrátí skutečnou cestu otevřeného souboru od jádra (bez metadat předků). Ta se porovná s kontejnerem po `realpath` a čte se z téhož deskriptoru. `povolena`/`kanonickyCil` zanikly. Vrácená URL vlastní kopie se odmítne a kopie je už smazaná.
+- **Význam „ověřeno“:** celý obsah je u poskytovatele **v telefonu**, ne nutně na serveru. Nahrání může dál běžet nebo čekat na síť. Platí stejně jako Android SAF a iCloud offline a splňuje podmínku B1b „nikdy ověřeno u nedokončeného souboru“. Roční mazání tržeb na tom stojí, proto je to zapsané zde.
+- **Zbytková rizika:**
+  - Nextcloud může po dokončení nahrání položku přesunout pod serverové id. Ověření pak skončí chybou čtení, ne falešným „ověřeno“.
+  - „Nahradit“ v Nextcloudu může podle poskytovatele vytvořit soubor s jiným názvem.
+  - `JizBezi` po výběru nechá v cíli celý neověřený soubor (vzácné).
+  - Kopii, kterou nejde smazat, hlásí tok jako chybu zápisu, i když ji systém do cíle už zkopíroval. Fail-closed je záměr, opakování pak vytvoří další soubor.
+  - Nepoužitá kopie se smaže po zrušení výběru, při `JizBezi` a při zániku ViewModelu ve výběru. Po smrti procesu ji smaže úklid po 24 h; je to celá nešifrovaná záloha s `NSFileProtectionComplete` v `tmp/`.
+  - Asynchronní smazání po zrušení se může teoreticky potkat s novou kopií téhož názvu. Výběr se pak neotevře a obsluha uvidí „Neuloženo“; falešné „ověřeno“ nevznikne.
 
 ### 4.2 ZIP zálohy na iOS (core, B1a)
 
@@ -626,7 +655,7 @@ Každé PR ve vlastním worktree, rebase na iOS-A po jeho sloučení.
 | R6 | únik cesty, názvu, účtu z URL a `NSError` | jen `domain:code`; URL se neukládá; bez bookmarků |
 | R7 | sdílení do cizích aplikací | jen na pokyn; vyloučené Schránka, Kontakt, Fotky; obecné upozornění na nešifrovanou zálohu; kopie s `Complete` a úklidem 24 h |
 | R8 | dočasné soubory, symbolické odkazy | názvy jen z `NazvyExportu`/`NazvyPdf`; `.tmp` → `rename`; úklid jen regulárních souborů bez rekurze; `O_NOFOLLOW`/`O_EXCL` |
-| R9 | zápis a čtení vlastních souborů přes výběr | `povolena`: celé `NSHomeDirectory()` po `realpath` |
+| R9 | zápis a čtení vlastních souborů přes výběr | mimo kontejner se nezapisuje (Q14 B); čtení: skutečná cesta deskriptoru (`F_GETPATH`) mimo celé `NSHomeDirectory()` po `realpath` |
 | R10 | uspání aplikace během zápisu nebo obnovy | `UlohaNaPozadiIos`/`DokonceniNaPozadi`; po vypršení zrušení bez zápisu do DB; obnova po pádu (`43`) |
 | R11 | **paměť: na iOS při překročení zasáhne jetsam (ukončení procesu), ne výjimka** | limity jako Android; čtení přímo do předem alokovaného pole (žádná kopie `NSData` → `ByteArray` navíc); špička ≈ ZIP + buffery inflate, cíl < 200 MiB; změřit v Instruments a `os_proc_available_memory()` na simulátoru i na iPhonu s 64MiB zálohou; přerušená obnova = obnova po pádu |
 | R12 | Bluetooth: dialog bez kontextu, cizí zařízení, sledovatelnost | centrál až po akci obsluhy; potvrzení u neznámého zařízení; identifikátor se neloguje; bez režimu na pozadí |
