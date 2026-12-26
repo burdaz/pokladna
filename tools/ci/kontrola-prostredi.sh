@@ -31,7 +31,12 @@
 #       Release sada = allowlist řádků; v androidApp/build.gradle.kts zákaz sourceSets/srcDir/src/debug.
 #       Regexy jsou jen pojistka proti omylu (zápis s backticky nebo mezerami v názvu balíčku je obejde);
 #       SKUTEČNOU kontrolou je dex release: tools/release/check-apk-vyvoj.sh (CI)
-# Rozsah P1–P5: `shared/src/**/*.kt`, `androidApp/src/**/*.kt` (i src/debug, src/release), `iosApp/**/*.swift`;
+#   P9  původ instalace na iPhonu (docs/54 kap. 4): zjišťování (`mobileprovision`, `isiOSAppOnMac`, `jeSimulatorIos`)
+#       jen v prostredi/InstalaceIos.kt, adaptéru VstupyPojistky.ios.kt a obou prostredi/Simulator.kt;
+#       hodnoty `InstalaceIos.X` (i entries/valueOf a enumValueOf<InstalaceIos>) jen v OvereneProstredi.kt,
+#       InstalaceIos.kt a obou adaptérech; `NEPOUZIVA_SE` (pustí release bez zjišťování) jen v OvereneProstredi.kt
+#       a v adaptéru VstupyPojistky.android.kt; aliasy a import členů hlídá P4
+# Rozsah P1–P5 a P9: `shared/src/**/*.kt`, `androidApp/src/**/*.kt` (i src/debug, src/release), `iosApp/**/*.swift`;
 # testové zdroje (`<modul>/src/*Test`, `<modul>/src/test`, ukotveno ke kořeni modulu) vyňaté. Povolené soubory přesnou celou cestou.
 # Komentáře se nevynechávají (zákaz platí i pro ně – stačí je přeformulovat). Literály
 # `EetEnvironment.PRODUKCE/PLAYGROUND` v porovnáních (UI, B-2, pruh TEST) jsou legitimní a nehlídají se.
@@ -65,6 +70,9 @@ PA=androidApp/src/main/kotlin/cz/ok3nko/pokladna/PokladnaApplication.kt
 SK=$SH/certifikat/SpravaKlicuPlatforma.kt
 DC=$SH/certifikat/DiagnostikaCertifikatuViewModel.kt
 PW=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/pozadi/PlanovacWorkManager.kt
+IZ=shared/src/iosMain/kotlin/cz/ok3nko/pokladna/prostredi/InstalaceIos.kt
+SS=shared/src/iosSimulatorArm64Main/kotlin/cz/ok3nko/pokladna/prostredi/Simulator.kt
+SA=shared/src/iosArm64Main/kotlin/cz/ok3nko/pokladna/prostredi/Simulator.kt
 
 ZDROJE=( ':(glob)shared/src/**/*.kt' ':(glob)androidApp/src/**/*.kt' ':(glob)iosApp/**/*.swift'
   ':(exclude,glob)*/src/*Test/**' ':(exclude,glob)*/src/test/**' )
@@ -87,8 +95,11 @@ P3_DIAG='ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND))'
 P3_DB_VZOR="PovolenaDb$S\\(|::${S}PovolenaDb$K"
 P3_KOIN_VZOR="(startKoin|spustitPokladnaDi)$S[({]|::$S(startKoin|spustitPokladnaDi)$K"
 I="import[[:space:]]+[A-Za-z0-9_.\`]*"
-P4_VZOR="${I}EetEnvironment\`?[[:space:]]+as([[:space:]]|$)|${I}EetEnvironment\`?\\.|${I}ktorEetOdesilacFactory\`?[[:space:]]+as([[:space:]]|$)|${I}(OvereneProstredi|SestaveniInfo|PovolenaDb)\`?[[:space:]]+as([[:space:]]|$)|typealias[^=]*=$S[A-Za-z0-9_.\`]*(EetEnvironment|OvereneProstredi|SestaveniInfo|PovolenaDb)$K"
+P4_VZOR="${I}EetEnvironment\`?[[:space:]]+as([[:space:]]|$)|${I}EetEnvironment\`?\\.|${I}ktorEetOdesilacFactory\`?[[:space:]]+as([[:space:]]|$)|${I}(OvereneProstredi|SestaveniInfo|PovolenaDb|InstalaceIos)\`?[[:space:]]+as([[:space:]]|$)|${I}InstalaceIos\`?\\.|typealias[^=]*=$S[A-Za-z0-9_.\`]*(EetEnvironment|OvereneProstredi|SestaveniInfo|PovolenaDb|InstalaceIos)$K"
 P5_VZOR='isDebugBinary|FLAG_DEBUGGABLE|jeLadiciSestaveni|BuildConfig\.DEBUG'
+P9_ZJISTENI_VZOR='mobileprovision|isiOSAppOnMac|jeSimulatorIos'
+P9_HODNOTY_VZOR="InstalaceIos\`?$S(\\.|::)$S\`?([A-Z][A-Z_]+|entries|values|valueOf)|enum(ValueOf|Values|Entries)$S<[A-Za-z0-9_.\`]*InstalaceIos"
+P9_ANDROID_VZOR='NEPOUZIVA_SE'
 # P6: přepis vstupu (kotlin.env…Override.*), přepínač -g (v kts v uvozovkách, v properties volně), debuggable
 P6A_VZOR='env[O]verride'
 P6B_VZOR='"-g"|[dD]ebuggable'
@@ -199,6 +210,11 @@ if [ "${1:-}" != "--samotest" ]; then
     hledej P4 "EetEnvironment ve Swiftu" 'EetEnvironment' "${SWIFT[@]}"
   fi
   mimo P5 "typ binárky čtený mimo adaptér pojistky" "$P5_VZOR" "$VA" "$VI"
+  mimo P9 "zjišťování instalace mimo InstalaceIos.kt, iOS adaptér a Simulator.kt" \
+    "$P9_ZJISTENI_VZOR" "$IZ" "$VI" "$SS" "$SA"
+  mimo P9 "hodnota InstalaceIos mimo pojistku, zjišťování a adaptéry" \
+    "$P9_HODNOTY_VZOR" "$OP" "$IZ" "$VA" "$VI"
+  mimo P9 "NEPOUZIVA_SE mimo pojistku a Android adaptér" "$P9_ANDROID_VZOR" "$OP" "$VA"
   hledej P6 "přepis vstupu z Xcode (rozpojí typ binárky a bundle ID)" "$P6A_VZOR" "${OVERRIDE[@]}"
   hledej P6 "-g nebo debuggable v buildu (rozpojí typ binárky a ID)" "$P6B_VZOR" "${BUILD_KTS[@]}"
   hledej P6 "-g nebo debuggable v gradle.properties" "$P6C_VZOR" "${BUILD_PROP[@]}"
@@ -482,6 +498,36 @@ pripad 1 "P5 FLAG_DEBUGGABLE v androidApp"      androidApp/src/main/kotlin/A.kt 
 pripad 1 "P5 jeLadiciSestaveni mimo adaptér"    "$SH/log/Logovani.kt" 'val d = jeLadiciSestaveni()'
 pripad 1 "P5 BuildConfig.DEBUG"                 androidApp/src/main/kotlin/A.kt 'if (BuildConfig.DEBUG) x()'
 pripad 1 "P5 isDebugBinary ve Swiftu"           iosApp/iosApp/A.swift 'let d = isDebugBinary'
+# P9 původ instalace
+pripad 0 "P9 zjišťování v InstalaceIos.kt"      "$IZ" 'val p = "embedded.mobileprovision"; val m = i.isiOSAppOnMac(); val s = jeSimulatorIos()'
+pripad 0 "P9 zjišťování v iOS adaptéru"         "$VI" 'val s = jeSimulatorIos()'
+pripad 0 "P9 actual pro simulátor"              "$SS" 'internal actual fun jeSimulatorIos(): Boolean = true'
+pripad 0 "P9 actual pro iPhone"                 "$SA" 'internal actual fun jeSimulatorIos(): Boolean = false'
+pripad 1 "P9 mobileprovision mimo zjišťování"   "$N" 'val p = "embedded.mobileprovision"'
+pripad 1 "P9 mobileprovision ve Swiftu"         iosApp/iosApp/A.swift 'let p = "embedded.mobileprovision"'
+pripad 1 "P9 isiOSAppOnMac v androidApp"        androidApp/src/main/kotlin/A.kt 'val m = i.isiOSAppOnMac()'
+pripad 1 "P9 jeSimulatorIos mimo"               shared/src/iosMain/kotlin/A.kt 'val s = jeSimulatorIos()'
+pripad 1 "P9 jiný actual soubor"                shared/src/iosArm64Main/kotlin/A.kt 'internal actual fun jeSimulatorIos(): Boolean = true'
+pripad 0 "P9 zjišťování v testu povoleno"       shared/src/iosTest/kotlin/A.kt 'val s = jeSimulatorIos(); val x = InstalaceIos.OBCHOD; val n = InstalaceIos.NEPOUZIVA_SE'
+pripad 0 "P9 hodnota v pojistce"                "$OP" 'val x = InstalaceIos.OBCHOD'
+pripad 0 "P9 hodnota v InstalaceIos.kt"         "$IZ" 'val x = InstalaceIos.NEZJISTENO'
+pripad 0 "P9 hodnota v iOS adaptéru"            "$VI" 'val x = InstalaceIos.NEZJISTENO'
+pripad 0 "P9 hodnota v Android adaptéru"        "$VA" 'val x = InstalaceIos.NEPOUZIVA_SE'
+pripad 1 "P9 hodnota InstalaceIos mimo"         "$N" 'val x = InstalaceIos.OBCHOD'
+pripad 1 "P9 hodnota s mezerou"                 "$N" 'val x = InstalaceIos . OBCHOD'
+pripad 1 "P9 InstalaceIos.entries mimo"         "$N" 'val x = InstalaceIos.entries.first()'
+pripad 1 "P9 InstalaceIos.valueOf v adaptéru DI" "$DI" 'val x = InstalaceIos.valueOf("OBCHOD")'
+pripad 1 "P9 enumValueOf<InstalaceIos> mimo"    "$N" 'val x = enumValueOf<InstalaceIos>("OBCHOD")'
+pripad 0 "P9 typ a název souboru povoleny"      "$N" 'class X(val i: InstalaceIos) // viz InstalaceIos.kt'
+pripad 1 "P9 NEPOUZIVA_SE v iOS adaptéru"       "$VI" 'val x = InstalaceIos.NEPOUZIVA_SE'
+pripad 1 "P9 NEPOUZIVA_SE v InstalaceIos.kt"    "$IZ" 'val x = InstalaceIos.NEPOUZIVA_SE'
+pripad 1 "P9 NEPOUZIVA_SE bez typu"             "$N" 'val x = NEPOUZIVA_SE'
+pripad 1 "P4 import InstalaceIos as"            "$N" 'import cz.ok3nko.pokladna.prostredi.InstalaceIos as I'
+pripad 1 "P4 import InstalaceIos.*"             "$N" 'import cz.ok3nko.pokladna.prostredi.InstalaceIos.*'
+pripad 1 "P4 import InstalaceIos.OBCHOD"        "$VI" 'import cz.ok3nko.pokladna.prostredi.InstalaceIos.OBCHOD'
+pripad 1 "P4 typealias InstalaceIos"            "$N" 'typealias I = InstalaceIos'
+pripad 0 "P4 import InstalaceIos povolen"       "$N" 'import cz.ok3nko.pokladna.prostredi.InstalaceIos'
+
 # P8
 DV=androidApp/src/debug/kotlin/cz/ok3nko/pokladna/vyvoj
 RV=androidApp/src/release/kotlin/cz/ok3nko/pokladna/vyvoj

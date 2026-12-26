@@ -54,7 +54,13 @@ class PojistkaProstrediTest {
      * nesoulad typu a ID → druh procesu). Povolený provoz nese hodnotu [Provoz].
      */
     @Suppress("CyclomaticComplexMethod") // tabulka rozhodnutí 1:1
-    private fun ocekavany(ladici: Boolean?, id: String?, chyba: String?, druh: DruhProcesu): Any = when {
+    private fun ocekavany(
+        ladici: Boolean?,
+        id: String?,
+        chyba: String?,
+        druh: DruhProcesu,
+        instalace: InstalaceIos,
+    ): Any = when {
         chyba != null -> DuvodBlokace.CHYBA_CTENI
         ladici == null -> DuvodBlokace.TYP_NEZJISTEN
         id == null -> DuvodBlokace.ID_NEZJISTENO
@@ -64,12 +70,16 @@ class PojistkaProstrediTest {
         druh == DruhProcesu.JINY -> DuvodBlokace.JINY_PROCES
         ladici && druh == DruhProcesu.ZKOUSKA -> DuvodBlokace.ZKOUSKA_V_LADICI_BINARCE
         ladici -> Provoz.VYVOJ
+        instalace == InstalaceIos.SIMULATOR -> DuvodBlokace.PRODUKCE_NA_SIMULATORU
+        instalace == InstalaceIos.MAC -> DuvodBlokace.PRODUKCE_NA_MACU
+        instalace == InstalaceIos.VYVOJOVA -> DuvodBlokace.VYVOJOVA_INSTALACE
+        instalace == InstalaceIos.NEZJISTENO -> DuvodBlokace.INSTALACE_NEZJISTENA
         druh == DruhProcesu.HLAVNI -> Provoz.OSTRY
         else -> Provoz.ZKUSEBNI
     }
 
     @Test
-    @Suppress("NestedBlockDepth") // kartézský součin (typ × ID × chyba × druh procesu)
+    @Suppress("NestedBlockDepth") // kartézský součin (typ × ID × chyba × druh procesu × instalace)
     fun kartezskySoucinOdpovidaTabulce() {
         var pocet = 0
         val povoleno = mutableListOf<Provoz>()
@@ -77,37 +87,73 @@ class PojistkaProstrediTest {
             for (id in vsechnaId) {
                 for (chyba in listOf(null, "X", "")) {
                     for (druh in DruhProcesu.entries) {
-                        pocet++
-                        val stav = OvereneProstredi.vyhodnot(VstupyPojistky(ladici, id, chyba, druh))
-                        val popis = "ladici=$ladici id=$id chyba=$chyba druh=$druh"
-                        val typ = when (ladici) {
-                            true -> "debug"
-                            false -> "release"
-                            null -> "?"
-                        }
-                        assertEquals(typ, stav.typBinarky, popis)
-                        when (val o = ocekavany(ladici, id, chyba, druh)) {
-                            is Provoz -> {
-                                povoleno += o
-                                val p = assertIs<StavStartu.Povoleno>(stav, popis).overene
-                                assertEquals(o, p.provoz, popis)
-                                // PRODUKCE jen v ostrém provozu; zkouška i vývoj mají playground
-                                assertEquals(
-                                    if (o == Provoz.OSTRY) EetEnvironment.PRODUKCE else EetEnvironment.PLAYGROUND,
-                                    p.prostredi,
-                                    popis,
-                                )
+                        for (instalace in InstalaceIos.entries) {
+                            pocet++
+                            val stav = OvereneProstredi.vyhodnot(VstupyPojistky(ladici, id, chyba, druh, instalace))
+                            val popis = "ladici=$ladici id=$id chyba=$chyba druh=$druh instalace=$instalace"
+                            val typ = when (ladici) {
+                                true -> "debug"
+                                false -> "release"
+                                null -> "?"
                             }
+                            assertEquals(typ, stav.typBinarky, popis)
+                            when (val o = ocekavany(ladici, id, chyba, druh, instalace)) {
+                                is Provoz -> {
+                                    povoleno += o
+                                    val p = assertIs<StavStartu.Povoleno>(stav, popis).overene
+                                    assertEquals(o, p.provoz, popis)
+                                    // PRODUKCE jen v ostrém provozu; zkouška i vývoj mají playground
+                                    assertEquals(
+                                        if (o == Provoz.OSTRY) EetEnvironment.PRODUKCE else EetEnvironment.PLAYGROUND,
+                                        p.prostredi,
+                                        popis,
+                                    )
+                                }
 
-                            else -> assertEquals(o, assertIs<StavStartu.Zablokovano>(stav, popis).duvod, popis)
+                                else -> assertEquals(o, assertIs<StavStartu.Zablokovano>(stav, popis).duvod, popis)
+                            }
                         }
                     }
                 }
             }
         }
-        // invariant: Povoleno ⇔ právě tři řádky tabulky 3.1 (jen bez chyby čtení)
-        assertEquals(listOf(Provoz.VYVOJ, Provoz.OSTRY, Provoz.ZKUSEBNI), povoleno)
-        assertEquals(3 * vsechnaId.size * 3 * 3, pocet)
+        // invariant (jen bez chyby čtení): vývoj pro všech 6 instalací; vydaná aplikace (ostrý provoz i zkouška)
+        // jen s OBCHOD a NEPOUZIVA_SE
+        assertEquals(
+            mapOf(Provoz.VYVOJ to 6, Provoz.OSTRY to 2, Provoz.ZKUSEBNI to 2),
+            povoleno.groupingBy { it }.eachCount(),
+        )
+        assertEquals(3 * vsechnaId.size * 3 * 3 * 6, pocet)
+    }
+
+    /** docs/54 kap. 4.3: instalace rozhoduje jen u vydané binárky; P1–P8 mají před P9–P12 přednost. */
+    @Test
+    fun instalaceBlokujeJenVydanouBinarkuAAzPoOstatnichDuvodech() {
+        val blokujici = mapOf(
+            InstalaceIos.SIMULATOR to DuvodBlokace.PRODUKCE_NA_SIMULATORU,
+            InstalaceIos.MAC to DuvodBlokace.PRODUKCE_NA_MACU,
+            InstalaceIos.VYVOJOVA to DuvodBlokace.VYVOJOVA_INSTALACE,
+            InstalaceIos.NEZJISTENO to DuvodBlokace.INSTALACE_NEZJISTENA,
+        )
+        for ((instalace, duvod) in blokujici) {
+            fun vstupy(ladici: Boolean?, id: String?, chyba: String? = null, druh: DruhProcesu = DruhProcesu.HLAVNI) =
+                VstupyPojistky(ladici, id, chyba, druh, instalace)
+            assertEquals(duvod, blokace(vstupy(false, ID_PRODUKCE)))
+            assertEquals(duvod, blokace(vstupy(false, ID_PRODUKCE, druh = DruhProcesu.ZKOUSKA)))
+            assertEquals(DuvodBlokace.CHYBA_CTENI, blokace(vstupy(false, ID_PRODUKCE, "X")))
+            assertEquals(DuvodBlokace.TYP_NEZJISTEN, blokace(vstupy(null, ID_PRODUKCE)))
+            assertEquals(DuvodBlokace.ID_NEZJISTENO, blokace(vstupy(false, null)))
+            assertEquals(DuvodBlokace.CIZI_ID, blokace(vstupy(false, "org.fork.pokladna")))
+            assertEquals(DuvodBlokace.LADICI_BINARKA_PRODUKCNI_ID, blokace(vstupy(true, ID_PRODUKCE)))
+            assertEquals(DuvodBlokace.VYDANI_BINARKA_LADICI_ID, blokace(vstupy(false, ID_LADICI)))
+            assertEquals(
+                DuvodBlokace.ZKOUSKA_V_LADICI_BINARCE,
+                blokace(vstupy(true, ID_LADICI, druh = DruhProcesu.ZKOUSKA)),
+            )
+            assertEquals(DuvodBlokace.JINY_PROCES, blokace(vstupy(false, ID_PRODUKCE, druh = DruhProcesu.JINY)))
+            val vyvoj = assertIs<StavStartu.Povoleno>(OvereneProstredi.vyhodnot(vstupy(true, ID_LADICI)))
+            assertEquals(EetEnvironment.PLAYGROUND, vyvoj.overene.prostredi)
+        }
     }
 
     @Test
@@ -180,7 +226,7 @@ class PojistkaProstrediTest {
     @Test
     fun kodyDuvoduJsouJedinecneAStabilni() {
         assertEquals(
-            listOf("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"),
+            listOf("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12"),
             DuvodBlokace.entries.map { it.kod },
         )
     }
@@ -244,16 +290,25 @@ class PojistkaProstrediTest {
     fun radekBlokace() {
         val stav = StavStartu.Zablokovano(DuvodBlokace.LADICI_BINARKA_PRODUKCNI_ID, "debug")
         assertEquals(
-            "pojistka: ZABLOKOVANO kod=P5 binarka=debug id=cz.ok3nko.pokladna",
+            "pojistka: ZABLOKOVANO kod=P5 binarka=debug id=cz.ok3nko.pokladna instalace=NEPOUZIVA_SE",
             radekBlokace(stav, VstupyPojistky(true, ID_PRODUKCE)),
+        )
+        val vyvojova = StavStartu.Zablokovano(DuvodBlokace.VYVOJOVA_INSTALACE, "release")
+        assertEquals(
+            "pojistka: ZABLOKOVANO kod=P11 binarka=release id=cz.ok3nko.pokladna instalace=VYVOJOVA",
+            radekBlokace(
+                vyvojova,
+                VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.HLAVNI, InstalaceIos.VYVOJOVA),
+            ),
         )
         val chyba = StavStartu.Zablokovano(DuvodBlokace.CHYBA_CTENI, "?")
         assertEquals(
-            "pojistka: ZABLOKOVANO kod=P1 binarka=? id=[nezjisteno] chyba=SecurityException",
+            "pojistka: ZABLOKOVANO kod=P1 binarka=? id=[nezjisteno] chyba=SecurityException instalace=NEPOUZIVA_SE",
             radekBlokace(chyba, VstupyPojistky(null, null, "SecurityException")),
         )
         assertEquals(
-            "pojistka: ZABLOKOVANO kod=P1 binarka=? id=[neplatne, delka 3] chyba=[neplatne, delka 5]",
+            "pojistka: ZABLOKOVANO kod=P1 binarka=? id=[neplatne, delka 3] chyba=[neplatne, delka 5] " +
+                "instalace=NEPOUZIVA_SE",
             radekBlokace(chyba, VstupyPojistky(null, "a b", "x:/y\n")),
         )
     }
