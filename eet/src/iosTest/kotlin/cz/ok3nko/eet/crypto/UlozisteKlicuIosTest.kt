@@ -35,6 +35,7 @@ import platform.Security.kSecMatchLimitAll
 import platform.Security.kSecReturnAttributes
 import platform.Security.kSecValueRef
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -50,6 +51,12 @@ import kotlin.test.fail
 internal class UlozisteKlicuIosTest : UlozisteKlicuKontrakt() {
 
     private val keychain = vychoziPlatformaKlicu() as IosKeychain
+
+    /** Bez splněné stráže se žádný test nespustí (docs/54 Q3 A). */
+    @BeforeTest
+    fun straz() {
+        StrazKeychainu.skupina()
+    }
 
     @AfterTest
     fun obnovVariantu() {

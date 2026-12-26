@@ -83,7 +83,7 @@ Testovací `.p12` (`docs/zdroje/oficialni/rozbalene/CAEET_Playground_2026_v1/`) 
 | `FsVzory.kt` = hodnoty z originálních vzorů | jednorázově | ✅ |
 | `PlaygroundIT` proti reálnému playgroundu po PR 3a (kontrolor-eet, 12. 12. 2026, z ČR) | `EET_PLAYGROUND=1 ./gradlew :eet:jvmTest --tests '*PlaygroundIT*'` | ✅ 2/2: podepsaná odpověď FS projde zpevněným `MiniXml`, POK `-ff`, shoda UUID, `test=true`, opakování s novým UUID a `prvni_zaslani=false`, ověřovací mód `OverenoOk`. První pokus 1851 ms (blízko mezní doby 2 s, výchozí timeout 3 s) – podklad pro R5 a nastavení mezní doby v `core` |
 
-### 4a. S2/S3 na iOS simulátoru (`SignatureIosTest`)
+### 4a. S2/S3 na iOS simulátoru (`SignatureIosTest`, od PR C0 `SignatureTestovacimP12IosTest`)
 
 Stav 12. 12. 2026: ✅ `./gradlew :eet:iosSimulatorArm64Test` (Xcode 27.2, simulátor iOS 27.2). Test `podpisTestovacimP12JeShodnySeVzorem` vypsal „OVĚŘENO: SecPKCS12Import + SecKeyCreateSignature, 3 vzory FS bajtově shodné“ (`eet/build/test-results/iosSimulatorArm64Test/…SignatureIosTest.xml`).
 

@@ -56,9 +56,9 @@ local.properties
 app/release/
 
 # --- iOS / Xcode ---
-iosApp/**/xcuserdata/
-iosApp/**/*.xcworkspace/xcuserdata/
+xcuserdata/
 iosApp/build/
+iosApp/Configuration/Config.local.xcconfig
 *.xcuserstate
 DerivedData/
 
