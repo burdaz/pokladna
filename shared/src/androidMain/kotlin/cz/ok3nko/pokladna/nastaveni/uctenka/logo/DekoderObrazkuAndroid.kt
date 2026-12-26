@@ -9,7 +9,8 @@ import java.nio.ByteBuffer
 
 /**
  * Android dekodér loga přes `ImageDecoder` (API 28+, minSdk 31; docs/51 kap. 7.2). Rozměry z hlavičky se ověří dřív,
- * než se alokuje první bod; dekóduje se softwarově, s nízkou pamětí a zmenšením na nejvýš ~2048 bodů delší strany;
+ * než se alokuje první bod; dekóduje se softwarově, s nízkou pamětí a zmenšením na nejvýš ~2048 bodů delší strany
+ * (při mezi [MezeRozmeru] 2000 px vychází vzorek 1, zůstává jako obrana do hloubky);
  * pak se zmenší do rámečku loga a převede na jas (průhlednost na bílé). EXIF orientaci použije `ImageDecoder` sám
  * (výsledné rozměry jsou už po otočení). Vstup je jen ověřený PNG nebo JPEG z [BezpecnyDekoder].
  */

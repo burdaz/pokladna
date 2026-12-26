@@ -68,7 +68,8 @@ import platform.ImageIO.kCGImageStatusComplete
  * Androidu: JPEG ve formátu MPO (`public.mpo-image`, z některých fotoaparátů) se na iOS odmítne.
  *
  * Postup: rozměry z vlastností zdroje před dekódováním ([MezeRozmeru]); thumbnail snímku 0 s EXIF otočením a s
- * ořezem na ~2048 bodů delší strany (`kCGImageSourceSubsampleFactor` 2/4/8 jako `vzorek()` na Androidu); zmenšení
+ * ořezem na ~2048 bodů delší strany (`kCGImageSourceSubsampleFactor` 2/4/8 jako `vzorek()` na Androidu; při mezi
+ * 2000 px vychází 1, zůstává jako obrana do hloubky); zmenšení
  * do rámečku loga a jas Rec. 709 nad bílým ([jasNadBilou], tentýž kód jako na Androidu) z RGBA sRGB bufferu.
  *
  * Úplnost (rozdíl proti Androidu): ImageIO useknutý JPEG i PNG (1/4 až 3/4 souboru, simulátor iOS) dekóduje a
@@ -162,6 +163,8 @@ class DekoderObrazkuIos : PlatformniDekoder {
     private fun nakresliJas(nahled: CGImageRef): VysledekDekodovani {
         val sirka = CGImageGetWidth(nahled).coerceAtMost(Int.MAX_VALUE.toULong()).toInt()
         val vyska = CGImageGetHeight(nahled).coerceAtMost(Int.MAX_VALUE.toULong()).toInt()
+        // pojistka před alokací kontextu: thumbnail se nezvětšuje, takže po kontrole vlastností má nejvýš 2000 bodů;
+        // větší znamená, že vlastnosti neodpovídaly datům → poškozený soubor
         if (!MezeRozmeru.vyhovuje(sirka, vyska)) return VysledekDekodovani.Poskozeny
         val (cs, cv) = PrevodLoga.cilovaVelikost(sirka, vyska)
         val prostor = CGColorSpaceCreateWithName(kCGColorSpaceSRGB)

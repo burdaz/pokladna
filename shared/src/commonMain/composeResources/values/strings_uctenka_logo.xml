@@ -5,6 +5,7 @@
     <string name="receipt_logo_damaged">Uložené logo je poškozené. Odeberte ho a případně vyberte nové.</string>
     <string name="receipt_logo_none">Žádné logo.</string>
     <string name="receipt_logo_help_responsibility">Za obsah loga odpovídáte vy. Nesmí napodobovat údaje dokladu, například číslo účtenky, kód EET nebo označení KOPIE.</string>
+    <string name="receipt_logo_help_size">Ideálně %1$d × %2$d px, černobílý obrázek ve formátu PNG. Nejvýš %3$d px na každou stranu.</string>
     <string name="receipt_logo_pick">Vybrat obrázek</string>
     <string name="receipt_logo_remove">Odebrat</string>
     <string name="receipt_logo_loading">Načítám logo…</string>
@@ -16,7 +17,7 @@
 
     <string name="receipt_logo_err_too_big">Obrázek je větší než 10 MB.</string>
     <string name="receipt_logo_err_format">Podporované jsou jen obrázky PNG a JPEG.</string>
-    <string name="receipt_logo_err_dimensions">Obrázek má příliš velké rozměry. Zmenšete ho a zkuste to znovu.</string>
+    <string name="receipt_logo_err_dimensions">Obrázek má víc než %3$d px na stranu. Ideálně %1$d × %2$d px, černobílý obrázek ve formátu PNG.</string>
     <string name="receipt_logo_err_damaged">Obrázek se nepodařilo přečíst, nebo je poškozený.</string>
     <string name="receipt_logo_err_timeout">Zpracování obrázku trvalo příliš dlouho. Zkuste menší obrázek.</string>
     <string name="receipt_logo_err_busy">Předchozí obrázek se ještě zpracovává. Zkuste to za chvíli, případně aplikaci zavřete a otevřete znovu.</string>

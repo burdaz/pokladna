@@ -69,10 +69,10 @@ class DekoderObrazkuAndroidTest {
     @Test
     fun hlavickaVelkaJakoTridsetTisicPrilisVelkeRozmery(): Unit = runBlocking {
         assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(pngJenHlavicka(30_000, 30_000)))
-        // jedna strana nad 12 000
-        assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(pngJenHlavicka(12_001, 10)))
-        // plocha nad 40 Mpx při stranách do 12 000
-        assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(pngJenHlavicka(7_000, 6_000)))
+        // jedna strana nad 2 000
+        assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(pngJenHlavicka(2_001, 10)))
+        assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(pngJenHlavicka(10, 2_001)))
+        assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(pngJenHlavicka(2_001, 2_001)))
     }
 
     @Test

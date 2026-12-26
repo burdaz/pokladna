@@ -25,13 +25,15 @@ interface PlatformniDekoder {
 /** Platformní dekodér ji hodí, když hlavička hlásí příliš velké rozměry (obal ji převede na `PrilisVelkeRozmery`). */
 class PrilisVelkeRozmeryVyjimka : RuntimeException("Rozměry obrázku jsou příliš velké")
 
-/** Meze rozměrů z hlavičky (docs/51 kap. 7.2). */
+/**
+ * Mez rozměrů z hlavičky (docs/51 kap. 7.2, rozhodnutí autora 26. 12. 2026): šířka i výška nejvýš [MAX_STRANA] bodů
+ * (nejvýš 4 Mpx, samostatný limit plochy netřeba). Číslo se dosazuje do textů `receipt_logo_help_size` a
+ * `receipt_logo_err_dimensions`.
+ */
 object MezeRozmeru {
-    const val MAX_STRANA = 12_000
-    const val MAX_PLOCHA = 40_000_000L
+    const val MAX_STRANA = 2_000
 
-    fun vyhovuje(sirka: Int, vyska: Int): Boolean =
-        sirka in 1..MAX_STRANA && vyska in 1..MAX_STRANA && sirka.toLong() * vyska <= MAX_PLOCHA
+    fun vyhovuje(sirka: Int, vyska: Int): Boolean = sirka in 1..MAX_STRANA && vyska in 1..MAX_STRANA
 }
 
 /**
