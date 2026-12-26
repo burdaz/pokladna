@@ -9,7 +9,8 @@ import kotlin.native.Platform
 /**
  * Adaptér pojistky prostředí (docs/27 kap. 2.3): typ Kotlin binárky (`Platform.isDebugBinary`; KGP ho
  * u frameworku volí nejdřív podle `CONFIGURATION` z Xcode), ID = `NSBundle.mainBundle.bundleIdentifier`
- * (nil → null). Každé čtení zvlášť; výjimka → `null` + název výjimky.
+ * (nil → null). Každé čtení zvlášť; výjimka → `null` + název výjimky. Původ instalace ([zjistiInstalaci]) má
+ * vlastní `NEZJISTENO` a do `chybaCteni` nejde (zablokoval by i ladicí binárku).
  */
 internal fun vstupyPojistky(): VstupyPojistky {
     val typ = runCatching { jeLadiciSestaveni() }
@@ -21,6 +22,7 @@ internal fun vstupyPojistky(): VstupyPojistky {
         idAplikace = id.getOrNull(),
         chybaCteni = chyba,
         druhProcesu = DruhProcesu.HLAVNI,
+        instalace = zjistiInstalaci(),
     )
 }
 

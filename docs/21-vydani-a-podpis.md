@@ -147,7 +147,7 @@ shasum -a 256 pokladna-X.Y.Z.apk
 - Před Archive spustit `tools/release/check-bundle-id.sh`; po Archive ověřit ID archivu: `/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleIdentifier" <archiv>.xcarchive/Info.plist` = `cz.ok3nko.pokladna`.
 - Budoucí entitlements (Keychain Sharing, App Groups) **nikdy s napevno zapsaným ID**: jen z `$(PRODUCT_BUNDLE_IDENTIFIER)` (nebo oddělené podle konfigurace) a `kSecAttrAccessGroup` v kódu nenastavovat napevno – jinak by se Debug znovu propojil s produkčním Keychain a daty.
 - Product → Archive → Distribute App → TestFlight / App Store Connect; „Manage Version and Build Number“ vypnout (kap. 1). Verze bere z `version.properties`.
-- **Pojistka prostředí (`27`, P5 A):** Release spuštěný z Xcode (Run se schématem Release) jde ladit (`get-task-allow`) nad **produkčním kontejnerem**; pojistka ho nepozná jako ladicí (typ binárky Kotlin = release, ID produkční). Přijaté riziko, **posoudit před pilotem**. TestFlight/App Store build ověřit ručně: otevře **Domů**, ne chybovou obrazovku pojistky.
+- **Pojistka prostředí (`27`, `54` kap. 4):** Release spuštěný z Xcode (Run se schématem Release) skončí na chybové obrazovce (P11 na iPhonu, P9 na simulátoru); ostrý provoz běží jen z TestFlightu nebo App Storu. Přijaté zbytkové riziko vlastního buildu s identitou autora: `54` kap. 4.5. TestFlight/App Store build ověřit ručně: otevře **Domů**, ne chybovou obrazovku pojistky.
 - Pouze ruční postup na Macu autora; v CI nic (žádné Apple secrets).
 
 ## 7 CI

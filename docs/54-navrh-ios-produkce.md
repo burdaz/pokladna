@@ -202,6 +202,12 @@ Po stávajících P1–P8 (`27` kap. 3, `OvereneProstredi.kt`), jen pro release 
 - Debug (PG) beze změny, i na simulátoru a na Macu.
 - Blokace = `ChybaProstrediScreen` (`27` kap. 2.5), DB ani Keychain se nedotkne; na obrazovce kód „PROSTŘEDÍ-P11“ a „Sdílet log“.
 - Texty: P11 „Tato instalace je vývojová (z Xcode). Ostrá evidence v ní neběží. Nainstalujte Pokladnu znovu z aplikace TestFlight nebo z App Storu, data zůstanou.“ P12 „Nepodařilo se ověřit, odkud je aplikace nainstalovaná. Nainstalujte ji znovu z aplikace TestFlight nebo z App Storu.“ P9/P10 „Ostrá evidence běží jen na iPhonu.“ Stávající bod o běžící lhůtě (`27` kap. 2.5) zůstává, protože blokace může nastat i nad DB s čekajícími tržbami (kap. 2.2).
+- **[ODCHYLKA] Texty změněné při realizaci C1 (rozhodnutí autora 25. 12. 2026):** „nainstalujte znovu“ vedle „neodinstalovávejte“ svádělo ke smazání aplikace i s neodeslanými tržbami. Platí:
+  - P11 „Tato instalace je vývojová (z Xcode). Ostrá evidence v ní neběží. Nainstalujte Pokladnu z aplikace TestFlight nebo z App Storu přes stávající, tu předtím nemažte. Data zůstanou.“
+  - P12 „Nepodařilo se ověřit, odkud je aplikace nainstalovaná. Zavřete ji a znovu otevřete. Když to nepomůže, nahlaste chybu tlačítkem níže a aplikaci nemažte.“
+  - P9/P10 „Ostrá evidence běží jen na iPhonu. Otevřete Pokladnu na iPhonu.“
+  - bod o datech u P9–P12 „Aplikaci neodinstalovávejte a nemažte její data. Neodeslané tržby jsou uložené jen v ní.“; bod o aktualizaci z obchodu se u nich nezobrazí.
+- **Realizace C1:** profil se hledá přes `lstat` nad `bundlePath` (ne `pathForResource`), aby se „soubor chybí“ odlišilo od „nešlo zjistit“; `NEPOUZIVA_SE` smí být i v `OvereneProstredi.kt` (definice a rozhodnutí); tabulku testuje `PojistkaProstrediTest`. Povolené soubory pravidla P9 v `kontrola-prostredi.sh` schválil autor 25. 12. 2026.
 - V App Store Connect vypnout dostupnost na Macu s Apple silicon a ve visionOS (kap. 5.5); u Macu je P10 druhá vrstva, u visionOS stačí vypnutí v App Store Connect [v2.1].
 - Testy: `OvereneProstrediTest` (JVM, každý řádek, Android `NEPOUZIVA_SE` beze změny); na simulátoru release binárka → P9 (rozlišení při kompilaci).
 - CI `kontrola-prostredi.sh`: zjišťování instalace jen v `SI/prostredi/InstalaceIos.kt` a adaptéru (vzor P5).

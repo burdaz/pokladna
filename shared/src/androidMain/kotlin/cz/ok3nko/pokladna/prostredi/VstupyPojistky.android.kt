@@ -21,6 +21,7 @@ internal fun vstupyPojistky(kontext: Context): VstupyPojistky {
         idAplikace = id.getOrNull(),
         chybaCteni = chyba,
         druhProcesu = druh.getOrNull() ?: DruhProcesu.JINY,
+        instalace = InstalaceIos.NEPOUZIVA_SE,
     )
 }
 

@@ -16,14 +16,40 @@ internal const val ID_LADICI = "cz.ok3nko.pokladna.debug"
 internal enum class DruhProcesu { HLAVNI, ZKOUSKA, JINY }
 
 /**
+ * Odkud je aplikace nainstalovaná (docs/54 kap. 4.1). Do ostrého provozu pustí release binárku jen [OBCHOD]
+ * a [NEPOUZIVA_SE].
+ */
+internal enum class InstalaceIos {
+    /** iOS: instalace z App Storu nebo TestFlightu (bez vývojového profilu). */
+    OBCHOD,
+
+    /** iOS: instalace z Xcode (s vývojovým profilem). */
+    VYVOJOVA,
+
+    /** iOS: binárka přeložená pro simulátor. */
+    SIMULATOR,
+
+    /** iOS: aplikace pro iPhone spuštěná na Macu. */
+    MAC,
+
+    /** iOS: nešlo ověřit (fail-closed). */
+    NEZJISTENO,
+
+    /** Jen Android: instalace se nezjišťuje. */
+    NEPOUZIVA_SE,
+}
+
+/**
  * Surové vstupy pojistky z platformního adaptéru; `null` = nezjištěno.
- * [chybaCteni] = jen `simpleName` výjimky při čtení (bez zprávy). [druhProcesu] je povinný, bez výchozí hodnoty.
+ * [chybaCteni] = jen `simpleName` výjimky při čtení (bez zprávy). [druhProcesu] a [instalace] jsou povinné,
+ * bez výchozí hodnoty.
  */
 internal class VstupyPojistky(
     val ladiciBinarka: Boolean?,
     val idAplikace: String?,
     val chybaCteni: String? = null,
     val druhProcesu: DruhProcesu,
+    val instalace: InstalaceIos,
 )
 
 /** Důvod blokace; [kod] se ukazuje na chybové obrazovce (`PROSTŘEDÍ-P5`) a zapisuje do logu. */
@@ -40,6 +66,18 @@ enum class DuvodBlokace(val kod: String) {
 
     /** Jiný než hlavní a zkušební proces: nic se nespustí (jako dnes). */
     JINY_PROCES("P8"),
+
+    /** Vydaná binárka na simulátoru. */
+    PRODUKCE_NA_SIMULATORU("P9"),
+
+    /** Vydaná binárka na Macu. */
+    PRODUKCE_NA_MACU("P10"),
+
+    /** Vydaná binárka nainstalovaná z Xcode. */
+    VYVOJOVA_INSTALACE("P11"),
+
+    /** Vydaná binárka, u které nešlo ověřit původ instalace. */
+    INSTALACE_NEZJISTENA("P12"),
 }
 
 /** Provoz procesu (docs/45 kap. 3.1); vzniká jen ve [OvereneProstredi.vyhodnot]. */
@@ -85,7 +123,10 @@ class OvereneProstredi private constructor(val prostredi: EetEnvironment, val pr
     internal companion object {
         /**
          * Rozhodovací tabulka docs/27 kap. 3. Čistá, nikdy nehází. Povoleno ⇔ (debug, ID_LADICI) nebo
-         * (release, ID_PRODUKCE); porovnání ID přesné (`==`, bez trim, citlivé na velikost písmen).
+         * (release, ID_PRODUKCE); porovnání ID přesné (`==`, bez trim, citlivé na velikost písmen). Vydaná binárka
+         * navíc musí mít povolenou instalaci (docs/54 kap. 4.3), ladicí ne.
+         *
+         * Pořadí blokací: nejdřív [duvodBlokace] (P1–P8), teprve pak [duvodInstalace] (P9–P12).
          */
         fun vyhodnot(v: VstupyPojistky): StavStartu {
             val typ = when (v.ladiciBinarka) {
@@ -94,11 +135,25 @@ class OvereneProstredi private constructor(val prostredi: EetEnvironment, val pr
                 null -> TYP_NEZNAMY
             }
             val provoz = provozPro(v)
-            return if (provoz != null) {
+                ?: return StavStartu.Zablokovano(duvodBlokace(v), typ)
+            val instalace = when (provoz) {
+                Provoz.VYVOJ -> null
+                Provoz.OSTRY, Provoz.ZKUSEBNI -> duvodInstalace(v.instalace)
+            }
+            return if (instalace == null) {
                 StavStartu.Povoleno(OvereneProstredi(prostrediProvozu(provoz), provoz), typ)
             } else {
-                StavStartu.Zablokovano(duvodBlokace(v), typ)
+                StavStartu.Zablokovano(instalace, typ)
             }
+        }
+
+        /** Důvod blokace vydané binárky podle původu instalace; `null` = smí běžet. Bez `else` schválně. */
+        private fun duvodInstalace(instalace: InstalaceIos): DuvodBlokace? = when (instalace) {
+            InstalaceIos.OBCHOD, InstalaceIos.NEPOUZIVA_SE -> null
+            InstalaceIos.SIMULATOR -> DuvodBlokace.PRODUKCE_NA_SIMULATORU
+            InstalaceIos.MAC -> DuvodBlokace.PRODUKCE_NA_MACU
+            InstalaceIos.VYVOJOVA -> DuvodBlokace.VYVOJOVA_INSTALACE
+            InstalaceIos.NEZJISTENO -> DuvodBlokace.INSTALACE_NEZJISTENA
         }
 
         /** Tabulka docs/45 kap. 3.1: (typ, ID, druh procesu) → provoz; vše ostatní je blokace (`null`). */

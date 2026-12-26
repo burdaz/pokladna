@@ -19,6 +19,10 @@
     <!-- Chybová obrazovka pojistky prostředí (docs/27 kap. 2.5). Záměrně bez typu binárky a ID aplikace. -->
     <string name="env_block_title">Aplikace je zablokovaná – evidence tržeb stojí</string>
     <string name="env_block_text">Tato instalace je chybně sestavená: typ sestavení neodpovídá označení aplikace. Aby se tržby nedostaly do nesprávného prostředí EET, aplikace teď nic neodesílá a nové tržby v ní evidovat nelze.</string>
+    <string name="env_block_text_dev_install">Tato instalace je vývojová (z Xcode). Ostrá evidence v ní neběží. Nainstalujte Pokladnu z aplikace TestFlight nebo z App Storu přes stávající, tu předtím nemažte. Data zůstanou.</string>
+    <string name="env_block_text_unknown_install">Nepodařilo se ověřit, odkud je aplikace nainstalovaná. Zavřete ji a znovu otevřete. Když to nepomůže, nahlaste chybu tlačítkem níže a aplikaci nemažte.</string>
+    <string name="env_block_text_not_iphone">Ostrá evidence běží jen na iPhonu. Otevřete Pokladnu na iPhonu.</string>
+    <string name="env_block_keep_data_install">Aplikaci neodinstalovávejte a nemažte její data. Neodeslané tržby jsou uložené jen v ní.</string>
     <string name="env_block_keep_data">Aplikaci neodinstalovávejte a nemažte její data. Neodeslané tržby jsou v ní uložené a odešlou se po aktualizaci.</string>
     <string name="env_block_update">Aktualizujte aplikaci z obchodu (Google Play, App Store). Když to nepomůže, nahlaste chybu tlačítkem níže.</string>
     <string name="env_block_deadline">Neodeslané tržby se teď neodesílají a zákonná lhůta pro jejich doslání běží. Řešte to hned.</string>

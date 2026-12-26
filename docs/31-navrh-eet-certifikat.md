@@ -499,7 +499,7 @@ expect object OvereniPodpisuRsa { fun over(certifikatDer: ByteArray, data: ByteA
 - `kSecAttrIsExtractable`/`IsSensitive` jsou atributy macOS. `SecKeyCopyExternalRepresentation` selže jen u Secure Enclave nebo čipové karty a SE RSA neumí. Kód v našem procesu tedy softwarový klíč exportovat umí.
 - **Zbytkové riziko:**
   - odpovídá U7 (jailbreak, mimo rozsah `16` kap. 11), protože do procesu podepsaného App Storem se cizí kód bez jailbreaku nedostane;
-  - a debug buildům s `get-task-allow` (připojený debugger);
+  - a debug buildům s `get-task-allow` (připojený debugger); ostrý provoz ve vývojové instalaci blokuje pojistka P11 (`27` kap. 3), ale vlastní build podepsaný identitou autora (stejné ID a tým, tedy stejná skupina Keychainu) na odemčeném spárovaném iPhonu ji může vynechat (`54` kap. 4.5);
   - na rozdíl od Androidu, kde klíč z AKS nevytáhne ani root.
 - **Opatření (C7 A):** `ThisDeviceOnly`, bez synchronizace a skupiny, jediná exportní cesta `zapisKlicPresData` hlídaná CI, fakt ověřit na iPhonu.
 
