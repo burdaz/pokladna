@@ -321,7 +321,7 @@ class DekoderObrazkuIosKritickyTest {
 
     @Test
     fun velkePng2000x1250JeOkVCasovemLimitu(): Unit = runBlocking {
-        // PNG se zmenšuje až po plném dekódování (~160 MB přechodně, návrh kap. 5)
+        // PNG se zmenšuje až po plném dekódování (2000 × 1250 RGBA ~10 MB přechodně)
         val png = pestryObrazek(PNG, 2_000, 1_250)
         assertTrue(png.size < LIMIT_SOUBORU_LOGA, "PNG 2000x1250 má ${png.size} B, má být pod 10 MiB")
         val start = TimeSource.Monotonic.markNow()

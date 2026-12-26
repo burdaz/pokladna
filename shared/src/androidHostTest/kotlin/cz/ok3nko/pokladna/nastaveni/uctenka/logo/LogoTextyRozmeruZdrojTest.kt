@@ -50,8 +50,8 @@ class LogoTextyRozmeruZdrojTest {
         for (klic in listOf("help_size", "err_dimensions")) {
             val volani = Regex("""Res\.string\.receipt_logo_$klic,(.*?)\)""").find(obsah)?.groupValues?.get(1)
             assertEquals(
-                "LogoUctenky.MAX_SIRKA, LogoUctenky.MAX_VYSKA, MezeRozmeru.MAX_STRANA,".replace(" ", ""),
-                volani?.replace(" ", ""),
+                "LogoUctenky.MAX_SIRKA,LogoUctenky.MAX_VYSKA,MezeRozmeru.MAX_STRANA",
+                volani?.replace(" ", "")?.trimEnd(','),
                 klic,
             )
         }

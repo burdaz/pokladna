@@ -494,10 +494,12 @@ class DekoderObrazkuAndroidKritickyTest {
     }
 
     @Test
-    fun velkyObrazekSeZmensiPresVzorek() {
-        // 2 000 × 1 250 (mez strany) → vzorek 1 → 384 × 240; podvzorkování je jen obrana do hloubky (vzorek níž)
+    fun obrazekNaMeziSeZmensiDoRamecku() {
+        // 2 000 × 1 250 a 2 000 × 2 000 (mez strany) → vzorek 1 → rámeček; podvzorkování je jen obrana do hloubky
         val png = Png.seda(2_000, 1_250) { x, _ -> if (x < 1_000) 0 else 255 }
         assertVlevoCernaVpravoBila(dekoduj(png), "2000x1250")
+        val ctverec = Png.seda(2_000, 2_000) { x, _ -> if (x < 1_000) 0 else 255 }
+        assertVlevoCernaVpravoBila(dekoduj(ctverec), "2000x2000")
         assertEquals(1, DekoderObrazkuAndroid.vzorek(2_000))
         assertEquals(1, DekoderObrazkuAndroid.vzorek(2_048))
         assertEquals(2, DekoderObrazkuAndroid.vzorek(2_049))
