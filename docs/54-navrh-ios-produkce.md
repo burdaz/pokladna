@@ -1,6 +1,6 @@
 # 54 – Návrh: ostrý provoz (PRODUKCE) na iPhonu (PR C)
 
-Stav 25. 12. 2026: **v2.1 schválena autorem 25. 12. 2026** (všechny otázky varianta A, kap. 0.2a) po 2. (posledním) kole posudků (oponent, bezpecak, kontrolor-eet; vypořádání kap. 14). Navazuje na `52` (PR A #166, B #170, D) a `53` (iOS-B, #176, #187, #189). Produkční kód se tímto dokumentem nemění.
+Stav 25. 12. 2026: **v2.1 schválena autorem 25. 12. 2026** (všechny otázky varianta A, kap. 0.2a; 26. 12. 2026 doplněna rozhodnutí k ručním branám, kap. 0.2a a 8.1) po 2. (posledním) kole posudků (oponent, bezpecak, kontrolor-eet; vypořádání kap. 14). Navazuje na `52` (PR A #166, B #170, D) a `53` (iOS-B, #176, #187, #189). Produkční kód se tímto dokumentem nemění.
 
 **Vazby:** `52` kap. 0.0, 2.4, 2.5, 3.3, 4, 6, 11, 12, 13 · `53` kap. 5, 9, 11 · `27` (P5, kap. 2.3, 2.5, 3, 4.3) · `24` kap. 2.2, 4, 5, 13 · `25` kap. 6.1, 6.2 · `43` kap. 2.3, 2.4 · `32` kap. 3.7 · `19` kap. 0b, `20`, `37` kap. 13 (B-2) · `16` R7, R15, R17, R22, kap. 6.6.1 · `17` kap. 6 · `26` · `04` kap. 3.5, 7.1 · `45` kap. 3.8 · `39` (první ostrý test) · `21` (vydání) · `09` · `12` fáze „iOS release“.
 
@@ -71,6 +71,13 @@ Stav 25. 12. 2026: **v2.1 schválena autorem 25. 12. 2026** (všechny otázky va
 - **Q1 A:** PRODUKCE na iPhonu jen z buildu z TestFlightu nebo App Storu. Nahrazuje `52` Q12 B a upravené Q13 (kap. 0.0, změna vstupu: ADP).
 - **Q8 A:** autor souhlasí se smazáním obou aplikací Personal Team (Release i Debug) na svém iPhonu v okamžiku přechodu na placený tým, před ostrými daty. Provede se až po ohlášení autorovi; jinak na iPhonu autora dál platí jen nedestruktivní postupy.
 - Pořadí PR podle kap. 10: C0, C1, C2 nezávisle → C3 → ruční brány na buildu z TestFlightu (Q16 A: build z větve C4 před merge) → C4.
+
+**Doplněno 26. 12. 2026 (rozhodnutí autora po ručním ověření iPhonu, `09` kap. 13):**
+
+- **`fullfsync` (`52` Q21 B):** zapnout bez měření, trvanlivost před rychlostí; zpomalení prodeje ověří autor běžným prodejem. Tím je splněná B-iOS-8 (`fix/ios-fullfsync`, `16` O4).
+- **B-iOS-6, B-iOS-7, B-iOS-10 → přijaté riziko, neblokují:** nejhorší výsledek je čekající tržba nebo srozumitelná chyba, ne ztráta dat. Keychain po restartu pokryl kontrakt C0, návrat do aplikace kroky C1 a D8, ochranu souborů krok A4. Zapsáno v registru rizik `16` kap. 11.
+- **B-iOS-3 (proxy s vlastní CA) odloženo** spolu s Android R-8; zůstává brána.
+- **Vynechané kroky ručního ověření** (duplicitní nebo neblokující): části E, G, H, I, J, K, N, L a z části F vše kromě F7.
 
 ### 0.3 Varianty podrobně
 
@@ -365,17 +372,17 @@ Sloupec „Krok 7“ odkazuje na řádky rozhodovací tabulky `24` kap. 4.
 
 | ID | Co | Build | Jak se pozná | Blokuje |
 |---|---|---|---|---|
-| B-iOS-1 | kontrakt trezoru (kap. 3), běh 1, restart, běh 2 | kontrakt | výpis testů | **[MERGE C4]** |
-| B-iOS-2 | S2–S4, S9 (HTTP/1.1 z Darwin); z Macu bez POST `openssl s_client -alpn h2,http/1.1` a `curl --http2 -I` na produkční endpoint (ALPN, `Alt-Svc`, `19` kap. 0b) | D, Mac | Diagnostika, log, výpis příkazů | [MERGE C4] |
-| B-iOS-3 | S10: profil s uživatelskou CA bez plné důvěry → TLS selže; s plnou důvěrou spojení projde (přijaté riziko, `12` fáze 2), podvrženou odpověď odmítne B-2 | D | log | [MERGE C4] |
-| B-iOS-4 | B-2 na iPhonu: každá PG odpověď `Overen` (log), `:eet:iosSimulatorArm64Test` s vektory lokálně zelené (Q15 A) | D, simulátor | log, souhrn testů | [MERGE C4] |
+| B-iOS-1 | kontrakt trezoru (kap. 3), běh 1, restart, běh 2 | kontrakt | výpis testů | **[MERGE C4]**; **splněno 26. 12. 2026** (`09` kap. 13) |
+| B-iOS-2 | S2–S4, S9 (HTTP/1.1 z Darwin); z Macu bez POST `openssl s_client -alpn h2,http/1.1` a `curl --http2 -I` na produkční endpoint (ALPN, `Alt-Svc`, `19` kap. 0b) | D, Mac | Diagnostika, log, výpis příkazů | [MERGE C4]; S2–S4 a S9 z iPhonu splněno 26. 12. 2026 (`09` kap. 13) |
+| B-iOS-3 | S10: profil s uživatelskou CA bez plné důvěry → TLS selže; s plnou důvěrou spojení projde (přijaté riziko, `12` fáze 2), podvrženou odpověď odmítne B-2 | D | log | [MERGE C4]; **odloženo** spolu s Android R-8, zůstává brána (kap. 0.2a) |
+| B-iOS-4 | B-2 na iPhonu: každá PG odpověď `Overen` (log), `:eet:iosSimulatorArm64Test` s vektory lokálně zelené (Q15 A) | D, simulátor | log, souhrn testů | [MERGE C4]; PG odpovědi na iPhonu ověřené 26. 12. 2026 (`09` kap. 13) |
 | B-iOS-5 | ochrana souborů a vyloučení ze zálohy: v iCloud „Pokladna ≈ 0 kB“ s **produkční** DB (`52` kroky 3, 4); DB založí jen krok Odpovědnost, nic dalšího (Q16 A) [v2.1] | TF-C4 | Nastavení iCloud, log | [MERGE C4] |
-| B-iOS-6 | Keychain: restart, před prvním odemčením (`52` kroky 2, 9) | D | log | [MERGE C4] |
-| B-iOS-7 | pozadí: BGTask, zamčený telefon, vypršení, síť, pozadí omezené, displej (`52` kroky 5–11, 15, 16) | D | log | [MERGE C4] |
+| B-iOS-6 | Keychain: restart, před prvním odemčením (`52` kroky 2, 9) | D | log | ~~[MERGE C4]~~ **přijaté riziko, neblokuje** (kap. 0.2a; restart pokryl kontrakt C0) |
+| B-iOS-7 | pozadí: BGTask, zamčený telefon, vypršení, síť, pozadí omezené, displej (`52` kroky 5–11, 15, 16) | D | log | ~~[MERGE C4]~~ **přijaté riziko, neblokuje** (kap. 0.2a; ověřené kroky C1, C2, D1–D3, D5–D8, `09` kap. 13) |
 | B-iOS-7a | oznámení [v2.1]: termíny 2/24/40 h testy na simulátoru (stávající `PlanovacBgTaskTest`) a na TF-C4 jen jako **naplánované** požadavky (log); **doručení** v Debug PG (stejný kód plánování, PG jen s dočasnou ladicí volbou nebo z testu plánovače). 24 a 40 h se na živo v PRODUKCI neověřují: úmyslné zdržení ostré tržby by odporovalo „bezodkladně“ (§ 20); zbytkové riziko kap. 11 | simulátor, TF-C4, D | souhrn testů, log | [MERGE C4] jen plánování; doručení ne |
-| B-iOS-8 | `fullfsync` změřen a rozhodnut (`52` Q21, `16`): bez `F_FULLFSYNC` může výpadek napájení vrátit potvrzený zápis a **tržba se ztratí** | měřicí větev | `09` | [MERGE C4] |
+| B-iOS-8 | `fullfsync` změřen a rozhodnut (`52` Q21, `16`): bez `F_FULLFSYNC` může výpadek napájení vrátit potvrzený zápis a **tržba se ztratí** | ~~měřicí větev~~ | `16` O4 | [MERGE C4]; **splněno** zapnutím bez měření (`52` Q21 B, kap. 0.2a, `fix/ios-fullfsync`) |
 | B-iOS-9 | pojistka: D → PG; Release z Xcode → blokace s kódem „PROSTŘEDÍ-P11“; TF → bez blokace (onboarding PRODUKCE zatím „Evidence neběží“, `PRODUKCE_POVOLENA_IOS = false`) a v logu `instalace=OBCHOD` (F1); `codesign` entitlements `.ipa` | D, Xcode Release, TF | obrazovka, „Sdílet log“ | [MERGE C4] |
-| B-iOS-10 | záloha a obnova na iPhonu (`53` 11.3) | D | výsledek obnovy | [MERGE C4] |
+| B-iOS-10 | záloha a obnova na iPhonu (`53` 11.3) | D | výsledek obnovy | ~~[MERGE C4]~~ **přijaté riziko, neblokuje** (kap. 0.2a); uložení zálohy do iCloud Drive a Nextcloudu selhává, řeší `fix/ios-export-cloud` |
 | B-iOS-11 | tisk BLE (ověřeno 25. 12., #189) | – | – | ne, zápis |
 | B-iOS-12 | Q4 (C2) v `main`; Q11, Q13, texty a `26` D12, `04` kap. 7.1 jsou součástí C4 (posoudí kontrolor-eet) | review | – | [MERGE C4] |
 | B-iOS-13 | pád a hodiny (`52` kroky 12, 13) | D | log | ne, zápis |
@@ -460,7 +467,7 @@ Allowlisty CI mění jen autor; PR je předloží k souhlasu.
 | kontrakt nejde spustit (Q2 A) | zdržení C0 | Q2 B |
 | obnova iPhonu ze zálohy | duplicitní `porad_cis` | R-Z1 |
 | DB v záloze iPhonu | duplicita (kap. 7.2 ř. 8) | R-Z2, B-iOS-5 |
-| ztráta potvrzeného zápisu po výpadku napájení | ztracená tržba | B-iOS-8 |
+| ztráta potvrzeného zápisu po výpadku napájení | ztracená tržba | B-iOS-8: `fullfsync` a `checkpoint_fullfsync` zapnuté (26. 12. 2026) |
 | produkční odpověď FS na iPhonu neověřená | tržba čeká | kap. 8.3 |
 | doručení oznámení 24 a 40 h v PRODUKCI na živo neověřené [v2.1] | oznámení nemusí přijít | plánování ověřené testy a logem, doručení v PG; přijato (ověřit by šlo jen zdržením ostré tržby) |
 | build z větve C4 s otevřenou PRODUKCÍ [v2.1] | ostrá data z neslučeného kódu | jen krok Odpovědnost, po merge zneplatnit, archiv z čistého pushnutého commitu |

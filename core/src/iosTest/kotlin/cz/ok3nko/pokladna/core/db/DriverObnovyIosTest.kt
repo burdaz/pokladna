@@ -300,6 +300,8 @@ class DriverObnovyIosTest {
             assertEquals("exclusive", d.dotazString("PRAGMA locking_mode"))
             assertEquals(2L, d.dotazLong("PRAGMA synchronous"))
             assertEquals(1L, d.dotazLong("PRAGMA recursive_triggers"))
+            assertEquals(1L, d.dotazLong("PRAGMA fullfsync"))
+            assertEquals(1L, d.dotazLong("PRAGMA checkpoint_fullfsync"))
             d.exec("CREATE TABLE test_po_obnove (a INTEGER)")
             d.exec("INSERT INTO test_po_obnove VALUES (42)")
             val soubory = platforma.vypis(a)

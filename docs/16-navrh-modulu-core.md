@@ -406,7 +406,7 @@ API je dostupné až po posledním kroku (K3). Kroky:
    **Za běhu:** Android `onCorruption` (výchozí implementace soubor maže!) se přepíše, stejně jako reakce na `SQLITE_CORRUPT` na všech platformách. Za běhu se **jen** zapíše příznak, zavře DB a `PokladnaCore`, `zdravi = POSKOZENA` a UI zastaví prodej i frontu viditelnou chybou. Soubor se přejmenuje až v tomto kroku při dalším otevření.
 3. **Pragmy (N8, D-e).**
    - **Android:** `setWriteAheadLoggingEnabled(true)` **před otevřením** (jinak framework při každém otevření 2× přepíná žurnál a zapisuje hlavičku i do poškozené DB); `allowDataLossOnRecovery(false)`; framework zakládá `android_metadata` (tolerováno, mimo objekty schématu). `onConfigure`: `setForeignKeyConstraintsEnabled(true)`, `enableWriteAheadLogging()`; `onOpen`: `PRAGMA synchronous=FULL`, `PRAGMA recursive_triggers=ON`; od PR 2b se `synchronous` a `recursive_triggers` nastavují přes `execPerConnectionSQL` (API 30, v `onConfigure`), takže je obnoví každé nově vytvořené spojení (drift pragmat na zařízení, `09` kap. 6). `OpenParams` přes androidx helper dostupné nejsou.
-   - **iOS:** `DatabaseConfiguration.Extended(foreignKeyConstraints = true, synchronousFlag = FULL)` + PRAGMA, `fullfsync` podle O4.
+   - **iOS:** `DatabaseConfiguration.Extended(foreignKeyConstraints = true, synchronousFlag = FULL)` + PRAGMA; `fullfsync = ON` a `checkpoint_fullfsync = ON` na každém spojení (O4, 26. 12. 2026), zpětně čtené spolu s ostatními.
    - **JVM:** `Properties`.
    - **Všude zpětné čtení** `foreign_keys=1`, `journal_mode=wal`, `synchronous=2`, `recursive_triggers=1`, při neshodě `NevhodnaPlatforma`. Ověřeno instrumentovaně na Androidu 12 a 15 (`09` S7). Kontrola za běhu (D2 = B1, **PR 2b hotovo**): `ZapisDb.zapisovaTransakce { }` přečte pragmy v transakci, při neshodě je obnoví (`execPerConnectionSQL` na Androidu, jinde pragmy mimo transakci) a jednou zopakuje, jinak `NevhodnaPlatforma` (`22` kap. 10).
 4. **`quick_check` (N9).** Při spuštění po příznaku nebo po migraci synchronně, jinak hned po otevření na pozadí. Selhání se řeší jako poškození za běhu (krok 2). Na roční vzorku dat změřit; je-li < 100 ms, smí běžet vždy synchronně (`06` kap. 11: start < 2 s).
@@ -1762,7 +1762,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | Hrozba | Aktiva | Opatření |
 |---|---|---|
 | U5 změní Data, smaže frontu, pošle jinam, přepíše POK | A2, A3, A6 | triggery a CHECK, vrstvy z kap. 7, zákaz OR REPLACE, testy |
-| Ztráta commitu při vybití | A2 | `synchronous=FULL` se zpětným čtením, `fullfsync` (O4) |
+| Ztráta commitu při vybití | A2 | `synchronous=FULL` se zpětným čtením; iOS navíc `fullfsync` a `checkpoint_fullfsync` se zpětným čtením (O4, 26. 12. 2026) |
 | Poškozená DB smazána nebo nahrazena prázdnou; I/O chyba vyložená jako poškození | A2, A4 | kap. 3.5 kroky 1, 2, 6 (N-1, N-3, K-1) |
 | Zamčený telefon zastaví doslání na iOS | A2 | sonda skutečného přístupu, `AfterFirstUnlock`, `CompleteUntilFirstUserAuthentication` (N-1, R19) |
 | U4 škodlivá záloha (views, triggery, nekonzistence) | A2–A5 | kap. 6.6.2 (R-2, D-a) |
@@ -1797,6 +1797,8 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | Výpis chyb SQLiteru (SQL, texty RAISE, stack trace) do logu zařízení na iOS | A5 | SQLiter na iOS bez výpisu (tichý logger, autor 15. 12. 2026 – A); chyby DB jen přes výjimky do core a Kermit s redakcí (typ a kód) |
 | Rozdíl SQLite mezi platformami | A2 | dialekt 3.30, testy na iOS, kontrolní bod na Androidu 12 |
 | Max. 9 čísel zařízení | A4 | výběr Z vylučuje jen aktuální rok a historii; později nový formát |
+| Ruční vstupy kontrolované přes `isDigit` (částky, datum, IČO, ID jednotky, poslední číslo účtenky) propustí ne-ASCII číslice (např. arabsko-indické, plnošířkové) | A2, A4 | **nízké, přijaté riziko** (autor 25. 12. 2026), neopravuje se: vstup zadává obsluha sama na vlastním telefonu a číselná klávesnice nabízí jen 0–9. Kód verze a tvar EIČ přijímají jen 0–9 (#194) |
+| iOS: restart a první odemčení, pozadí a BGTask, záloha a obnova na iPhonu neověřené ručně (`54` B-iOS-6, 7, 10) | A2, A4 | **přijaté riziko** (autor 26. 12. 2026), brány neblokují: nejhorší výsledek je čekající tržba nebo srozumitelná chyba, ne ztráta dat. Keychain po restartu pokryl kontrakt C0 (`09` kap. 13), návrat do aplikace C1/D8 a ochranu souborů A4 ruční ověření (`09` kap. 13) |
 
 ---
 
@@ -1818,7 +1820,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | R12 | Zmrazení v1 | při prvním distribuovaném buildu | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R13 | Konfigurace | **typované jednořádkové tabulky + klíč–hodnota pro UI** | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R14 | PIN | **mimo DB** | – | **SCHVÁLENO autorem 12. 12. 2026** |
-| R15 | Trvanlivost | **`synchronous=FULL` se zpětným čtením; iOS `fullfsync` po změření (O4)** | – | **SCHVÁLENO autorem 12. 12. 2026** |
+| R15 | Trvanlivost | **`synchronous=FULL` se zpětným čtením; iOS `fullfsync` po změření (O4)**; O4 uzavřeno 26. 12. 2026: iOS `fullfsync` a `checkpoint_fullfsync` zapnuté bez měření, se zpětným čtením | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R16 | Množství | **tisíciny; `ext_*` v2** | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R17 | Odmítnutá tržba | kód 4: `CEKA` a automaticky po změně certifikátu; 2/3/6/7: `ODMITNUTA`, jen ruční zařazení se stejnými Daty; náprava podle rozhodnutí autora (`26` D1): (a) stejné `porad_cis` s opravenými Daty, nebo (b) nová tržba s novým `porad_cis` a lokální vazbou | do rozhodnutí autora jen ruční zařazení | **Základ (ruční zařazení) schválen autorem 12. 12. 2026; náprava (a)/(b) (D1) NENÍ schválená:** (a) je jen doporučená, autor rozhodne podle `26` D1 před zmrazením schématu v1 (nejpozději před ostrým provozem). **[P8 A, 14. 12. 2026]** trigger `trzba_shoda_cisla` hlídá jen první tržbu k číslu, takže (a) nebrání (dnes ji odmítne `trzba_porad_cis`, kap. 4.6) |
 | R18 | Schéma ve fázi 2 | jádro; zbytek v1 ve fázi 4 | – | **SCHVÁLENO autorem 12. 12. 2026** |
@@ -1861,7 +1863,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 1. **O1** Údaje prodávajícího na kopii účtenky: aktuální, nebo snímek z doby prodeje? (fáze 4)
 2. **O2** ~~Výchozí `id_pokl`: `MOBIL1`, nebo `MOBIL{Z}`?~~ **Uzavřeno 14. 12. 2026 [P4 A]:** `MOBIL-` + 4 náhodné znaky z `[A-HJ-NP-Z2-9]` (bez 0/O, 1/I), nikdy odvozené ze Z (`25` kap. 6.4; implementace 5b).
 3. **O3** HTTP/1.1 na iOS (Darwin to vynutit neumí): **ověřeno 12. 12. 2026** (ALPN nevyjednán, PG bez `Alt-Svc`), uzavřít variantou A s podmínkou zopakovat ALPN/`Alt-Svc` před ostrým provozem (fáze 6); CIO vyloučeno (F12), `19` kap. 5.
-4. **O4** iOS `fullfsync`: změřit a rozhodnout.
+4. **O4** ~~iOS `fullfsync`: změřit a rozhodnout.~~ **Uzavřeno 26. 12. 2026 (autor, `52` Q21 B „trvanlivost před rychlostí“):** zapnuto bez měření. Na každém spojení iOS DB (zápis, čtení i kopie obnovy) `PRAGMA fullfsync = ON` a `checkpoint_fullfsync = ON` (hák SQLiteru `onCreateConnection`, `obnovPragmy`, `DriverObnovyIos`), zpětné čtení na zapisujícím spojení při otevření i v každé zápisové transakci (`DriverFactory.pragmy`, `PragmyDb.FULLFSYNC`). Android beze změny. Zpomalení prodeje ověří autor běžným prodejem.
 5. **O5** OID politiky playgroundu (`02` 10.2 vs. `03` 10.4): **vyřešeno N-4** (vydavatel primárně, obě OID akceptována v PG). `03` kap. 4.2 opraveno 12. 12. 2026.
 6. **O6** `06` kap. 6 má Z 1–9, playground ale používá Z = 0: **vyřešeno**, `06` upraveno 12. 12. 2026.
 7. **O7** `podpis_overen` ve v1 (návrh), nebo migrací s fází 5?

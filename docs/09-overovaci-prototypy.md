@@ -147,7 +147,7 @@ Rozdíl v počtech je dán testy jen pro danou platformu (`jvmTest`, `iosTest`, 
 
 **Zjištění z testů na zařízení a simulátoru:**
 - WAL bez souboru `-shm` trvalou chybou čtení není: spojení jen pro čtení `-shm` založí (JVM, iOS simulátor, Android API 31 i 35). Trvalá chyba byla ověřena jen na iOS simulátoru: DB ve WAL bez `-wal` → `CANTOPEN` s `errno` `ENOENT`. `errno` (`sqlite3_system_errno`) zná jen iOS (`22` kap. 2.1).
-- Neověřeno (zbývá): iOS ochrana souborů a `F_FULLFSYNC` adresáře na zařízení (PR 7, S8), Android 12 na fyzickém telefonu.
+- Neověřeno (zbývá): iOS ochrana souborů a `F_FULLFSYNC` adresáře na zařízení (PR 7, S8), Android 12 na fyzickém telefonu. Ochranu souborů DB na iPhonu potvrdil log 26. 12. 2026 (kap. 13).
 
 ## 6a. Klon a restart řady, zpevněné čtení odložených DB (PR 2c `feat/core-klon`, 13. 12. 2026)
 
@@ -199,7 +199,7 @@ Poznámky:
 - Xcode 27.2 nemá samostatnou aplikaci Simulator, simulátory se zobrazují v aplikaci **DeviceHub** (`Xcode.app/Contents/Applications/DeviceHub.app`). Soubory do simulátoru: složka „File Provider Storage“ ve skupině `LocalStorage` aplikace Soubory (`xcrun simctl get_app_container booted com.apple.DocumentsApp groups`).
 - Simulátor nenahrazuje fyzický iPhone (Security.framework, Keychain, ochrana dat). Brána S2–S4 pro iOS zůstává otevřená.
 
-**Zbývá pro bránu fáze 1:** fyzický iPhone (S2, S3, S4 se S9 a S10) a S5 (BLE tisk) na obou platformách.
+**Zbývá pro bránu fáze 1:** fyzický iPhone (S2, S3, S4 se S9 a S10) a S5 (BLE tisk) na obou platformách. Doplněno 26. 12. 2026: S2–S4 se S9 na iPhonu ověřené (kap. 13), S10 s proxy odloženo spolu s Android R-8.
 
 ## 8. S11 – ochrana dat Android (PR 7c)
 
@@ -356,3 +356,29 @@ Stejný simulátor, build `4585673c`, provedl autor podle `docs/53` 11.2 bod 8. 
 Automaticky (XCUITest mimo repo, dočasný simulátor iOS 27.2) prošel i dvojklik na soubor a na tlačítko, zavření gestem dolů a nové otevření a „Zpět“ během načítání pickeru. Log potvrdil, že při dvojkliku na soubor iOS volá `didPick` dvakrát.
 
 Neověřeno: druhý import `.p12` hned po prvním, sdílení exportu, fyzický iPhone.
+
+## 13. iPhone autora: kontrakt trezoru a ruční ověření (26. 12. 2026)
+
+**Zařízení:** iPhone 16 Pro, iOS 27.3. Placený tým (Individual) se stejným Team ID jako dřívější Personal Team: Keychain zůstal zachovaný a certifikát po přeinstalaci zůstal v telefonu. Mazání aplikací Personal Team (`54` Q8) proto nebylo potřeba.
+
+**Kontrakt trezoru C0** (`tools/ios/kontrakt-zarizeni.sh`, `54` kap. 3), `main` 0cc3f6d8:
+
+- běh 1: 72/72 (6 tříd), restart telefonu, běh 2: 1/1, pak úklid a odinstalace OK;
+- `54` F7 (proces bez `UIApplicationMain` doběhne): OK.
+- → **B-iOS-1 splněno.**
+
+**Ruční ověření** (ladicí aplikace, PLAYGROUND; kódy kroků z ručního postupu podle `52` kap. 12):
+
+| Část | Výsledek | Brána `54` kap. 8.1 |
+|---|---|---|
+| A1–A10 | OK: PG ověřovací i ostrý mód `Prijato` (S4, skutečné TLS z iPhonu), golden test SHODA (S3), certifikát a uložený klíč (S2), Keychain přežije ukončení aplikace. Log: „Ochrana souborů DB: v pořádku“ (3 soubory), záloha vyloučena, registrace BGTask nebyla odmítnuta | B-iOS-2 (S2–S4, S9 z iPhonu), B-iOS-4 (PG odpovědi ověřené) |
+| B1–B6 | OK: záloha iCloud na telefonu vypnutá, v iCloud u Pokladny nic; O aplikaci (zdrojový kód, zásady, nahlášení chyby, dotaz k osobním údajům, licence knihoven) | – |
+| B7 | chyba: falešné upozornění na omezené pozadí. Opraveno v #200 a ověřeno na iPhonu spolu s D1–D3 | – |
+| C1, C2 | OK: po návratu do aplikace tržba odejde; dvě offline tržby a třetí po obnovení sítě, všechny `Prijato` (R27) | B-iOS-7 (přijaté riziko) |
+| D1–D3 | OK (po #200): omezené pozadí a úsporný režim zobrazí a skryjí pruh | B-iOS-7 |
+| D5–D8 | OK: přepínač „Nezhasínat displej“ drží displej s čekající tržbou, po odeslání a mimo aplikaci platí systémový zámek | B-iOS-7 |
+| F7 | OK: Sdílet PDF účtenky | – |
+
+- **Záloha do iCloud Drive a Nextcloudu selhává.** Řeší se samostatně (`fix/ios-export-cloud`); B-iOS-10 je přijaté riziko (`54` kap. 0.2a).
+- **Vynechané části** (rozhodnutí autora 26. 12. 2026, duplicitní nebo neblokující): E, G, H, I, J, K, N, L a z části F vše kromě F7. Neověřené proto zůstávají S8 a skutečné BGTask (I, K, N), pád a hodiny (J, B-iOS-13), S10 s proxy (L, B-iOS-3 odloženo spolu s Android R-8).
+- **`fullfsync`** se neměřil (část J vynechána): autor 26. 12. 2026 rozhodl zapnout bez měření (`52` Q21 B, `16` O4) → B-iOS-8 splněno v `fix/ios-fullfsync`. Zpomalení prodeje ověří autor běžným prodejem.

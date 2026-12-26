@@ -70,7 +70,14 @@ import kotlin.coroutines.cancellation.CancellationException
  * iOS: `NativeSqliteDriver` nad SQLiter. SQLiter nastaví z [DatabaseConfiguration.Extended]
  * `foreign_keys`, `recursive_triggers` a `synchronous` na **každém** novém spojení.
  * Verzi neřídí SQLiter (`NO_VERSION_CHECK`; nemá `downgrade` a create/upgrade spouští sám, O1),
- * ale společná [SpravaVerze]. `fullfsync` (O4 v docs/16) se v PR 1 nenastavuje.
+ * ale společná [SpravaVerze].
+ *
+ * **`fullfsync` (docs/16 O4, R15; docs/52 Q21 B, rozhodnutí autora 26. 12. 2026):** `fsync` na iOS nemusí vyprázdnit
+ * cache disku, výpadek napájení pak může vrátit potvrzenou tržbu. `PRAGMA fullfsync` a `checkpoint_fullfsync`
+ * (`F_FULLFSYNC` při commitu i kontrolním bodu WAL) SQLiter neumí, nastavují se proto v háku
+ * [DatabaseConfiguration.Lifecycle.onCreateConnection] na **každém** spojení (zápis i čtení: kontrolní bod může
+ * provést i čtecí spojení při zavření), v [obnovPragmy] a v [DriverObnovyIos]. Zpětné čtení na zapisujícím spojení
+ * přes [pragmy] (`PragmyDb`, při otevření i v každé zápisové transakci).
  *
  * **Logger SQLiteru je tichý ([TichyLoggerSqliteru]).** Výchozí logger SQLiteru vypisuje každou
  * chybu (i očekávané `SQLITE_CONSTRAINT`, např. `UzBezi`) s plným symbolizovaným stack trace:
@@ -85,11 +92,12 @@ import kotlin.coroutines.cancellation.CancellationException
 internal class IosDriverFactory(private val adresar: String) : DriverFactory {
     override val soubory: SouboryDb = SouboryDbIos(adresar)
 
+    override val pragmy: Map<String, String> = PragmyDb.OCEKAVANE + PragmyDb.FULLFSYNC
+
     /** Pragmy mimo transakci = zapisovací spojení SQLiteru (D2 = B1, docs/22 kap. 10). */
     override fun obnovPragmy(driver: SqlDriver) {
-        for (sql in listOf("PRAGMA foreign_keys = ON", "PRAGMA recursive_triggers = ON", "PRAGMA synchronous = FULL")) {
-            driver.execute(null, sql, 0)
-        }
+        val sql = listOf("PRAGMA foreign_keys = ON", "PRAGMA recursive_triggers = ON", "PRAGMA synchronous = FULL")
+        for (s in sql + PRAGMY_FULLFSYNC) driver.execute(null, s, 0)
     }
 
     override fun otevri(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver =
@@ -100,6 +108,9 @@ internal class IosDriverFactory(private val adresar: String) : DriverFactory {
                 create = {},
                 journalMode = JournalMode.WAL,
                 loggingConfig = DatabaseConfiguration.Logging(logger = TichyLoggerSqliteru),
+                lifecycleConfig = DatabaseConfiguration.Lifecycle(
+                    onCreateConnection = { spojeni -> PRAGMY_FULLFSYNC.forEach(spojeni::rawExecSql) },
+                ),
                 extendedConfig = DatabaseConfiguration.Extended(
                     foreignKeyConstraints = true,
                     recursiveTriggers = true,
@@ -149,6 +160,9 @@ internal class IosDriverFactory(private val adresar: String) : DriverFactory {
     }
 }
 
+/** `F_FULLFSYNC` při commitu i kontrolním bodu WAL (docs/16 O4), na každém spojení iOS; čte zpět `PragmyDb.FULLFSYNC`. */
+internal val PRAGMY_FULLFSYNC = listOf("PRAGMA fullfsync = ON", "PRAGMA checkpoint_fullfsync = ON")
+
 /**
  * Driver dočasné kopie obnovy na iOS (docs/43 kap. 2.4 krok 5, docs/53 kap. 4.2): **jediné spojení** přes C API SQLite
  * (bez poolu SQLiteru). `NativeSqliteDriver` čte mimo transakci na vlastním čtecím spojení, které drží soubor
@@ -156,7 +170,8 @@ internal class IosDriverFactory(private val adresar: String) : DriverFactory {
  *
  * - Soubor se nezakládá (`SQLITE_OPEN_READWRITE` bez `CREATE`), `NOFOLLOW` nad kanonickou cestou.
  * - Pragmy: [PRAGMY_NEDUVERYHODNE] (kopie je nedůvěryhodný vstup), pak jako `IosDriverFactory.otevri` (SQLiter):
- *   `foreign_keys`, `recursive_triggers`, `synchronous = FULL`, `journal_mode = WAL` (hlídá brána zápisu, `PragmyDb`),
+ *   `foreign_keys`, `recursive_triggers`, `synchronous = FULL`, [PRAGMY_FULLFSYNC], `journal_mode = WAL` (hlídá brána
+ *   zápisu, `PragmyDb`),
  *   čekání na zámek 5 s; `locking_mode = EXCLUSIVE` do [uvolniZamek].
  * - Jen jeden příkaz na volání (zbytek za příkazem se odmítne).
  * - Transakce `BEGIN IMMEDIATE` jen nejvnějšší (vnořené jako SQLDelight bez savepointů), odkaz na transakci se maže
@@ -215,6 +230,7 @@ internal class DriverObnovyIos private constructor(private val db: CPointer<sqli
         check(dotaz("PRAGMA trusted_schema") == "0") { "Kopie obnovy: trusted_schema není 0" }
         val pragmy = listOf("locking_mode = EXCLUSIVE", "foreign_keys = ON", "recursive_triggers = ON")
         for (p in pragmy + "synchronous = FULL") execute(null, "PRAGMA $p", 0)
+        PRAGMY_FULLFSYNC.forEach { execute(null, it, 0) }
         val rezim = dotaz("PRAGMA journal_mode = WAL")
         check(rezim.equals("wal", ignoreCase = true)) { "Kopie obnovy: žurnál $rezim" }
     }

@@ -232,7 +232,7 @@ internal class OtevreniDb(
             val ceka = kontrolaPoMigraciCeka(db)
             val synchronne = sprava.provedena != null || ceka || p.kontrola == KontrolaDb.VZDY_SYNCHRONNE
             if (synchronne && !sprava.zalozeno) KontrolaIntegrity.quickCheck(d)
-            val zapis = ZapisDb(d, db, u.tovarna::obnovPragmy, brana)
+            val zapis = ZapisDb(d, db, u.tovarna::obnovPragmy, brana, PragmyDb.kontrola(u.tovarna))
             if (synchronne && ceka) {
                 zapis.zapisovaTransakce { konfiguraceQueries.ulozitNastaveni(ZalozeniDb.KONTROLA_PO_MIGRACI, "0") }
             }
