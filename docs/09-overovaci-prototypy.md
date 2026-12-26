@@ -20,7 +20,7 @@ Nejsou součástí brány fáze 1 (S1–S5). Ověřují se na zařízeních, až
 |---|---|---|---|
 | S6 | **OID politiky a řetězec v produkčním `.p12`**: skutečný produkční pokladní certifikát má OID `1.2.203.19122063.10.1.102.x.y` a `.p12` obsahuje SubCA a root s otisky z `02` kap. 2.1 (`16` kap. 5.10, O8) | fáze 6 (první produkční certifikát z DIS+), dříve jen pokud bude k dispozici | OID a otisky zapsané do `02` kap. 2.2; import do produkční DB bez varování |
 | S7 | **Android 12: pragmy SQLite** se nastaví v `onConfigure`/`onOpen` a zpětné čtení vrátí `foreign_keys=1`, `journal_mode=wal`, `synchronous=2`, `recursive_triggers=1`; SQLite 3.32 zvládne dialekt 3.30 (`16` kap. 3.1, 3.5) | PR 1–2b (fáze 2), smoke test na telefonu s Androidem 12 | zpětné čtení pragmat bez neshody, schéma a triggery se vytvoří |
-| S8 | **iOS se zamčeným telefonem po prvním odemčení**: BG task otevře DB (ochrana `CompleteUntilFirstUserAuthentication`) a podepíše klíčem z Keychain (`AfterFirstUnlockThisDeviceOnly`); před prvním odemčením po restartu `NedostupnaDoOdemceni` bez přejmenování či založení DB (`16` kap. 3.5, 5.12, R19, N-1) | PR 7 (fáze 3); ruční postup PR A (`52` kap. 12) čeká, bez výsledků | zamčeno po odemčení: dávka proběhne a tržba dostane POK; před odemčením: task skončí bez chyby, DB beze změny |
+| S8 | **iOS se zamčeným telefonem po prvním odemčení**: BG task otevře DB (ochrana `CompleteUntilFirstUserAuthentication`) a podepíše klíčem z Keychain (`AfterFirstUnlockThisDeviceOnly`); před prvním odemčením po restartu `NedostupnaDoOdemceni` bez přejmenování či založení DB (`16` kap. 3.5, 5.12, R19, N-1) | PR 7 (fáze 3); na iPhonu vynecháno 26. 12. 2026, přijaté riziko (`54` B-iOS-6, B-iOS-7; kap. 13) | zamčeno po odemčení: dávka proběhne a tržba dostane POK; před odemčením: task skončí bez chyby, DB beze změny |
 | S9 | **HTTP/1.1 z iOS**: Darwin engine může vyjednat HTTP/2 přes ALPN; ověřit, že to playground přijímá (`16` kap. 13 O3, E6) | se S4 na iPhonu | protokol z logu / `X-Global-Transaction-Id`, POK `-ff` |
 | S10 | **Transport EET na iOS a OkHttp – ruční ověření** (`19` kap. 0b, 7): iOS proti skutečnému TLS (`posliSoap(PLAYGROUND)` → `Telo` 200; badssl expired/self-signed → −1201/−1202); znovupoužití spojení na iOS (CFNetwork neopakuje POST na zastaralém spojení – na simulátoru ověřeno, na zařízení ne); 307/308; ruční test s proxy/user CA (Android selže, iOS projde = přijaté riziko A); na testovacím iPhonu žádný CA profil ani proxy; `CFNETWORK_DIAGNOSTICS` jen lokálně, `.xcscheme` nikdy necommitovat | před ostrým provozem (fáze 6), nejpozději PR 7 | viz `19` kap. 7; výsledky níže |
 
@@ -367,18 +367,20 @@ Neověřeno: druhý import `.p12` hned po prvním, sdílení exportu, fyzický i
 - `54` F7 (proces bez `UIApplicationMain` doběhne): OK.
 - → **B-iOS-1 splněno.**
 
-**Ruční ověření** (ladicí aplikace, PLAYGROUND; kódy kroků z ručního postupu podle `52` kap. 12):
+**Ruční ověření** (ladicí aplikace Debug z `main`, placený tým, PLAYGROUND; kódy kroků z ručního postupu podle `52` kap. 12; B7 a D1–D3 znovu s buildem s opravou #200). Přesné commity buildů a záznam z logu (verze HTTP, `podpis=Overen`) tu nejsou zapsané:
 
 | Část | Výsledek | Brána `54` kap. 8.1 |
 |---|---|---|
-| A1–A10 | OK: PG ověřovací i ostrý mód `Prijato` (S4, skutečné TLS z iPhonu), golden test SHODA (S3), certifikát a uložený klíč (S2), Keychain přežije ukončení aplikace. Log: „Ochrana souborů DB: v pořádku“ (3 soubory), záloha vyloučena, registrace BGTask nebyla odmítnuta | B-iOS-2 (S2–S4, S9 z iPhonu), B-iOS-4 (PG odpovědi ověřené) |
+| A1–A10 | OK: PG ověřovací mód `OverenoOk` a ostrý mód `Prijato` (S4, skutečné TLS z iPhonu; S9 podle postupu: PG h2 nevyjednává), golden test SHODA (S3), certifikát a uložený klíč (S2), Keychain přežije ukončení aplikace. Log: „Ochrana souborů DB: v pořádku“ (3 soubory), záloha vyloučena, registrace BGTask nebyla odmítnuta | B-iOS-2 (část z iPhonu: S2–S4, S9), B-iOS-4 částečně (bez záznamu `Overen` z logu) |
 | B1–B6 | OK: záloha iCloud na telefonu vypnutá, v iCloud u Pokladny nic; O aplikaci (zdrojový kód, zásady, nahlášení chyby, dotaz k osobním údajům, licence knihoven) | – |
 | B7 | chyba: falešné upozornění na omezené pozadí. Opraveno v #200 a ověřeno na iPhonu spolu s D1–D3 | – |
 | C1, C2 | OK: po návratu do aplikace tržba odejde; dvě offline tržby a třetí po obnovení sítě, všechny `Prijato` (R27) | B-iOS-7 (přijaté riziko) |
 | D1–D3 | OK (po #200): omezené pozadí a úsporný režim zobrazí a skryjí pruh | B-iOS-7 |
 | D5–D8 | OK: přepínač „Nezhasínat displej“ drží displej s čekající tržbou, po odeslání a mimo aplikaci platí systémový zámek | B-iOS-7 |
-| F7 | OK: Sdílet PDF účtenky | – |
+| F7 (krok postupu) | OK: Sdílet PDF účtenky | – |
 
-- **Záloha do iCloud Drive a Nextcloudu selhává.** Řeší se samostatně (`fix/ios-export-cloud`); B-iOS-10 je přijaté riziko (`54` kap. 0.2a).
-- **Vynechané části** (rozhodnutí autora 26. 12. 2026, duplicitní nebo neblokující): E, G, H, I, J, K, N, L a z části F vše kromě F7. Neověřené proto zůstávají S8 a skutečné BGTask (I, K, N), pád a hodiny (J, B-iOS-13), S10 s proxy (L, B-iOS-3 odloženo spolu s Android R-8).
-- **`fullfsync`** se neměřil (část J vynechána): autor 26. 12. 2026 rozhodl zapnout bez měření (`52` Q21 B, `16` O4) → B-iOS-8 splněno v `fix/ios-fullfsync`. Zpomalení prodeje ověří autor běžným prodejem.
+**Převod kódů kroků** (ruční postup s písmeny vznikl mimo repo, údaje o zařízení se do repa nedávají) na `52` kap. 12: A ↔ 1–4 · B ↔ 4 (záloha iCloud) a O aplikaci (`53` kap. 7) · C ↔ 5 · D ↔ 15, 16 · E ↔ výběr `.p12` z iCloud Drive (`53` 11.3) · F ↔ export, záloha, sdílení (`53` 11.3) · G ↔ tisk BLE (`53` 6) · H ↔ 6 · I ↔ 7, 8, 11 · J ↔ 2 [B8], 12, 13, 17 · K ↔ 9 · N ↔ skutečná úloha na pozadí přes noc · L ↔ S10 (R-8).
+
+- **Záloha do iCloud Drive a Nextcloudu selhává.** Řeší se samostatně (`fix/ios-export-cloud`). B-iOS-10 zůstává zúžená brána: po opravě uložit zálohu z iPhonu a obnovit ji na Androidu (`54` kap. 0.2a).
+- **Vynechané části** (rozhodnutí autora 26. 12. 2026, duplicitní nebo neblokující): E, G, H, I, J, K, N, L a z části F vše kromě kroku F7. Neověřené proto zůstávají S8 a skutečné BGTask (I, K, N), pád a hodiny (J, B-iOS-13), S10 s proxy (L, B-iOS-3 odloženo spolu s Android R-8).
+- **`fullfsync`** se neměřil (část J vynechána): autor 26. 12. 2026 rozhodl zapnout bez měření (`52` Q21 B, `16` O4) → B-iOS-8 splněno v kódu (`fix/ios-fullfsync`). **Zbývá zapsat:** první PG prodej s buildem z `main` po merge (DB se otevře bez `NeshodaPragmat`, `Prijato`) a dojem ze zpomalení prodeje. `F_FULLFSYNC` adresáře (kap. 6) pragma nepokrývá.

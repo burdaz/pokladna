@@ -7,7 +7,7 @@ import app.cash.sqldelight.db.SqlDriver
  * Zpětné čtení pragmat (docs/16 3.5 krok 3, N8, D-e). Čte se vždy **uvnitř transakce**, tedy na
  * spojení, které zapisuje (Android primární, iOS spojení pro zápis, JVM spojení připnuté k vláknu).
  * Čtecí spojení zapisovat nemohou, proto se nekontrolují. Očekávané hodnoty dává továrna
- * ([DriverFactory.pragmy]): společné [OCEKAVANE], iOS navíc [FULLFSYNC].
+ * ([DriverFactory.ocekavanePragmy]): společné [OCEKAVANE], iOS navíc [FULLFSYNC].
  */
 internal object PragmyDb {
     /**
@@ -43,7 +43,7 @@ internal object PragmyDb {
         porovnej(ocekavane, ocekavane.keys.associateWith { cti(driver, it) })
 
     /** Kontrola pro `ZapisDb`: pragmy továrny [f] na zapisujícím spojení. */
-    fun kontrola(f: DriverFactory): (SqlDriver) -> List<NeshodaPragmy> = { porovnejNaSpojeni(it, f.pragmy) }
+    fun kontrola(f: DriverFactory): (SqlDriver) -> List<NeshodaPragmy> = { porovnejNaSpojeni(it, f.ocekavanePragmy) }
 
     /** Čistá funkce: `journal_mode` bez ohledu na velikost písmen, chybějící hodnota = neshoda. */
     fun porovnej(ocekavane: Map<String, String>, skutecne: Map<String, String?>): List<NeshodaPragmy> =

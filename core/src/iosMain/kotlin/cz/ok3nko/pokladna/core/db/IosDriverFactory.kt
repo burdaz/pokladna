@@ -77,7 +77,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * (`F_FULLFSYNC` při commitu i kontrolním bodu WAL) SQLiter neumí, nastavují se proto v háku
  * [DatabaseConfiguration.Lifecycle.onCreateConnection] na **každém** spojení (zápis i čtení: kontrolní bod může
  * provést i čtecí spojení při zavření), v [obnovPragmy] a v [DriverObnovyIos]. Zpětné čtení na zapisujícím spojení
- * přes [pragmy] (`PragmyDb`, při otevření i v každé zápisové transakci).
+ * přes [ocekavanePragmy] (`PragmyDb`, při otevření i v každé zápisové transakci).
  *
  * **Logger SQLiteru je tichý ([TichyLoggerSqliteru]).** Výchozí logger SQLiteru vypisuje každou
  * chybu (i očekávané `SQLITE_CONSTRAINT`, např. `UzBezi`) s plným symbolizovaným stack trace:
@@ -92,7 +92,7 @@ import kotlin.coroutines.cancellation.CancellationException
 internal class IosDriverFactory(private val adresar: String) : DriverFactory {
     override val soubory: SouboryDb = SouboryDbIos(adresar)
 
-    override val pragmy: Map<String, String> = PragmyDb.OCEKAVANE + PragmyDb.FULLFSYNC
+    override val ocekavanePragmy: Map<String, String> = PragmyDb.OCEKAVANE + PragmyDb.FULLFSYNC
 
     /** Pragmy mimo transakci = zapisovací spojení SQLiteru (D2 = B1, docs/22 kap. 10). */
     override fun obnovPragmy(driver: SqlDriver) {

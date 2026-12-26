@@ -1,6 +1,6 @@
 # 52 – Návrh: platforma iOS (fáze „iOS release“)
 
-Stav 24. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A v `main` (#166)** (odchylky kap. 16); **PR B v `main` (#170)** (odchylky kap. 17); **PR D v `main` (#177)** (odchylky kap. 18); `fullfsync` zapnutý bez měření 26. 12. 2026 (Q21 B, kap. 5.4); výsledky iPhonu `09` kap. 13; rozhodnutí v kap. 0.0 (po 2 kolech review: oponent, bezpecak, kontrolor-eet; vypořádání v kap. 15). Rozsah: fáze „iOS release“ (`12` ř. 144–148) **bez oblasti iOS-B** (import `.p12`, export, PDF, tisk, záloha a obnova; `53`). Produkční kód se tímto dokumentem nemění.
+Stav 26. 12. 2026: **v3 schválena autorem 23. 12. 2026**; **PR A v `main` (#166)** (odchylky kap. 16); **PR B v `main` (#170)** (odchylky kap. 17); **PR D v `main` (#177)** (odchylky kap. 18); `fullfsync` zapnutý bez měření 26. 12. 2026 (Q21 B, kap. 5.4); výsledky iPhonu `09` kap. 13; rozhodnutí v kap. 0.0 (po 2 kolech review: oponent, bezpecak, kontrolor-eet; vypořádání v kap. 15). Rozsah: fáze „iOS release“ (`12` ř. 144–148) **bez oblasti iOS-B** (import `.p12`, export, PDF, tisk, záloha a obnova; `53`). Produkční kód se tímto dokumentem nemění.
 
 **Vazby:** `16` kap. 3.5, 5.8, 5.12, O4, R15 · `24` kap. 2.2 (smlouva trezoru, K2, K5, K6) · `26` · `04` kap. 7.1 · `27` (P5) · `28` kap. 6.1 (invarianty fronty) · `29` · `31` kap. 4.3 (C2, C7) · `32` kap. 3.4, 3.7, 7, 8.2 · `42` B-D5 · `45` kap. 3.8 · `53` kap. 9 · `09` S8.
 
@@ -534,7 +534,7 @@ internal enum class Problem { ADRESAR_ZALOHA, ADRESAR_TRIDA, SOUBOR_TRIDA }   //
 
 `synchronous = FULL` na iOS zapisuje přes `fsync`, který nemusí vyprázdnit cache disku. `PRAGMA fullfsync = ON` (a `checkpoint_fullfsync = ON` pro WAL) používá `F_FULLFSYNC`. Návrh: měření podle Q21 A na iPhonu v PR A. Pokud se zapne, pragmy se nastaví v `IosDriverFactory.obnovPragmy` a při otevření každého spojení se zpětným čtením (vzor R15). Výsledek měření patří do `09`, rozhodnutí do `16` O4. Snímky a příznak už `F_FULLFSYNC` používají (`UpravySouboruIos.kt:198-207`).
 
-**Rozhodnutí 26. 12. 2026 (autor): Q21 B, zapnout bez měření** (trvanlivost před rychlostí; zpomalení prodeje ověří autor běžným prodejem). `fix/ios-fullfsync`: pragmy na každém spojení přes hák SQLiteru `onCreateConnection` (zápis i čtení), v `obnovPragmy` a v `DriverObnovyIos`; zpětné čtení na zapisujícím spojení při otevření i v každé zápisové transakci (`DriverFactory.pragmy`, `PragmyDb.FULLFSYNC`). `16` O4 uzavřeno.
+**Rozhodnutí 26. 12. 2026 (autor): Q21 B, zapnout bez měření** (trvanlivost před rychlostí; zpomalení prodeje ověří autor běžným prodejem). `fix/ios-fullfsync`: pragmy na každém spojení přes hák SQLiteru `onCreateConnection` (zápis i čtení), v `obnovPragmy` a v `DriverObnovyIos`; zpětné čtení na zapisujícím spojení při otevření i v každé zápisové transakci (`DriverFactory.ocekavanePragmy`, `PragmyDb.FULLFSYNC`). `16` O4 uzavřeno.
 
 ### 5.5 Testy
 
@@ -675,7 +675,7 @@ Volá se z `inicializujLogovani` (`SI/log/Logovani.ios.kt:53-65`). Neodchytí Ob
 - [x] (26. 12. 2026, `fix/ios-fullfsync`) `fullfsync` (Q21): zapnuto bez měření (Q21 B), pragmy se zpětným čtením, `16` O4 (kap. 5.4)
 - [x] `platformaPozadi()` → `SI/di/PlatformaPozadi.ios.kt`, trezor `zarizeniTrezor()`; **test `produkcePovolena == false` a `NepovolenaDb`** (B3)
 - [x] `tools/claude/gradle.sh :eet:iosSimulatorArm64Test :core:iosSimulatorArm64Test :shared:iosSimulatorArm64Test --rerun`, `:core:jvmTest`, `:eet:jvmTest`, `:shared:testAndroidHostTest`, `:core:connectedAndroidDeviceTest` (API 31 a 35, Q2 B), `:androidApp:assembleDebug`; Xcode build pro simulátor; `tools/ci/kontrola-klice.sh [--samotest]`, `kontrola-prostredi.sh`, `kontrola-site.sh`, `kontrola-sql.sh`
-- [x] iPhone: kroky 1–4 (PG) ověřené 26. 12. 2026 (`09` kap. 13); krok 9 (před prvním odemčením) vynechán, přijaté riziko (`54` B-iOS-6)
+- [ ] iPhone 26. 12. 2026 (`09` kap. 13), zčásti: krok 1 bez S10 (odloženo, `54` B-iOS-3); krok 2 jen ukončení aplikace a restart v kontraktu C0, prodej po restartu a varianta REF/DATA [B8] nezapsané; krok 3 jen z logu (třídy souborů v Diagnostice ne); krok 4 neověřitelný (záloha iCloud na telefonu vypnutá, zůstává `54` B-iOS-5); krok 9 vynechán, přijaté riziko (`54` B-iOS-6)
 
 **Checklist PR B** (v `main`, #170, 24. 12. 2026)
 
@@ -849,7 +849,7 @@ Osobní iPhone 16 Pro autora, **jen nedestruktivně**: `cz.ok3nko.pokladna.debug
 
 ## 16. Realizace PR A – odchylky (#166, 23. 12. 2026)
 
-V `main`. iPhone 26. 12. 2026 (`09` kap. 13): kroky 1–4 ověřené, krok 9 vynechán (přijaté riziko, `54` B-iOS-6); `fullfsync` zapnutý bez měření (Q21 B, kap. 5.4).
+V `main`. iPhone 26. 12. 2026 (`09` kap. 13): kroky 1–4 zčásti (checklist PR A), krok 9 vynechán (přijaté riziko, `54` B-iOS-6); `fullfsync` zapnutý bez měření (Q21 B, kap. 5.4).
 
 1. `IosZarizeniTrezor` dostává funkci `existujeKlic` místo `KlicoveUloziste` (konstruktor `internal`).
 2. `OchranaSouboruIos` nastavuje `CompleteUntilFirstUserAuthentication` na všechny regulární soubory v adresáři DB; podadresáře a odkazy přeskakuje, zmizelý soubor také.
@@ -877,7 +877,7 @@ V `main`. iPhone 26. 12. 2026 (`09` kap. 13): kroky 1–4 ověřené, krok 9 vyn
 
 ## 17. Realizace PR B – odchylky (#170, 24. 12. 2026)
 
-V `main` (#170). iPhone 26. 12. 2026 (`09` kap. 13): kroky 5, 15, 16 ověřené (po opravě falešného omezení pozadí v #200); kroky 6–11 (včetně S8 a skutečných BGTask) vynechané, přijaté riziko (`54` B-iOS-7).
+V `main` (#170). iPhone 26. 12. 2026 (`09` kap. 13): kroky 5, 15, 16 ověřené (krok 15 až po opravě falešného omezení pozadí v #200); kroky 6–11 (včetně S8 a skutečných BGTask) vynechané, přijaté riziko (`54` B-iOS-7).
 
 1. **Volba displeje v DB `nastaveni`** (klíč `displej.nezhasinat`), ne v souboru (kvůli Z12b). Platí pro každou DB zvlášť a jde zálohou (`ZnameKliceNastaveni`, PRESNE); přijato.
 2. **`QrObrazovkaRezim`** zapisuje přes `IdleTimerIos` / `SlozeniDispleje`; jediné místo zápisu `idleTimerDisabled` je `DrzakDispleje.kt`.

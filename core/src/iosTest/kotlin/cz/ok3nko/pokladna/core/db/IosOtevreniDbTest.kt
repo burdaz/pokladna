@@ -16,9 +16,9 @@ class IosOtevreniDbTest {
     fun pragmyNaCtecimSpojeni() = vAdresari { adresar ->
         val f = platforma.tovarna(adresar)
         otevriDb(f, parametry()).pouzij { d ->
-            val hodnoty = f.pragmy.mapValues { (pragma, _) -> d.dotazString("PRAGMA $pragma") }
+            val hodnoty = f.ocekavanePragmy.mapValues { (pragma, _) -> d.dotazString("PRAGMA $pragma") }
             println("14 iOS čtecí spojení: $hodnoty")
-            assertEquals(emptyList(), PragmyDb.porovnej(f.pragmy, hodnoty))
+            assertEquals(emptyList(), PragmyDb.porovnej(f.ocekavanePragmy, hodnoty))
         }
     }
 
@@ -26,11 +26,11 @@ class IosOtevreniDbTest {
     @Test
     fun fullfsyncNaZapisujicimSpojeni() = vAdresari { adresar ->
         val f = platforma.tovarna(adresar)
-        assertEquals(PragmyDb.OCEKAVANE + PragmyDb.FULLFSYNC, f.pragmy)
+        assertEquals(PragmyDb.OCEKAVANE + PragmyDb.FULLFSYNC, f.ocekavanePragmy)
         otevriDb(f, parametry()).pouzij { d ->
             assertEquals(listOf("1"), d.pragma("PRAGMA fullfsync", 1))
             assertEquals(listOf("1"), d.pragma("PRAGMA checkpoint_fullfsync", 1))
-            assertEquals(emptyList(), PragmyDb.over(d, f.pragmy))
+            assertEquals(emptyList(), PragmyDb.over(d, f.ocekavanePragmy))
         }
     }
 
@@ -45,7 +45,7 @@ class IosOtevreniDbTest {
                 val f = platforma.tovarna(adresar)
                 otevriDb(f, parametry()).pouzij { d ->
                     d.execute(null, "PRAGMA $pragma = OFF", 0)
-                    assertEquals(listOf(NeshodaPragmy(pragma, "1", "0")), PragmyDb.over(d, f.pragmy), pragma)
+                    assertEquals(listOf(NeshodaPragmy(pragma, "1", "0")), PragmyDb.over(d, f.ocekavanePragmy), pragma)
                     var obnoveno = 0
                     var bloku = 0
                     val z = ZapisDb(d, pokladnaDb(d), {
@@ -58,7 +58,7 @@ class IosOtevreniDbTest {
                     }
                     assertEquals(1, obnoveno, pragma)
                     assertEquals(1, bloku, pragma)
-                    assertEquals(emptyList(), PragmyDb.over(d, f.pragmy), pragma)
+                    assertEquals(emptyList(), PragmyDb.over(d, f.ocekavanePragmy), pragma)
                 }
             }
         }

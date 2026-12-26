@@ -11,6 +11,7 @@ import co.touchlab.sqliter.sqlite3.sqlite3_close_v2
 import co.touchlab.sqliter.sqlite3.sqlite3_exec
 import co.touchlab.sqliter.sqlite3.sqlite3_open_v2
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.model.TypUdalosti
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.CPointerVar
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -23,6 +24,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -345,6 +347,67 @@ class DriverObnovyIosTest {
         }
         assertEquals(setOf(tmpNazev), platforma.vypis(a))
     }
+
+    /**
+     * Drift `fullfsync`/`checkpoint_fullfsync = OFF` na kopii obnovy (jediné spojení [DriverObnovyIos]): zápisová
+     * transakce s kontrolou továrny (jako `PripravaObnovy`) ho zjistí, `obnovPragmy` ho na kopii obnoví a blok
+     * proběhne právě jednou; bez obnovy se nic nezapíše (`NeshodaPragmatZapisException`).
+     */
+    @Test
+    fun driftFullfsyncNaKopiiObnovi() {
+        for (pragma in PragmyDb.FULLFSYNC.keys) {
+            vAdresari { a ->
+                kopieObnovy(a)
+                val f = IosDriverFactory(a)
+                f.otevriObnovu(s, spravaObnovy()).pouzij { d ->
+                    assertEquals(emptyList(), PragmyDb.over(d, f.ocekavanePragmy), "po otevření kopie: $pragma")
+                    val pred = assertNotNull(d.dotazLong("SELECT count(*) FROM udalost"))
+                    d.exec("PRAGMA $pragma = OFF")
+                    assertEquals(listOf(NeshodaPragmy(pragma, "1", "0")), PragmyDb.over(d, f.ocekavanePragmy), pragma)
+                    var obnoveno = 0
+                    var bloku = 0
+                    val z = ZapisDb(d, pokladnaDb(d), {
+                        obnoveno++
+                        f.obnovPragmy(it)
+                    }, branaKopie(a), PragmyDb.kontrola(f))
+                    z.zapisovaTransakce {
+                        bloku++
+                        udalostQueries.zapsat(1, TypUdalosti.MIGRACE, null)
+                    }
+                    assertEquals(1, obnoveno, pragma)
+                    assertEquals(1, bloku, pragma)
+                    assertEquals(1L, d.dotazLong("PRAGMA $pragma"), pragma)
+                    assertEquals(emptyList(), PragmyDb.over(d, f.ocekavanePragmy), pragma)
+                    assertEquals(pred + 1, d.dotazLong("SELECT count(*) FROM udalost"), pragma)
+                    // obnova pragmat nezměnila režim kopie (WAL s indexem v paměti do vratZurnalDoZakladu)
+                    assertEquals("wal", d.dotazString("PRAGMA journal_mode"), pragma)
+                    assertEquals("exclusive", d.dotazString("PRAGMA locking_mode"), pragma)
+                }
+            }
+        }
+        vAdresari { a ->
+            kopieObnovy(a)
+            val f = IosDriverFactory(a)
+            f.otevriObnovu(s, spravaObnovy()).pouzij { d ->
+                val pred = d.dotazLong("SELECT count(*) FROM udalost")
+                d.exec("PRAGMA fullfsync = OFF")
+                var bloku = 0
+                val z = ZapisDb(d, pokladnaDb(d), { /* obnova selže potichu */ }, branaKopie(a), PragmyDb.kontrola(f))
+                val e = assertFailsWith<NeshodaPragmatZapisException> {
+                    z.zapisovaTransakce {
+                        bloku++
+                        udalostQueries.zapsat(1, TypUdalosti.MIGRACE, null)
+                    }
+                }
+                assertEquals(listOf("fullfsync"), e.neshody.map { it.pragma })
+                assertEquals(0, bloku)
+                assertEquals(pred, d.dotazLong("SELECT count(*) FROM udalost"))
+                assertNull(d.currentTransaction())
+            }
+        }
+    }
+
+    private fun branaKopie(a: String) = BranaDb(Odkladani(platforma.uloziste(a).upravy, s, { 0 }))
 
     /** Zpevnění nedůvěryhodné kopie (`trusted_schema = 0`, `cell_size_check`, `mmap_size = 0`); triggery platí dál. */
     @Test
