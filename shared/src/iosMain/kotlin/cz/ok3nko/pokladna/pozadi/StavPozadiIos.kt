@@ -35,8 +35,16 @@ internal object UIKitOmezeniPozadi : ZdrojOmezeniPozadi {
     private fun obnovaNaPozadiVypnuta(): Boolean =
         stavObnovy()?.let { it != UIBackgroundRefreshStatus.UIBackgroundRefreshStatusAvailable } ?: false
 
-    /** `backgroundRefreshStatus`, nebo `null`, dokud `UIApplication` neexistuje (i testovací proces bez aplikace). */
-    fun stavObnovy(): UIBackgroundRefreshStatus? = aplikace()?.backgroundRefreshStatus
+    /**
+     * `backgroundRefreshStatus`, nebo `null`, dokud `UIApplication` neexistuje (i testovací proces bez aplikace).
+     * Výjimka (budoucí hodnota mimo enum cinteropu, kontrola nenulovosti v novějším Kotlin/Native) = také `null`:
+     * volá se i z obsluhy oznámení, kde by nezachycená výjimka ukončila proces.
+     */
+    fun stavObnovy(): UIBackgroundRefreshStatus? = try {
+        aplikace()?.backgroundRefreshStatus
+    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+        null
+    }
 
     /** Surové hodnoty pro ladicí Diagnostiku (docs/52 kap. 4.3). */
     fun popisProDiagnostiku(): String =

@@ -921,3 +921,9 @@ Nesloučeno; iPhone kroky 12–13 čekají na ruční test. **Podmínka všech k
 3. Ladicí Diagnostika ukazuje stav aplikace (`DOSTUPNE`/`OMEZENE`) a surové `backgroundRefreshStatus` a `lowPowerModeEnabled` (`stavPozadiProDiagnostiku()`, na Androidu `null`).
 
 **Mimo stav pozadí:** Diagnostika má šipku Zpět (`ObrazovkaHlavicka`, společný kód). Dřív na iPhonu šla zavřít jen gestem.
+
+**Ze review (oponent):** `stavObnovy()` má pojistku `try/catch` (hodnota mimo enum cinteropu by z obsluhy oznámení ukončila proces). Zapsáno, beze změny kódu:
+- Stejná slabina je u dalších volání `UIApplication.sharedApplication` (`PokracovaniNaPozadi.kt`, `DrzakDispleje.kt`), kdyby proběhla před `UIApplicationMain`. Při dnešním pořadí startu se neprojeví. **Pravidlo:** v `startPokladnaDi()` a v tom, co z něj synchronně běží, `UIApplication` nečíst.
+- Test `uikitPozorujeSpusteniAAktivaciAOdhlasiSe` posílá oznámení do globálního `NSNotificationCenter`. Neodhlášení pozorovatelé z jiných testů je dostanou taky, dnes to nic neovlivní.
+- Surový řádek v Diagnostice se obnoví jen při rekompozici. Jde o ladicí obrazovku.
+- Release konfiguraci na zařízení ověřit jednou ručně: karta po studeném startu ukazuje `DOSTUPNE`.
