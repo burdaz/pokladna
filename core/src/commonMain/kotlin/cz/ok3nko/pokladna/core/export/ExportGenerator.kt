@@ -244,7 +244,7 @@ internal class ExportGenerator(
 
     private fun konceRad(d: DetailAuditu, cas: Long, rok: Int): RadekCsv? {
         val neuplna = d.hodnota("neuplna", Regex("1")) != null
-        // prázdné `rady=` je platné jen s `neuplna=1` (NOVA_DB bez čitelných zdrojů, docs/25 kap. 0.9 Q8 A)
+        // prázdné `rady=` je platné jen s `neuplna=1` (bez čitelných zdrojů, iPhone; docs/25 kap. 0.9)
         val tvar = if (neuplna) Regex("([0-9]{10}(,[0-9]{10}){0,15})?") else Regex("[0-9]{10}(,[0-9]{10}){0,15}")
         val rady = d.hodnota("rady", tvar) ?: return null
         return RadekCsv("KONCE_RAD").also {

@@ -473,6 +473,7 @@ internal class AndroidTrezorDoplnekTest {
             t.existujeAlias("eet-pg-" + "x".repeat(10_000), "")
             assertTrue(t.podporujeStavRady)
             assertTrue(t.produkcni)
+            assertFalse(t.muzeVratitStarsiStav, "trezor Androidu je mimo zálohu (docs/54 R-Z1)")
             assertEquals(setOf(KOD_KEYSTORE_PRECHODNY), t.prechodneKody)
         } finally {
             soubor.delete()

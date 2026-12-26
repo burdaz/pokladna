@@ -515,7 +515,8 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
      * Q8 A (`26` D6, `03` kap. 1.3): snímek konců starých řad u `NOVA_DB` a onboardingu – pro každé Z poslední číslo
      * za rok(teď) a rok − 1 ze všech čitelných zdrojů (čitelné odložené DB z volby, stavy řady v trezoru jako dolní
      * mez), ve sloučení vyhraje vyšší. Neúplné čtení (nečitelná odložená DB, limit, nedostupný trezor) → `;neuplna=1`.
-     * Bez zdrojů nic. Zapisuje se před audit vyřešení (ten musí zůstat posledním záznamem pro triggery Z).
+     * Bez zdrojů a při úplném čtení nic; iPhone je neúplný vždy (docs/54 R-Z1), i s prázdným `rady=`. Zapisuje se
+     * před audit vyřešení (ten musí zůstat posledním záznamem pro triggery Z).
      */
     private fun PokladnaDb.snimekKoncu(t: TokenVolby, cteni: CteniVolby, ted: Long) {
         val rok = KrokZarizeni.rokZ(ted) ?: return

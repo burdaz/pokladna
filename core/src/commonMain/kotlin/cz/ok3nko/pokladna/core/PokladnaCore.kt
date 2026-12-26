@@ -289,6 +289,9 @@ class PokladnaCore internal constructor(
         val neuplnost = mutableListOf<Neuplnost>()
         // trezor starého telefonu byl při záloze nedostupný: vyloučení je neúplné, prodejce potvrdí výslovně
         if (obnovaNeuplna(rokTed)) neuplnost += Neuplnost.TrezorNedostupny(0)
+        // iPhone: obnova telefonu ze zálohy vrací starý i prázdný trezor (docs/54 kap. 7.3, R-Z1): vždy neúplná
+        val staryTrezor = trezor.muzeVratitStarsiStav
+        if (staryTrezor) neuplnost += Neuplnost.TrezorMuzeBytStary
         val zdroj = ZdrojDetekceDb(db, brana)
         val vlastni = PrepocetVolby.nalezyVlastniDb(zdroj, rok)
         val stavy = trezor.stavyRady(prostredi)
@@ -336,7 +339,10 @@ class PokladnaCore internal constructor(
         } else {
             v0
         }
-        log?.i { "Volba Z: vyloučeno ${v.vyloucena.size}, neúplnost ${v.neuplnost.size}, volná ${v.volnaZ.size}" }
+        val duvod = if (staryTrezor) " (trezor může být ze zálohy telefonu)" else ""
+        log?.i {
+            "Volba Z: vyloučeno ${v.vyloucena.size}, neúplnost ${v.neuplnost.size}$duvod, volná ${v.volnaZ.size}"
+        }
         return v
     }
 
@@ -907,10 +913,13 @@ class PokladnaCore internal constructor(
      */
     internal fun obnovOdvozenaUpozorneni() {
         val odlozene = odkladani.odlozene()
+        // jen PRODUKCE: data PLAYGROUNDU nemají právní hodnotu (docs/54 kap. 7.3, R-Z2)
+        val dbVZaloze = prostredi == EetEnvironment.PRODUKCE && uloziste.dbVZalozeTelefonu()
         val qr = brana.hlidej { db.ciselnaRadaQueries.otevrenaRezervace().executeAsList() }
         val opakovane = brana.hlidej { pocetNepotvrzenychVOkne(db, ted()) } >= OPAKOVANI_POCET
         val propadle = propadleQrPoRestartu() + zaplaceneQrPoObnoveUpozorneni()
         val trvala = buildList {
+            if (dbVZaloze) add(UpozorneniPriOtevreni.DbVZalozeTelefonu)
             if (odlozene.isNotEmpty()) add(UpozorneniPriOtevreni.OdlozeneDb(odlozene))
             addAll(upozorneniZarizeni())
             addAll(nedokonceneQr(qr))

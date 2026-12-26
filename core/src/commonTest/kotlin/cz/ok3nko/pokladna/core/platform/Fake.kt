@@ -53,7 +53,15 @@ internal class FakeTrezor(
     var podpora: Boolean = true,
     /** Jistič PRODUKCE (docs/32 kap. 3.1): skutečný trezor `true`; výchozí `false`, testy PRODUKCE ho zapínají. */
     override val produkcni: Boolean = false,
+    /** `true` = jako iPhone (docs/54 R-Z1): každá volba Z v PRODUKCI je neúplná. */
+    var staryStav: Boolean = false,
 ) : ZarizeniTrezor {
+    override val muzeVratitStarsiStav: Boolean
+        get() {
+            hod("muzeVratitStarsiStav")
+            return staryStav
+        }
+
     /** Počet odložení vadného stavu a jejich úspěch ([odlozVadnyStav]). */
     var odlozeno = 0
     var odlozitUspeje = true

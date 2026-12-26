@@ -135,8 +135,16 @@ sealed interface UpozorneniPriOtevreni {
      */
     data object OdchylkaPoPotvrzeniCasu : UpozorneniPriOtevreni
 
+    /**
+     * TRVALÉ, kritické, jen PRODUKCE na iOS (docs/54 kap. 7.3, R-Z2): adresář DB nejde vyloučit ze zálohy telefonu ani
+     * po opravě. Obnova telefonu by vrátila starou DB i s odpovídajícím trezorem a řada by pokračovala od zálohy
+     * (duplicitní čísla). Prodej neblokuje; ověřuje se při každém `otevri`.
+     */
+    data object DbVZalozeTelefonu : UpozorneniPriOtevreni
+
     val trvale: Boolean
         get() = this is NedokoncenaQr || this is OdlozeneDb || (this is PoskozeniNepotvrzeno && opakovane) ||
             this is TrezorNedostupny || this is ZnackaNezapsana || this is PropadlaQrPoRestartu ||
-            this is ZaplacenaQrPoObnove || this is OdchylkaPoPotvrzeniCasu
+            this is ZaplacenaQrPoObnove || this is OdchylkaPoPotvrzeniCasu ||
+            this is DbVZalozeTelefonu
 }

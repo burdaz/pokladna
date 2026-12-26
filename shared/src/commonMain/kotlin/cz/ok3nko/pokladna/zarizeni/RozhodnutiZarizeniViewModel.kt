@@ -98,9 +98,24 @@ data class DialogZarizeniUi(
     val cas: PotvrzeniCasuUi = PotvrzeniCasuUi(),
     /** Rozhodnutí z `core` (identita `===`); `null` jen v ukázkách (preview). */
     val rozhodnuti: RozhodnutiZarizeni? = null,
+    /** Dříve použitá Z (číslice 1–9) a poslední číslo účtenky; jen u [VolbaZ.trezorMuzeBytStary] (docs/54 R-Z1). */
+    val drivePouzitaZ: String = "",
+    val posledniCislo: String = "",
+    val posledniNeplatne: Boolean = false,
+    /** Vstupy, se kterými je načtená [volba]; jiné zadané vstupy je třeba nejdřív použít ([udajeNepouzite]). */
+    val drivePouzitaZNactena: String = "",
+    val posledniCisloNactene: String = "",
 ) {
     val klon: Boolean
         get() = duvod == DuvodRozhodnuti.JINA_INSTALACE || duvod == DuvodRozhodnuti.ZNACKA_CHYBI
+
+    /** Obsluha zadala čísla, která [volba] ještě nezná: `zvolZ` by je zahodilo. */
+    val udajeNepouzite: Boolean
+        get() = drivePouzitaZ != drivePouzitaZNactena || posledniCislo != posledniCisloNactene
+
+    /** Volbu se zadanými čísly se nepodařilo načíst: UI nabídne opakování. */
+    val nacteniSCislySelhalo: Boolean
+        get() = volba == null && !prace && (drivePouzitaZNactena.isNotEmpty() || posledniCisloNactene.isNotEmpty())
 
     /** Je třeba výslovné potvrzení (neúplná volba z `core`, nebo požadavek `core` po `zvolZ`). */
     val vyzadujePotvrzeni: Boolean get() = volba != null && (!volba.uplne || potvrzeniVyzadovano)
@@ -108,7 +123,7 @@ data class DialogZarizeniUi(
     /** Lze volat `zvolZ`: Z z volných, potvrzená neúplná volba, u klonu zodpovězené „originál prodává dál“. */
     val lzeZvolit: Boolean
         get() = jinyTelefon && !prace && volba != null && vybraneZ != null && vybraneZ in volba.volnaZ &&
-            (!vyzadujePotvrzeni || potvrzeniNeuplne) && (!klon || puvodniProdava != null) &&
+            (!vyzadujePotvrzeni || potvrzeniNeuplne) && !udajeNepouzite && (!klon || puvodniProdava != null) &&
             (puvodniProdava != true || idPokl.isNotBlank())
 }
 
@@ -349,9 +364,34 @@ class RozhodnutiZarizeniViewModel(
         upravPro(s.rozhodnuti) { it.copy(potvrzeniNeuplne = ano) }
     }
 
+    fun zmenDrivePouzitaZ(v: String) = zmenUdaje { it.copy(drivePouzitaZ = cislaZ(v)) }
+
+    fun zmenPosledniCislo(v: String) = zmenUdaje { it.copy(posledniCislo = cislicePosledniho(v)) }
+
+    /** Vstup čísel jen u volby, která ho nabízí (iPhone); během práce se ignoruje. */
+    private fun zmenUdaje(f: (DialogZarizeniUi) -> DialogZarizeniUi) {
+        val s = lok.value ?: return
+        if (s.prace || s.volba?.trezorMuzeBytStary != true) return
+        upravPro(s.rozhodnuti) { f(it).copy(posledniNeplatne = false, hlaska = null) }
+    }
+
+    /** „Použít zadaná čísla“: volba se načte znovu s ručním vyloučením; neplatné číslo účtenky ji nezmění. */
+    @Suppress("ReturnCount") // stráže před novým načtením volby
+    fun pouzijUdaje() {
+        val s = lok.value ?: return
+        val r = s.rozhodnuti ?: return
+        if (s.prace || !s.udajeNepouzite) return
+        if (s.posledniCislo.isNotBlank() && !RucniVylouceni.platneCislo(s.posledniCislo)) {
+            return upravPro(r) { it.copy(posledniNeplatne = true) }
+        }
+        upravPro(r) { it.copy(drivePouzitaZNactena = it.drivePouzitaZ, posledniCisloNactene = it.posledniCislo) }
+        viewModelScope.launch { nactiVolbu(r) }
+    }
+
     /** Znovu načte volbu Z (po `Neaktualni`, `ZNeniVolne`). */
     fun nactiZnovu() {
         val r = lok.value?.rozhodnuti ?: return
+        upravPro(r) { it.copy(hlaska = null) } // hláška o neúspěchu nesmí zůstat nad nově načtenou volbou
         viewModelScope.launch { nactiVolbu(r) }
     }
 
@@ -361,7 +401,7 @@ class RozhodnutiZarizeniViewModel(
             it.copy(prace = true, volba = null, vybraneZ = null, potvrzeniNeuplne = false, potvrzeniVyzadovano = false)
         }
         val volba = try {
-            j.zarizeni.nactiVolbuZ(r, RucniVylouceni())
+            j.zarizeni.nactiVolbuZ(r, rucne(lok.value))
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
@@ -375,6 +415,12 @@ class RozhodnutiZarizeniViewModel(
             }
         }
     }
+
+    /** Ruční vyloučení z použitých (ověřených) vstupů; bez nich prázdné jako na Androidu. */
+    private fun rucne(s: DialogZarizeniUi?) = RucniVylouceni(
+        drivePouzitaZ = s?.drivePouzitaZNactena.orEmpty().map { it.digitToInt() }.toSet(),
+        posledniCislo = s?.posledniCisloNactene?.takeIf { it.isNotBlank() },
+    )
 
     // --- zvolZ a potvrzení původního telefonu (mimo `vykonej`) ---
 

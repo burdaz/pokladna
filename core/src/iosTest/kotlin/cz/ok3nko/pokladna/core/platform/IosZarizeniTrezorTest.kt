@@ -240,6 +240,12 @@ class IosZarizeniTrezorTest {
         }
     }
 
+    /** docs/54 R-Z1: Keychain se s iPhonem obnoví ze zálohy ve starém stavu → každá volba Z v PRODUKCI neúplná. */
+    @Test
+    fun trezorMuzeVratitStarsiStav() {
+        assertTrue(zarizeniTrezor().muzeVratitStarsiStav)
+    }
+
     private companion object {
         const val CHYBI_ENTITLEMENT = -34018
         const val UUID_TAJNE = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"

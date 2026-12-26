@@ -948,6 +948,21 @@ private fun DialogKlonuJinaInstalacePreview() = Obal {
 
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
+private fun DialogObnovaIPhonePreview() = Obal {
+    RozhodnutiZarizeniDialog(
+        dialogKlonu(DuvodRozhodnuti.OBNOVA) {
+            it.copy(
+                volba = VolbaZ(emptyList(), listOf(Neuplnost.TrezorMuzeBytStary), listOf(2, 3, 5, 6)),
+                vybraneZ = null,
+                posledniCislo = "2740000123",
+            )
+        },
+        AkceZarizeni(),
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
 private fun DialogKlonuZnackaChybiAndroidPreview() = Obal(tmave = true) {
     RozhodnutiZarizeniDialog(dialogKlonu(DuvodRozhodnuti.ZNACKA_CHYBI, puvodni = true), AkceZarizeni())
 }

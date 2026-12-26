@@ -19,7 +19,7 @@ import cz.ok3nko.pokladna.core.zarizeni.vyloucena
  * (`copy()`, bezpecak); `toString` bez `situace`.
  *
  * @param rok základ vylučování (rok rozhodnutí a hodin, menší z obou; `null` = vše tvrdě)
- * @param neuplnostOdlozenych neúplnost mimo trezor (odložené DB, limit, hodiny) – trezor se čte znovu
+ * @param neuplnostOdlozenych neúplnost mimo čtení trezoru (odložené DB, limit, hodiny, iPhone) – trezor se čte znovu
  * @param rokOdl nejvyšší věrohodný rok řad odložených DB (do auditu `rokOdl`, kontrola hodin volby)
  * @param odlozeneKonce `(rok, Z)` → nejvyšší pořadí čísla v čitelných odložených DB (snímek konců řad, Q8 A)
  */

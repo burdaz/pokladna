@@ -47,6 +47,17 @@ internal class BezpecnyTrezor(private val t: ZarizeniTrezor, private val log: Lo
             false
         }
 
+    /** [ZarizeniTrezor.muzeVratitStarsiStav]; výjimka = `true` (fail-closed: volba Z je neúplná). */
+    val muzeVratitStarsiStav: Boolean
+        get() = try {
+            t.muzeVratitStarsiStav
+        } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+            // cizí kód trezoru: i Error → volba Z jen s výslovným potvrzením
+            if (e is CancellationException) throw e
+            vyjimka("muzeVratitStarsiStav", e)
+            true
+        }
+
     /** Cesta opravy (docs/32 kap. 3.4): výjimka = `false`. */
     fun odlozVadnyStav(p: EetEnvironment): Boolean = try {
         t.odlozVadnyStav(p)
