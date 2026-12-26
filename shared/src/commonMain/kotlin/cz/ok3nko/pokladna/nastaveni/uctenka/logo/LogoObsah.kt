@@ -54,6 +54,7 @@ import cz.ok3nko.pokladna.resources.receipt_logo_err_format
 import cz.ok3nko.pokladna.resources.receipt_logo_err_timeout
 import cz.ok3nko.pokladna.resources.receipt_logo_err_too_big
 import cz.ok3nko.pokladna.resources.receipt_logo_help_responsibility
+import cz.ok3nko.pokladna.resources.receipt_logo_help_size
 import cz.ok3nko.pokladna.resources.receipt_logo_load_failed
 import cz.ok3nko.pokladna.resources.receipt_logo_loading
 import cz.ok3nko.pokladna.resources.receipt_logo_none
@@ -143,7 +144,7 @@ private fun Obsah(stav: LogoUiState, akce: LogoAkce) {
     if (stav.faze == FazeLogo.CHYBA && chyba != null) {
         StavovyPruh(
             uroven = UrovenStavu.CHYBA,
-            text = stringResource(textChyby(chyba)),
+            text = textChyby(chyba),
             akce = stringResource(Res.string.receipt_logo_ok),
             onAkce = akce.onPotvrdChybu,
         )
@@ -158,6 +159,17 @@ private fun Obsah(stav: LogoUiState, akce: LogoAkce) {
         style = MaterialTheme.typography.bodyMedium,
     )
     Zaneprazdneno(stav)
+    if (stav.podporovano) {
+        Text(
+            text = stringResource(
+                Res.string.receipt_logo_help_size,
+                LogoUctenky.MAX_SIRKA,
+                LogoUctenky.MAX_VYSKA,
+                MezeRozmeru.MAX_STRANA,
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
     val povolit = stav.faze == FazeLogo.NECINNY || stav.faze == FazeLogo.VYBER
     Row(horizontalArrangement = Arrangement.spacedBy(rozmery.mezera), modifier = Modifier.fillMaxWidth()) {
         if (stav.podporovano) {
@@ -222,13 +234,24 @@ private fun PapirLogo(logo: LogoUctenky?) {
     }
 }
 
-private fun textChyby(c: ChybaLoga) = when (c) {
-    ChybaLoga.PRILIS_VELKY_SOUBOR -> Res.string.receipt_logo_err_too_big
-    ChybaLoga.NEPODPOROVANY_FORMAT -> Res.string.receipt_logo_err_format
-    ChybaLoga.PRILIS_VELKE_ROZMERY -> Res.string.receipt_logo_err_dimensions
-    ChybaLoga.POSKOZENY -> Res.string.receipt_logo_err_damaged
-    ChybaLoga.CAS_VYPRSEL -> Res.string.receipt_logo_err_timeout
-    ChybaLoga.ZANEPRAZDNENO -> Res.string.receipt_logo_err_busy
+@Composable
+private fun textChyby(c: ChybaLoga): String = when (c) {
+    ChybaLoga.PRILIS_VELKY_SOUBOR -> stringResource(Res.string.receipt_logo_err_too_big)
+
+    ChybaLoga.NEPODPOROVANY_FORMAT -> stringResource(Res.string.receipt_logo_err_format)
+
+    ChybaLoga.PRILIS_VELKE_ROZMERY -> stringResource(
+        Res.string.receipt_logo_err_dimensions,
+        LogoUctenky.MAX_SIRKA,
+        LogoUctenky.MAX_VYSKA,
+        MezeRozmeru.MAX_STRANA,
+    )
+
+    ChybaLoga.POSKOZENY -> stringResource(Res.string.receipt_logo_err_damaged)
+
+    ChybaLoga.CAS_VYPRSEL -> stringResource(Res.string.receipt_logo_err_timeout)
+
+    ChybaLoga.ZANEPRAZDNENO -> stringResource(Res.string.receipt_logo_err_busy)
 }
 
 @Composable

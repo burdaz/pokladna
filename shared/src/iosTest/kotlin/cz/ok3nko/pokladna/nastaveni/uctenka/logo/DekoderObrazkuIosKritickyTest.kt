@@ -210,7 +210,7 @@ class DekoderObrazkuIosKritickyTest {
     }
 
     private fun rozmer32(n: Random): Int = listOf(
-        0, 1, 7, 8, 63, 64, 384, 1000, 4096, 12_000, 12_001, 30_000, 65_535, Int.MAX_VALUE, Int.MIN_VALUE, -1,
+        0, 1, 7, 8, 63, 64, 384, 1000, 2000, 2001, 4096, 30_000, 65_535, Int.MAX_VALUE, Int.MIN_VALUE, -1,
         n.nextInt(1, 2000),
     )[n.nextInt(17)]
 
@@ -234,7 +234,7 @@ class DekoderObrazkuIosKritickyTest {
             b[it] == 0xFF.toByte() && (b[it + 1].toInt() and 0xFF) in 0xC0..0xC2
         } ?: return obecnaMutace(b, n)
         val c = b.copyOf()
-        val hodnoty = listOf(0, 1, 7, 8, 240, 384, 4096, 12_000, 12_001, 30_000, 65_535, n.nextInt(1, 2000))
+        val hodnoty = listOf(0, 1, 7, 8, 240, 384, 2000, 2001, 4096, 30_000, 65_535, n.nextInt(1, 2000))
         if (n.nextBoolean()) zapisShort(c, sof + 5, hodnoty[n.nextInt(hodnoty.size)])
         if (n.nextBoolean()) zapisShort(c, sof + 7, hodnoty[n.nextInt(hodnoty.size)])
         if (n.nextInt(4) == 0) c[sof + 9] = listOf(0, 1, 2, 3, 4, 255)[n.nextInt(6)].toByte()
@@ -292,41 +292,41 @@ class DekoderObrazkuIosKritickyTest {
         println("DekoderObrazkuIosKritickyTest: JPEG bomba ${bomba.size} B (900 Mpx)")
         assertTrue(bomba.size < LIMIT_SOUBORU_LOGA, "JPEG bomba má ${bomba.size} B")
         assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(bomba))
-        // těsně nad a těsně pod mezí plochy 40 Mpx: nad se odmítne, pod se plně zakódovaný dekóduje v limitu
-        assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(jpegSedy(12_000, 3_334)))
+        // těsně nad a na mezi strany 2000: nad se odmítne, na mezi se plně zakódovaný dekóduje v limitu
+        assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(jpegSedy(2_001, 10)))
         val start = TimeSource.Monotonic.markNow()
-        val naHranici = assertIs<VysledekDekodovani.Ok>(dekoder.dekoduj(jpegSedy(12_000, 3_333)))
-        println("DekoderObrazkuIosKritickyTest: JPEG 12000x3333 za ${start.elapsedNow()}")
-        overOk(naHranici, "JPEG 12000x3333")
+        val naHranici = assertIs<VysledekDekodovani.Ok>(dekoder.dekoduj(jpegSedy(2_000, 2_000)))
+        println("DekoderObrazkuIosKritickyTest: JPEG 2000x2000 za ${start.elapsedNow()}")
+        overOk(naHranici, "JPEG 2000x2000")
     }
 
     // --- 3. Velký obrázek v časovém limitu ---
 
     @Test
-    fun velkyJpeg8000x5000JeOkVCasovemLimitu(): Unit = runBlocking {
-        val jpeg = pestryObrazek(JPEG, 8_000, 5_000)
-        assertTrue(jpeg.size < LIMIT_SOUBORU_LOGA, "JPEG 8000x5000 má ${jpeg.size} B, má být pod 10 MiB")
+    fun velkyJpeg2000x1250JeOkVCasovemLimitu(): Unit = runBlocking {
+        val jpeg = pestryObrazek(JPEG, 2_000, 1_250)
+        assertTrue(jpeg.size < LIMIT_SOUBORU_LOGA, "JPEG 2000x1250 má ${jpeg.size} B, má být pod 10 MiB")
         val start = TimeSource.Monotonic.markNow()
         // obal vrátí CasVyprsel po 10 s, Ok tedy znamená dokončení v limitu
         val ok = assertIs<VysledekDekodovani.Ok>(BezpecnyDekoder(DekoderObrazkuIos()).dekoduj(jpeg))
         val trvani = start.elapsedNow()
-        println("DekoderObrazkuIosKritickyTest: JPEG 8000x5000 (${jpeg.size} B) za $trvani")
+        println("DekoderObrazkuIosKritickyTest: JPEG 2000x1250 (${jpeg.size} B) za $trvani")
         assertTrue(trvani < 10.seconds, "trvalo $trvani")
-        overOk(ok, "JPEG 8000x5000")
+        overOk(ok, "JPEG 2000x1250")
         assertEquals(LogoUctenky.MAX_SIRKA to LogoUctenky.MAX_VYSKA, ok.sirka to ok.vyska)
         // obsah zůstal (pestré obdélníky): jas není konstantní
         assertTrue(ok.jas.toSet().size > 10, "jas má být pestrý")
     }
 
     @Test
-    fun velkePng8000x5000JeOkVCasovemLimitu(): Unit = runBlocking {
+    fun velkePng2000x1250JeOkVCasovemLimitu(): Unit = runBlocking {
         // PNG se zmenšuje až po plném dekódování (~160 MB přechodně, návrh kap. 5)
-        val png = pestryObrazek(PNG, 8_000, 5_000)
-        assertTrue(png.size < LIMIT_SOUBORU_LOGA, "PNG 8000x5000 má ${png.size} B, má být pod 10 MiB")
+        val png = pestryObrazek(PNG, 2_000, 1_250)
+        assertTrue(png.size < LIMIT_SOUBORU_LOGA, "PNG 2000x1250 má ${png.size} B, má být pod 10 MiB")
         val start = TimeSource.Monotonic.markNow()
         val ok = assertIs<VysledekDekodovani.Ok>(BezpecnyDekoder(DekoderObrazkuIos()).dekoduj(png))
-        println("DekoderObrazkuIosKritickyTest: PNG 8000x5000 (${png.size} B) za ${start.elapsedNow()}")
-        overOk(ok, "PNG 8000x5000")
+        println("DekoderObrazkuIosKritickyTest: PNG 2000x1250 (${png.size} B) za ${start.elapsedNow()}")
+        overOk(ok, "PNG 2000x1250")
     }
 
     // --- generátory ---

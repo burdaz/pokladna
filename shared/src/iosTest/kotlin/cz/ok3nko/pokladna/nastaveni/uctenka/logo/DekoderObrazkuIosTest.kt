@@ -2,6 +2,7 @@
 
 package cz.ok3nko.pokladna.nastaveni.uctenka.logo
 
+import cz.ok3nko.pokladna.core.uctenka.LogoUctenky
 import cz.ok3nko.pokladna.core.uctenka.PrevodLoga
 import cz.ok3nko.pokladna.nastaveni.uctenka.logo.ObrazkyProTestIos.JPEG
 import cz.ok3nko.pokladna.nastaveni.uctenka.logo.ObrazkyProTestIos.PNG
@@ -153,9 +154,9 @@ class DekoderObrazkuIosTest {
     }
 
     @Test
-    fun stranaNad12000PrilisVelkeRozmery(): Unit = runBlocking {
+    fun stranaNad2000PrilisVelkeRozmery(): Unit = runBlocking {
         // platné 1bitové PNG s plnými (malými) daty: ImageIO vlastnosti vrátí a mez se vyhodnotí před dekódováním
-        for ((sirka, vyska) in listOf(12_001 to 1, 1 to 12_001, 30_000 to 8)) {
+        for ((sirka, vyska) in listOf(2_001 to 1, 1 to 2_001, 2_001 to 10, 30_000 to 8)) {
             val png = ObrazkyProTestIos.pngCernyJedenBit(sirka, vyska)
             assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(png), "$sirka x $vyska")
         }
@@ -169,21 +170,25 @@ class DekoderObrazkuIosTest {
 
     /**
      * ImageIO u PNG jen s hlavičkou (a neúplnými daty) vlastnosti často nevrátí vůbec (výsledek `Poskozeny`), proto se
-     * hranice plochy zkouší na platných 1bitových PNG s plnými daty (~5 MB): 12 000 × 3 334 (> 40 Mpx) se odmítne před
-     * dekódováním, 12 000 × 3 333 projde kontrolou meze (a dekóduje se).
+     * hranice strany zkouší na platných 1bitových PNG s plnými daty: 2001 × 1 a 1 × 2001 se odmítne před dekódováním,
+     * 2000 × 2000 projde kontrolou meze (a dekóduje se do rámečku 384 × 240).
      */
     @Test
-    fun hranicePlochy40MpxNaPlatnemPng(): Unit = runBlocking {
-        val nad = ObrazkyProTestIos.pngCernyJedenBit(12_000, 3_334)
-        assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(nad))
-        val hranice = ObrazkyProTestIos.pngCernyJedenBit(12_000, 3_333)
+    fun hraniceStrany2000NaPlatnemPng(): Unit = runBlocking {
+        for ((sirka, vyska) in listOf(2_001 to 1, 1 to 2_001)) {
+            val nad = ObrazkyProTestIos.pngCernyJedenBit(sirka, vyska)
+            assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(nad), "$sirka x $vyska")
+        }
+        val hranice = ObrazkyProTestIos.pngCernyJedenBit(2_000, 2_000)
         val naHranici = assertIs<VysledekDekodovani.Ok>(dekoder.dekoduj(hranice))
+        val ramecek = naHranici.sirka <= LogoUctenky.MAX_SIRKA && naHranici.vyska <= LogoUctenky.MAX_VYSKA
+        assertTrue(ramecek, "v rámečku: ${naHranici.sirka} x ${naHranici.vyska}")
         assertTrue(naHranici.jas.all { (it.toInt() and 0xFF) < 10 }, "černý obrázek zůstane černý")
     }
 
     @Test
     fun pngJenSHlavickouVPlatnychMezichJePoskozeny(): Unit = runBlocking {
-        assertEquals(VysledekDekodovani.Poskozeny, dekoder.dekoduj(ObrazkyProTestIos.pngJenHlavicka(12_000, 3_333)))
+        assertEquals(VysledekDekodovani.Poskozeny, dekoder.dekoduj(ObrazkyProTestIos.pngJenHlavicka(2_000, 2_000)))
     }
 
     @Test
@@ -262,11 +267,11 @@ class DekoderObrazkuIosTest {
 
     @Test
     fun uzkyAMalyObrazekSeDekodujeBezDeleniNulou(): Unit = runBlocking {
-        val uzky = ObrazkyProTestIos.jednobarevny(1, 4_000, 0.0, 0.0, 0.0)
+        val uzky = ObrazkyProTestIos.jednobarevny(1, 2_000, 0.0, 0.0, 0.0)
         val maly = ObrazkyProTestIos.jednobarevny(10, 10, 0.0, 0.0, 0.0)
         try {
             val a = assertIs<VysledekDekodovani.Ok>(dekoder.dekoduj(ObrazkyProTestIos.zakoduj(uzky, typ = PNG)))
-            assertEquals(PrevodLoga.cilovaVelikost(1, 4_000), a.sirka to a.vyska)
+            assertEquals(PrevodLoga.cilovaVelikost(1, 2_000), a.sirka to a.vyska)
             val b = assertIs<VysledekDekodovani.Ok>(dekoder.dekoduj(ObrazkyProTestIos.zakoduj(maly, typ = PNG)))
             assertEquals(PrevodLoga.cilovaVelikost(10, 10), b.sirka to b.vyska)
             assertTrue(b.jas.all { (it.toInt() and 0xFF) < 10 })
@@ -278,13 +283,13 @@ class DekoderObrazkuIosTest {
 
     @Test
     fun tenkaCaraPoZmenseniZustaneViditelna(): Unit = runBlocking {
-        // 4 000 × 2 000 → ~10× zmenšení: svislá čára 8 bodů ≈ 0,8 bodu loga musí zůstat tmavá (< 128);
+        // 2 000 × 1 250 → ~5× zmenšení: svislá čára 8 bodů ≈ 1,5 bodu loga musí zůstat tmavá (< 128);
         // čára široká 1 bod zdroje se průměrováním nutně zesvětlí, ale nesmí zmizet (< 250)
         for ((sirkaCary, prah) in listOf(8 to 128, 1 to 250)) {
-            val obr = ObrazkyProTestIos.obrazek(4_000, 2_000, bezAlfy = true) { k ->
-                bila(k, 0, 0, 4_000, 2_000)
+            val obr = ObrazkyProTestIos.obrazek(2_000, 1_250, bezAlfy = true) { k ->
+                bila(k, 0, 0, 2_000, 1_250)
                 // lichá souřadnice: čára nesmí přežít jen díky vybírání každého druhého bodu (SubsampleFactor 2)
-                cerna(k, 2_001, 0, sirkaCary, 2_000)
+                cerna(k, 1_001, 0, sirkaCary, 1_250)
             }
             val bajty = try {
                 ObrazkyProTestIos.zakoduj(obr, typ = PNG)

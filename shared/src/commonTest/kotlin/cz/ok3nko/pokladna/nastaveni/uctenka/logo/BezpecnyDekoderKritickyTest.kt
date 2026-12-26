@@ -268,21 +268,24 @@ class BezpecnyDekoderKritickyTest {
     }
 
     @Test
-    fun meze40MpxA12000() {
-        assertTrue(MezeRozmeru.vyhovuje(12_000, 1))
-        assertTrue(MezeRozmeru.vyhovuje(1, 12_000))
-        assertTrue(MezeRozmeru.vyhovuje(8_000, 5_000), "přesně 40 Mpx")
-        assertTrue(MezeRozmeru.vyhovuje(12_000, 3_333))
-        assertFalse(MezeRozmeru.vyhovuje(5_000, 8_001), "40 Mpx + 5000")
-        assertFalse(MezeRozmeru.vyhovuje(12_000, 3_334))
-        assertFalse(MezeRozmeru.vyhovuje(7_000, 6_000))
-        assertFalse(MezeRozmeru.vyhovuje(12_001, 10))
-        assertFalse(MezeRozmeru.vyhovuje(10, 12_001))
+    fun meze2000NaStranu() {
+        assertEquals(2_000, MezeRozmeru.MAX_STRANA)
+        assertTrue(MezeRozmeru.vyhovuje(2_000, 2_000))
+        assertTrue(MezeRozmeru.vyhovuje(2_000, 1))
+        assertTrue(MezeRozmeru.vyhovuje(1, 2_000))
+        assertTrue(MezeRozmeru.vyhovuje(384, 240))
+        assertFalse(MezeRozmeru.vyhovuje(2_001, 1))
+        assertFalse(MezeRozmeru.vyhovuje(1, 2_001))
+        assertFalse(MezeRozmeru.vyhovuje(2_001, 2_001))
         assertFalse(MezeRozmeru.vyhovuje(30_000, 30_000))
         assertFalse(MezeRozmeru.vyhovuje(0, 10))
         assertFalse(MezeRozmeru.vyhovuje(10, 0))
         assertFalse(MezeRozmeru.vyhovuje(-1, 10))
-        assertFalse(MezeRozmeru.vyhovuje(Int.MAX_VALUE, Int.MAX_VALUE), "bez přetečení Int")
+        assertFalse(MezeRozmeru.vyhovuje(10, -1))
+        assertFalse(MezeRozmeru.vyhovuje(Int.MAX_VALUE, Int.MAX_VALUE))
+        assertFalse(MezeRozmeru.vyhovuje(Int.MAX_VALUE, 1))
+        assertFalse(MezeRozmeru.vyhovuje(1, Int.MAX_VALUE))
         assertFalse(MezeRozmeru.vyhovuje(Int.MIN_VALUE, Int.MIN_VALUE))
+        assertFalse(MezeRozmeru.vyhovuje(Int.MIN_VALUE, 1))
     }
 }

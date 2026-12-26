@@ -29,7 +29,7 @@ sealed interface VysledekDekodovani {
     /** Magické bajty nejsou PNG ani JPEG. */
     data object NepodporovanyFormat : VysledekDekodovani
 
-    /** Hlavička hlásí stranu nad 12 000 bodů nebo plochu nad 40 Mpx. */
+    /** Hlavička hlásí šířku nebo výšku nad [MezeRozmeru.MAX_STRANA] (2000) bodů. */
     data object PrilisVelkeRozmery : VysledekDekodovani
 
     /** Jakákoli jiná chyba dekódování (do logu jen typ výjimky). */
