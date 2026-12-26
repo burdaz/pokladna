@@ -83,5 +83,9 @@ class IosOtevreniDbTest {
         }
     }
 
-    private fun brana(adresar: String) = BranaDb(Odkladani(platforma.uloziste(adresar).upravy, parametry().soubor, { 0 }))
+    private fun brana(adresar: String) = BranaDb(
+        Odkladani(platforma.uloziste(adresar).upravy, parametry().soubor, {
+            0
+        }),
+    )
 }

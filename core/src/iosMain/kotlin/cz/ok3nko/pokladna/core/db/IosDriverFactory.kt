@@ -160,7 +160,9 @@ internal class IosDriverFactory(private val adresar: String) : DriverFactory {
     }
 }
 
-/** `F_FULLFSYNC` při commitu i kontrolním bodu WAL (docs/16 O4), na každém spojení iOS; čte zpět `PragmyDb.FULLFSYNC`. */
+/**
+ * `F_FULLFSYNC` při commitu i kontrolním bodu WAL (docs/16 O4), na každém spojení iOS; čte zpět `PragmyDb.FULLFSYNC`.
+ */
 internal val PRAGMY_FULLFSYNC = listOf("PRAGMA fullfsync = ON", "PRAGMA checkpoint_fullfsync = ON")
 
 /**

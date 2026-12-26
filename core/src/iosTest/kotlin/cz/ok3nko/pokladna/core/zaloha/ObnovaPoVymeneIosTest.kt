@@ -44,7 +44,10 @@ class ObnovaPoVymeneIosTest {
             val c2 = Otevirac(novy, FakeHodiny(CAS_ZALOHY)).ok(pg)
             try {
                 // mimo transakci = čtecí spojení SQLiteru
-                assertEquals(emptyList(), PragmyDb.porovnejNaSpojeni(c2.driver, PragmyDb.OCEKAVANE + PragmyDb.FULLFSYNC))
+                assertEquals(
+                    emptyList(),
+                    PragmyDb.porovnejNaSpojeni(c2.driver, PragmyDb.OCEKAVANE + PragmyDb.FULLFSYNC),
+                )
                 assertEquals("normal", c2.driver.dotazString("PRAGMA locking_mode"))
                 val soubory = platforma.vypis(novy)
                 val walAShm = "$nazev-wal" in soubory && "$nazev-shm" in soubory
