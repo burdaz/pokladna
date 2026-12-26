@@ -6,7 +6,8 @@ import app.cash.sqldelight.db.SqlDriver
 /**
  * Zpětné čtení pragmat (docs/16 3.5 krok 3, N8, D-e). Čte se vždy **uvnitř transakce**, tedy na
  * spojení, které zapisuje (Android primární, iOS spojení pro zápis, JVM spojení připnuté k vláknu).
- * Čtecí spojení zapisovat nemohou, proto se nekontrolují.
+ * Čtecí spojení zapisovat nemohou, proto se nekontrolují. Očekávané hodnoty dává továrna
+ * ([DriverFactory.ocekavanePragmy]): společné [OCEKAVANE], iOS navíc [FULLFSYNC].
  */
 internal object PragmyDb {
     /**
@@ -21,12 +22,28 @@ internal object PragmyDb {
         "ignore_check_constraints" to "0",
     )
 
-    /** Neshody proti [OCEKAVANE]; prázdný seznam = v pořádku. */
-    fun over(driver: SqlDriver): List<NeshodaPragmy> = vTransakci(driver) { porovnejNaSpojeni(driver) }
+    /**
+     * iOS (docs/16 O4, R15; docs/52 Q21 B): `F_FULLFSYNC` při commitu i kontrolním bodu WAL, jinak `fsync` nemusí
+     * vyprázdnit cache disku a výpadek napájení může vrátit potvrzený zápis.
+     */
+    val FULLFSYNC: Map<String, String> = linkedMapOf(
+        "fullfsync" to "1",
+        "checkpoint_fullfsync" to "1",
+    )
+
+    /** Jen tyto názvy smějí do SQL (B7). */
+    private val ZNAME: Set<String> = OCEKAVANE.keys + FULLFSYNC.keys
+
+    /** Neshody proti [ocekavane]; prázdný seznam = v pořádku. */
+    fun over(driver: SqlDriver, ocekavane: Map<String, String> = OCEKAVANE): List<NeshodaPragmy> =
+        vTransakci(driver) { porovnejNaSpojeni(driver, ocekavane) }
 
     /** Jako [over], ale **bez vlastní transakce** – volající je v zápisové transakci (D2 = B1, `ZapisDb`). */
-    fun porovnejNaSpojeni(driver: SqlDriver): List<NeshodaPragmy> =
-        porovnej(OCEKAVANE, OCEKAVANE.keys.associateWith { cti(driver, it) })
+    fun porovnejNaSpojeni(driver: SqlDriver, ocekavane: Map<String, String> = OCEKAVANE): List<NeshodaPragmy> =
+        porovnej(ocekavane, ocekavane.keys.associateWith { cti(driver, it) })
+
+    /** Kontrola pro `ZapisDb`: pragmy továrny [f] na zapisujícím spojení. */
+    fun kontrola(f: DriverFactory): (SqlDriver) -> List<NeshodaPragmy> = { porovnejNaSpojeni(it, f.ocekavanePragmy) }
 
     /** Čistá funkce: `journal_mode` bez ohledu na velikost písmen, chybějící hodnota = neshoda. */
     fun porovnej(ocekavane: Map<String, String>, skutecne: Map<String, String?>): List<NeshodaPragmy> =
@@ -35,9 +52,9 @@ internal object PragmyDb {
             if (s != null && s.equals(ocekavano, ignoreCase = true)) null else NeshodaPragmy(pragma, ocekavano, s)
         }
 
-    /** Jen klíče z [OCEKAVANE] – do SQL se nedostane libovolný řetězec (B7). */
+    /** Jen klíče ze [ZNAME] – do SQL se nedostane libovolný řetězec (B7). */
     private fun cti(driver: SqlDriver, pragma: String): String? {
-        require(pragma in OCEKAVANE) { "Nepovolená pragma" }
+        require(pragma in ZNAME) { "Nepovolená pragma" }
         return driver.executeQuery(
             identifier = null,
             sql = "PRAGMA $pragma",

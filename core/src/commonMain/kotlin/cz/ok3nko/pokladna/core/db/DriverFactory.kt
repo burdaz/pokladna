@@ -9,6 +9,12 @@ internal interface DriverFactory {
     val soubory: SouboryDb
 
     /**
+     * Pragmy, které továrna nastaví na každém spojení a [PragmyDb] zpětně čte (R15): společné [PragmyDb.OCEKAVANE],
+     * iOS navíc [PragmyDb.FULLFSYNC] (docs/16 O4).
+     */
+    val ocekavanePragmy: Map<String, String> get() = PragmyDb.OCEKAVANE
+
+    /**
      * Otevře nebo založí [soubor] v adresáři továrny. Pragmy nastaví na každém novém spojení
      * a verzi řeší podle [sprava]. Předkontrolu souborů ani zavření driveru při každé chybě
      * nezaručuje: Android otevírá DB a hlásí chyby callbacků až při prvním přístupu k driveru.
@@ -88,7 +94,7 @@ internal fun otevriBezPredkontroly(
     priPoskozeni: () -> Unit,
 ): SqlDriver = f.otevri(soubor, sprava, priPoskozeni).zavritPriChybe { d ->
     try {
-        val neshody = PragmyDb.over(d) // na Androidu první přístup = skutečné otevření a callbacky
+        val neshody = PragmyDb.over(d, f.ocekavanePragmy) // na Androidu první přístup = skutečné otevření a callbacky
         if (neshody.isNotEmpty()) throw NeshodaPragmatException(neshody)
         d
     } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {

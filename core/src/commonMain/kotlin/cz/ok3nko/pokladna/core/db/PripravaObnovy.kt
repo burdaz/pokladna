@@ -78,7 +78,8 @@ internal class PripravaObnovy(
             check(SpravaVerze.userVersion(d) == schema.verze) { "Příprava obnovy: verze schématu" }
             if (sprava.provedena != null) overPoMigraci(d)
             val db = pokladnaDb(d)
-            val zapis = ZapisDb(d, db, u.tovarna::obnovPragmy, BranaDb(Odkladani(u.upravy, s) { v.ted }))
+            val brana = BranaDb(Odkladani(u.upravy, s) { v.ted })
+            val zapis = ZapisDb(d, db, u.tovarna::obnovPragmy, brana, PragmyDb.kontrola(u.tovarna))
             val vysledek = zapis.zapisovaTransakce { uprav(d, v) }
             u.tovarna.vratZurnalDoZakladu(d)
             return vysledek
