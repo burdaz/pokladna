@@ -346,6 +346,8 @@ internal enum class StavPozadi { DOSTUPNE, OMEZENE }
 internal interface StavPozadiPlatformy { val stav: StateFlow<StavPozadi> }   // Koin; Android: konstanta DOSTUPNE
 // iOS: backgroundRefreshStatus != Available || lowPowerModeEnabled → OMEZENE;
 //      pozorovatelé UIApplicationBackgroundRefreshStatusDidChange, NSProcessInfoPowerStateDidChange (hlavní vlákno)
+// [kap. 19] bez UIApplication (iOSApp.init běží před UIApplicationMain) je status neznámý = ne omezení;
+//      přepočet i po UIApplicationDidFinishLaunching a při každém UIApplicationDidBecomeActive
 
 internal fun zaregistrujUlohyPozadi()   // jednou za proces, obě id, i při Zablokovano
 ```
@@ -906,3 +908,16 @@ Nesloučeno; iPhone kroky 12–13 čekají na ruční test. **Podmínka všech k
 - Převzetí se zkouší jednou za proces. Proces spuštěný před prvním odemčením záznam nepřečte a nechá ho na další start.
 - `pad.txt` dědí třídu ochrany z adresáře logů, výslovně se nenastavuje.
 - Pád před inicializací logu (registrace BGTask, pojistka prostředí) se nezapíše.
+
+## 19. Oprava: falešné „aktualizace na pozadí vypnutá“ (větev `fix/ios-stav-pozadi`, 26. 12. 2026)
+
+**Projev (iPhone 16 Pro, iOS 27.3, debug z `main` 0cc3f6d8):** karta „Odesílání tržeb na iPhonu“ hlásila vypnutou aktualizaci na pozadí, i když byla v Nastavení iPhonu zapnutá (hlavní volba i Pokladna) a úsporný režim vypnutý.
+
+**Příčina (ověřeno na simulátoru iOS 27.2):** `StavPozadiIos` vzniká v `startPokladnaDi()` z `iOSApp.init()`, tedy dřív, než `UIApplicationMain` vytvoří `UIApplication`. `UIApplication.sharedApplication` je tam `nil` (hlavička ObjC slibuje nenulovou hodnotu, Kotlin/Native ji nekontroluje). Zpráva na `nil` vrátila 0 = `UIBackgroundRefreshStatusRestricted`, proto `OMEZENE`. `try/catch` nic nezachytil. Po spuštění byl status `Available`, ale žádné oznámení o změně nepřišlo, takže stav zůstal `OMEZENE` až do konce procesu.
+
+**Oprava (`StavPozadiIos.kt`):**
+1. `UIKitOmezeniPozadi.stavObnovy()` čte `sharedApplication` přes návratový typ s `?`, a bez aplikace vrací `null`. Neznámý status se nebere jako omezení, úsporný režim platí vždy.
+2. Přepočet i po `UIApplicationDidFinishLaunchingNotification` (první platné čtení, i při spuštění na pozadí kvůli BGTask) a při každém `UIApplicationDidBecomeActiveNotification` (pojistka po návratu z Nastavení iPhonu).
+3. Ladicí Diagnostika ukazuje stav aplikace (`DOSTUPNE`/`OMEZENE`) a surové `backgroundRefreshStatus` a `lowPowerModeEnabled` (`stavPozadiProDiagnostiku()`, na Androidu `null`).
+
+**Mimo stav pozadí:** Diagnostika má šipku Zpět (`ObrazovkaHlavicka`, společný kód). Dřív na iPhonu šla zavřít jen gestem.
