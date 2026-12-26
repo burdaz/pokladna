@@ -12,7 +12,7 @@ plugins {
     alias(libs.plugins.androidMultiplatformLibrary)
 }
 
-// S2/S3 (SignatureJvmTest, SignatureIosTest): testovací .p12 z CAEET_Playground_2026_v1 nejsou v gitu.
+// S2/S3 (SignatureJvmTest, SignatureTestovacimP12IosTest): testovací .p12 z CAEET_Playground_2026_v1 nejsou v gitu.
 // Adresář existuje → cesta jde testům v EET_P12_DIR a všechny soubory jsou povinné (chybějící = selhání).
 // Adresář chybí (CI) → test s .p12 se vynechá filtrem a build vypíše lifecycle hlášku.
 // Simulátor vidí soubory Macu absolutní cestou; `xcrun simctl spawn` předá procesu testu jen proměnné
@@ -156,6 +156,12 @@ tasks.named<Test>("jvmTest") {
         filter.excludeTestsMatching("*ProdukcniCertifikatIT*")
     }
 }
+// Testovací binárka pro iPhone (kontrakt trezoru, tools/ios/kontrakt-zarizeni.sh) nesmí obsahovat testy s .p12
+// ani cesty k nim (docs/54 kap. 3.1): soubory *TestovacimP12* se pro iosArm64 nepřekládají. Hlídá to i skript.
+tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile>("compileTestKotlinIosArm64") {
+    exclude("**/*TestovacimP12*")
+}
+
 // Keychain (KlicoveUloziste, P12Import s kSecImportItemCertChain) funguje jen v nabootovaném simulátoru:
 // `simctl spawn --standalone` nemá služby Security (−25291). Simulátor (výchozí zařízení pluginu) se před testy
 // nabootuje (`bootstatus -b`: už běžící nechá být) a zůstane běžet. docs/31 kap. 8.2, R2.

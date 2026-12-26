@@ -12,11 +12,15 @@ import platform.CoreFoundation.CFDictionaryRef
 import platform.CoreFoundation.CFRetain
 import platform.CoreFoundation.kCFBooleanTrue
 import platform.Foundation.CFBridgingRelease
+import platform.Foundation.NSNumber
 import platform.Security.SecItemAdd
+import platform.Security.kSecAttrAccessGroup
 import platform.Security.kSecAttrAccessible
 import platform.Security.kSecAttrAccessibleAfterFirstUnlock
+import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
 import platform.Security.kSecAttrAccount
 import platform.Security.kSecAttrService
+import platform.Security.kSecAttrSynchronizable
 import platform.Security.kSecClass
 import platform.Security.kSecClassGenericPassword
 import platform.Security.kSecMatchLimit
@@ -30,6 +34,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -46,13 +51,50 @@ internal class PolozkyKeychainuIosTest {
     @BeforeTest
     @AfterTest
     fun uklid() {
+        val skupina = StrazKeychainu.skupina() // bez splněné stráže se nic nesmaže (docs/54 Q3 A)
         for (p in EetEnvironment.entries) {
             CfObor().use { cf ->
                 val d = cf.slovnik()
                 d.nastav(kSecClass, kSecClassGenericPassword)
+                d.nastav(kSecAttrAccessGroup, cf.text(skupina))
                 d.nastav(kSecAttrService, cf.text(PolozkyKeychainu.sluzbaTrezoru(p)))
                 SystemovyKeychain.smaz(d)
             }
+        }
+    }
+
+    /** Přesné hodnoty atributů po zápisu i odložení (docs/54 kap. 3.1), ne jen [spravneAtributy]. */
+    @Test
+    fun presneHodnotyAtributu() {
+        val k = PolozkyKeychainu.systemove()
+        assertEquals(OsStatus.USPECH, k.zapis(PRODUKCE, znacka, byteArrayOf(1)))
+        assertEquals(OsStatus.USPECH, k.zapis(PRODUKCE, stav, byteArrayOf(2)))
+        assertEquals(PolozkyKeychainu.Odlozeni.Ok, k.odlozStav(PRODUKCE, 1_800_000_000))
+        for (u in listOf("znacka", "stav.vadny-1800000000")) {
+            val a = atributy(PRODUKCE, u).single()
+            val dostupnost = text(CFDictionaryGetValue(a, kSecAttrAccessible))
+            assertEquals(text(kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly), dostupnost, u)
+            assertTrue(StrazKeychainu.skupina() == text(CFDictionaryGetValue(a, kSecAttrAccessGroup)), "$u: skupina")
+            // Keychain vrací číslo 0, ne CFBoolean
+            val sync = CFDictionaryGetValue(a, kSecAttrSynchronizable)?.let { CFBridgingRelease(CFRetain(it)) }
+            assertTrue(sync == null || (sync as? NSNumber)?.intValue == 0, "$u: synchronizace")
+        }
+    }
+
+    @Test
+    fun strazJenPresnaTestovaciSkupina() {
+        assertTrue(StrazKeychainu.povolenaSkupina("ABCDE12345.cz.ok3nko.pokladna.kontrakt"))
+        assertTrue(StrazKeychainu.povolenaSkupina("EETTEST000.cz.ok3nko.eet.test"))
+        for (s in listOf(
+            null,
+            "ABCDE12345.cz.ok3nko.pokladna",
+            "ABCDE12345.cz.ok3nko.pokladna.debug",
+            "ABCDE12345.cz.ok3nko.pokladna.kontrakt.x",
+            "XABCDE12345.cz.ok3nko.pokladna.kontrakt",
+            "ABCDE12345.cz.ok3nko.eet.test",
+            "ABCDE12345.*",
+        )) {
+            assertFalse(StrazKeychainu.povolenaSkupina(s), "$s")
         }
     }
 

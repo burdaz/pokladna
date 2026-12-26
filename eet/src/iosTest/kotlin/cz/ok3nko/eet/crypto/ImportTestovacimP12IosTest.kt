@@ -15,8 +15,9 @@ import kotlin.test.fail
  * [P12Import] (`SecPKCS12Import`, `kSecImportItemCertChain`) nad třemi testovacími `.p12` playgroundu
  * + uložení klíče do Keychainu simulátoru a podpis vzoru FS (docs/31 kap. 8.2). Cestu předá Gradle
  * (`SIMCTL_CHILD_EET_P12_DIR`); bez adresáře test vynechá filtrem `*TestovacimP12*`.
+ * Soubor se nepřekládá pro `iosArm64` (binárka kontraktu na iPhonu, docs/54 kap. 3.1).
  */
-class P12ImportIosTest {
+class ImportTestovacimP12IosTest {
 
     @Test
     fun importTestovacimP12() {
