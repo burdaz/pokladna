@@ -294,6 +294,7 @@ class DekoderObrazkuIosKritickyTest {
         assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(bomba))
         // těsně nad a na mezi strany 2000: nad se odmítne, na mezi se plně zakódovaný dekóduje v limitu
         assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(jpegSedy(2_001, 10)))
+        assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoder.dekoduj(jpegSedy(10, 2_001)))
         val start = TimeSource.Monotonic.markNow()
         val naHranici = assertIs<VysledekDekodovani.Ok>(dekoder.dekoduj(jpegSedy(2_000, 2_000)))
         println("DekoderObrazkuIosKritickyTest: JPEG 2000x2000 za ${start.elapsedNow()}")
