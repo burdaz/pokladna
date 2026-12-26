@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.di
 
-private val VZOR_VERZE = Regex("^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{1,2})$")
+// Jen ASCII číslice: `\d` na Androidu (ICU) přijme i jiné číslice Unicode.
+private val VZOR_VERZE = Regex("^([0-9]{1,2})\\.([0-9]{1,2})\\.([0-9]{1,2})$")
 
 private const val NASOBEK_MAJOR = 10_000
 private const val NASOBEK_MINOR = 100

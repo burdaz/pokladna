@@ -471,7 +471,7 @@ private fun VolbaZObsah(z: ZarizeniUiState, akce: OnboardingAkce, prace: Boolean
 }
 
 private const val CHIPU_V_RADE = 5
-private val TVAR_EIC = Regex("^CZ\\d{8,10}$")
+private val TVAR_EIC = Regex("^CZ[0-9]{8,10}$")
 
 @Composable
 private fun VolbaRadek(text: String, vybrano: Boolean, enabled: Boolean, onClick: () -> Unit) {
