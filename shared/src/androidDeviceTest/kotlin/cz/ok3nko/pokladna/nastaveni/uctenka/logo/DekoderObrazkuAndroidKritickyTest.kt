@@ -171,7 +171,7 @@ class DekoderObrazkuAndroidKritickyTest {
 
     @Test
     fun pngHlavickaNadMezemiJePrilisVelkaBezAlokace() {
-        val nadMezemi = listOf(30_000 to 30_000, 12_001 to 10, 10 to 12_001, 7_000 to 6_000, 5_000 to 8_001)
+        val nadMezemi = listOf(30_000 to 30_000, 2_001 to 10, 10 to 2_001, 2_001 to 2_001, 12_001 to 10)
         for ((s, v) in nadMezemi + (65_535 to 1)) {
             assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoduj(Png.hlavicka(s, v)), "PNG ${s}x$v")
         }
@@ -179,8 +179,8 @@ class DekoderObrazkuAndroidKritickyTest {
 
     @Test
     fun pngHlavickaNaHraniciProjdeKontrolouAChybejiciDataJsouPoskozena() {
-        // přesně 40 Mpx a strany 12 000: kontrola hlavičky pustí, dekódování pak selže na chybějících datech
-        for ((s, v) in listOf(8_000 to 5_000, 12_000 to 1, 1 to 12_000, 12_000 to 3_333)) {
+        // strany přesně 2 000: kontrola hlavičky pustí, dekódování pak selže na chybějících datech
+        for ((s, v) in listOf(2_000 to 2_000, 2_000 to 1, 1 to 2_000)) {
             assertEquals(VysledekDekodovani.Poskozeny, dekoduj(Png.hlavicka(s, v)), "PNG ${s}x$v")
         }
     }
@@ -198,7 +198,7 @@ class DekoderObrazkuAndroidKritickyTest {
 
     @Test
     fun jpegHlavickaNadMezemiJePrilisVelka() {
-        for ((s, v) in listOf(65_000 to 65_000, 12_001 to 10, 10 to 12_001, 5_000 to 8_001)) {
+        for ((s, v) in listOf(65_000 to 65_000, 2_001 to 10, 10 to 2_001, 2_001 to 2_001)) {
             assertEquals(VysledekDekodovani.PrilisVelkeRozmery, dekoduj(jpegSRozmery(s, v)), "JPEG ${s}x$v")
         }
     }
@@ -465,13 +465,11 @@ class DekoderObrazkuAndroidKritickyTest {
     @Test
     fun uzkeAVysokeObrazkyBezDeleniNulou() {
         val pripady = mapOf(
-            (4_000 to 8) to (384 to 8),
-            (8 to 4_000) to (8 to 240),
-            (4_000 to 1) to (384 to 8),
-            (1 to 4_000) to (8 to 240),
-            (12_000 to 1) to (384 to 8),
-            (1 to 12_000) to (8 to 240),
-            (2_049 to 2) to (384 to 8),
+            (2_000 to 8) to (384 to 8),
+            (8 to 2_000) to (8 to 240),
+            (2_000 to 1) to (384 to 8),
+            (1 to 2_000) to (8 to 240),
+            (1_025 to 2) to (384 to 8),
         )
         for ((vstup, cil) in pripady) {
             val (s, v) = vstup
@@ -496,10 +494,13 @@ class DekoderObrazkuAndroidKritickyTest {
     }
 
     @Test
-    fun velkyObrazekSeZmensiPresVzorek() {
-        // 4 000 × 2 500 → vzorek 2 (2 000 × 1 250) → 384 × 240
-        val png = Png.seda(4_000, 2_500) { x, _ -> if (x < 2_000) 0 else 255 }
-        assertVlevoCernaVpravoBila(dekoduj(png), "4000x2500")
+    fun obrazekNaMeziSeZmensiDoRamecku() {
+        // 2 000 × 1 250 a 2 000 × 2 000 (mez strany) → vzorek 1 → rámeček; podvzorkování je jen obrana do hloubky
+        val png = Png.seda(2_000, 1_250) { x, _ -> if (x < 1_000) 0 else 255 }
+        assertVlevoCernaVpravoBila(dekoduj(png), "2000x1250")
+        val ctverec = Png.seda(2_000, 2_000) { x, _ -> if (x < 1_000) 0 else 255 }
+        assertVlevoCernaVpravoBila(dekoduj(ctverec), "2000x2000")
+        assertEquals(1, DekoderObrazkuAndroid.vzorek(2_000))
         assertEquals(1, DekoderObrazkuAndroid.vzorek(2_048))
         assertEquals(2, DekoderObrazkuAndroid.vzorek(2_049))
         assertEquals(8, DekoderObrazkuAndroid.vzorek(12_000))
@@ -526,12 +527,12 @@ class DekoderObrazkuAndroidKritickyTest {
         }
     }
 
-    /** 3 000 × 3 000 šedý šum (~9 MB): dekódování trvá řádově desítky až stovky ms. */
+    /** 2 000 × 2 000 šedý šum (~4 MB): dekódování trvá řádově desítky až stovky ms. */
     private val velky: ByteArray by lazy {
         val n = Random(3)
         Png.soubor(
-            Png.ihdr(3_000, 3_000, 8, Png.SEDA),
-            Png.komprimuj(List(3_000) { n.nextBytes(3_000) }),
+            Png.ihdr(2_000, 2_000, 8, Png.SEDA),
+            Png.komprimuj(List(2_000) { n.nextBytes(2_000) }),
         )
     }
 
@@ -589,7 +590,7 @@ class DekoderObrazkuAndroidKritickyTest {
             maly.copyOf(maly.size / 2) to VysledekDekodovani.Poskozeny::class,
             Png.hlavicka(30_000, 30_000) to VysledekDekodovani.PrilisVelkeRozmery::class,
             "GIF89a".toByteArray() to VysledekDekodovani.NepodporovanyFormat::class,
-            jpegSRozmery(12_001, 10) to VysledekDekodovani.PrilisVelkeRozmery::class,
+            jpegSRozmery(2_001, 10) to VysledekDekodovani.PrilisVelkeRozmery::class,
         )
         repeat(6) { kolo ->
             for ((vstup, ocekavano) in vstupy) {

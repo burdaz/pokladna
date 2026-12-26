@@ -1,6 +1,6 @@
 # 51 – Návrh: vzhled účtenky (údaje prodejce, logo, vlastní text)
 
-Verze v2, 22. 12. 2026, architekt. Zapracované posudky oponenta, bezpecaka a kontrolora-eet (kolo 2 ze 2). **Stav: schváleno autorem 22. 12. 2026, Q1–Q11 všude doporučená varianta (kap. 15).** Realizace: UV0 hned, UV1a → UV1b → UV2 po PT3 (`47`). **Vše v `main`:** UV0 #151, UV1a #161, UV1b #162, UV2 #163; vzhled na tiskárně zatím neověřen (`09` kap. 11).
+Verze v2, 22. 12. 2026, architekt. Zapracované posudky oponenta, bezpecaka a kontrolora-eet (kolo 2 ze 2). **Stav: schváleno autorem 22. 12. 2026, Q1–Q11 všude doporučená varianta (kap. 15).** Realizace: UV0 hned, UV1a → UV1b → UV2 po PT3 (`47`). **Vše v `main`:** UV0 #151, UV1a #161, UV1b #162, UV2 #163; vzhled na tiskárně zatím neověřen (`09` kap. 11). **26. 12. 2026:** mez vstupního obrázku loga 2000 px na stranu a nápověda v editoru (rozhodnutí autora, kap. 18).
 
 **Zadání autora 22. 12. 2026:** „Chtěl bych na účtenku dát povinné údaje o prodejci, ale také chci umožnit dát na začátek lístku logo a na konec lístku mít možnost napsat třeba i odstavec vlastního textu (s možností nějak základně formátovat – velikost textu, tučné, zarovnání řádku apod.).“
 
@@ -51,7 +51,7 @@ Verze v2, 22. 12. 2026, architekt. Zapracované posudky oponenta, bezpecaka a ko
 |---|---|---|
 | V1 | Povinné údaje podle ZOS § 16: jméno/obchodní firma, IČO, k tomu sídlo podle OZ § 435. IČO povinné ve formuláři s kontrolní číslicí. Zápis v rejstříku nebo evidenci jde nápovědou do textu na konci. EIČ nikdy. Hned jako **UV0**. | Q1 |
 | V2 | Logo a texty v `nastaveni` ve vlastním totálním formátu, bez změny schématu i formátu zálohy | Q2 |
-| V3 | Logo uložené už v 1 bitu, max. 384 × 240 bodů. Dekodér obrázků jen při výběru souboru, jen PNG a JPEG. | Q9 |
+| V3 | Logo uložené už v 1 bitu, max. 384 × 240 bodů. Dekodér obrázků jen při výběru souboru, jen PNG a JPEG. Vstupní obrázek nejvýš 2000 px na stranu, nápověda „ideálně 384 × 240 px, černobílý, PNG“ (rozhodnutí autora 26. 12. 2026, kap. 18). | Q9 |
 | V4 | Text na konci: odstavce s atributy S/M/L, tučné a zarovnání; max. 16 výstupních řádků a 500 znaků | Q3 |
 | V5 | Bez textu pod hlavičkou | Q4 |
 | V6 | Rychlý tisk: bez loga, zarovnání mezerami, velikost a tučné se ignorují | Q5 |
@@ -272,11 +272,13 @@ sealed interface VysledekDekodovani {
 
 | | Android (`ImageDecoder`) | iOS (`CGImageSource`) |
 |---|---|---|
-| rozměry před alokací | `OnHeaderDecodedListener`: obě strany ≤ 12 000 a plocha ≤ 40 Mpx, jinak vyhodit vlastní výjimku → `PrilisVelkeRozmery` | `CGImageSource` bez hintu typu; `GetType` ∈ {`public.png`, `public.jpeg`} před čtením vlastností (MPO se odmítá); surové rozměry z `CopyPropertiesAtIndex` před dekódováním, stejné limity |
-| dekódování | `setTargetSize` (delší strana ≤ 2048, poměr zachován), `ALLOCATOR_SOFTWARE`, `MEMORY_POLICY_LOW_RAM`, první snímek | `CreateThumbnailAtIndex` (`FromImageAlways`, `WithTransform`, `MaxPixelSize` 2048, `SubsampleFactor` 2/4/8 podle delší strany), `Dispatchers.Default` |
+| rozměry před alokací | `OnHeaderDecodedListener`: obě strany ≤ 2000 (`MezeRozmeru`, společný kód; do 26. 12. 2026 12 000 a plocha ≤ 40 Mpx), jinak vyhodit vlastní výjimku → `PrilisVelkeRozmery` | `CGImageSource` bez hintu typu; `GetType` ∈ {`public.png`, `public.jpeg`} před čtením vlastností (MPO se odmítá); surové rozměry z `CopyPropertiesAtIndex` před dekódováním, stejné limity |
+| dekódování | `setTargetSize` (delší strana ≤ 2048, poměr zachován), `ALLOCATOR_SOFTWARE`, `MEMORY_POLICY_LOW_RAM`, první snímek | `CreateThumbnailAtIndex` (`FromImageAlways`, `WithTransform`, `MaxPixelSize` 2048, `SubsampleFactor` 2/4/8 podle delší strany; při mezi 2000 px vychází 1, jen obrana do hloubky), `Dispatchers.Default` |
 | na cíl | `createScaledBitmap(filter = true)` → jas (Rec. 709) nad bílou | kreslení do sRGB RGBA s bílým pozadím a jas Rec. 709 společnou funkcí `jasNadBilou` (ne `DeviceGray`, kvůli shodě s Androidem; Android ji také používá) |
 | souběh a čas | **Mutex**: jedno dekódování v procesu; `withTimeout(10 s)` vrátí `CasVyprsel`, ale nativní volání doběhne a zámek drží dál, další pokus dostane `Zaneprazdneno` | totéž |
 | chyby | každá výjimka kromě `CancellationException` → `Poskozeny`; do logu jen typ | totéž |
+
+Mez 2000 px na stranu je rozhodnutí autora 26. 12. 2026 (kap. 18): logo se tiskne nejvýš 384 × 240 bodů, větší obrázek nic nepřidá a jen zvyšuje paměť a dobu dekódování. Obrázek nad mez se odmítne podle rozměrů z hlavičky, ještě před dekódováním, s hláškou, co si připravit. Limit 10 MiB na soubor (7.1) zůstává.
 
 Skutečnou ochranou je kontrola hlavičky. Timeout jen odblokuje UI. Dekóduje se jen v hlavním procesu a jen při výběru. Obnova, vydání ani tisk dekodér nevolají.
 
@@ -392,7 +394,7 @@ Karta: víceřádkové pole · [S|M|L] · [B] · [⇤|↔|⇥] · Smazat · poč
 | snapshot `PrvekPdf` | shared | účtenka s logem, S/M/L, tučným a zarovnáním |
 | rastr | shared host | bity loga v pruhu = data loga |
 | ViewModely | shared common | formulář prodejce (IČO povinné, hláška), editor (limity, neuložené změny, chyby), stavy 7.4, `Zaneprazdneno`, náhled bez zápisu |
-| `DekoderObrazkuAndroidTest` | androidDeviceTest | PNG s hlavičkou 30 000 × 30 000, useknutý JPEG, nepovolené formáty podle bajtů, EXIF otočení, průhledné PNG, 10 MiB + 1 B, dvě souběžná dekódování |
+| `DekoderObrazkuAndroidTest` | androidDeviceTest | PNG s hlavičkou 30 000 × 30 000, hranice 2000 / 2001 px na stranu (od 26. 12. 2026, kap. 18), useknutý JPEG, nepovolené formáty podle bajtů, EXIF otočení, průhledné PNG, 10 MiB + 1 B, dvě souběžná dekódování |
 | manifest | `tools/ci` / ruční | sloučený manifest bez oprávnění k médiím (bz D6) |
 | ruční (S5) | referenční tiskárna | čitelnost S, logo, doba tisku s logem a 16 řádky, rychlý režim |
 
@@ -492,12 +494,12 @@ Odchylky a upřesnění proti kap. 3–13, bez změny schématu DB a formátu z�
 ## 18. Upřesnění při realizaci UV2 (23. 12. 2026)
 
 - **Rozhraní dekodéru (7.2):** `DekoderObrazku.dekoduj(bajty)` bez cílových rozměrů; výsledek je už zmenšený do rámečku 384 × 240 (`PrevodLoga.cilovaVelikost`). Společný obal `BezpecnyDekoder` ověří magické bajty (jen PNG a JPEG) ještě před platformou, drží Mutex (`tryLock` → `Zaneprazdneno`), `withTimeout(10 s)` → `CasVyprsel` a každou chybu včetně `Error` (OOM) převede na `Poskozeny`; `CancellationException` z platformy bez zrušení volajícího je také `Poskozeny`. Dekódování běží ve vlastním scope, takže po timeoutu nebo zrušení drží zámek dobíhající nativní volání.
-- **Android:** místo `setTargetSize` je `setTargetSampleSize` (mocnina dvou, delší strana ≤ 2048; JPEG škálované IDCT, PNG vynechání řádků) a pak zmenšení po krocích nejvýš 2× (bilineárně) na cílovou velikost. Meze z hlavičky 12 000 / 40 Mpx beze změny.
+- **Android:** místo `setTargetSize` je `setTargetSampleSize` (mocnina dvou, delší strana ≤ 2048; JPEG škálované IDCT, PNG vynechání řádků) a pak zmenšení po krocích nejvýš 2× (bilineárně) na cílovou velikost. Meze z hlavičky do 26. 12. 2026 12 000 / 40 Mpx, od té doby 2000 px na stranu (viz níže); podvzorkování pak vychází 1 a zůstává jen jako obrana do hloubky.
 - **Velikost loga:** obrázek menší než rámeček se do něj zvětší (zachovaný poměr stran). Pod logem není pevná mezera (jen řádkování dalšího textu). Obojí ověří S5. Logo širší než papír tiskárny (profil pod 384 bodů) se zmenší na šířku papíru (nejbližší soused, bez filtrace); na 58 mm zůstává 1 : 1; y loga se zaokrouhluje nahoru.
 - **Převod:** Otsu; obrázek s rozpětím jasu pod 32 úrovní se bere jako jednobarevný (prázdné nebo celé černé logo, posuvník nemá vliv).
 - **Poškození:** `VzhledUctenky.poskozeneLogo` je oddělené od `poskozeno` (text na konci); poškozené logo jde v editoru odebrat.
 - **Editor:** Úprava loga je celoobrazovkový režim v téže trase se samostatným `LogoViewModel`; Zpět a dialog „Zahodit úpravy?“ patří jen jí. Uložení počítá logo z jasu a aktuální tmavosti. Chyba čtení souboru (`NeplatnyCil`, `Chyba`) dává hlášku jako poškozený obrázek. Výběr jen `FileKitType.Image`, bez kamery; čtení `precti(zdroj, 10 MiB)`; bajty souboru ani jas se neukládají (`SavedStateHandle`, soubor) a URI ani název se nelogují. *(Aktualizace B3: iOS dekodér je hotový, sekce loga je na iPhonu dostupná stejně jako na Androidu; do B3 byla na iOS skrytá, `podporovano = false`.)*
-- **Zbytková rizika (kap. 11, bezpecak):** progresivní JPEG do 40 Mpx může v libjpeg držet ~100 MB nativní paměti; na slabém zařízení může systém hlavní proces zabít (DoS, který si obsluha způsobí sama; fronta EET je odolná). iOS `cgObrazek` v PDF: opraveno v B3 (buffer vlastní CoreGraphics), zbytkové riziko odpadá. Při tažení posuvníku vzniká na hlavním vlákně bitmapa náhledu i vzoru – plynulost ověřit na Motorole (S5).
+- **Zbytková rizika (kap. 11, bezpecak):** progresivní JPEG do 40 Mpx může v libjpeg držet ~100 MB nativní paměti; na slabém zařízení může systém hlavní proces zabít (DoS, který si obsluha způsobí sama; fronta EET je odolná; od 26. 12. 2026 mez 2000 px, nejvýš 4 Mpx). iOS `cgObrazek` v PDF: opraveno v B3 (buffer vlastní CoreGraphics), zbytkové riziko odpadá. Při tažení posuvníku vzniká na hlavním vlákně bitmapa náhledu i vzoru – plynulost ověřit na Motorole (S5).
 - **Rozhodnutí autora 23. 12. 2026 (UX editoru loga):** po chybě obrázku jde vybrat jiný až po „OK“; posuvník Tmavost jen tažením (bez tlačítek − a +); Zpět v Úpravě loga se ptá vždy.
 
 ### Realizace B3: logo na iPhonu (25. 12. 2026, `feat/ios-logo`)
@@ -509,6 +511,14 @@ Odchylky a upřesnění proti kap. 3–13, bez změny schématu DB a formátu z�
   - ImageIO je útočná plocha: parsery metadat běží dřív než kontrola mezí. Zmírnění: kontrola typu a mezí, Mutex a timeout v obalu.
   - ImageIO nepozná useknutý PNG nebo JPEG: vrátí `Ok` s neúplným obrázkem, kdežto Android vrací `Poskozeny`. Obsluha to vidí v náhledu před uložením.
   - MPO (`public.mpo-image`) se odmítá, rozdíl proti Androidu. **Ověřit ručně HDR JPEG z iPhonu.**
-  - Paměť: velký nebo prokládaný PNG až ~160–320 MB přechodně (`SubsampleFactor` pomáhá hlavně u JPEG). Na slabším iPhonu může systém proces ukončit; fronta EET je odolná.
+  - Paměť: velký nebo prokládaný PNG až ~160–320 MB přechodně (`SubsampleFactor` pomáhá hlavně u JPEG). Na slabším iPhonu může systém proces ukončit; fronta EET je odolná. *(Od 26. 12. 2026 mez 2000 px, nejvýš 4 Mpx.)*
 - **Kritické testy (tester, opus):** fuzz PNG a JPEG (pevný seed), dekompresní bomby 30 000 × 30 000, velký JPEG a velký PNG v limitu (`DekoderObrazkuIosKritickyTest`); základní testy v `DekoderObrazkuIosTest`; hodnoty jasu 0/255/54/182/18 ve společném `JasLogaTest`.
 - **Zbývá:** ruční ověření na iPhonu (Soubory, logo, náhled, tisk a PDF), včetně HDR JPEG a velkého PNG.
+
+### Rozhodnutí autora 26. 12. 2026: mez rozměrů loga a nápověda (`feat/logo-mez-rozmeru`)
+
+- **Zadání:** nenačítat zbytečně velké obrázky a říct obsluze, co si připravit.
+- **Nápověda v editoru** (sekce Logo u „Vybrat obrázek“, před výběrem souboru, jen kde je výběr dostupný): „Ideálně 384 × 240 px, černobílý obrázek ve formátu PNG. Nejvýš 2000 px na každou stranu.“
+- **Mez:** šířka i výška nejvýš **2000 px** (`MezeRozmeru.MAX_STRANA`, společný kód pro Android i iPhone). Mez plochy odpadá (2000 × 2000 = 4 Mpx). Kontrola podle rozměrů z hlavičky **před dekódováním** jako dosud (Android `OnHeaderDecodedListener`, iOS `CGImageSourceCopyPropertiesAtIndex`). Nad mezí `PrilisVelkeRozmery` s hláškou „Obrázek má víc než 2000 px na stranu. Ideálně 384 × 240 px, černobílý obrázek ve formátu PNG.“ Limit 10 MiB na soubor beze změny. Podvzorkování (`vzorek`, 2048) zůstává jako obrana do hloubky.
+- **Dopad:** fotku z fotoaparátu nebo velký snímek obrazovky je nutné před výběrem zmenšit. Dekompresní bomby se dál odmítají před alokací.
+- **Testy:** hranice `MezeRozmeru` (2000 projde, 2001 ne, 0, záporné, `Int.MAX_VALUE`) v `BezpecnyDekoderKritickyTest`; iOS `DekoderObrazkuIosTest` a `DekoderObrazkuIosKritickyTest`, Android `DekoderObrazkuAndroidTest` a `DekoderObrazkuAndroidKritickyTest` s hranicí 2000 / 2001 (plný PNG 2000 × 2000 → `Ok`, 2001 × 1 a 1 × 2001 → `PrilisVelkeRozmery`; na Androidu 2001 z hlavičky PNG i JPEG); texty a pořadí dosazených čísel v `LogoTextyRozmeruZdrojTest`; bomby 30 000 × 30 000 beze změny.
