@@ -47,11 +47,13 @@ import cz.ok3nko.eet.odesilani.ktorEetOdesilacFactory
 import cz.ok3nko.eet.xml.EetXml
 import cz.ok3nko.pokladna.certifikat.DiagnostikaCertifikatuViewModel
 import cz.ok3nko.pokladna.certifikat.prectiNejvys
+import cz.ok3nko.pokladna.pozadi.StavPozadiPlatformy
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.diag_file_protection_ok
 import cz.ok3nko.pokladna.resources.diag_file_protection_problem
 import cz.ok3nko.pokladna.soubory.rememberVyberSouboru
+import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.source
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +61,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.TimeSource
@@ -74,8 +77,12 @@ import kotlin.time.TimeSource
 // SPIKE (docs/09): jedna dlouhá obrazovka záměrně; s `internal` (docs/27) se změnila signatura v baseline detektu.
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
-internal fun DiagnostikaScreen() {
+internal fun DiagnostikaScreen(onZpet: () -> Unit) {
     val sestaveni = koinInject<SestaveniInfo>()
+    // docs/52 kap. 4.3: stav, který vidí karta v Nastavení (null mimo povolený graf)
+    val koin = getKoin()
+    val stavPozadi = remember(koin) { koin.getOrNull<StavPozadiPlatformy>() }
+        ?.stav?.collectAsState()?.value
     val jeLadici = sestaveni.jeLadici
     // docs/31 kap. 6.2 [C4 A]: logika certifikátu ve ViewModelu (uložení jen PG, produkční .p12 hned zavřen)
     val certVm = viewModel { DiagnostikaCertifikatuViewModel(KlicoveUloziste(), sestaveni) }
@@ -143,8 +150,11 @@ internal fun DiagnostikaScreen() {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Stánková pokladna – diagnostika", style = MaterialTheme.typography.headlineSmall)
+        ObrazovkaHlavicka(titulek = "Stánková pokladna – diagnostika", onZpet = onZpet)
         Text(platformName(), style = MaterialTheme.typography.bodySmall)
+        stavPozadiProDiagnostiku()?.let { s ->
+            Text("Pozadí: ${stavPozadi ?: "?"} ($s)", style = MaterialTheme.typography.bodySmall)
+        }
         stavOchranySouboru()?.let { s ->
             Text(
                 if (s.isEmpty()) {

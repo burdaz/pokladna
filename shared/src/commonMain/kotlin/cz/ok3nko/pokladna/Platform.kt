@@ -11,3 +11,9 @@ internal expect fun stavOchranySouboru(): String?
 
 /** `true` na iPhonu: jen pro výběr znění textů, které se liší podle systému (např. Soubory × Stažené). */
 internal expect fun jeIos(): Boolean
+
+/**
+ * Surové hodnoty, ze kterých iOS určuje stav práce na pozadí (`backgroundRefreshStatus`, `lowPowerModeEnabled`),
+ * pro ladicí Diagnostiku (docs/52 kap. 4.3); `null` na Androidu (řádek se nezobrazí).
+ */
+internal expect fun stavPozadiProDiagnostiku(): String?

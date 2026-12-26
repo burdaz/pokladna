@@ -9,3 +9,6 @@ actual fun platformName(): String =
 internal actual fun stavOchranySouboru(): String? = null
 
 internal actual fun jeIos(): Boolean = false
+
+/** Android stav pozadí nezjišťuje (`StavPozadiVzdyDostupne`). */
+internal actual fun stavPozadiProDiagnostiku(): String? = null

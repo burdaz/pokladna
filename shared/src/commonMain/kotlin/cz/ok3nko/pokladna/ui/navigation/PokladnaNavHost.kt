@@ -536,7 +536,7 @@ internal fun grafTras(
         }
         // R22: diagnostika posílá na playground natvrdo → v release trasa v grafu neexistuje
         if (sestaveni.jeLadici) {
-            composable<Diagnostika> { DiagnostikaScreen() }
+            composable<Diagnostika> { DiagnostikaScreen(onZpet = { navController.popBackStack() }) }
         }
     }
 }

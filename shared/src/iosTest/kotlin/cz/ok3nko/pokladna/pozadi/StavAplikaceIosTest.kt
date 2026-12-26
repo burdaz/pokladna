@@ -4,9 +4,15 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSProcessInfo
+import platform.Foundation.lowPowerModeEnabled
+import platform.UIKit.UIApplicationDidBecomeActiveNotification
+import platform.UIKit.UIApplicationDidFinishLaunchingNotification
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** `StavPoprediIos` a `StavPozadiIos` (docs/52 kap. 4.3, 4.9; O9, Q8 A). */
@@ -112,9 +118,32 @@ class StavAplikaceIosTest {
         assertFalse(NezhasinaniNedostupne.dostupne)
     }
 
+    /** Regrese: bez `UIApplication` (zpráva na nil = 0 = Restricted) se obnova na pozadí nesmí brát jako omezená. */
     @Test
-    fun uikitOmezeniNehaziVTestovacimProcesu() {
-        // bez UIApplication: nesmí spadnout (hodnota nezáleží)
-        UIKitOmezeniPozadi.omezeno()
+    fun uikitOmezeniBezUIApplicationNeniFalesneOmezene() {
+        assertNull(UIKitOmezeniPozadi.stavObnovy())
+        assertEquals(NSProcessInfo.processInfo.lowPowerModeEnabled, UIKitOmezeniPozadi.omezeno())
+        val popis = UIKitOmezeniPozadi.popisProDiagnostiku()
+        assertTrue("neznámý" in popis, popis)
+        assertTrue("lowPowerModeEnabled=" in popis, popis)
+    }
+
+    @Test
+    fun uikitPozorujeSpusteniAAktivaciAOdhlasiSe() {
+        var pocet = 0
+        val odhlas = UIKitOmezeniPozadi.pozoruj { pocet++ }
+        val centrum = NSNotificationCenter.defaultCenter
+        try {
+            // z hlavního vlákna na hlavní frontu se blok provede hned
+            centrum.postNotificationName(UIApplicationDidFinishLaunchingNotification, `object` = null)
+            assertEquals(1, pocet, "didFinishLaunching")
+            centrum.postNotificationName(UIApplicationDidBecomeActiveNotification, `object` = null)
+            assertEquals(2, pocet, "didBecomeActive")
+        } finally {
+            odhlas()
+        }
+        centrum.postNotificationName(UIApplicationDidFinishLaunchingNotification, `object` = null)
+        centrum.postNotificationName(UIApplicationDidBecomeActiveNotification, `object` = null)
+        assertEquals(2, pocet, "po odhlášení se už nevolá")
     }
 }
