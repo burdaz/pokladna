@@ -70,6 +70,7 @@ Stav 14. 12. 2026. **Rejstřík, ne zdroj pravdy.** Výklad nejasností a rozhod
 - Prostředí certifikátu podle vydavatele (otisk rootu/SubCA z řetězce `.p12`), OID jen doplňkově; produkční OID neověřené (O8) → `02` kap. 2.1–2.2, `16` kap. 5.10
 - Pojistka prostředí (vrstva 0, `27`): typ binárky × ID aplikace, na iPhonu navíc původ instalace (PRODUKCE jen z TestFlightu nebo App Storu, P9–P12, `54` kap. 4); blokace = žádná evidence ani doslání, lhůta 48 h běží; každý proces smí jedinou DB (`PovolenaDb`, R22) → `27`, `45`, `16` kap. 7
 - Číslo zařízení Z v `porad_cis`: 0 = playground, 1–9 = produkce (R8) → `06` kap. 6, `16` kap. 6.1
+- iPhone v PRODUKCI: každá volba Z je neúplná (bez návrhu, výslovné potvrzení), protože obnova iPhonu ze zálohy může vrátit starší trezor a hrozí duplicitní `porad_cis`; Android ne → `54` kap. 7, `25` kap. 6.1, 6.2
 
 ## 7. Storno
 - Záporná tržba (§ 8); povinná jen při **kontaktním** vrácení evidované tržby, při vrácení převodem na účet ne (dobrovolně lze); částečné storno = jen vrácená část → `03` kap. 2.2–2.3 (PP str. 25–27), `04` kap. 2.9

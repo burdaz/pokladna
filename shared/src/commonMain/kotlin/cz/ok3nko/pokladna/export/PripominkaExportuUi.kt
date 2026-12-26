@@ -80,6 +80,7 @@ private fun jeKriticky(pruh: PruhProdeje): Boolean = when (pruh) {
     is PruhProdeje.Upozorneni -> when (val u = pruh.upozorneni) {
         is UpozorneniPriOtevreni.PoskozeniNepotvrzeno,
         UpozorneniPriOtevreni.OdchylkaPoPotvrzeniCasu,
+        UpozorneniPriOtevreni.DbVZalozeTelefonu,
         -> true
 
         is UpozorneniPriOtevreni.TrezorNedostupny -> u.dlouhodobe

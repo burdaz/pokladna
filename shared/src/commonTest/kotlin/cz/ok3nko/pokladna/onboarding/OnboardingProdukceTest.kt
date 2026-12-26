@@ -206,6 +206,29 @@ class OnboardingProdukceTest {
         assertTrue(v.onboarding.drivePouzivano)
     }
 
+    /** iPhone (docs/54 R-Z1): i po odpovědi „Ne, poprvé“ se Z nenavrhne a založí se až s výslovným potvrzením. */
+    @Test
+    fun naIPhonuSePotvrzujeIPrvniPouziti() = testVm {
+        val s = sestav()
+        val volba = VolbaZ(emptyList(), listOf(Neuplnost.TrezorMuzeBytStary), listOf(2, 4))
+        assertTrue(volba.trezorMuzeBytStary)
+        assertFalse(volba.neuplnaJinak)
+        s.j.zarizeni.volba = volba
+        s.kZarizeni()
+        s.vm.odpovedDrive(false)
+        s.vm.nactiVolbu()
+        assertNull(s.vm.stav.value.zarizeni.vybraneZ)
+        s.vm.vyberZ(4)
+        s.vm.zaloz()
+        assertTrue(s.j.zarizeni.zalozeno.isEmpty(), "bez potvrzení se nezakládá")
+        s.vm.potvrdNeuplnou(true)
+        s.vm.zaloz()
+        val v = s.j.zarizeni.zalozeno.single()
+        assertEquals(4, v.z)
+        assertTrue(v.onboarding.potvrzeniNeuplne)
+        assertFalse(v.onboarding.drivePouzivano)
+    }
+
     @Test
     fun vycerpanaZNelzeZalozit() = testVm {
         val s = sestav()

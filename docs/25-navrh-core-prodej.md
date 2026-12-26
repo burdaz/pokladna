@@ -284,7 +284,7 @@ Chování podle v3 a kap. 0.8. Kód: `rada/VolbaZ.kt` (jediné místo `zmenitZar
 
 - U `NOVA_DB` (`zalozPokladnu` i `zvolZ`) a onboardingu bez rozhodnutí se ve stejné transakci, **před auditem vyřešení** (triggery Z berou poslední záznam se stejným `ted`), zapíše `ZMENA_POKLADNY("konce;rady=<RRZNNNNNNN>,…[;neuplna=1]")`.
 - Zdroje: čitelné odložené DB z volby (`CteniZarizeni` nově čte `max(poradi)` z `cislo_dokladu` pro `(rok, Z)`, token `odlozeneKonce`; jen věrohodné hodnoty a jen z odložené DB přečtené věrohodně – `!neverohodne`, stejně jako `rokOdl` (oponent R-b); nevěrohodná DB dává jen `;neuplna=1`. **Selhání `konceRad`** (nevěrohodný řádek, dosažený limit) označí odloženou DB jako nevěrohodnou – změna proti 2c, fail-closed: volba je pak neúplná) a stavy řady v trezoru z čerstvého čtení (dolní mez). Pro každé Z poslední číslo za rok(teď) a rok − 1; ve sloučení vyhraje vyšší.
-- Neúplné čtení (nečitelná/nevěrohodná odložená DB, limit, nevěrohodné hodiny, nedostupný trezor) → `;neuplna=1`; zapíše se jen přečtené, při neúplné volbě bez čitelných zdrojů i prázdné `rady=` (jednoznačnost exportu, kontrolor N3). Bez zdrojů a při úplném čtení záznam nevzniká.
+- Neúplné čtení (nečitelná/nevěrohodná odložená DB, limit, nevěrohodné hodiny, nedostupný trezor; na iPhonu v PRODUKCI vždy, `54` R-Z1) → `;neuplna=1`; zapíše se jen přečtené, při neúplné volbě bez čitelných zdrojů i prázdné `rady=` (jednoznačnost exportu, kontrolor N3). Bez zdrojů a při úplném čtení záznam nevzniká.
 - Tvar: jen ověřená čísla (`RucniVylouceni.platneCislo`), seřazená, nejvýš 16 na záznam (≤ 196 znaků ASCII), víc → víc záznamů (max. 18 čísel = 2 záznamy). Prefix `konce;` ani klíč `rady=` nečte `auditVolbyOd`, `Obsluha.zAuditu`, detekce klonu ani triggery Z (`;z=`, `z=->`, `situace=`). Zápis přes `AuditVolby` (Z17). Zdroj `;konec=` podle situace – kap. 8.
 
 **Q7 A – Zaplaceno při trvajícím `RESTART_RADY`** (rozhodnutí autora 14. 12. 2026):
@@ -1055,6 +1055,7 @@ stateDiagram-v2
   - (c) volba je **úplná** (`vol.uplne`). Při neúplné volbě (nečitelná odložená DB, [K3 A]) se `DB_POKLADNA` vylučuje tvrdě jako v `24` 5.2, protože stávající Z je nejspíš Z poškozené DB.
 
   Jinak `ZNeniVolne`. Bez (a)–(c) by se Z spálilo zbytečně.
+- **iPhone v PRODUKCI [ODCHYLKA, `54` kap. 7.3 R-Z1]:** podmínka (c) není nikdy splněna, protože každá volba Z je tam neúplná (kap. 6.2). U nové DB s nakonfigurovanou pokladnou se proto stávající Z nepodrží a vždy se spálí (zásoba 9 za rok). Android beze změny.
 
 ### 6.2 Ruční vyloučení a neúplnost ([K3 A], [K6])
 
@@ -1066,6 +1067,7 @@ stateDiagram-v2
   - `true` bez údajů → volba je neúplná.
 - Neúplná volba bez `potvrzeniNeuplne` → `VyzadujePotvrzeni`; `navrhZ` se nezobrazí jako výchozí.
 - `stavyRady` `Nedostupny` → volba neúplná, nikdy úplná „bez trezoru“ (bezpecak N4).
+- **iPhone v PRODUKCI (`54` kap. 7, Q4 A):** `nactiVolbuZ` přidá vždy `Neuplnost.TrezorMuzeBytStary` (`ZarizeniTrezor.muzeVratitStarsiStav`): obnova iPhonu ze zálohy vrátí Keychain ve starém stavu a nic to neprozradí. Platí pro první konfiguraci, novou DB, obnovu, klon, restart řady i nastavení. Záznam volby má stávající tvar (`neuplna=1`), příčina je jen v UI a v logu. Snímek konců řad (`konce;rady=…`) nese `neuplna=1` také. Dialog rozhodnutí na iPhonu nabídne zadání posledního čísla účtenky (např. VS poslední QR platby) a dříve použitých Z; na Androidu se nemění.
 
 ### 6.3 Transakce „nové Z“ (`zvolZ`)
 

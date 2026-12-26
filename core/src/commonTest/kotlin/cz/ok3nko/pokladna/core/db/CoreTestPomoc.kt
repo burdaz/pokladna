@@ -54,6 +54,8 @@ internal class Otevirac(
     var cteni: ((NazevSouboru) -> CteciSpojeni) -> (NazevSouboru) -> CteciSpojeni = { it },
     /** `false` = zkouška (účtenky bez vlastního vzhledu, docs/51 kap. 9). */
     var cistVzhled: Boolean = true,
+    /** Podvržené `dbVZalozeTelefonu` (docs/54 R-Z2); `null` = podle platformy. */
+    var dbVZaloze: Boolean? = null,
 ) {
     /** Počet zpevněných otevření odložených DB (docs/24 kap. 5.3; `otevri` je nesmí otevřít). */
     var neduveryhodnych = 0
@@ -75,6 +77,7 @@ internal class Otevirac(
             u.jeIos,
             u.baleni,
             neduveryhodneZapis = u::otevriNeduveryhodnouZapis,
+            vZalozeTelefonu = { dbVZaloze ?: u.dbVZalozeTelefonu() },
         ) { n, i, r ->
             neduveryhodnych++
             zpevnene(n, i, r)

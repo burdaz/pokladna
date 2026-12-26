@@ -732,9 +732,13 @@ class FakeZarizeni : ZarizeniPristup {
         return zalozVysledek
     }
 
+    /** Je-li nastaveno, `zvolZ` čeká na dokončení (vstupy během zápisu). */
+    var branaZvol: CompletableDeferred<Unit>? = null
+
     override suspend fun zvolZ(volba: VolbaZ, z: Int, idPokl: String, odpovedi: OdpovediVolby): ZmenaZVysledek {
         poradi += "zvolZ"
         zvolenoZ += ZvolZVolani(z, idPokl, odpovedi)
+        branaZvol?.await()
         return zvolVysledek
     }
 

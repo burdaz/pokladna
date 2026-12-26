@@ -29,6 +29,7 @@ import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.DialogPotvrzeniCasu
 import cz.ok3nko.pokladna.cas.textHlasky
 import cz.ok3nko.pokladna.core.DuvodRozhodnuti
+import cz.ok3nko.pokladna.jadro.VolbaZ
 import cz.ok3nko.pokladna.oaplikaci.NahlasitChybuTlacitko
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_back
@@ -65,7 +66,6 @@ import cz.ok3nko.pokladna.resources.dev_dialog_time
 import cz.ok3nko.pokladna.resources.dev_dialog_title
 import cz.ok3nko.pokladna.resources.dev_dialog_z_exhausted
 import cz.ok3nko.pokladna.resources.dev_dialog_z_taken
-import cz.ok3nko.pokladna.resources.dev_incomplete_confirm
 import cz.ok3nko.pokladna.resources.dev_qr_failed
 import cz.ok3nko.pokladna.resources.dev_qr_failed_storage_full
 import cz.ok3nko.pokladna.resources.dev_qr_no
@@ -80,11 +80,12 @@ import cz.ok3nko.pokladna.resources.dev_qr_yes
 import cz.ok3nko.pokladna.resources.dev_read_failed
 import cz.ok3nko.pokladna.resources.dev_unsent_note
 import cz.ok3nko.pokladna.resources.dev_unsent_note_restored
+import cz.ok3nko.pokladna.resources.dev_z_use_numbers
+import cz.ok3nko.pokladna.resources.dev_z_use_numbers_first
 import cz.ok3nko.pokladna.resources.komb_dev_clone
 import cz.ok3nko.pokladna.resources.komb_dev_no_confirm_text
-import cz.ok3nko.pokladna.resources.onb_dev_z_incomplete
+import cz.ok3nko.pokladna.resources.onb_dev_exclusion_note
 import cz.ok3nko.pokladna.resources.onb_dev_z_none
-import cz.ok3nko.pokladna.resources.onb_dev_z_proposal
 import cz.ok3nko.pokladna.resources.onb_dev_z_title
 import cz.ok3nko.pokladna.resources.start_loading
 import cz.ok3nko.pokladna.resources.time_correct
@@ -114,6 +115,9 @@ class AkceZarizeni(
     val onIdPokl: (String) -> Unit = {},
     val onVyberZ: (Int) -> Unit = {},
     val onPotvrdNeuplnou: (Boolean) -> Unit = {},
+    val onDrivePouzitaZ: (String) -> Unit = {},
+    val onPosledniCislo: (String) -> Unit = {},
+    val onPouzijUdaje: () -> Unit = {},
     val onNactiZnovu: () -> Unit = {},
     val onZvolZ: () -> Unit = {},
     val onZeptejSeNaPuvodni: () -> Unit = {},
@@ -149,6 +153,9 @@ fun RozhodnutiZarizeniHost(viewModel: RozhodnutiZarizeniViewModel = koinViewMode
             onIdPokl = viewModel::zmenIdPokl,
             onVyberZ = viewModel::vyberZ,
             onPotvrdNeuplnou = viewModel::potvrdNeuplnou,
+            onDrivePouzitaZ = viewModel::zmenDrivePouzitaZ,
+            onPosledniCislo = viewModel::zmenPosledniCislo,
+            onPouzijUdaje = viewModel::pouzijUdaje,
             onNactiZnovu = viewModel::nactiZnovu,
             onZvolZ = viewModel::zvolZ,
             onZeptejSeNaPuvodni = viewModel::zeptejSeNaPuvodni,
@@ -305,6 +312,24 @@ private fun VarovaniPropadneQr(stav: DialogZarizeniUi) {
     StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.komb_dev_clone, formatKc(q.castHotove)))
 }
 
+/** iPhone (docs/54 kap. 7.3, R-Z1): dřívější čísla, která starší trezor nezná; použijí se až tlačítkem. */
+@Composable
+private fun DrivejsiCisla(volba: VolbaZ, stav: DialogZarizeniUi, akce: AkceZarizeni) {
+    VysvetleniZalohyTelefonu(volba)
+    PoleDrivejsichCisel(
+        stav.drivePouzitaZ,
+        stav.posledniCislo,
+        stav.posledniNeplatne,
+        enabled = !stav.prace,
+        onDrivePouzitaZ = akce.onDrivePouzitaZ,
+        onPosledniCislo = akce.onPosledniCislo,
+    )
+    if (stav.udajeNepouzite) {
+        StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.onb_dev_exclusion_note))
+        SekundarniAkce(stringResource(Res.string.dev_z_use_numbers), akce.onPouzijUdaje, enabled = !stav.prace)
+    }
+}
+
 @Composable
 @Suppress("LongMethod") // odpovědi o klonu + volba Z + potvrzení neúplné volby na jednom místě
 private fun JinyTelefon(stav: DialogZarizeniUi, akce: AkceZarizeni) {
@@ -312,33 +337,14 @@ private fun JinyTelefon(stav: DialogZarizeniUi, akce: AkceZarizeni) {
     if (stav.puvodniTelefonPovolen) {
         Text(stringResource(Res.string.dev_dialog_other_phone_hint), style = MaterialTheme.typography.bodySmall)
     }
-    if (stav.klon) {
-        // u klonu povinná odpověď bez výchozí hodnoty
-        Text(stringResource(Res.string.dev_dialog_original_sells), style = MaterialTheme.typography.titleMedium)
-        RadekVolby(stringResource(Res.string.dev_dialog_original_sells_yes), stav.puvodniProdava == true) {
-            akce.onPuvodniProdava(true)
-        }
-        RadekVolby(stringResource(Res.string.dev_dialog_original_sells_no), stav.puvodniProdava == false) {
-            akce.onPuvodniProdava(false)
-        }
-        VarovaniPropadneQr(stav)
-        if (stav.puvodniProdava == false) {
-            // docs/25 kap. 6.4: „ne“ → `id_pokl` beze změny + upozornění
-            StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.dev_dialog_original_unused_note))
-        }
-        if (stav.puvodniProdava == true) {
-            OutlinedTextField(
-                value = stav.idPokl,
-                onValueChange = akce.onIdPokl,
-                label = { Text(stringResource(Res.string.dev_dialog_id_register)) },
-                supportingText = { Text(stringResource(Res.string.dev_dialog_id_register_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
+    if (stav.klon) OdpovedOPuvodnim(stav, akce)
     Text(stringResource(Res.string.onb_dev_z_title), style = MaterialTheme.typography.titleMedium)
+    if (volba?.trezorMuzeBytStary == true) DrivejsiCisla(volba, stav, akce)
     when {
+        // načtení se zadanými čísly (jen iPhone) selhalo: vstupy s volbou zmizely, zůstává jen opakování
+        volba == null && stav.nacteniSCislySelhalo ->
+            SekundarniAkce(stringResource(Res.string.common_try_again), akce.onNactiZnovu)
+
         volba == null -> Text(stringResource(Res.string.start_loading))
 
         volba.volnaZ.isEmpty() -> {
@@ -348,7 +354,7 @@ private fun JinyTelefon(stav: DialogZarizeniUi, akce: AkceZarizeni) {
 
         else -> {
             if (stav.vybraneZ != null) {
-                Text(stringResource(Res.string.onb_dev_z_proposal, stav.vybraneZ))
+                Text(textVybranehoZ(volba, stav.vybraneZ))
             } else if (stav.vyzadujePotvrzeni) {
                 StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_dev_z_none))
             }
@@ -365,24 +371,58 @@ private fun JinyTelefon(stav: DialogZarizeniUi, akce: AkceZarizeni) {
                     }
                 }
             }
-            if (stav.vyzadujePotvrzeni) {
-                StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_dev_z_incomplete))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
-                        .clickable(enabled = !stav.prace) { akce.onPotvrdNeuplnou(!stav.potvrzeniNeuplne) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(
-                        checked = stav.potvrzeniNeuplne,
-                        onCheckedChange = akce.onPotvrdNeuplnou,
-                        enabled = !stav.prace,
-                    )
-                    Text(stringResource(Res.string.dev_incomplete_confirm))
-                }
-            }
+            if (stav.vyzadujePotvrzeni) PotvrzeniNeuplneVolby(volba, stav, akce)
         }
+    }
+}
+
+/** U klonu povinná odpověď bez výchozí hodnoty: „prodává se na původním telefonu dál?“ */
+@Composable
+private fun OdpovedOPuvodnim(stav: DialogZarizeniUi, akce: AkceZarizeni) {
+    Text(stringResource(Res.string.dev_dialog_original_sells), style = MaterialTheme.typography.titleMedium)
+    RadekVolby(stringResource(Res.string.dev_dialog_original_sells_yes), stav.puvodniProdava == true) {
+        akce.onPuvodniProdava(true)
+    }
+    RadekVolby(stringResource(Res.string.dev_dialog_original_sells_no), stav.puvodniProdava == false) {
+        akce.onPuvodniProdava(false)
+    }
+    VarovaniPropadneQr(stav)
+    if (stav.puvodniProdava == false) {
+        // docs/25 kap. 6.4: „ne“ → `id_pokl` beze změny + upozornění
+        StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.dev_dialog_original_unused_note))
+    }
+    if (stav.puvodniProdava == true) {
+        OutlinedTextField(
+            value = stav.idPokl,
+            onValueChange = akce.onIdPokl,
+            label = { Text(stringResource(Res.string.dev_dialog_id_register)) },
+            supportingText = { Text(stringResource(Res.string.dev_dialog_id_register_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun PotvrzeniNeuplneVolby(volba: VolbaZ, stav: DialogZarizeniUi, akce: AkceZarizeni) {
+    DuvodyNeuplnosti(volba, jinyDuvod = stav.potvrzeniVyzadovano)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
+            .clickable(enabled = !stav.prace) { akce.onPotvrdNeuplnou(!stav.potvrzeniNeuplne) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            checked = stav.potvrzeniNeuplne,
+            onCheckedChange = akce.onPotvrdNeuplnou,
+            enabled = !stav.prace,
+        )
+        Text(textPotvrzeni(volba))
+    }
+    // iPhone: jinak by nebylo vidět, proč nejde pokračovat (tlačítko „Použít zadaná čísla“ je výš)
+    if (stav.udajeNepouzite) {
+        StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.dev_z_use_numbers_first))
     }
 }
 

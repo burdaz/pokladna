@@ -100,6 +100,8 @@ Soubor se otevře vlastním driverem až po kontrole otisku. Starší schéma se
 
 **`obnova.ceka_volba` vyhodnotí krok 7 jako první, před značkou i trezorem.** Nový důvod rozhodnutí `OBNOVA`: vždy nové Z, nikdy „původní telefon“. Nezáleží na tom, jestli se značka shoduje, chybí a alias existuje, nebo je trezor nedostupný, prázdný či pozadu. Příznak se smaže **ve stejné transakci jako volba Z** (`rada/VolbaZ.kt`), takže ho nezruší pád ani nové otevření. Při nedostupném trezoru je volba neúplná a žádá potvrzení jako dnes.
 
+**iPhone v PRODUKCI [ODCHYLKA, `54` kap. 7.3 R-Z3]:** volba Z po obnově je neúplná vždy, i s dostupným trezorem (ten může pocházet ze starší zálohy iPhonu). Z se nenavrhne a obsluha ho výslovně potvrdí. Na Androidu platí dál předchozí odstavec.
+
 V PLAYGROUNDu (Z = 0) se nevolí a příznak se smaže při otevření.
 
 **Volba displeje** (`52` kap. 4.6a, 17): klíč `displej.nezhasinat` (iOS) je mezi známými klíči (`ZnameKliceNastaveni`, `PRESNE`) a jde zálohou; po obnově se tedy přenese na jiný telefon (přijato, varování pod přepínačem je trvale vidět).

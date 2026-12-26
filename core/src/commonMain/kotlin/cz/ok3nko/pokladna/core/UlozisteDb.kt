@@ -46,6 +46,12 @@ abstract class UlozisteDb internal constructor() {
     /** Balení zálohy (docs/41 kap. 6.4): JVM a Android `java.util.zip`, iOS ZIP kontejner nad zlib (docs/53). */
     internal abstract val baleni: BaleniZalohy
 
+    /**
+     * Adresář DB nejde vyloučit ze zálohy telefonu (docs/54 kap. 7.3, R-Z2): iOS vyloučení znovu nastaví a přečte
+     * zpět, `true` = ani potom neplatí. Android a JVM `false` (Android zálohu vypíná v manifestu). Nehází.
+     */
+    internal open fun dbVZalozeTelefonu(): Boolean = false
+
     override fun toString(): String = "UlozisteDb"
 }
 
@@ -57,8 +63,11 @@ internal class UlozisteDbImpl(
     override val jeIos: Boolean,
     override val baleni: BaleniZalohy = BaleniZalohy.Nepodporovano,
     private val neduveryhodneZapis: ((NazevSouboru.Smazatelny.ObnovaTmp, Long) -> CteciSpojeni)? = null,
+    private val vZalozeTelefonu: () -> Boolean = { false },
     private val neduveryhodne: (NazevSouboru, Boolean, Long) -> CteciSpojeni,
 ) : UlozisteDb() {
+    override fun dbVZalozeTelefonu(): Boolean = vZalozeTelefonu()
+
     override fun otevriNeduveryhodnouZapis(n: NazevSouboru.Smazatelny.ObnovaTmp, rozpocetMs: Long): CteciSpojeni =
         (neduveryhodneZapis ?: throw UnsupportedOperationException())(n, rozpocetMs)
 

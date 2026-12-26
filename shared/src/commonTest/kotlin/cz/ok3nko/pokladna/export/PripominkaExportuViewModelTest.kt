@@ -350,6 +350,7 @@ class PripominkaExportuViewModelTest {
             UpozorneniPriOtevreni.PoskozeniNepotvrzeno(true),
             UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false),
             UpozorneniPriOtevreni.OdchylkaPoPotvrzeniCasu,
+            UpozorneniPriOtevreni.DbVZalozeTelefonu,
             UpozorneniPriOtevreni.TrezorNedostupny(1, dlouhodobe = true, blokuje = false),
         ).map { PruhProdeje.Upozorneni(it) }
         val ostatni = listOf(

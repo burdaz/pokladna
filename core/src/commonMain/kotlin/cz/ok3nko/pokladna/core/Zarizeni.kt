@@ -124,6 +124,12 @@ sealed interface Neuplnost {
 
     /** Nepřečtené odložené DB (strop počtu souborů nebo celkový časový rozpočet). */
     data class Limit(val neprectenych: Int) : Neuplnost
+
+    /**
+     * Trezor mohl systém vrátit do staršího stavu (docs/54 kap. 7.3, R-Z1): na iPhonu v PRODUKCI u **každé** volby Z.
+     * Do záznamu volby jde jen `neuplna=1` jako u ostatních důvodů; příčinu ukáže UI a log.
+     */
+    data object TrezorMuzeBytStary : Neuplnost
 }
 
 /**

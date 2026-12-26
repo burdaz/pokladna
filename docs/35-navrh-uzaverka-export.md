@@ -657,7 +657,7 @@ interface Uzaverky {
 | 36–37 | `posledni_vysledek`, `varovani_fs` | `ODMITNUTO:6`, `NEDORUCENO:TIMEOUT`; kódy `1\|6`; je-li posledním ukončeným pokusem jen umělý pokus z obnovy (`43` kap. 2.5), `posledni_vysledek` = `DOPLNENO_OBNOVOU` (shodně s `prvni_pokus_vysledek`) |
 | 38–39 | `puvodni_porad_cis`, `duvod_bez_vazby` | storno |
 | 40 | `polozky` | `název množství × cena = celkem` oddělené ` \| `; v názvu `\` → `\\`, `\|` → `\|` (escapované) |
-| 41–46 | `cas_udalosti`, `z_puvodni`, `konec_stare_rady`, `prvni_nove_rady`, `duvod_udalosti`, `neuplne` | řádky událostí |
+| 41–46 | `cas_udalosti`, `z_puvodni`, `konec_stare_rady`, `prvni_nove_rady`, `duvod_udalosti`, `neuplne` | řádky událostí; na iPhonu v PRODUKCI je `neuplne` u `PRECHOD_Z` a `KONCE_RAD` vždy 1 (`54` R-Z1) |
 | 47 | `info` | `EXPORT`: metadata; `KONCE_RAD`: `rady=…`; `POTVRZENI_CASU`: `duvod=…;platnost=<do>` nebo `platnost=do_mereni` (`ke` D-8) |
 
 - **Metadata** (`EXPORT`, `info`):

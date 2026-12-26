@@ -88,6 +88,27 @@ class OchranaSouboruIosTest {
         assertEquals(null, chranenaDataDostupnaIos())
     }
 
+    /**
+     * R-Z2 (docs/54 kap. 7.3): vyloučení se při dotazu znovu nastaví a přečte; `true` jen když ani potom neplatí.
+     * Problém třídy ochrany se zálohou nesouvisí.
+     */
+    @Test
+    fun dbVZalozeTelefonuPoOprave() = sCore { a ->
+        fun vZaloze(op: OperaceOchrany) = ulozisteDbVAdresari(a, ochrana = op).dbVZalozeTelefonu()
+        assertFalse(vZaloze(sys), "systém vyloučení nastaví")
+        assertEquals(true, sys.zalohaVyloucena(a))
+        assertTrue(vZaloze(Zaznam(zaloha = false)), "nejde nastavit")
+        val necitelne = object : OperaceOchrany by sys {
+            override fun zalohaVyloucena(adresar: String): Boolean? = null
+        }
+        assertTrue(vZaloze(necitelne), "nejde ověřit")
+        val hazejici = object : OperaceOchrany by sys {
+            override fun vylucZalohu(adresar: String): Boolean = error("test")
+        }
+        assertTrue(vZaloze(hazejici), "výjimka jen upozorní")
+        assertFalse(vZaloze(Zaznam(trida = { NSFileProtectionComplete })), "jen třída ochrany")
+    }
+
     @Test
     fun problemyAdresareNenastaviPriznak() = sCore { a ->
         val bezZalohy = Zaznam(zaloha = false)
