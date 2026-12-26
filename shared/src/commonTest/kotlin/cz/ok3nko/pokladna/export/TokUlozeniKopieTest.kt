@@ -8,7 +8,10 @@ import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.testVm
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -145,6 +148,62 @@ class TokUlozeniKopieTest {
         val obnoveny = tok(s2, handle = handle)
         assertIs<StavToku.VybratUmisteni>(obnoveny.stav.value)
         assertEquals(1, s2.udalosti.count { it.startsWith("priprav:$nazev:") })
+    }
+
+    @Test
+    fun vyjimkaPripravyJePripravaAVyjimkaUvolneniJeZapisBezCteni() = testVm {
+        val s1 = ios().apply { pripravaVyjimka = IllegalStateException("x") }
+        val t1 = tok(s1)
+        t1.doVyberu()
+        assertEquals(ChybaToku.Priprava, assertIs<StavToku.Chyba>(t1.stav.value).chyba)
+        assertFalse(t1.drziBajty)
+        val s2 = ios().apply { uvolneniVyjimka = IllegalStateException("x") }
+        val t2 = tok(s2)
+        t2.doVyberu()
+        t2.launcherSpusten()
+        t2.umisteniVybrano(TestoveUmisteni)
+        assertEquals(ChybaToku.Zapis, assertIs<StavToku.Chyba>(t2.stav.value).chyba)
+        assertEquals(0, s2.pocetZapisu)
+        assertEquals(0, s2.pocetPrecti)
+    }
+
+    @Test
+    fun zanikViewModeluVeVyberuKopiiSmaze() = testVm {
+        val s = ios()
+        val vm = CoroutineScope(backgroundScope.coroutineContext + Job())
+        val t = TokUlozeni(
+            operace = OperaceExportuCore(FakeZdroj(FakeJadro()), null, Dispatchers.Unconfined),
+            soubory = s,
+            vmScope = vm,
+            aplikace = backgroundScope,
+            handle = SavedStateHandle(),
+            sdilet = {},
+            io = Dispatchers.Unconfined,
+        )
+        t.doVyberu()
+        assertIs<StavToku.VybratUmisteni>(t.stav.value)
+        vm.cancel()
+        assertEquals("uvolni:$nazev", s.udalosti.last())
+    }
+
+    @Test
+    fun zanikViewModeluPoVyberuKopiiNemazeZnovu() = testVm {
+        val s = ios()
+        val vm = CoroutineScope(backgroundScope.coroutineContext + Job())
+        val t = TokUlozeni(
+            operace = OperaceExportuCore(FakeZdroj(FakeJadro()), null, Dispatchers.Unconfined),
+            soubory = s,
+            vmScope = vm,
+            aplikace = backgroundScope,
+            handle = SavedStateHandle(),
+            sdilet = {},
+            io = Dispatchers.Unconfined,
+        )
+        t.doVyberu()
+        t.launcherSpusten()
+        t.umisteniVybrano(TestoveUmisteni)
+        vm.cancel()
+        assertEquals(1, s.udalosti.count { it.startsWith("uvolni:") })
     }
 
     @Test

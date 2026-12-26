@@ -81,11 +81,19 @@ internal object PristupUrlIos {
     /** `file://` URL s cestou, jinak `null` (`NeplatnyCil` bez I/O). O kontejneru rozhoduje až [ctiKoordinovane]. */
     fun souborova(url: NSURL?): NSURL? = url?.takeIf { it.fileURL && it.path != null }
 
-    /** Je [cesta] (už kanonická, od jádra) uvnitř [kontejner]? Kontejner se kanonizuje (`/var` × `/private/var`). */
+    /**
+     * Je [cesta] (od jádra) uvnitř [kontejner]? Kontejner se kanonizuje přes `realpath`; obě strany se navíc srovnají
+     * na tvar bez `/private` (`/var` × `/private/var`), kdyby jádro a `realpath` vrátily jiný zápis.
+     */
     fun uvnitr(cesta: String, kontejner: String): Boolean {
-        val koren = kanonicky(kontejner) ?: kontejner
-        return cesta == koren || cesta.startsWith(koren.trimEnd('/') + "/")
+        val c = bezPrivate(cesta)
+        return listOfNotNull(kanonicky(kontejner), kontejner).map(::bezPrivate).any { koren ->
+            koren == "/" || c == koren.trimEnd('/') || c.startsWith(koren.trimEnd('/') + "/")
+        }
     }
+
+    private fun bezPrivate(cesta: String): String =
+        if (cesta.startsWith("/private/var/") || cesta == "/private/var") cesta.removePrefix("/private") else cesta
 
     /** `start…`; `stop…` jen po úspěšném `start` (jako FileKit); `start == false` se toleruje (sandbox, simulátor). */
     inline fun <T> sPristupem(
@@ -189,7 +197,10 @@ internal object PristupUrlIos {
         odmitnuto: (String) -> Unit,
     ): CteniSouboru {
         val cesta = url.path ?: return CteniSouboru.NeplatnyCil.also { odmitnuto(DUVOD_NENI_FILE) }
-        val fd = open(cesta, O_RDONLY or O_NONBLOCK or O_CLOEXEC)
+        var fd: Int
+        do {
+            fd = open(cesta, O_RDONLY or O_NONBLOCK or O_CLOEXEC)
+        } while (fd < 0 && errno == EINTR)
         if (fd < 0) return CteniSouboru.Chyba(posix(errno))
         try {
             val velikost = memScoped {

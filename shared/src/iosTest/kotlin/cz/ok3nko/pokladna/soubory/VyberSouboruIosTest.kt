@@ -315,4 +315,24 @@ class VyberSouboruIosTest {
         assertEquals("a:b.zip", nazevZastupce("a/b", "zip"))
         assertEquals("a.z:ip", nazevZastupce("a", "z/ip"))
     }
+
+    /** Launcher hledá kopii podle názvu složeného zpět z návrhu výběru: musí se rovnat názvu kopie (Q14 B). */
+    @Test
+    fun nazevProVyberSeRovnaNazvuKopieExportuIZalohy() {
+        val prostredi = cz.ok3nko.eet.api.EetEnvironment.PLAYGROUND
+        val nazvy = listOf(
+            cz.ok3nko.pokladna.core.export.NazvyExportu.rocni(prostredi, 2027, 11L),
+            cz.ok3nko.pokladna.core.export.NazvyExportu.rocniNeuplny(prostredi, 2027),
+            cz.ok3nko.pokladna.core.export.NazvyExportu.uzaverky(prostredi, null, null),
+            "pokladna_TEST_zaloha_20261224_1015_v1.zip",
+        )
+        for (n in nazvy) {
+            assertTrue(cz.ok3nko.pokladna.core.export.NazvyExportu.jePlatny(n), n)
+            val zpet = nazevZastupce(
+                cz.ok3nko.pokladna.export.nazevBezPripony(n),
+                cz.ok3nko.pokladna.export.priponaNazvu(n),
+            )
+            assertEquals(n, zpet)
+        }
+    }
 }

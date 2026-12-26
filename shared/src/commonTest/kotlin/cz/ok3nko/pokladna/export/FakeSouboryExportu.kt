@@ -41,6 +41,8 @@ class FakeSouboryExportu : SouboryExportu {
     /** Je-li nastaveno, `pripravUlozeni` (iOS kopie před výběrem) se zaznamenává; jinak výchozí no-op (Android). */
     var pripravaVysledek: VysledekSouboru? = null
     var uvolneniVysledek: Boolean = true
+    var pripravaVyjimka: Throwable? = null
+    var uvolneniVyjimka: Throwable? = null
 
     /** Pořadí volání `priprav:<název>`, `uvolni:<název>`, `zapis`, `precti` (jen když je [pripravaVysledek]). */
     val udalosti = mutableListOf<String>()
@@ -48,12 +50,14 @@ class FakeSouboryExportu : SouboryExportu {
     override suspend fun pripravUlozeni(nazev: String, bajty: ByteArray): VysledekSouboru {
         val v = pripravaVysledek ?: return super.pripravUlozeni(nazev, bajty)
         udalosti += "priprav:$nazev:${bajty.size}"
+        pripravaVyjimka?.let { throw it }
         return v
     }
 
     override suspend fun uvolniUlozeni(nazev: String): Boolean {
         if (pripravaVysledek == null) return super.uvolniUlozeni(nazev)
         udalosti += "uvolni:$nazev"
+        uvolneniVyjimka?.let { throw it }
         return uvolneniVysledek
     }
 

@@ -5,6 +5,7 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -173,6 +174,8 @@ class TokUlozeni(
 
     init {
         obnov()
+        // ViewModel zanikl ve výběru (odchod z obrazovky): nepoužitá kopie (celá záloha) se smaže hned, ne až úklidem
+        vmScope.coroutineContext[Job]?.invokeOnCompletion { runCatching { zahodKopii() } }
     }
 
     // --- obnova po smrti procesu ---

@@ -294,6 +294,9 @@ Sdílení přes „Uložit do Souborů“ je sdílený export: jen vypne připom
   - Nextcloud může po dokončení nahrání položku přesunout pod serverové id. Ověření pak skončí chybou čtení, ne falešným „ověřeno“.
   - „Nahradit“ v Nextcloudu může podle poskytovatele vytvořit soubor s jiným názvem.
   - `JizBezi` po výběru nechá v cíli celý neověřený soubor (vzácné).
+  - Kopii, kterou nejde smazat, hlásí tok jako chybu zápisu, i když ji systém do cíle už zkopíroval. Fail-closed je záměr, opakování pak vytvoří další soubor.
+  - Nepoužitá kopie se smaže po zrušení výběru, při `JizBezi` a při zániku ViewModelu ve výběru. Po smrti procesu ji smaže úklid po 24 h; je to celá nešifrovaná záloha s `NSFileProtectionComplete` v `tmp/`.
+  - Asynchronní smazání po zrušení se může teoreticky potkat s novou kopií téhož názvu. Výběr se pak neotevře a obsluha uvidí „Neuloženo“; falešné „ověřeno“ nevznikne.
 
 ### 4.2 ZIP zálohy na iOS (core, B1a)
 

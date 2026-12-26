@@ -168,6 +168,24 @@ class PristupUrlIosTest {
     }
 
     @Test
+    fun uvnitrSrovnaPrivateVarITamKdeRealpathNejde() {
+        // neexistující cesty (realpath selže): rozhoduje zápis bez `/private` na obou stranách
+        assertTrue(
+            PristupUrlIos.uvnitr("/private/var/mobile/Containers/Data/X/tmp/a.zip", "/var/mobile/Containers/Data/X"),
+        )
+        assertTrue(
+            PristupUrlIos.uvnitr("/var/mobile/Containers/Data/X/tmp/a.zip", "/private/var/mobile/Containers/Data/X"),
+        )
+        assertTrue(PristupUrlIos.uvnitr("/private/var/mobile/Containers/Data/X", "/var/mobile/Containers/Data/X/"))
+        assertFalse(PristupUrlIos.uvnitr("/private/var/mobile/Containers/Data/XY/a", "/var/mobile/Containers/Data/X"))
+        assertFalse(
+            PristupUrlIos.uvnitr("/private/var/mobile/Library/Mobile Documents/a.zip", "/var/mobile/Containers/Data/X"),
+        )
+        // prázdný kontejner = vše uvnitř (fail-closed)
+        assertTrue(PristupUrlIos.uvnitr("/cokoli", ""))
+    }
+
+    @Test
     fun adresarNeniSoubor() {
         assertEquals(CteniSouboru.NeplatnyCil to PristupUrlIos.DUVOD_NENI_SOUBOR, cti(vyber))
     }
