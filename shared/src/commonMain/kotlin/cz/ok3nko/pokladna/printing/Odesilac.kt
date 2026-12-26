@@ -11,8 +11,8 @@ class WatchdogTisku : Exception()
 
 /** Jak skončilo posílání. */
 sealed interface VysledekOdeslani {
-    /** Vše odesláno; [bajtu] a [dobaMs] slouží k měření propustnosti. */
-    class Odeslano(val bajtu: Int, val dobaMs: Long) : VysledekOdeslani
+    /** Vše odesláno; [bajtu] a [dobaMs] slouží k měření propustnosti, [blokB] = skutečný blok. */
+    class Odeslano(val bajtu: Int, val dobaMs: Long, val blokB: Int) : VysledekOdeslani
 
     /** Zrušeno obsluhou; [dopsano] = rozepsaný příkaz se dokončil a šel `ESC @` (tiskárna je v čistém stavu). */
     class Zruseno(val dopsano: Boolean) : VysledekOdeslani
@@ -52,7 +52,7 @@ class Odesilac(
             radku += davka.radku
             prubeh(radku)
         }
-        return VysledekOdeslani.Odeslano(odeslanoB, zacatek.elapsedNow().inWholeMilliseconds)
+        return VysledekOdeslani.Odeslano(odeslanoB, zacatek.elapsedNow().inWholeMilliseconds, blokB)
     }
 
     /** Dopíše zbytek rozepsané dávky od [od] a pošle `ESC @`; `od = size` znamená, že rozepsané nic není. */

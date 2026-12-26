@@ -114,6 +114,9 @@ class TiskovaSluzbaKritickeTest {
         return s.stav
     }
 
+    /** Rezerva před zavřením BLE (4 kB/s, bez prodlev): data úlohy bez úvodního `ESC @`. */
+    private fun rezervaMs(s: S): Long = (s.spojeni.data.size - EscPos.init().bajty.size) * 1_000L / 4_000
+
     private fun overChybu(stav: StavTisku, druh: ChybaTisku, zapsano: Boolean, popis: String = "") {
         val c = assertIs<StavTisku.Chyba>(stav, popis)
         assertEquals(druh to zapsano, c.druh to c.vydaniZapsano, popis)
@@ -417,7 +420,7 @@ class TiskovaSluzbaKritickeTest {
     @Test
     fun zrusBehemDotiskuAPoKonciNicNemeni() = runTest {
         val s = S(this)
-        s.kreslic.vyska = 480 // dotisk 1 s
+        s.kreslic.vyska = 480 // dotisk 1 s, po blocích přes 20 B se čeká rezerva
         assertTrue(s.sluzba.tiskni(testZadani()))
         s.sluzba.stav.first { it is StavTisku.Dotisk }
         s.sluzba.zrus()
@@ -426,7 +429,7 @@ class TiskovaSluzbaKritickeTest {
         advanceUntilIdle()
         assertIs<StavTisku.Hotovo>(s.stav)
         assertEquals(false, s.uloziste.profil?.mozneRozpracovano)
-        assertEquals(1_000, currentTime)
+        assertEquals(rezervaMs(s), currentTime)
         s.sluzba.zrus()
         assertIs<StavTisku.Hotovo>(tisk(s, testZadani(2)))
     }
@@ -714,9 +717,9 @@ class TiskovaSluzbaKritickeTest {
     @Test
     fun dotiskNavicProdlouziCekaniPredZavrenim() = runTest {
         val s = S(this, testProfilBle().copy(dotiskNavicMs = 8_000))
-        s.kreslic.vyska = 480 // dotisk 1 s
+        s.kreslic.vyska = 480 // dotisk 1 s, po blocích přes 20 B se čeká rezerva
         val h = assertIs<StavTisku.Hotovo>(tisk(s))
-        assertEquals(9_000, currentTime)
+        assertEquals(rezervaMs(s) + 8_000, currentTime)
         assertEquals(0, h.dobaMs)
     }
 
@@ -754,9 +757,10 @@ class TiskovaSluzbaKritickeTest {
             val zacatek = currentTime
             val h = assertIs<StavTisku.Hotovo>(tisk(s))
             assertEquals(blok, s.spojeni.bloky.maxOf { it.size }, "$max")
-            // bez ESC @, který se posílá před měřením; dotisk 60 řádků = 125 ms
+            // bez ESC @, který se posílá před měřením; dotisk 60 řádků = 125 ms, po blocích přes 20 B rezerva 1 s
             assertEquals((s.spojeni.bloky.size - 1) * 30L, h.dobaMs, "$max")
-            assertEquals(s.spojeni.bloky.size * 30L + 125, currentTime - zacatek, "$max")
+            val dotisk = if (blok > 20) 1_000L else 125L
+            assertEquals(s.spojeni.bloky.size * 30L + dotisk, currentTime - zacatek, "$max")
         }
     }
 

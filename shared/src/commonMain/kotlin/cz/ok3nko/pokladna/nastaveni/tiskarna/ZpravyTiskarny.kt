@@ -30,6 +30,8 @@ import cz.ok3nko.pokladna.resources.printer_nothing_helps
 import cz.ok3nko.pokladna.resources.printer_nothing_helps_text
 import cz.ok3nko.pokladna.resources.printer_profile_changed
 import cz.ok3nko.pokladna.resources.printer_reverted
+import cz.ok3nko.pokladna.resources.printer_speed_up_failed
+import cz.ok3nko.pokladna.resources.printer_text_kept
 import cz.ok3nko.pokladna.resources.printer_trying
 import cz.ok3nko.pokladna.resources.printer_unit_mismatch
 import cz.ok3nko.pokladna.resources.printer_unnamed
@@ -57,6 +59,10 @@ internal fun Zprava(zprava: ZpravaTiskarny, profil: ProfilTiskarny?) {
         ZpravaTiskarny.RucniSirka -> UrovenStavu.VAROVANI to stringResource(Res.string.printer_manual_width)
 
         ZpravaTiskarny.Vraceno -> UrovenStavu.INFO to stringResource(Res.string.printer_reverted)
+
+        ZpravaTiskarny.ZrychleniSelhalo -> UrovenStavu.INFO to stringResource(Res.string.printer_speed_up_failed)
+
+        ZpravaTiskarny.ZustavaText -> UrovenStavu.INFO to stringResource(Res.string.printer_text_kept)
 
         ZpravaTiskarny.ProfilZmenen -> UrovenStavu.VAROVANI to stringResource(Res.string.printer_profile_changed)
 

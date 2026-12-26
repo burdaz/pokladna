@@ -160,6 +160,26 @@ class TiskovaSluzbaTest {
     }
 
     @Test
+    fun dotiskBleSVelkymBlokemCekaRezervu() = runTest {
+        val s = S(this)
+        s.kreslic.vyska = 480
+        val h = assertIs<StavTisku.Hotovo>(tisk(s))
+        assertEquals(256, h.blokB)
+        // 480 řádků = asi 23 kB: rezerva podle rychlosti je delší než doba tisku (1 s)
+        assertTrue(testScheduler.currentTime in 5_000L..10_000L, "${testScheduler.currentTime}")
+    }
+
+    @Test
+    fun dotiskBlePo20BajtechBeZeZmeny() = runTest {
+        val s = S(this)
+        s.kreslic.vyska = 480
+        s.transport.maxZapisB = 20
+        val h = assertIs<StavTisku.Hotovo>(tisk(s))
+        assertEquals(20, h.blokB, "skutečný blok, ne paketB")
+        assertEquals(1_000L, testScheduler.currentTime, "jen doba tisku")
+    }
+
+    @Test
     fun jednaUlohaAStavNeseZadani() = runTest {
         val s = S(this)
         assertTrue(s.sluzba.tiskni(testZadani(1)))

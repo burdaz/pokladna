@@ -111,6 +111,8 @@ class BleTransportTest {
     fun vetsiBlokZadaMtuSHlavickouAtt() = runTest {
         transport.pripoj(profil.copy(paketB = 180))
         assertEquals(183, platforma.periferie.vyzadanoMtu)
+        transport.pripoj(profil.copy(paketB = 360))
+        assertEquals(363, platforma.periferie.vyzadanoMtu)
         transport.pripoj(profil.copy(paketB = ProfilTiskarny.PAKET_MAX))
         assertEquals(ProfilTiskarny.PAKET_MAX + BleTransport.HLAVICKA_ATT, platforma.periferie.vyzadanoMtu)
         assertTrue(ProfilTiskarny.PAKET_MAX + BleTransport.HLAVICKA_ATT <= BleTransport.MTU_MAX)

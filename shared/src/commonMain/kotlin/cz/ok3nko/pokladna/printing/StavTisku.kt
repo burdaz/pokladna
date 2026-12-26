@@ -47,6 +47,8 @@ sealed interface StavTisku {
         val dobaMs: Long,
         val vydana: VydanaUctenka? = null,
         val nepotvrzenyKonec: Boolean = false,
+        /** Skutečný blok spojení; `null` = neznámo. */
+        val blokB: Int? = null,
     ) : StavTisku
 
     /**

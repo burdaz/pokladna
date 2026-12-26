@@ -15,6 +15,7 @@ import cz.ok3nko.pokladna.nastaveni.tiskarna.TiskarnaObsah
 import cz.ok3nko.pokladna.nastaveni.tiskarna.TiskarnaUiState
 import cz.ok3nko.pokladna.nastaveni.tiskarna.VyberUi
 import cz.ok3nko.pokladna.nastaveni.tiskarna.ZpravaTiskarny
+import cz.ok3nko.pokladna.printing.BleCil
 import cz.ok3nko.pokladna.printing.BluetoothPlatformy
 import cz.ok3nko.pokladna.printing.BluetoothStav
 import cz.ok3nko.pokladna.printing.ChybaTisku
@@ -68,6 +69,24 @@ private fun TiskarnaZadnaPreview() = Nahled(TiskarnaUiState(nacteno = true))
 @Preview(widthDp = 360, heightDp = 720)
 @Composable
 private fun TiskarnaOverenaPreview() = Nahled(TiskarnaUiState(nacteno = true, profil = PROFIL))
+
+/** Pomalý tisk přes BLE: varování, „Zrychlit tisk“ a rychlý text nad kartou. */
+@Preview(widthDp = 320, heightDp = 560)
+@Composable
+private fun TiskarnaZrychleniPreview() = Nahled(
+    TiskarnaUiState(
+        nacteno = true,
+        profil = ProfilTiskarny(
+            druh = DruhPripojeni.BLE,
+            adresa = "00:11:22:33:44:55",
+            nazev = "PTP-II",
+            prodlevaMs = 0,
+            overeno = true,
+            zmerenoBps = 500,
+            ble = BleCil("ff00", "ff02", sOdezvou = true),
+        ),
+    ),
+)
 
 @Preview(widthDp = 360, heightDp = 720)
 @Composable
