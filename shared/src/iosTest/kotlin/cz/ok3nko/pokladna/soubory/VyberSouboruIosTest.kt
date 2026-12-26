@@ -2,14 +2,8 @@
 
 package cz.ok3nko.pokladna.soubory
 
-import cz.ok3nko.pokladna.export.smazCil
-import cz.ok3nko.pokladna.export.vytvorZastupce
 import kotlinx.cinterop.ExperimentalForeignApi
-import platform.Foundation.NSFileManager
-import platform.Foundation.NSFileSize
 import platform.Foundation.NSMutableArray
-import platform.Foundation.NSNumber
-import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.UIKit.UIDocumentPickerViewController
 import platform.UIKit.UIPresentationController
@@ -234,39 +228,6 @@ class VyberSouboruIosTest {
     }
 
     @Test
-    fun zastupceJePrazdnyKorenovySoubor() {
-        val adresar = NSURL.fileURLWithPath(NSTemporaryDirectory(), isDirectory = true)
-        val url = assertNotNull(vytvorZastupce("zaloha-test-vyber", "zip", adresar))
-        val cesta = assertNotNull(url.path)
-        try {
-            assertEquals(NSTemporaryDirectory().trimEnd('/') + "/zaloha-test-vyber.zip", cesta)
-            val atributy = NSFileManager.defaultManager.attributesOfItemAtPath(cesta, null)
-            assertEquals(0L, (atributy?.get(NSFileSize) as? NSNumber)?.longLongValue)
-        } finally {
-            NSFileManager.defaultManager.removeItemAtPath(cesta, null)
-        }
-    }
-
-    @Test
-    fun smazCilSmazeJenRegularniSoubor() {
-        val tmp = NSTemporaryDirectory().trimEnd('/')
-        val soubor = "$tmp/smaz-cil-test.bin"
-        val adresar = "$tmp/smaz-cil-test-dir"
-        val fm = NSFileManager.defaultManager
-        fm.createFileAtPath(soubor, null, null)
-        fm.createDirectoryAtPath(adresar, true, null, null)
-        try {
-            assertTrue(smazCil(NSURL.fileURLWithPath(soubor)))
-            assertFalse(fm.fileExistsAtPath(soubor))
-            assertFalse(smazCil(NSURL.fileURLWithPath(adresar, isDirectory = true)))
-            assertTrue(fm.fileExistsAtPath(adresar))
-        } finally {
-            fm.removeItemAtPath(adresar, null)
-            fm.removeItemAtPath(soubor, null)
-        }
-    }
-
-    @Test
     fun druheSpusteniBehemOtevrenehoPickeruSeIgnoruje() {
         val v = mutableListOf<VysledekVyberu>()
         val spoustec = SpoustecVyberu(doruc = { v += it })
@@ -353,5 +314,25 @@ class VyberSouboruIosTest {
         assertEquals("zaloha", nazevZastupce("zaloha", "  "))
         assertEquals("a:b.zip", nazevZastupce("a/b", "zip"))
         assertEquals("a.z:ip", nazevZastupce("a", "z/ip"))
+    }
+
+    /** Launcher hledá kopii podle názvu složeného zpět z návrhu výběru: musí se rovnat názvu kopie (Q14 B). */
+    @Test
+    fun nazevProVyberSeRovnaNazvuKopieExportuIZalohy() {
+        val prostredi = cz.ok3nko.eet.api.EetEnvironment.PLAYGROUND
+        val nazvy = listOf(
+            cz.ok3nko.pokladna.core.export.NazvyExportu.rocni(prostredi, 2027, 11L),
+            cz.ok3nko.pokladna.core.export.NazvyExportu.rocniNeuplny(prostredi, 2027),
+            cz.ok3nko.pokladna.core.export.NazvyExportu.uzaverky(prostredi, null, null),
+            "pokladna_TEST_zaloha_20261224_1015_v1.zip",
+        )
+        for (n in nazvy) {
+            assertTrue(cz.ok3nko.pokladna.core.export.NazvyExportu.jePlatny(n), n)
+            val zpet = nazevZastupce(
+                cz.ok3nko.pokladna.export.nazevBezPripony(n),
+                cz.ok3nko.pokladna.export.priponaNazvu(n),
+            )
+            assertEquals(n, zpet)
+        }
     }
 }

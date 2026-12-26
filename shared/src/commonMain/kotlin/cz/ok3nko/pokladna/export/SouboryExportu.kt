@@ -55,11 +55,26 @@ class UmisteniFileKit(val soubor: PlatformFile) : VybraneUmisteni
  * Android implementaci). Nic z toho se neloguje kromě typu výjimky.
  */
 interface SouboryExportu {
-    /** Android: jen `content://` s cizí authority; zápis `"wt"`, ústup na `"w"` se zalogovaným typem. */
+    /**
+     * Android: jen `content://` s cizí authority; zápis `"wt"`, ústup na `"w"` se zalogovaným typem. iOS: soubor už
+     * do cíle zkopíroval systémový výběr z [pripravUlozeni], tady se jen ověří, že cíl je `file://`.
+     */
     suspend fun zapis(cil: VybraneUmisteni, bajty: ByteArray): VysledekSouboru
 
     /** Po blocích s vlastním počítadlem, nejvýš [limit] + 1 B; víc = [CteniSouboru.PrilisVelky]. */
     suspend fun precti(zdroj: VybraneUmisteni, limit: Int = LIMIT_64_MIB): CteniSouboru
+
+    /**
+     * Před systémovým výběrem umístění (jen iOS, docs/53 Q14 B): hotová kopie [bajty] pod [nazev] ve vlastním
+     * adresáři, kterou systémový výběr zkopíruje do cíle (`asCopy`). Android nic nedělá (zapisuje [zapis]).
+     */
+    suspend fun pripravUlozeni(nazev: String, bajty: ByteArray): VysledekSouboru = VysledekSouboru.Ok()
+
+    /**
+     * Po výběru (i zrušeném) smaže kopii z [pripravUlozeni]. `false` = kopie dál existuje: ověření se nesmí
+     * spustit (mohlo by přečíst vlastní kopii místo uloženého souboru). Android nic nedělá.
+     */
+    suspend fun uvolniUlozeni(nazev: String): Boolean = true
 
     /** Kopie ve vlastním adresáři; název ověřený `NazvyExportu.jePlatny`; před zápisem [uklid]. */
     suspend fun kopieProSdileni(nazev: String, bajty: ByteArray): VysledekSouboru

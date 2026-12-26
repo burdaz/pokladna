@@ -8,8 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import cz.ok3nko.pokladna.export.smazCil
-import cz.ok3nko.pokladna.export.vytvorZastupce
+import cz.ok3nko.pokladna.export.kopieProVyber
 import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.channels.Channel
@@ -51,7 +50,6 @@ internal actual fun rememberUlozeniSouboru(
     val spoustec = remember(kanal) {
         SpoustecVyberu(
             doruc = { odkaz.predej(kanal, it) },
-            poVyberu = { urls -> urls.firstOrNull()?.let(::smazCil) },
             pickerVisi = odkaz::visi,
         )
     }
@@ -107,15 +105,14 @@ private fun predstavOtevreni(delegat: DelegatVyberu, odkaz: OdkazNaPicker, typy:
 }
 
 /**
- * Stejně jako saver FileKitu: prázdný zástupný soubor s navrženým názvem v kořeni `NSTemporaryDirectory()`
- * (`UIDocumentPickerViewController(forExportingURLs)` ho nabídne k uložení; při uložení se **přesune** do cíle, po
- * zrušení zůstává a uklízí ho `SouboryExportuIos`). Vybraný cíl se po výběru smaže ([smazCil]).
+ * Uložení hotové kopie (docs/53 Q14 B, rozhodnutí autora 26. 12. 2026): `forExportingURLs` s `asCopy = true` nad
+ * kopií z `SouboryExportu.pripravUlozeni` ([kopieProVyber]). Do cíle ji zapíše systém nebo poskytovatel svou cestou
+ * („Nahradit“ až hotovým souborem); aplikace mimo kontejner nic nezapisuje ani nemaže. Kopii smaže tok po výsledku.
  */
 private fun predstavUlozeni(delegat: DelegatVyberu, odkaz: OdkazNaPicker, nazev: String, pripona: String?): Boolean {
-    // zástupný soubor až po kontrole, ať při neúspěchu nezůstane v tmp/
     val presenter = nejvyssiViewController()?.takeIf(::jeVolny) ?: return false
-    val zastupce = vytvorZastupce(nazev, pripona)
-    val picker = zastupce?.let { UIDocumentPickerViewController(forExportingURLs = listOf(it)) }
+    val kopie = kopieProVyber(nazevZastupce(nazev, pripona))
+    val picker = kopie?.let { UIDocumentPickerViewController(forExportingURLs = listOf(it), asCopy = true) }
     return picker != null && prezentuj(presenter, picker, odkaz, delegat)
 }
 
@@ -128,7 +125,7 @@ private fun rememberOdkaz(): OdkazNaPicker {
 }
 
 /**
- * Název zástupného souboru jako ve FileKitu: `/` se nahradí `:` (v Souborech se zobrazí jako `/`; i v příponě),
+ * Název souboru pro výběr (jako ve FileKitu): `/` se nahradí `:` (v Souborech se zobrazí jako `/`; i v příponě),
  * přípona se ořízne o mezery a úvodní tečky a prázdná se vynechá.
  */
 internal fun nazevZastupce(nazev: String, pripona: String?): String {
