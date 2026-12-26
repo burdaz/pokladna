@@ -72,10 +72,6 @@ class DekoderObrazkuAndroid : PlatformniDekoder {
         }
 
         private const val BAJT = 0xFF
-        private const val ZDROJ_R = 2126
-        private const val ZDROJ_G = 7152
-        private const val ZDROJ_B = 722
-        private const val DELITEL = 10_000
 
         /** Jas Rec. 709 (0–255) nad bílým pozadím; [Bitmap.getPixels] vrací neassociované sRGB. */
         fun jasZBitmapy(bitmapa: Bitmap): ByteArray {
@@ -88,12 +84,9 @@ class DekoderObrazkuAndroid : PlatformniDekoder {
 
         fun jasBodu(argb: Int): Int {
             val a = (argb ushr 24) and BAJT
-            val r = naBilou((argb shr 16) and BAJT, a)
-            val g = naBilou((argb shr 8) and BAJT, a)
-            val b = naBilou(argb and BAJT, a)
-            return (ZDROJ_R * r + ZDROJ_G * g + ZDROJ_B * b + DELITEL / 2) / DELITEL
+            val r = (argb shr 16) and BAJT
+            val g = (argb shr 8) and BAJT
+            return jasNadBilou(r, g, argb and BAJT, a)
         }
-
-        private fun naBilou(slozka: Int, alfa: Int): Int = (slozka * alfa + BAJT * (BAJT - alfa) + BAJT / 2) / BAJT
     }
 }

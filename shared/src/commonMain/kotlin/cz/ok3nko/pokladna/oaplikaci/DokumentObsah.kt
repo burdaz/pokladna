@@ -52,6 +52,7 @@ private suspend fun nactiDokument(druh: DruhDokumentu): StavDokumentu = try {
 
             DruhDokumentu.LICENCE ->
                 blokyMarkdownu(nactiText("licence-knihoven.md")) + blokyProstehoTextu(nactiText("apache-2.0.txt")) +
+                    blokyProstehoTextu(nactiText("licence-threetenbp.txt")) +
                     blokyProstehoTextu(nactiText("licence-ios.txt"))
         },
     )

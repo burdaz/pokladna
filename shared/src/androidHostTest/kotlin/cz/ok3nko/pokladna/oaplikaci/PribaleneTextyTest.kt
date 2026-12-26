@@ -78,6 +78,18 @@ class PribaleneTextyTest {
         assertTrue(zneni.length > 40_000, "licence-ios.txt je podezřele krátký")
     }
 
+    /** ThreeTenBP (`kotlin.time` ve stdlib, všechny platformy): přehled v obecné části a doslovné plné znění. */
+    @Test
+    fun licenceThreeTenBpMaPlneZneni() {
+        val obecna = pribaleny("licence-knihoven.md").substringBefore("## Jen v aplikaci pro iPhone")
+        assertTrue("**ThreeTenBP**" in obecna)
+        val zneni = pribaleny("licence-threetenbp.txt")
+        assertTrue("===== ThreeTenBP (BSD 3-Clause License) =====" in zneni)
+        assertTrue("Copyright (c) 2007-present, Stephen Colebourne & Michael Nascimento Santos." in zneni)
+        assertTrue("* Neither the name of JSR-310 nor the names of its contributors" in zneni)
+        assertTrue("SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE." in zneni)
+    }
+
     /** Nová přímá závislost (gradle/libs.versions.toml) musí přibýt i do přehledu licencí. */
     @Test
     fun licenceUvadejiVsechnyPrimeZavislosti() {

@@ -3,6 +3,7 @@
 package cz.ok3nko.pokladna.uctenka
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.uctenka.LogoUctenky
 import cz.ok3nko.pokladna.core.uctenka.Radek
 import cz.ok3nko.pokladna.core.uctenka.TextyUctenky
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
@@ -123,6 +124,34 @@ class PdfUctenkyIosTest {
             if (simulator && ochrana == null) continue
             assertEquals(NSFileProtectionComplete, ochrana)
         }
+    }
+
+    @Test
+    fun pdfSLogemObsahujeObrazek() = runTest {
+        // 16 × 16, vlevo černý sloupec 8 bodů, vpravo bílý; bez loga PDF obrázek neobsahuje
+        val logo = checkNotNull(LogoUctenky.z(16, 16, ByteArray(32) { if (it % 2 == 0) 0xFF.toByte() else 0 }))
+        val sLogem = pdf.vytvor(
+            Uctenka(listOf(Radek.Obrazek(logo), Radek.Text("Řádek"))),
+            "2710000123",
+            EetEnvironment.PRODUKCE,
+            false,
+            1,
+            texty,
+        )
+        val ok = assertIs<VysledekPdf.Ok>(sLogem)
+        assertTrue(obsahuje(checkNotNull(NSData.dataWithContentsOfFile(ok.cesta)), "/Image"), "PDF má obrázek")
+        val bez = assertIs<VysledekPdf.Ok>(vytvor(poradi = 2))
+        assertFalse(obsahuje(checkNotNull(NSData.dataWithContentsOfFile(bez.cesta)), "/Image"), "bez loga bez obrázku")
+    }
+
+    private fun obsahuje(data: NSData, hledany: String): Boolean {
+        val bajty = checkNotNull(data.bytes).reinterpret<ByteVar>()
+        val h = hledany.encodeToByteArray()
+        val n = data.length.toInt()
+        for (i in 0..n - h.size) {
+            if (h.indices.all { bajty[i + it] == h[it] }) return true
+        }
+        return false
     }
 
     @Test

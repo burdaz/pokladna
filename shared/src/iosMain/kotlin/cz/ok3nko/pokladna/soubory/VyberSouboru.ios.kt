@@ -18,19 +18,24 @@ import platform.UIKit.UIDocumentPickerViewController
 import platform.UIKit.UISceneActivationStateForegroundActive
 import platform.UIKit.UIViewController
 import platform.UIKit.UIWindowScene
+import platform.UniformTypeIdentifiers.UTType
+import platform.UniformTypeIdentifiers.UTTypeImage
 import platform.UniformTypeIdentifiers.UTTypeItem
+import platform.UniformTypeIdentifiers.UTTypeJPEG
+import platform.UniformTypeIdentifiers.UTTypePNG
 
 @Composable
 internal actual fun rememberVyberSouboru(
     onError: (Throwable) -> Unit,
+    druh: DruhSouboru,
     onVysledek: (PlatformFile?) -> Unit,
 ): () -> Unit {
     val kanal = rememberKanalVyberu(onError, onVysledek)
     val odkaz = rememberOdkaz()
     val spoustec = remember(kanal) { SpoustecVyberu(doruc = { odkaz.predej(kanal, it) }, pickerVisi = odkaz::visi) }
-    return remember(spoustec) {
+    return remember(spoustec, druh) {
         {
-            spoustec.spust { predstavOtevreni(it, odkaz) }
+            spoustec.spust { predstavOtevreni(it, odkaz, typyObsahu(druh)) }
             Unit
         }
     }
@@ -85,9 +90,18 @@ private fun OdkazNaPicker.predej(kanal: Channel<VysledekVyberu>, vysledek: Vysle
     kanal.trySend(vysledek)
 }
 
-private fun predstavOtevreni(delegat: DelegatVyberu, odkaz: OdkazNaPicker): Boolean {
+/**
+ * Typy obsahu pro systémový výběr; nikdy prázdný seznam (picker bez typů). Loga: jen PNG a JPEG, jinak (typ se
+ * v SDK nenašel) `UTTypeImage`.
+ */
+internal fun typyObsahu(druh: DruhSouboru): List<UTType> = when (druh) {
+    DruhSouboru.LIBOVOLNY -> listOfNotNull(UTTypeItem)
+    DruhSouboru.OBRAZEK_LOGA -> listOfNotNull(UTTypePNG, UTTypeJPEG).ifEmpty { listOfNotNull(UTTypeImage) }
+}
+
+private fun predstavOtevreni(delegat: DelegatVyberu, odkaz: OdkazNaPicker, typy: List<UTType>): Boolean {
     val presenter = nejvyssiViewController() ?: return false
-    val picker = UIDocumentPickerViewController(forOpeningContentTypes = listOfNotNull(UTTypeItem))
+    val picker = UIDocumentPickerViewController(forOpeningContentTypes = typy)
     picker.allowsMultipleSelection = false
     return prezentuj(presenter, picker, odkaz, delegat)
 }

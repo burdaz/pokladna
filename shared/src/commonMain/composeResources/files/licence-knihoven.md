@@ -37,6 +37,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at [mozilla.org/MPL/2.0](https://mozilla.org/MPL/2.0/).
 
+## BSD 3-Clause License
+
+- **ThreeTenBP**, Copyright (c) 2007-present, Stephen Colebourne & Michael Nascimento Santos (části kotlin.time ve standardní knihovně Kotlinu). Plné znění je na konci této stránky.
+
 ## Jen v aplikaci pro iPhone
 
 Na iPhonu kreslí Compose Multiplatform přes knihovnu Skiko a grafickou knihovnu Skia, které jsou v aplikaci přibalené i s dalšími knihovnami. Verze odpovídají Skiko 0.144.6 (Skia m144). Plná znění licencí jsou na konci této stránky, Apache License 2.0 je uvedena jednou.

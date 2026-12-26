@@ -9,8 +9,8 @@ import cz.ok3nko.pokladna.export.UmisteniFileKit
 import cz.ok3nko.pokladna.nastaveni.uctenka.logo.LogoAkce
 import cz.ok3nko.pokladna.nastaveni.uctenka.logo.LogoUpravaObsah
 import cz.ok3nko.pokladna.nastaveni.uctenka.logo.LogoViewModel
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import cz.ok3nko.pokladna.soubory.DruhSouboru
+import cz.ok3nko.pokladna.soubory.rememberVyberSouboru
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -30,15 +30,15 @@ fun UctenkaTextyRoute(
     LaunchedEffect(stav.odejit) { if (stav.odejit) onZpet() }
     LaunchedEffect(logo.logoProVzor) { viewModel.nastavLogo(logo.logoProVzor) }
     // soubor se předá ViewModelu jen jako UmisteniFileKit; URI ani název se nikde neukládají ani nelogují
-    val vyber = rememberFilePickerLauncher(
-        type = FileKitType.Image,
+    val vyber = rememberVyberSouboru(
         onError = { logoViewModel.vybrano(null) },
+        druh = DruhSouboru.OBRAZEK_LOGA,
     ) { soubor -> logoViewModel.vybrano(soubor?.let(::UmisteniFileKit)) }
     val logoAkce = remember(logoViewModel, vyber) {
         LogoAkce(
             onVybrat = {
                 logoViewModel.vybrat()
-                vyber.launch()
+                vyber()
             },
             onOdebrat = logoViewModel::odebrat,
             onPotvrdOdebrani = logoViewModel::potvrdOdebrani,
