@@ -22,6 +22,9 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
 import platform.Foundation.create
 import platform.Foundation.writeToFile
+import platform.posix.O_RDONLY
+import platform.posix.close
+import platform.posix.open
 import platform.posix.usleep
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicInt
@@ -35,7 +38,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Doplňkové testy `PristupUrlIos` a `verzeAplikaceIos` (docs/53 kap. 2.2, 11.1). */
+/** Doplňkové testy `PristupUrlIos` a `verzeAplikaceIos` (docs/53 kap. 2.2, 11.1; čtení přes deskriptor, Q14 B). */
 @OptIn(ExperimentalAtomicApi::class)
 class PristupUrlIosTest {
     private val fm = NSFileManager.defaultManager
@@ -55,7 +58,7 @@ class PristupUrlIosTest {
     private fun url(cesta: String) = NSURL.fileURLWithPath(cesta)
 
     private class PrimyKoordinator : Koordinator {
-        override fun koordinuj(url: NSURL, zapis: Boolean, blok: (NSURL) -> Unit): String? {
+        override fun koordinuj(url: NSURL, blok: (NSURL) -> Unit): String? {
             blok(url)
             return null
         }
@@ -64,7 +67,7 @@ class PristupUrlIosTest {
     }
 
     private class ZablokovanyKoordinator(val uvnitr: AtomicBoolean, val zruseno: AtomicInt) : Koordinator {
-        override fun koordinuj(url: NSURL, zapis: Boolean, blok: (NSURL) -> Unit): String? {
+        override fun koordinuj(url: NSURL, blok: (NSURL) -> Unit): String? {
             uvnitr.store(true)
             while (zruseno.load() == 0) usleep(5_000u)
             return "NSCocoaErrorDomain:3072"
@@ -84,79 +87,89 @@ class PristupUrlIosTest {
         return d.writeToFile(cesta, true)
     }
 
+    /** Čtení s přímou koordinací; vrátí výsledek a důvod odmítnutí. */
+    private fun cti(cesta: String, k: String = kontejner, limit: Int = 1_000_000): Pair<CteniSouboru, String?> =
+        runBlocking {
+            var duvod: String? = null
+            PristupUrlIos.ctiKoordinovane(url(cesta), limit, k, ::PrimyKoordinator) { duvod = it } to duvod
+        }
+
     @Test
-    fun povolenaOdmitneNefileUrlNilAUrlBezCesty() {
-        assertNull(PristupUrlIos.povolena(null, kontejner))
-        assertNull(PristupUrlIos.povolena(NSURL.URLWithString("https://example.com/a.zip"), kontejner))
-        assertNull(PristupUrlIos.povolena(NSURL.URLWithString("content://x/y"), kontejner))
+    fun souborovaOdmitneNefileUrlANil() {
+        assertNull(PristupUrlIos.souborova(null))
+        assertNull(PristupUrlIos.souborova(NSURL.URLWithString("https://example.com/a.zip")))
+        assertNull(PristupUrlIos.souborova(NSURL.URLWithString("content://x/y")))
+        assertNotNull(PristupUrlIos.souborova(url("$vyber/a.zip")))
     }
 
     @Test
-    fun povolenaPustiCilMimoKontejner() {
-        val cil = url("$vyber/a.zip")
-        assertNotNull(PristupUrlIos.povolena(cil, kontejner))
-        // neexistující cíl v existujícím adresáři mimo kontejner
-        assertNotNull(PristupUrlIos.povolena(url("$vyber/novy-soubor.csv"), kontejner))
+    fun cteniMimoKontejnerProjdeVKontejneruNe() {
+        check(soubor("$vyber/a.zip", byteArrayOf(1, 2)))
+        check(soubor("$kontejner/db.sqlite", byteArrayOf(3)))
+        assertIs<CteniSouboru.Ok>(cti("$vyber/a.zip").first)
+        assertEquals(CteniSouboru.NeplatnyCil to PristupUrlIos.DUVOD_V_KONTEJNERU, cti("$kontejner/db.sqlite"))
+        // cesta s ".." vedoucí zpět do kontejneru
+        assertEquals(CteniSouboru.NeplatnyCil, cti("$vyber/../kontejner/db.sqlite").first)
     }
 
     @Test
-    fun povolenaNeplatiPrefixBezLomitka() {
-        // sourozenecký adresář se stejným prefixem jako kontejner není uvnitř
+    fun sourozenecSeStejnymPrefixemNeniUvnitr() {
         val sourozenec = "$kontejner-jiny"
         fm.createDirectoryAtPath(sourozenec, true, null, null)
-        assertNotNull(PristupUrlIos.povolena(url("$sourozenec/a.csv"), kontejner))
+        check(soubor("$sourozenec/a.csv", byteArrayOf(1)))
+        assertIs<CteniSouboru.Ok>(cti("$sourozenec/a.csv").first)
     }
 
     @Test
-    fun povolenaOdmitneCilUvnitrKontejneruExistujiciINeexistujici() {
-        check(soubor("$kontejner/db.sqlite", ByteArray(0)))
-        assertNull(PristupUrlIos.povolena(url("$kontejner/db.sqlite"), kontejner))
-        assertNull(PristupUrlIos.povolena(url("$kontejner/novy.zip"), kontejner))
-        assertNull(PristupUrlIos.povolena(url(kontejner), kontejner))
-        assertNull(PristupUrlIos.povolena(url("$kontejner/"), kontejner))
-        // cesta s ".." vedoucí zpět do kontejneru
-        assertNull(PristupUrlIos.povolena(url("$vyber/../kontejner/db.sqlite"), kontejner))
-    }
-
-    @Test
-    fun povolenaPorovnavaPoRealpathPrivateVarAVar() {
+    fun kontejnerPorovnavaPoRealpathPrivateVarAVar() {
         val real = assertNotNull(PristupUrlIos.kanonicky(kontejner))
         // dvojice zápisů téže cesty: „/private/var/…“ a „/var/…“ (na simulátoru je /var symlink na /private/var)
         val varTvar = if (real.startsWith("/private/")) real.removePrefix("/private") else real
-        val privateTvar = if (real.startsWith("/private/")) real else "/private$real"
         check(soubor("$real/x.db", ByteArray(0)))
-        for (kontejnerTvar in listOf(real, varTvar, privateTvar)) {
-            for (cilTvar in listOf(real, varTvar, privateTvar)) {
-                // cíl uvnitř kontejneru: odmítnut bez ohledu na tvar zápisu kterékoli strany
-                assertNull(PristupUrlIos.povolena(url("$cilTvar/x.db"), kontejnerTvar), "$kontejnerTvar × $cilTvar")
-                assertNull(PristupUrlIos.povolena(url("$cilTvar/novy.db"), kontejnerTvar), "$kontejnerTvar × $cilTvar")
+        for (kontejnerTvar in listOf(real, varTvar)) {
+            for (cilTvar in listOf(real, varTvar)) {
+                assertEquals(
+                    CteniSouboru.NeplatnyCil,
+                    cti("$cilTvar/x.db", kontejnerTvar).first,
+                    "$kontejnerTvar × $cilTvar",
+                )
             }
         }
     }
 
     @Test
-    fun povolenaPodstrcenyKorenSeOdmitneJenKdyzCilLeziUvnitr() {
-        // podstrčený kořen: skutečný kontejner je jiný adresář, než jaký nese jméno; rozhoduje realpath
+    fun podstrcenyKorenSeOdmitneJenKdyzSouborLeziUvnitr() {
+        // podstrčený kořen: skutečný kontejner je jiný adresář, než jaký nese jméno; rozhoduje realpath a F_GETPATH
         val odkazNaKontejner = "$zaklad/odkaz-na-kontejner"
         assertTrue(fm.createSymbolicLinkAtPath(odkazNaKontejner, withDestinationPath = kontejner, error = null))
-        assertNull(PristupUrlIos.povolena(url("$kontejner/a"), odkazNaKontejner))
-        assertNull(PristupUrlIos.povolena(url("$odkazNaKontejner/a"), kontejner))
-        assertNotNull(PristupUrlIos.povolena(url("$vyber/a"), odkazNaKontejner))
+        check(soubor("$kontejner/a", byteArrayOf(1)))
+        check(soubor("$vyber/a", byteArrayOf(1)))
+        assertEquals(CteniSouboru.NeplatnyCil, cti("$kontejner/a", odkazNaKontejner).first)
+        assertEquals(CteniSouboru.NeplatnyCil, cti("$odkazNaKontejner/a", kontejner).first)
+        assertIs<CteniSouboru.Ok>(cti("$vyber/a", odkazNaKontejner).first)
         // kořen "/" = vše je uvnitř
-        assertNull(PristupUrlIos.povolena(url("$vyber/a"), "/"))
+        assertEquals(CteniSouboru.NeplatnyCil, cti("$vyber/a", "/").first)
     }
 
     @Test
-    fun povolenaCilSNeexistujicimRodicemNejdeUrcit() {
-        assertNull(PristupUrlIos.povolena(url("$vyber/neni/dalsi/a.csv"), kontejner))
+    fun cestaDeskriptoruJeSkutecnaCesta() {
+        check(soubor("$vyber/d.bin", byteArrayOf(1)))
+        assertTrue(fm.createSymbolicLinkAtPath("$vyber/odkaz.bin", withDestinationPath = "$vyber/d.bin", null))
+        val fd = open("$vyber/odkaz.bin", O_RDONLY)
+        check(fd >= 0)
+        try {
+            assertEquals(PristupUrlIos.kanonicky("$vyber/d.bin"), PristupUrlIos.cestaDeskriptoru(fd))
+        } finally {
+            close(fd)
+        }
+        var chyba = 0
+        assertNull(PristupUrlIos.cestaDeskriptoru(-1) { chyba = it })
+        assertTrue(chyba != 0)
     }
 
     @Test
-    fun kanonickyCilSNeexistujicimPosledniSlozkou() {
-        val real = assertNotNull(PristupUrlIos.kanonicky(vyber))
-        assertEquals("$real/neni.csv", PristupUrlIos.kanonickyCil("$vyber/neni.csv"))
-        assertNull(PristupUrlIos.kanonickyCil("$vyber/neni/.."))
-        assertNull(PristupUrlIos.kanonickyCil("bez-lomitka-a-neexistuje"))
+    fun adresarNeniSoubor() {
+        assertEquals(CteniSouboru.NeplatnyCil to PristupUrlIos.DUVOD_NENI_SOUBOR, cti(vyber))
     }
 
     @Test
@@ -164,22 +177,23 @@ class PristupUrlIosTest {
         val cesta = "$vyber/l.bin"
         val data = ByteArray(1000) { 1 }
         check(soubor(cesta, data))
-        val celeCteni = assertIs<CteniSouboru.Ok>(PristupUrlIos.ctiKoordinovane(url(cesta), 1000, ::PrimyKoordinator))
+        val celeCteni = assertIs<CteniSouboru.Ok>(cti(cesta, limit = 1000).first)
         assertEquals(1000, celeCteni.bajty.size)
-        assertEquals(CteniSouboru.PrilisVelky, PristupUrlIos.ctiKoordinovane(url(cesta), 999, ::PrimyKoordinator))
+        assertEquals(CteniSouboru.PrilisVelky, cti(cesta, limit = 999).first)
         // limit 0: prázdný soubor projde, neprázdný je příliš velký
         val prazdny = "$vyber/p.bin"
         check(soubor(prazdny, ByteArray(0)))
-        assertIs<CteniSouboru.Ok>(PristupUrlIos.ctiKoordinovane(url(prazdny), 0, ::PrimyKoordinator))
-        assertEquals(CteniSouboru.PrilisVelky, PristupUrlIos.ctiKoordinovane(url(cesta), 0, ::PrimyKoordinator))
+        assertIs<CteniSouboru.Ok>(cti(prazdny, limit = 0).first)
+        assertEquals(CteniSouboru.PrilisVelky, cti(cesta, limit = 0).first)
     }
 
     @Test
-    fun vyjimkaZBlokuZapisuSeZmeniNaChybuAProjdeBezPadu() = runBlocking {
-        val v = PristupUrlIos.zapisKoordinovane(url("$vyber/z.bin"), ::PrimyKoordinator) {
+    fun vyjimkaZOdmitnutiSeZmeniNaChybuAProjdeBezPadu() = runBlocking {
+        check(soubor("$kontejner/z.bin", byteArrayOf(1)))
+        val v = PristupUrlIos.ctiKoordinovane(url("$kontejner/z.bin"), 10, kontejner, ::PrimyKoordinator) {
             error("tajna-cesta-a-nazev")
         }
-        assertEquals(VysledekSouboru.Chyba("IllegalStateException"), v)
+        assertEquals(CteniSouboru.Chyba("IllegalStateException"), v)
     }
 
     @Test
@@ -189,7 +203,9 @@ class PristupUrlIosTest {
         check(soubor("$vyber/t.bin", ByteArray(10) { 1 }))
         val vyhozeno = try {
             withTimeout(300) {
-                PristupUrlIos.ctiKoordinovane(url("$vyber/t.bin"), 100) { ZablokovanyKoordinator(uvnitr, zruseno) }
+                PristupUrlIos.ctiKoordinovane(url("$vyber/t.bin"), 100, kontejner, {
+                    ZablokovanyKoordinator(uvnitr, zruseno)
+                })
             }
             null
         } catch (e: TimeoutCancellationException) {
@@ -204,10 +220,11 @@ class PristupUrlIosTest {
     fun zruseniVolajicihoVolaCancelAKoordinaceSeUvolni() = runBlocking {
         val uvnitr = AtomicBoolean(false)
         val zruseno = AtomicInt(0)
+        check(soubor("$vyber/w.bin", byteArrayOf(1)))
         val prace = async(Dispatchers.Default) {
-            PristupUrlIos.zapisKoordinovane(url("$vyber/w.bin"), { ZablokovanyKoordinator(uvnitr, zruseno) }) {
-                VysledekSouboru.Ok()
-            }
+            PristupUrlIos.ctiKoordinovane(url("$vyber/w.bin"), 10, kontejner, {
+                ZablokovanyKoordinator(uvnitr, zruseno)
+            })
         }
         withContext(Dispatchers.Default) { withTimeout(5_000) { while (!uvnitr.load()) delay(10) } }
         prace.cancel()
@@ -229,7 +246,7 @@ class PristupUrlIosTest {
     fun uspesnaOperaceNevolaCancel() = runBlocking {
         val zruseno = AtomicInt(0)
         val k = object : Koordinator {
-            override fun koordinuj(url: NSURL, zapis: Boolean, blok: (NSURL) -> Unit): String? {
+            override fun koordinuj(url: NSURL, blok: (NSURL) -> Unit): String? {
                 blok(url)
                 return null
             }
@@ -238,9 +255,37 @@ class PristupUrlIosTest {
                 zruseno.fetchAndAdd(1)
             }
         }
-        val v = PristupUrlIos.zapisKoordinovane(url("$vyber/ok.bin"), { k }) { VysledekSouboru.Ok() }
-        assertIs<VysledekSouboru.Ok>(v)
+        check(soubor("$vyber/ok.bin", byteArrayOf(1)))
+        val v = PristupUrlIos.ctiKoordinovane(url("$vyber/ok.bin"), 10, kontejner, { k })
+        assertIs<CteniSouboru.Ok>(v)
         assertEquals(0, zruseno.load())
+    }
+
+    @Test
+    fun zruseniPredSpustenimBlokuNicNeprecte() = runBlocking {
+        val uvnitr = AtomicBoolean(false)
+        val cancelVolan = AtomicInt(0)
+        check(soubor("$vyber/z.bin", ByteArray(10) { 1 }))
+        // koordinátor spustí blok teprve po cancel() (jako by koordinace dobíhala v okamžiku zrušení)
+        val k = object : Koordinator {
+            override fun koordinuj(url: NSURL, blok: (NSURL) -> Unit): String? {
+                uvnitr.store(true)
+                while (cancelVolan.load() == 0) usleep(5_000u)
+                blok(url)
+                return null
+            }
+
+            override fun cancel() {
+                cancelVolan.fetchAndAdd(1)
+            }
+        }
+        val prace =
+            async(Dispatchers.Default) { PristupUrlIos.ctiKoordinovane(url("$vyber/z.bin"), 100, kontejner, { k }) }
+        withContext(Dispatchers.Default) { withTimeout(5_000) { while (!uvnitr.load()) delay(10) } }
+        prace.cancel()
+        val r = withContext(Dispatchers.Default) { withTimeout(5_000) { runCatching { prace.await() } } }
+        assertEquals(1, cancelVolan.load())
+        assertFalse(r.getOrNull() is CteniSouboru.Ok, "zrušené čtení nevrátí obsah")
     }
 
     @Test
@@ -280,44 +325,10 @@ class PristupUrlIosTest {
     }
 
     @Test
-    fun zapisSeNezacneKdyzBylaOperaceZrusenaPredSpustenimBloku() = runBlocking {
-        val uvnitr = AtomicBoolean(false)
-        val cancelVolan = AtomicInt(0)
-        val zapisSpusten = AtomicInt(0)
-        // koordinátor spustí blok teprve po cancel() (jako by koordinace dobíhala v okamžiku zrušení)
-        val k = object : Koordinator {
-            override fun koordinuj(url: NSURL, zapis: Boolean, blok: (NSURL) -> Unit): String? {
-                uvnitr.store(true)
-                while (cancelVolan.load() == 0) usleep(5_000u)
-                blok(url)
-                return null
-            }
-
-            override fun cancel() {
-                cancelVolan.fetchAndAdd(1)
-            }
-        }
-        val prace = async(Dispatchers.Default) {
-            PristupUrlIos.zapisKoordinovane(url("$vyber/z.bin"), { k }) {
-                zapisSpusten.fetchAndAdd(1)
-                VysledekSouboru.Ok()
-            }
-        }
-        withContext(Dispatchers.Default) { withTimeout(5_000) { while (!uvnitr.load()) delay(10) } }
-        prace.cancel()
-        withContext(Dispatchers.Default) {
-            withTimeout(5_000) { runCatching { prace.await() } }
-        }
-        assertEquals(1, cancelVolan.load())
-        assertEquals(0, zapisSpusten.load(), "zrušený zápis se nesmí začít (zkrácení cíle)")
-    }
-
-    @Test
-    fun cteniZnameVelikostiVraciPresnePoleBezKopie() = runBlocking {
+    fun cteniZnameVelikostiVraciPresnePoleBezKopie() {
         val bajty = ByteArray(70_000) { (it % 200).toByte() }
         check(soubor("$vyber/presne.bin", bajty))
-        val c = PristupUrlIos.ctiKoordinovane(url("$vyber/presne.bin"), 1_000_000, ::PrimyKoordinator)
-        assertIs<CteniSouboru.Ok>(c)
+        val c = assertIs<CteniSouboru.Ok>(cti("$vyber/presne.bin").first)
         assertTrue(bajty.contentEquals(c.bajty))
     }
 

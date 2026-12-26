@@ -33,6 +33,7 @@ import cz.ok3nko.pokladna.export.Koordinator
 import cz.ok3nko.pokladna.export.SouboryExportuIos
 import cz.ok3nko.pokladna.export.UmisteniFileKit
 import cz.ok3nko.pokladna.export.VysledekSouboru
+import cz.ok3nko.pokladna.export.kopieProVyber
 import cz.ok3nko.pokladna.pozadi.RelaceDb
 import cz.ok3nko.pokladna.pozadi.StartovniUklid
 import cz.ok3nko.pokladna.pozadi.StavRelace
@@ -112,7 +113,7 @@ class ObnovaCelyTokIosTest {
     }
 
     private class PrimyKoordinator : Koordinator {
-        override fun koordinuj(url: NSURL, zapis: Boolean, blok: (NSURL) -> Unit): String? {
+        override fun koordinuj(url: NSURL, blok: (NSURL) -> Unit): String? {
             blok(url)
             return null
         }
@@ -181,7 +182,14 @@ class ObnovaCelyTokIosTest {
             kontejner = "$koren/cil",
             pozadi = BezUlohy,
             koordinace = ::PrimyKoordinator,
+            adresarUlozeni = "$koren/tmp/export-ulozeni",
         )
+        // uložení jako v aplikaci: hotová kopie → systémový výběr ji zkopíruje (asCopy) → kopie se smaže → ověření
+        val nazev = "pokladna_TEST_zaloha_20261224_1015_v1.zip"
+        assertIs<VysledekSouboru.Ok>(soubory.pripravUlozeni(nazev, zaloha.bajty))
+        val kopie = assertNotNull(kopieProVyber(nazev, "$koren/tmp/export-ulozeni")?.path)
+        check(fm.copyItemAtPath(kopie, "$vyber/zaloha.zip", null))
+        check(soubory.uvolniUlozeni(nazev))
         val soubor = UmisteniFileKit(PlatformFile(NSURL.fileURLWithPath("$vyber/zaloha.zip")))
         assertIs<VysledekSouboru.Ok>(soubory.zapis(soubor, zaloha.bajty))
         // zpětné čtení (jako ověření v TokUlozeni) vrátí bajt po bajtu totéž

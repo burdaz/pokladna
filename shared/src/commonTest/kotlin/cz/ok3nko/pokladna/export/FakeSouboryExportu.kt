@@ -24,6 +24,7 @@ class FakeSouboryExportu : SouboryExportu {
 
     override suspend fun zapis(cil: VybraneUmisteni, bajty: ByteArray): VysledekSouboru {
         pocetZapisu++
+        if (pripravaVysledek != null) udalosti += "zapis"
         branaZapis?.await()
         zapisVyjimka?.let { throw it }
         if (zapisVysledek is VysledekSouboru.Ok) zapsane += bajty
@@ -32,8 +33,28 @@ class FakeSouboryExportu : SouboryExportu {
 
     override suspend fun precti(zdroj: VybraneUmisteni, limit: Int): CteniSouboru {
         pocetPrecti++
+        if (pripravaVysledek != null) udalosti += "precti"
         poslednLimit = limit
         return cteni?.invoke(limit) ?: CteniSouboru.Ok(zapsane.last())
+    }
+
+    /** Je-li nastaveno, `pripravUlozeni` (iOS kopie před výběrem) se zaznamenává; jinak výchozí no-op (Android). */
+    var pripravaVysledek: VysledekSouboru? = null
+    var uvolneniVysledek: Boolean = true
+
+    /** Pořadí volání `priprav:<název>`, `uvolni:<název>`, `zapis`, `precti` (jen když je [pripravaVysledek]). */
+    val udalosti = mutableListOf<String>()
+
+    override suspend fun pripravUlozeni(nazev: String, bajty: ByteArray): VysledekSouboru {
+        val v = pripravaVysledek ?: return super.pripravUlozeni(nazev, bajty)
+        udalosti += "priprav:$nazev:${bajty.size}"
+        return v
+    }
+
+    override suspend fun uvolniUlozeni(nazev: String): Boolean {
+        if (pripravaVysledek == null) return super.uvolniUlozeni(nazev)
+        udalosti += "uvolni:$nazev"
+        return uvolneniVysledek
     }
 
     override suspend fun kopieProSdileni(nazev: String, bajty: ByteArray): VysledekSouboru {

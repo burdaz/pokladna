@@ -162,6 +162,9 @@ class TokUlozeni(
     private var prichozi: PrichoziVyber? = null
     private var odlozena: OdlozenaKarta? = null
 
+    /** Název kopie z `pripravUlozeni` (iOS), která čeká na výsledek výběru; po něm se smaže. */
+    private var nazevUlozeni: String? = null
+
     /** Druh textů právě běžícího (nebo posledního) příkazu: UI podle něj volí texty průběhu. */
     val druhTextu: DruhTextuExportu? get() = prikaz?.druhTextu
 
@@ -286,6 +289,15 @@ class TokUlozeni(
             chyba(ChybaToku.JizBezi)
             return
         }
+        if (cil == CilAkce.ULOZIT) {
+            // iOS: hotová kopie pro systémový výběr (asCopy) ještě před ním; Android nic nedělá
+            val chybaKopie = pripravKopii(s)
+            if (chybaKopie != null) {
+                chyba(chybaKopie)
+                return
+            }
+            nazevUlozeni = s.nazev
+        }
         drzak.uloz(s.bajty)
         if (cil == CilAkce.ULOZIT) {
             uloz(Faze.VYBRAT)
@@ -300,6 +312,41 @@ class TokUlozeni(
         } else {
             sdilej(s)
         }
+    }
+
+    /** `null` = kopie připravená (nebo platforma žádnou nepotřebuje), jinak chyba přípravy. */
+    private suspend fun pripravKopii(s: PripravenySoubor): ChybaToku? {
+        val k = try {
+            soubory.pripravUlozeni(s.nazev, s.bajty)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            logger?.w { "export priprava kopie vyjimka=${e::class.simpleName}" }
+            VysledekSouboru.Chyba(e::class.simpleName ?: "Exception")
+        }
+        return when (k) {
+            is VysledekSouboru.Ok -> null
+            VysledekSouboru.NeplatnyNazev -> ChybaToku.NeplatnyNazev
+            VysledekSouboru.NeplatnyCil -> ChybaToku.Priprava
+            is VysledekSouboru.Chyba -> naChybuSouboru(k.typ, ChybaToku.Priprava)
+        }
+    }
+
+    /** Smaže kopii z `pripravUlozeni`; `false` = nejde smazat (i výjimka). */
+    private suspend fun uvolniKopii(nazev: String): Boolean = try {
+        soubory.uvolniUlozeni(nazev)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        logger?.w { "export uvolneni kopie vyjimka=${e::class.simpleName}" }
+        false
+    }
+
+    /** Kopie, která se do cíle nezkopíruje (zrušený výběr, `JizBezi`): smazat hned, jinak ji uklidí úklid po 24 h. */
+    private fun zahodKopii() {
+        val n = nazevUlozeni ?: return
+        nazevUlozeni = null
+        aplikace.launch(hlavni) { uvolniKopii(n) }
     }
 
     // --- sdílení ---
@@ -396,6 +443,7 @@ class TokUlozeni(
     }
 
     private fun zrusVyber(zruseno: Boolean, p: PrikazExportu?) {
+        zahodKopii()
         drzak.zahod()
         zahodStav()
         neulozenoFlow.value = zruseno
@@ -409,13 +457,16 @@ class TokUlozeni(
         if (beh == null) {
             // tentýž příkaz už v procesu běží (do jiného cíle): převzít jeho výsledek by tvrdilo „zkontrolováno“
             // o nově vybraném souboru, do kterého se nic nezapsalo
+            zahodKopii()
             chyba(ChybaToku.JizBezi)
             return
         }
+        val kopie = nazevUlozeni
+        nazevUlozeni = null
         uloz(Faze.ZAPISUJE)
         zrcadli(beh, aplikace)
         aplikace.launch(hlavni) {
-            zapisAOver(soubor, p, beh)
+            zapisAOver(soubor, p, beh, kopie)
             bezici.oznamZmenu()
         }
     }
@@ -443,8 +494,19 @@ class TokUlozeni(
         beh.value = StavToku.Chyba(c, prikaz, cil)
     }
 
-    private suspend fun zapisAOver(soubor: VybraneUmisteni, p: PrikazExportu, beh: MutableStateFlow<StavToku>) {
+    private suspend fun zapisAOver(
+        soubor: VybraneUmisteni,
+        p: PrikazExportu,
+        beh: MutableStateFlow<StavToku>,
+        kopie: String?,
+    ) {
         val delka = drzak.delka
+        // iOS: vlastní kopie se smaže dřív, než se čte cíl; kdyby zůstala, ověření by mohlo přečíst ji (B1b)
+        if (kopie != null && !uvolniKopii(kopie)) {
+            drzak.zahod()
+            chybaBehu(beh, ChybaToku.Zapis)
+            return
+        }
         val zapis = try {
             soubory.zapis(soubor, requireNotNull(drzak.vyjmi()))
         } catch (e: CancellationException) {

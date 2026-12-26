@@ -57,8 +57,8 @@ internal fun zalogujVyber(zprava: String) {
 
 /**
  * Hlídá, že běží nejvýš jeden výběr, drží silnou referenci na delegáta (UIKit ho drží slabě) a po výsledku vše
- * uvolní. Prezentaci obstarává [spust] (v testech podstrčená). [poVyberu] běží v delegátu před doručením (úklid cíle
- * saveru); [doruc] nesmí házet (v aplikaci `trySend`).
+ * uvolní. Prezentaci obstarává [spust] (v testech podstrčená). [poVyberu] běží v delegátu před doručením (aplikace
+ * ho od Q14 B nepoužívá); [doruc] nesmí házet (v aplikaci `trySend`).
  */
 internal class SpoustecVyberu(
     private val doruc: (VysledekVyberu) -> Unit,
@@ -101,7 +101,7 @@ internal class SpoustecVyberu(
             chyba = e
             false
         }
-        val duvod = chyba?.let { it::class.simpleName } ?: "obsazeno, chybí okno nebo zástupný soubor"
+        val duvod = chyba?.let { it::class.simpleName } ?: "obsazeno, chybí okno nebo kopie souboru"
         zalogujVyber(if (predstaveno) "otevírá se" else "nejde otevřít, $duvod")
         if (!predstaveno && drzak === delegat) {
             drzak = null
