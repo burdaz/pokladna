@@ -52,7 +52,10 @@ class PeriferieIosTest {
         override fun charakteristiky() =
             listOf(GattCharakteristika(cil.sluzba, cil.charakteristika, false, true, false))
 
-        override suspend fun maxZapis(sOdezvou: Boolean) = 182
+        var maxSOdezvou = 182
+        var maxBezOdezvy = 182
+
+        override suspend fun maxZapis(sOdezvou: Boolean) = if (sOdezvou) maxSOdezvou else maxBezOdezvy
 
         override suspend fun zapis(cil: BleCil, data: ByteArray) {
             delay(trvaniZapisuMs)
@@ -95,6 +98,17 @@ class PeriferieIosTest {
         assertEquals(Uuid.parse(uuid), vytvorenoProUuid)
         assertEquals(1, skenu)
         assertEquals(5_000L, currentTime)
+    }
+
+    @Test
+    fun maxZapisSOdezvouJeMensiZObouHodnot() = runTest {
+        val periferie = PeriferieIos(kable)
+        kable.maxSOdezvou = 512
+        assertEquals(182, periferie.maxZapis(sOdezvou = true), "CoreBluetooth hlásí 512 bez ohledu na MTU")
+        assertEquals(182, periferie.maxZapis(sOdezvou = false))
+        kable.maxSOdezvou = 100
+        assertEquals(100, periferie.maxZapis(sOdezvou = true))
+        assertEquals(182, periferie.maxZapis(sOdezvou = false))
     }
 
     @Test

@@ -49,7 +49,14 @@ internal class PeriferieIos(private val kable: PeriferieKable) : PeriferieBle {
 
     override fun charakteristiky(): List<GattCharakteristika> = kable.charakteristiky()
 
-    override suspend fun maxZapis(sOdezvou: Boolean): Int = kable.maxZapis(sOdezvou)
+    /**
+     * S odezvou CoreBluetooth hlásí i 512 bez ohledu na MTU a delší data jdou dlouhým zápisem, který tiskárna nemusí
+     * umět; hodnota bez odezvy odpovídá MTU − 3 (docs/47 kap. 13.7).
+     */
+    override suspend fun maxZapis(sOdezvou: Boolean): Int {
+        val bezOdezvy = kable.maxZapis(sOdezvou = false)
+        return if (sOdezvou) minOf(kable.maxZapis(sOdezvou = true), bezOdezvy) else bezOdezvy
+    }
 
     override fun vysokaPriorita(): Boolean = false
 

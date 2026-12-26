@@ -60,7 +60,6 @@ object PruvodceTisku {
     private const val PRODLEVA_USEKNUTE_1 = 25
     private const val PRODLEVA_USEKNUTE_2 = 50
     private const val BLOK_STREDNI = 64
-    private const val BLOK_BLE_RYCHLY = 180
 
     /** Čísla pro odhad doby účtenky (docs/47 kap. 6.4). */
     private const val RADKU_UCTENKY = 800
@@ -198,16 +197,19 @@ object PruvodceTisku {
         }
 
     /**
-     * Profil pro „Zrychlit tisk“ (`overeno=false`); `null` = není co zrychlit. U tiskárny, jejíž jednotka `ESC J`
-     * neodpovídá bodu ([PosunEscJ.NESEDI]), se přeskakování nezapíná: u SPP tak není co zrychlit, u BLE zbývá větší
-     * blok.
+     * Profil pro „Zrychlit tisk“ (`overeno=false`); `null` = není co zrychlit. U BLE s blokem pod 180 B se zvětší
+     * jen blok (docs/47 kap. 13.7); teprve další krok zapne přeskakování. U tiskárny, jejíž jednotka `ESC J`
+     * neodpovídá bodu ([PosunEscJ.NESEDI]), se přeskakování nezapíná.
+     *
+     * @param blokNedostupny spojení větší blok nedovolilo: krok s blokem se vynechá
      */
-    fun zrychli(p: ProfilTiskarny): ProfilTiskarny? {
+    fun zrychli(p: ProfilTiskarny, blokNedostupny: Boolean = false): ProfilTiskarny? {
         if (p.rezim != RezimTisku.RASTR) return null
-        val rychly = p.copy(
-            preskakovatPrazdne = p.preskakovatPrazdne || p.posunEscJ != PosunEscJ.NESEDI,
-            paketB = if (p.druh == DruhPripojeni.BLE) maxOf(p.paketB, BLOK_BLE_RYCHLY) else p.paketB,
-        )
+        val rychly = if (NabidkaZrychleni.jeKrokBloku(p) && !blokNedostupny) {
+            p.copy(paketB = NabidkaZrychleni.cilovyBlok(p))
+        } else {
+            p.copy(preskakovatPrazdne = p.preskakovatPrazdne || p.posunEscJ != PosunEscJ.NESEDI)
+        }
         return if (rychly == p) null else rychly.copy(overeno = false)
     }
 

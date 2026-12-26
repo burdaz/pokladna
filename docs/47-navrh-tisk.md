@@ -437,7 +437,7 @@ enum class ChybaTisku {
 
   Když nic nepomůže: „Tiskárna asi nepodporuje ESC/POS rastr“, nabídka rychlého textového režimu, odkaz na návod (kap. 12.2) a na systémový tisk.
 
-- **Zrychlit tisk** (po „V pořádku“): zkušební tisk se zapnutým přeskakováním prázdných řádků, u BLE navíc s blokem `min(maxZapisB, 180)`. Uloží se jen po „V pořádku“, jinak se vrátí předchozí hodnoty. Nejdřív přijde otázka na značky: „Jsou mezery mezi horním a dolním párem čar stejně velké?“ Ne → přeskakování vypnout, `posunEscJ = NESEDI`, u SPP se „Zrychlit tisk“ už nenabízí (kap. 13.4, O3, Q13 A); Ano → `SEDI` a běžné „Jak vypadá?“.
+- **Zrychlit tisk** (u BLE **nahrazeno kap. 13.7**: nejdřív jen blok do 360 B, nabídka trvalá) (po „V pořádku“): zkušební tisk se zapnutým přeskakováním prázdných řádků, u BLE navíc s blokem `min(maxZapisB, 180)`. Uloží se jen po „V pořádku“, jinak se vrátí předchozí hodnoty. Nejdřív přijde otázka na značky: „Jsou mezery mezi horním a dolním párem čar stejně velké?“ Ne → přeskakování vypnout, `posunEscJ = NESEDI`, u SPP se „Zrychlit tisk“ už nenabízí (kap. 13.4, O3, Q13 A); Ano → `SEDI` a běžné „Jak vypadá?“.
 - **Rychlý tisk bez diakritiky** (Q10): přepne `rezim` na `TEXT_BEZ_DIAKRITIKY` po zkušební stránce v tomto režimu. Ukázka je „Prilis zlutoucky kun“. Kdykoli jde vrátit. Vlastní text účtenky (`51`) se v něm tiskne bez velikosti a tučného, zarovnání řeší mezery, logo se netiskne.
 - **Pokročilé (sbalené):**
   - šířka: předvolby 58/80 mm nebo ruční zadání, násobek 8 v rozsahu 256–832 (D7);
@@ -1188,12 +1188,86 @@ Kde se kód liší od kap. 5.1, 5.3, 7.1 a 13.4, platí toto:
   - před každým připojením (BLE i SPP) služba hledání v procesu ukončí (`TransportTisku.zastavHledani`), výběr tiskárny navíc počká na konec hledání (`cancelAndJoin`). Tím je hotové i zastavení skenu před SPP z 13.2.
 - **Potvrzení B1** platí i pro BLE: bez známé služby se před prvním zkušebním tiskem zeptá.
 - **Zápis s odezvou v Pokročilých:** přepínač je jen u BLE se zjištěným cílem (po prvním zkušebním tisku). Mění cíl přes `sCilem` (zruší ověření, srovná výchozí prodlevu). Nenabízí-li tiskárna zvolený typ, vybere se při dalším tisku znovu (13.1).
-- **Zrychlit tisk u BLE:** `paketB = max(paketB, 180)`, blok spojení = `min(paketB, maxZapisB)`. Otázka na značky (O3) platí i pro BLE. Po „Ne“ se vrátí ověřený profil a „Zrychlit tisk“ se nabídne znovu, už jen s větším blokem (u SPP se nenabízí).
+- **Zrychlit tisk u BLE (velikost bloku a postup nahrazuje kap. 13.7):** `paketB = max(paketB, 180)`, blok spojení = `min(paketB, maxZapisB)`. Otázka na značky (O3) platí i pro BLE. Po „Ne“ se vrátí ověřený profil a „Zrychlit tisk“ se nabídne znovu, už jen s větším blokem (u SPP se nenabízí).
   - **Třetí odpověď „Stránka je nečitelná“ (autor 23. 12. 2026, varianta A, pro SPP i BLE):** stránka se zrychlením se rozsypala nebo nevyjela, typicky kvůli většímu bloku u BLE, a jednotku z ní nejde posoudit. Vrátí se předchozí (ověřený) profil se zprávou „vráceno“ a `posunEscJ` se nemění. Bez téhle odpovědi by „Ne“ trvale uložilo `NESEDI` a „Ano“ `SEDI` z nečitelné stránky. „Zrychlit tisk“ se hned znovu nenabízí, protože stejné zrychlení by se nejspíš rozsypalo znovu. Nabídne se po dalším zkušebním tisku s odpovědí „V pořádku“ a pak se znovu zeptá na značky. Když se vrácení nepodaří uložit, otázka zůstane (jde odpovědět znovu) a „vráceno“ se neukáže. Totéž nově platí pro vrácení po jiné odpovědi než „V pořádku“. Hlavní zrychlení BLE je větší blok (kap. 6.4: 20 B ≈ 45–60 s, 180 B ≈ 5–7 s).
 - **Mazání `mozneRozpracovano` po zrušení u BLE (13.4 O2):** jen u zápisu s odezvou. Bez odezvy nic nepotvrzuje, že dopsaný pruh a `ESC @` opustily frontu telefonu, takže příznak zůstane a další úloha začne výplní (≈ 2,5 kB). Po normálním konci se maže jako dosud.
 - **Kalibrace jednotky `ESC J` (Z-B, Q13) je odložená:** potřebuje novou stránku se třemi kandidáty, UI výběru, přepočet a testy, tedy ne jednoduchou změnu. U BLE stačí na zrychlení větší blok. Rozhodne se podle S5 krok 3: pokud je BLE s větším blokem a bez přeskakování pořád pomalé.
 - **Zkušební režim:** Kable se ve zkušebním procesu inicializuje ručně už od PT2a (`ZkusebniProces.inicializujKnihovny`). Hledání ani připojení BLE tam proto nespadne. Chyby hledání (oprávnění, vypnutý Bluetooth) jdou do UI jako „Hledání se nepodařilo“, ne jako pád.
 - **Soukromí:** `PRIVACY.md`, `zasady.md` a `web/soukromi.html` už okolní zařízení i „nikdy k určení polohy“ pokrývají (PT2a). Krátké hledání podle adresy při tisku je „nalezení tiskárny“, proto beze změny.
+
+### 13.7 Nabídnout větší BLE blok dřív (schváleno 25. 12. 2026)
+
+**Problém:** rastr po 20 B trvá přes BLE minuty. „Zrychlit tisk“ se nabídne jen hned po „V pořádku“; po odchodu z obrazovky nebo přepnutí na rychlý text zmizí. `printer_slow` přitom vede rovnou k textu bez diakritiky (a bez loga). Ručně zadaných 500 B bylo na iPhonu i Motorole „pomalé, ale použitelné“.
+
+**Zjištění k velikosti bloku:**
+- **Android:** `maxZapisB` = MTU − 3, dlouhý zápis tedy nevznikne. Zadaných 500 B znamená jen „kolik dovolí MTU“; skutečný blok je v logu (`blok=`).
+- **iOS:** adaptér vrací přímo hodnotu CoreBluetooth. Pro zápis s odezvou to podle vývojářských fór (ne dokumentace Apple) bývá 512 **bez ohledu na MTU** a delší data jdou dlouhým zápisem (prepare/execute write). Ten tiskárna nemusí umět a rychlost nepřidá: každá část se potvrzuje zvlášť a navíc přijde execute. Při MTU 185 by 500 B stálo 4 výměny (125 B na výměnu), 182 B jednu.
+- **Neověřeno:** MTU tiskárny PTP-II, skutečný blok autorových tisků a zda je 180 B pomalejší než 500 B.
+
+| | Varianta | Cena | Riziko |
+|---|---|---|---|
+| **V1 (doporučeno)** | Trvalá nabídka odvozená z profilu, blok zvlášť od přeskakování, návrat z textu rovnou s větším blokem, cíl 360 B (Q15) omezený na MTU − 3 i na iOS | malá až střední: ViewModel, průvodce, obsah, texty, 1 řádek v iosMain | blok nad 180 B může zahltit slabší tiskárnu (viz Rizika) |
+| V2 | Jen UI: nabídka trvalá a před rychlým textem; dál 180 B spolu s přeskakováním | nejmenší | otázka na značky zdržuje; nečitelná stránka neřekne, zda vadí blok, nebo přeskakování; 180 B možná nestačí |
+| V3 | Jako V1, ale po „V pořádku“ se stránka s větším blokem vytiskne sama | střední (nový stav průvodce) | papír navíc bez pokynu, nečekaný tisk; po neúspěchu matoucí |
+
+Větší blok jako výchozí se nenavrhuje (Q4, `CLAUDE.md`).
+
+**Řešení V1**
+
+1. **Zrychlení po krocích** (`PruvodceTisku.zrychli`, BLE): je-li `paketB < 180`, zvětší **jen blok**; otázka na značky odpadá. Teprve další krok zapne přeskakování jako dnes. SPP se nemění.
+2. **Cíl bloku:** 360 B při zápisu s odezvou (autor, Q15), 180 B bez odezvy (tok nic neřídí). Skutečný blok je dál `min(paketB, maxZapisB)`. Na iOS nově `maxZapis(sOdezvou = true) = min(hodnota s odezvou, hodnota bez odezvy)`; druhá podle fór odpovídá MTU − 3. Android 12–13 si vyžádá MTU 363 místo 183, Android 14+ žádá vždy 517.
+3. **Kdy nabídnout:** „Zrychlit tisk“ se ukáže, když je profil ověřený, `zrychli(p) != null` a platí jedno z (čistá funkce mimo Composable):
+   - `lzeZrychlit` (hned po „V pořádku“, jako dnes, i SPP a zápis bez odezvy);
+   - BLE **s odezvou**, výchozí prodleva, `!zrychleniSelhalo` a (`paketB == 20` nebo `jePomaly`). Platí i po znovuotevření obrazovky. Zvýšená prodleva znamená, že průvodce tisk zpomalil kvůli chybám. Bez odezvy to z prodlevy poznat nejde (výchozí 25 ms = první krok průvodce), proto se tam trvale nenabízí.
+4. **Pořadí na obrazovce:** nabídky nad kartou stavu tiskárny. Při pomalém tisku varování → „Zrychlit tisk“ (plné tlačítko) → „Rychlý tisk bez diakritiky“ (sekundární). Není-li co zrychlit, zůstává dnešní `printer_slow`.
+5. **Návrat z textu:** `sDiakritikou()` u BLE s odezvou, `paketB < 180`, výchozí prodlevou a `!zrychleniSelhalo` použije `zkusit { RASTR + cílový blok }`; bez „V pořádku“ se vrátí předchozí textový profil. Jinak dnešní cesta.
+6. **Po neúspěchu** se vždy vrátí předchozí profil. Důvod pokusu (zrychlení / textový režim) si ViewModel pamatuje výslovně, neodvozuje ho z bloků.
+   - `zrychleniSelhalo` (jen v `TiskarnaUiState`, formát profilu se nemění) nastaví špatná odpověď, „Stránka je nečitelná“ a chyba `PRERUSENO` nebo `JINA`, a to po kterémkoli kroku zrychlení i po návratu z textu. Trvalá nabídka zmizí, `printer_slow` nabídne rovnou text a „Tisknout s diakritikou“ jde s původním blokem.
+   - **Nenastaví ho** chyba, při které se blok nevyzkoušel (tiskárna spí, vypnutý Bluetooth, oprávnění, tiskne se jinde, zrušeno, tisk se nespustil), ani odpověď „mezery jsou různé“: nabídka zůstane.
+   - Zruší ho „V pořádku“ na **rastrové** stránce (textová má asi 1 kB a o bloku nic neříká), změna profilu, jiná tiskárna a nové otevření obrazovky. Ručně jde blok zadat vždy.
+7. **Uloží se jen ověřený blok:** `StavTisku.Hotovo` nově nese skutečný blok spojení a „V pořádku“ uloží `paketB = min(paketB, skutečný)`. Jinak by stránka mohla projít po 20 B a účtenka jet po neověřených 182 B. Nedovolí-li spojení aspoň 180 B, pro tuto obrazovku se krok s blokem vynechá a „Zrychlit tisk“ nabídne rovnou přeskakování prázdných řádků.
+8. **Dotisk u BLE s blokem > 20 B:** před zavřením spojení čekat `max(doba tisku, rezerva podle rychlosti)` jako u SPP (O1). Rychle přenesená data mohou ještě ležet v modulu a odpojení by useklo konec účtenky. U 20 B beze změny.
+
+**Texty** (`strings_tiskarna.xml`)
+
+| Klíč | Text |
+|---|---|
+| `printer_speed_up_block_hint` (nový) | Vytiskne zkušební stránku s většími bloky dat. Diakritika i logo zůstanou. Uloží se jen po odpovědi „V pořádku“. |
+| `printer_speed_up_hint` (beze změny) | i pro krok přeskakování u BLE; `printer_speed_up_hint_ble` se zruší |
+| `printer_slow_speed_up` (nový) | Tisk účtenky bude trvat dlouho. Zkuste nejdřív „Zrychlit tisk“. Když nepomůže, použijte rychlý text bez háčků, čárek a loga. |
+| `printer_back_to_raster_hint` (nový, jen bod 5) | Vytiskne zkušební stránku s diakritikou a většími bloky dat. Když nebude v pořádku, zůstane rychlý text. |
+| `printer_speed_up_failed` (nový, `ZpravaTiskarny.ZrychleniSelhalo`, jen s příznakem; jinak dnešní „Vráceno“) | Zrychlení se nepovedlo, nastavení je zpět na předchozím. Znovu ho nabídneme po zkušebním tisku s odpovědí „V pořádku“. |
+
+**Rizika:**
+- Odezva potvrzuje příjem v modulu, ne v tiskárně. Zkušební stránka má asi 12 kB, účtenka asi 38 kB (s logem víc), takže stránka může projít a účtenka se rozsypat. Ověřit dlouhou účtenkou s logem před sloučením; při potížích nebo malém rozdílu rychlosti snížit cíl na 180 B (jedna konstanta). Pro tento případ dostane pole bloku v Pokročilých větu „Když se dlouhá účtenka rozsype, zadejte menší blok.“
+- Tiskárna, která větší blok neumí, uvidí nabídku po každém otevření obrazovky (přijato, tiskne se jen po ťuknutí).
+- iOS: hodnota bez odezvy může být těsně po připojení ještě nízká. Pak se tiskne pomalu, ale správně; ukáže to `maxZapisB` v logu. Ručně nastavených 500 B se na iPhonu nově zkrátí na MTU − 3.
+
+**Dotčené soubory:** `PruvodceTisku`, `TiskarnaViewModel`, `TiskarnaUiState`, `TiskarnaObsah`, `ZpravyTiskarny`, `PreviewsTiskarna`, `ProfilTiskarny` (jen dotaz „výchozí prodleva“, bez nového pole), `PeriferieIos`, `TiskovaSluzba` a `StavTisku` (body 7 a 8), `strings_tiskarna.xml`. Po schválení upravit kap. 7.1, 13.6, TI6 a `53` (řádek `PlatformaBleIos`, až po #193).
+
+**Testy:**
+- `PruvodceTiskuTest`: BLE nejdřív blok, pak přeskakování; cíl podle typu zápisu; `NESEDI`; SPP beze změny.
+- `TiskarnaBleViewModelTest`:
+  - nabídka u ověřeného profilu 20 B po novém otevření; žádná u zvýšené prodlevy a bez odezvy;
+  - špatná odpověď a `PRERUSENO` vrátí profil a nabídku skryjí (i u přeskakování s 500 B); `NEDOSTUPNA`, `ZRUSENO`, nespuštěný tisk a „různé mezery“ ji nechají;
+  - neúspěch → rychlý text → „V pořádku“ → „Tisknout s diakritikou“ jde po 20 B;
+  - z textu: úspěch uloží RASTR a skutečný blok; neúspěch a `onCleared` (za tisku i při otázce) vrátí text;
+  - skutečný blok menší než `paketB` → uloží se ten menší;
+  - upravit testy, které čekají 180 B a otázku na značky v prvním kroku.
+- `TiskovaSluzbaTest`: dotisk BLE s velkým blokem čeká rezervu, 20 B beze změny.
+- `PeriferieIosTest`: s odezvou menší z obou hodnot. `BleTransportTest`: `paketB` 360 → MTU 363.
+- Ručně (Motorola, iPhone, PTP-II): 20 / 180 / 360 B, z logu `maxZapisB`, `blok` a doba; dlouhá účtenka s logem: vyjel celý konec a další výtisk začal čistě.
+
+**Oponent (25. 12. 2026):** schválit V1 s úpravami, nic neblokuje; důležité nálezy 1–6 jsou zapracované v bodech 3 a 5–8.
+
+**Upřesnění po review kódu:**
+- Po nepovedené stránce s větším blokem (i po odchodu z obrazovky u nezodpovězené otázky) se s vráceným BLE profilem uloží `mozneRozpracovano = true`. Přenos mohl skončit bez chyby, ale tiskárna čeká na zbytek pruhu; další úloha proto začne výplní.
+- Nepovede-li se návrat z textu, ukáže se místo `printer_speed_up_failed` věta `printer_text_kept`. Při návratu se zkouší jen blok: přeskakování s neověřenou jednotkou se vypne.
+
+**Rozhodnutí autora (25. 12. 2026):**
+- **Q14 Jak zrychlení nabízet: A.** Trvalá nabídka v Nastavení › Tiskárna před rychlým textem, tisk jen po ťuknutí; „Tisknout s diakritikou“ z textového režimu zkusí rovnou větší blok, při neúspěchu zpět rychlý text. (Nevybráno: automatická druhá stránka; jen úprava UI.)
+- **Q15 Cílový blok: nejvýš 360 B** (vlastní hodnota autora; navrženo bylo 512 B, 180 B, nebo nejdřív měřit), vždy omezený tím, co dovolí spojení. Bez odezvy zůstává 180 B: tok nic neřídí. Mění TI6.
+- Delší čekání před odpojením (bod 8) a uložení skutečného bloku (bod 7) jsou v rozsahu.
 
 ## 14. Rozhodnutí (TI) – shrnutí
 
@@ -1204,7 +1278,7 @@ Kde se kód liší od kap. 5.1, 5.3, 7.1 a 13.4, platí toto:
 | TI3 | Rastr R-A po pruzích 24 řádků, práh 1 bit, bez kódových stránek; snapshot PDF před refaktorem | doporučeno |
 | TI4 | Zápis TISK po připojení a úspěšném `ESC @`, před daty (Z-B′) | Q1 |
 | TI5 | Profil v souboru mimo DB, společný pro oba procesy, vlastní formát | Q2 |
-| TI6 | BLE blok 20 B, zrychlení na `min(MTU−3, 180)` jen po potvrzeném zkušebním tisku; zápis s odezvou; `HIGH` priorita | Q4 |
+| TI6 | BLE blok 20 B, zrychlení na `min(MTU−3, 360)` s odezvou, 180 bez ní (kap. 13.7), jen po potvrzeném zkušebním tisku; zápis s odezvou; `HIGH` priorita | Q4 |
 | TI7 | Zkušební tisk, měření a průvodce v Nastavení › Tiskárna (oba buildy); Diagnostika zůstává jen v debug buildu | doporučeno |
 | TI8 | Zkouška tiskne, označení z modelu; zámek mezi procesy | Q5 |
 | TI9 | Tisk ve scope procesu, stav nese zadání, jediný zápis `vydej(TISK)`, bez FGS | doporučeno |

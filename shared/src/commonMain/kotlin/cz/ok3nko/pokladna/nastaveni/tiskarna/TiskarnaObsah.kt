@@ -20,6 +20,7 @@ import cz.ok3nko.pokladna.printing.ProfilTiskarny
 import cz.ok3nko.pokladna.printing.RezimTisku
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.printer_back_to_raster
+import cz.ok3nko.pokladna.resources.printer_back_to_raster_hint
 import cz.ok3nko.pokladna.resources.printer_choose
 import cz.ok3nko.pokladna.resources.printer_choose_cancel
 import cz.ok3nko.pokladna.resources.printer_choose_other
@@ -35,11 +36,12 @@ import cz.ok3nko.pokladna.resources.printer_none
 import cz.ok3nko.pokladna.resources.printer_none_hint
 import cz.ok3nko.pokladna.resources.printer_save_failed
 import cz.ok3nko.pokladna.resources.printer_slow
+import cz.ok3nko.pokladna.resources.printer_slow_speed_up
 import cz.ok3nko.pokladna.resources.printer_speed
 import cz.ok3nko.pokladna.resources.printer_speed_max
 import cz.ok3nko.pokladna.resources.printer_speed_up
+import cz.ok3nko.pokladna.resources.printer_speed_up_block_hint
 import cz.ok3nko.pokladna.resources.printer_speed_up_hint
-import cz.ok3nko.pokladna.resources.printer_speed_up_hint_ble
 import cz.ok3nko.pokladna.resources.printer_test
 import cz.ok3nko.pokladna.resources.printer_title
 import cz.ok3nko.pokladna.resources.printer_unnamed
@@ -118,11 +120,12 @@ private fun Tiskarna(uiState: TiskarnaUiState, bluetooth: BluetoothStav, akce: A
     PrubehTisku(uiState.tisk, bluetooth, akce)
     uiState.zprava?.let { Zprava(it, profil) }
     if (uiState.zprava == ZpravaTiskarny.NicNepomuze) NapovedaSystemovehoTisku()
+    val volno = !uiState.tiskBezi && !uiState.maOtazku
+    // nabídky nad kartou: bez posouvání musí být vidět i na malém displeji (docs/47 kap. 13.7)
+    if (volno && profil != null) Nabidky(uiState, profil, akce)
     StavTiskarny(profil)
     if (profil == null) return
-    val volno = !uiState.tiskBezi && !uiState.maOtazku
     if (volno) {
-        Nabidky(uiState, profil, akce)
         SekundarniAkce(stringResource(Res.string.printer_choose_other), akce.onOtevritVyber)
     }
     Pokrocile(uiState.pokrocile, profil, povoleno = !uiState.tiskBezi, akce = akce.pokrocile)
@@ -135,26 +138,29 @@ private fun Tiskarna(uiState: TiskarnaUiState, bluetooth: BluetoothStav, akce: A
 
 @Composable
 private fun Nabidky(uiState: TiskarnaUiState, profil: ProfilTiskarny, akce: AkceTiskarny) {
-    if (uiState.lzeZrychlit) {
-        val napoveda = if (profil.druh ==
-            DruhPripojeni.BLE
-        ) {
-            Res.string.printer_speed_up_hint_ble
+    val zrychlit = uiState.nabidnoutZrychleni
+    val pomaly = profil.overeno && PruvodceTisku.jePomaly(profil)
+    val nepomohlo = uiState.zprava == ZpravaTiskarny.NicNepomuze && profil.rezim == RezimTisku.RASTR
+    if (pomaly) {
+        val text = if (zrychlit) Res.string.printer_slow_speed_up else Res.string.printer_slow
+        StavovyPruh(UrovenStavu.VAROVANI, stringResource(text))
+    }
+    if (zrychlit) {
+        val napoveda = if (NabidkaZrychleni.jeKrokBloku(profil) && !uiState.blokNedostupny) {
+            Res.string.printer_speed_up_block_hint
         } else {
             Res.string.printer_speed_up_hint
         }
         Text(stringResource(napoveda), style = MaterialTheme.typography.bodyMedium)
         PlnaAkce(stringResource(Res.string.printer_speed_up), akce.onZrychlit)
     }
-    val pomaly = profil.overeno && PruvodceTisku.jePomaly(profil)
-    val nepomohlo = uiState.zprava == ZpravaTiskarny.NicNepomuze && profil.rezim == RezimTisku.RASTR
-    if (pomaly) {
-        StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.printer_slow))
-    }
     if (pomaly || nepomohlo) {
         SekundarniAkce(stringResource(Res.string.printer_fast_text), akce.onRychlyText)
     }
     if (profil.rezim == RezimTisku.TEXT_BEZ_DIAKRITIKY) {
+        if (uiState.zpetSVetsimBlokem) {
+            Text(stringResource(Res.string.printer_back_to_raster_hint), style = MaterialTheme.typography.bodyMedium)
+        }
         SekundarniAkce(stringResource(Res.string.printer_back_to_raster), akce.onSDiakritikou)
     }
 }

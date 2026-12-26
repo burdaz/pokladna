@@ -101,15 +101,19 @@
     <string name="printer_nothing_helps_text">Nic nepomohlo, nastavení je zpět na původním. Zkontrolujte tiskárnu a papír, nebo zkuste jinou tiskárnu.</string>
     <string name="printer_manual_width">Jiná šířka nepomohla. Zadejte šířku ručně v Pokročilých a vytiskněte zkušební stránku.</string>
     <string name="printer_reverted">Vráceno předchozí nastavení.</string>
+    <string name="printer_speed_up_failed">Zrychlení se nepovedlo, nastavení je zpět na předchozím. Znovu ho nabídneme po zkušebním tisku s odpovědí „V pořádku“.</string>
+    <string name="printer_text_kept">Tisk s většími bloky dat se nepovedl, zůstává rychlý text. „Tisknout s diakritikou“ teď zkusí původní, pomalejší nastavení.</string>
     <string name="printer_profile_changed">Nastavení tiskárny se mezitím změnilo. Vytiskněte zkušební stránku znovu.</string>
     <string name="printer_save_failed">Nastavení tiskárny se nepodařilo uložit.</string>
 
     <string name="printer_speed_up">Zrychlit tisk</string>
     <string name="printer_speed_up_hint">Vytiskne zkušební stránku s přeskakováním prázdných řádků. Uloží se jen po odpovědi „V pořádku“.</string>
-    <string name="printer_speed_up_hint_ble">Vytiskne zkušební stránku s většími bloky dat, a sedí-li mezery, i s přeskakováním prázdných řádků. Uloží se jen po odpovědi „V pořádku“.</string>
+    <string name="printer_speed_up_block_hint">Vytiskne zkušební stránku s většími bloky dat. Diakritika i logo zůstanou. Uloží se jen po odpovědi „V pořádku“.</string>
     <string name="printer_slow">Tisk účtenky bude trvat dlouho. Rychlý text bez diakritiky je mnohem rychlejší, ale bez háčků a čárek.</string>
+    <string name="printer_slow_speed_up">Tisk účtenky bude trvat dlouho. Zkuste nejdřív „Zrychlit tisk“. Když nepomůže, použijte rychlý text bez háčků, čárek a loga.</string>
     <string name="printer_fast_text">Rychlý tisk bez diakritiky</string>
     <string name="printer_back_to_raster">Tisknout s diakritikou</string>
+    <string name="printer_back_to_raster_hint">Vytiskne zkušební stránku s diakritikou a většími bloky dat. Když nebude v pořádku, zůstane rychlý text.</string>
 
     <string name="printer_retry">Zkusit znovu</string>
     <string name="printer_err_none">Není vybraná tiskárna.</string>
@@ -139,7 +143,7 @@
     <string name="printer_field_chars">Znaků na řádek (textový režim)</string>
     <string name="printer_field_chars_hint">16 až 72</string>
     <string name="printer_field_block">Velikost bloku v B</string>
-    <string name="printer_field_block_hint">20 až 512</string>
+    <string name="printer_field_block_hint">20 až 512. Když se dlouhá účtenka rozsype, zadejte menší blok.</string>
     <string name="printer_field_delay">Prodleva po bloku v ms</string>
     <string name="printer_field_delay_hint">0 až 300</string>
     <string name="printer_fields_save">Uložit hodnoty</string>

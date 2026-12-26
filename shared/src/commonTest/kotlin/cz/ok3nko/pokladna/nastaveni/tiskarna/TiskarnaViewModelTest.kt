@@ -381,7 +381,8 @@ class TiskarnaViewModelTest {
         assertFalse(s.uloziste.profil!!.preskakovatPrazdne)
         assertTrue(s.uloziste.profil!!.overeno)
         assertEquals(PosunEscJ.SEDI, s.uloziste.profil!!.posunEscJ, "ověřená jednotka se nevrací")
-        assertEquals(ZpravaTiskarny.Vraceno, s.stav.zprava)
+        assertFalse(s.uloziste.profil!!.mozneRozpracovano, "SPP posílá výplň vždy, příznak nepoužívá")
+        assertEquals(ZpravaTiskarny.ZrychleniSelhalo, s.stav.zprava)
         assertEquals(TiskUi.Nic, s.stav.tisk)
     }
 
@@ -412,6 +413,19 @@ class TiskarnaViewModelTest {
     }
 
     @Test
+    fun sppBlokProfiluSeSkutecnymBlokemSpojeniNemeni() = testVm {
+        val s = sestav(testProfil(overeno = false))
+        s.transport.maxZapisB = 100
+        s.vm.zkusebniTisk()
+        advanceUntilIdle()
+        s.vm.odpovez(OdpovedTisku.V_PORADKU)
+        advanceUntilIdle()
+        assertTrue(s.uloziste.profil!!.overeno)
+        assertEquals(ProfilTiskarny.PAKET_SPP, s.uloziste.profil!!.paketB, "uložení skutečného bloku je jen u BLE")
+        assertFalse(s.stav.blokNedostupny)
+    }
+
+    @Test
     fun necitelnaStrankaUSppVratiProfilAJednotkuNemeni() = testVm {
         val s = sOtazkou(testProfil(overeno = false))
         s.vm.odpovez(OdpovedTisku.V_PORADKU)
@@ -424,8 +438,9 @@ class TiskarnaViewModelTest {
         advanceUntilIdle()
         assertEquals(overeny, s.uloziste.profil, "vrátil se ověřený profil, jednotka zůstává neověřená")
         assertEquals(PosunEscJ.NEOVERENO, s.uloziste.profil!!.posunEscJ)
+        assertFalse(s.uloziste.profil!!.mozneRozpracovano)
         assertEquals(TiskUi.Nic, s.stav.tisk)
-        assertEquals(ZpravaTiskarny.Vraceno, s.stav.zprava)
+        assertEquals(ZpravaTiskarny.ZrychleniSelhalo, s.stav.zprava)
         assertFalse(s.stav.chybaUlozeni)
     }
 
@@ -531,6 +546,7 @@ class TiskarnaViewModelTest {
         advanceUntilIdle()
         assertEquals(testProfil().rezim, s.uloziste.profil!!.rezim)
         assertTrue(s.uloziste.profil!!.overeno)
+        assertFalse(s.uloziste.profil!!.mozneRozpracovano)
     }
 
     @Test

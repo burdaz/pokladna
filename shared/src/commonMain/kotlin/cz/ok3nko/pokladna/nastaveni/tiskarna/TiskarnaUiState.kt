@@ -16,6 +16,10 @@ data class TiskarnaUiState(
     val zprava: ZpravaTiskarny? = null,
     /** Po „V pořádku“: nabídnout „Zrychlit tisk“. */
     val lzeZrychlit: Boolean = false,
+    /** Zrychlení se nepovedlo (jen pro tuto obrazovku a tiskárnu): trvalá nabídka se skryje. */
+    val zrychleniSelhalo: Boolean = false,
+    /** Spojení nedovolilo větší blok (jen pro tuto obrazovku a tiskárnu). */
+    val blokNedostupny: Boolean = false,
     val pokrocile: PokrocileUi? = null,
     val potvrditZapomenuti: Boolean = false,
     /** Poslední zápis profilu se nepodařil. */
@@ -31,6 +35,16 @@ data class TiskarnaUiState(
 
     /** Stránka odešla a obsluha má odpovědět (na značky, nebo „Jak vypadá?“). */
     val maOtazku: Boolean get() = tisk is TiskUi.Otazka || tisk is TiskUi.OtazkaZnacek
+
+    /** Ukázat „Zrychlit tisk“ (docs/47 kap. 13.7). */
+    val nabidnoutZrychleni: Boolean
+        get() = profil != null &&
+            NabidkaZrychleni.nabidnout(profil, lzeZrychlit, zrychleniSelhalo, blokNedostupny)
+
+    /** „Tisknout s diakritikou“ zkusí rovnou větší blok. */
+    val zpetSVetsimBlokem: Boolean
+        get() = profil != null &&
+            NabidkaZrychleni.sDiakritikouSBlokem(profil, zrychleniSelhalo, blokNedostupny) != null
 }
 
 /** Výběr tiskárny: spárované (SPP) a „Hledat v okolí“ (BLE). */
@@ -92,6 +106,12 @@ sealed interface ZpravaTiskarny {
 
     /** Zrychlení nebo textový režim se neosvědčily. */
     data object Vraceno : ZpravaTiskarny
+
+    /** Zrychlení se nepovedlo a nabídka se skryla. */
+    data object ZrychleniSelhalo : ZpravaTiskarny
+
+    /** Návrat k diakritice s větším blokem se nepovedl, vrátil se rychlý text. */
+    data object ZustavaText : ZpravaTiskarny
 
     /** Uložený profil už není ten, který se tiskl. */
     data object ProfilZmenen : ZpravaTiskarny
