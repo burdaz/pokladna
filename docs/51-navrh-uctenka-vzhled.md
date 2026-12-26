@@ -251,7 +251,8 @@ Jedna funkce v `core`, používá ji editor, `ValidaceVzhledu` i `KodekVzhledu`.
 
 ### 7.1 Výběr, čtení, formáty
 
-- Výběr přes FileKit (SAF nebo Photo Picker, `image/*`), bez oprávnění a bez nové závislosti. **Test nad sloučeným manifestem:** bez `READ_MEDIA_IMAGES`, `READ_MEDIA_VISUAL_USER_SELECTED` a `READ_EXTERNAL_STORAGE`. Na iOS PHPicker bez `NSPhotoLibraryUsageDescription`.
+- Android: výběr přes FileKit (SAF nebo Photo Picker, `image/*`), bez oprávnění a bez nové závislosti. **Test nad sloučeným manifestem:** bez `READ_MEDIA_IMAGES`, `READ_MEDIA_VISUAL_USER_SELECTED` a `READ_EXTERNAL_STORAGE`.
+- **iOS (B3, rozhodnutí autora 25. 12. 2026, Q1 A a Q2 A):** výběr ze **Souborů** vlastním document pickerem z #187 (`rememberVyberSouboru(druh = OBRAZEK_LOGA)`), filtr jen PNG a JPEG. Bez PHPickeru a bez `NSPhotoLibraryUsageDescription`. **Známé omezení:** logo, které je jen ve Fotkách, je nutné nejdřív uložit do Souborů („Uložit do Souborů“).
 - Čtení přes `SouboryExportu.precti(zdroj, limit = 10 MiB)`. URI ani název souboru se neukládají ani nelogují.
 - **Allowlist magických bajtů v commonMain**, ještě před platformním dekodérem. Doporučeno **jen PNG a JPEG** (Q9 A): logo nic víc nepotřebuje a menší plocha dekodérů znamená menší riziko (WebP: CVE-2023-4863). Při Q9 B navíc WebP (`RIFF…WEBP`) a HEIF se značkou `ftyp` ∈ {heic, heix, hevc, heim, heis, mif1, msf1}.
 
@@ -259,7 +260,7 @@ Jedna funkce v `core`, používá ji editor, `ValidaceVzhledu` i `KodekVzhledu`.
 
 ```kotlin
 interface DekoderObrazku {
-    val podporovano: Boolean                         // iOS do „iOS release“ false → výběr skrytý
+    val podporovano: Boolean                         // od B3 true na Androidu i iOS
     suspend fun dekoduj(bajty: ByteArray, cilSirka: Int, cilVyska: Int): VysledekDekodovani
 }
 sealed interface VysledekDekodovani {
@@ -271,9 +272,9 @@ sealed interface VysledekDekodovani {
 
 | | Android (`ImageDecoder`) | iOS (`CGImageSource`) |
 |---|---|---|
-| rozměry před alokací | `OnHeaderDecodedListener`: obě strany ≤ 12 000 a plocha ≤ 40 Mpx, jinak vyhodit vlastní výjimku → `PrilisVelkeRozmery` | `CopyPropertiesAtIndex`, stejné limity |
-| dekódování | `setTargetSize` (delší strana ≤ 2048, poměr zachován), `ALLOCATOR_SOFTWARE`, `MEMORY_POLICY_LOW_RAM`, první snímek | `CreateThumbnailAtIndex`, `MaxPixelSize` 2048, `WithTransform` |
-| na cíl | `createScaledBitmap(filter = true)` → jas (Rec. 709) nad bílou | 8bit `DeviceGray` s bílým pozadím |
+| rozměry před alokací | `OnHeaderDecodedListener`: obě strany ≤ 12 000 a plocha ≤ 40 Mpx, jinak vyhodit vlastní výjimku → `PrilisVelkeRozmery` | `CGImageSource` bez hintu typu; `GetType` ∈ {`public.png`, `public.jpeg`} před čtením vlastností (MPO se odmítá); surové rozměry z `CopyPropertiesAtIndex` před dekódováním, stejné limity |
+| dekódování | `setTargetSize` (delší strana ≤ 2048, poměr zachován), `ALLOCATOR_SOFTWARE`, `MEMORY_POLICY_LOW_RAM`, první snímek | `CreateThumbnailAtIndex` (`FromImageAlways`, `WithTransform`, `MaxPixelSize` 2048, `SubsampleFactor` 2/4/8 podle delší strany), `Dispatchers.Default` |
+| na cíl | `createScaledBitmap(filter = true)` → jas (Rec. 709) nad bílou | kreslení do sRGB RGBA s bílým pozadím a jas Rec. 709 společnou funkcí `jasNadBilou` (ne `DeviceGray`, kvůli shodě s Androidem; Android ji také používá) |
 | souběh a čas | **Mutex**: jedno dekódování v procesu; `withTimeout(10 s)` vrátí `CasVyprsel`, ale nativní volání doběhne a zámek drží dál, další pokus dostane `Zaneprazdneno` | totéž |
 | chyby | každá výjimka kromě `CancellationException` → `Poskozeny`; do logu jen typ | totéž |
 
@@ -406,7 +407,7 @@ Karta: víceřádkové pole · [S|M|L] · [B] · [⇤|↔|⇥] · Smazat · poč
 
 - **Pořadí (Q8 A):** UV0 hned, nezávisle na tisku. Pak PT1 → PT2a → PT2b → PT3 → **UV1a → UV1b → UV2**. PT4 se souběžně s UV1b nesmí dotknout obrazovky Účtenka.
 - **`47`:** rozsah PT1–PT4 se nemění. S PT1 se čeká jen nová větev `Obrazek` v `PrvekVystupu` v UV1b/UV2. Mapování rychlého režimu rozšíří UV1a.
-- **iOS:** všechno kromě `DekoderObrazku` je společné. Logo obnovené ze zálohy se na iOS vykreslí, dekodér přijde ve fázi „iOS release“.
+- **iOS:** všechno kromě `DekoderObrazku` je společné. Logo obnovené ze zálohy se na iOS vykreslí; iOS dekodér je hotový v B3 (kap. 18, `53` kap. 6.7).
 
 ## 14. Dopady na další dokumenty (po schválení)
 
@@ -495,6 +496,19 @@ Odchylky a upřesnění proti kap. 3–13, bez změny schématu DB a formátu z�
 - **Velikost loga:** obrázek menší než rámeček se do něj zvětší (zachovaný poměr stran). Pod logem není pevná mezera (jen řádkování dalšího textu). Obojí ověří S5. Logo širší než papír tiskárny (profil pod 384 bodů) se zmenší na šířku papíru (nejbližší soused, bez filtrace); na 58 mm zůstává 1 : 1; y loga se zaokrouhluje nahoru.
 - **Převod:** Otsu; obrázek s rozpětím jasu pod 32 úrovní se bere jako jednobarevný (prázdné nebo celé černé logo, posuvník nemá vliv).
 - **Poškození:** `VzhledUctenky.poskozeneLogo` je oddělené od `poskozeno` (text na konci); poškozené logo jde v editoru odebrat.
-- **Editor:** Úprava loga je celoobrazovkový režim v téže trase se samostatným `LogoViewModel`; Zpět a dialog „Zahodit úpravy?“ patří jen jí. Uložení počítá logo z jasu a aktuální tmavosti. Chyba čtení souboru (`NeplatnyCil`, `Chyba`) dává hlášku jako poškozený obrázek. Výběr jen `FileKitType.Image`, bez kamery; čtení `precti(zdroj, 10 MiB)`; bajty souboru ani jas se neukládají (`SavedStateHandle`, soubor) a URI ani název se nelogují. Na iOS (`podporovano = false`) je sekce skrytá, dokud není uložené logo (z obnovy jde zobrazit a odebrat).
-- **Zbytková rizika (kap. 11, bezpecak):** progresivní JPEG do 40 Mpx může v libjpeg držet ~100 MB nativní paměti; na slabém zařízení může systém hlavní proces zabít (DoS, který si obsluha způsobí sama; fronta EET je odolná). iOS `cgObrazek` v PDF: data jsou vlastní a ověřená, robustnější varianta (`CGBitmapContextCreate(null, …)`) až ve fázi „iOS release“. Při tažení posuvníku vzniká na hlavním vlákně bitmapa náhledu i vzoru – plynulost ověřit na Motorole (S5).
+- **Editor:** Úprava loga je celoobrazovkový režim v téže trase se samostatným `LogoViewModel`; Zpět a dialog „Zahodit úpravy?“ patří jen jí. Uložení počítá logo z jasu a aktuální tmavosti. Chyba čtení souboru (`NeplatnyCil`, `Chyba`) dává hlášku jako poškozený obrázek. Výběr jen `FileKitType.Image`, bez kamery; čtení `precti(zdroj, 10 MiB)`; bajty souboru ani jas se neukládají (`SavedStateHandle`, soubor) a URI ani název se nelogují. *(Aktualizace B3: iOS dekodér je hotový, sekce loga je na iPhonu dostupná stejně jako na Androidu; do B3 byla na iOS skrytá, `podporovano = false`.)*
+- **Zbytková rizika (kap. 11, bezpecak):** progresivní JPEG do 40 Mpx může v libjpeg držet ~100 MB nativní paměti; na slabém zařízení může systém hlavní proces zabít (DoS, který si obsluha způsobí sama; fronta EET je odolná). iOS `cgObrazek` v PDF: opraveno v B3 (buffer vlastní CoreGraphics), zbytkové riziko odpadá. Při tažení posuvníku vzniká na hlavním vlákně bitmapa náhledu i vzoru – plynulost ověřit na Motorole (S5).
 - **Rozhodnutí autora 23. 12. 2026 (UX editoru loga):** po chybě obrázku jde vybrat jiný až po „OK“; posuvník Tmavost jen tažením (bez tlačítek − a +); Zpět v Úpravě loga se ptá vždy.
+
+### Realizace B3: logo na iPhonu (25. 12. 2026, `feat/ios-logo`)
+
+- **Výběr a dekodér:** viz 7.1 a 7.2. Rozhodnutí autora Q1 A (ze Souborů) a Q2 A (jen PNG a JPEG). `DruhSouboru` (výchozí `LIBOVOLNY`, za běhu se nemění); na iOS `OBRAZEK_LOGA` = {PNG, JPEG}, prázdný seznam typů spadne na `UTTypeImage` (picker bez typů nikdy). Android beze změny (`FileKitType.Image`). V iOS dekodéru se nelogují URL, název, vlastnosti ani EXIF.
+- **PDF:** oprava `cgObrazek` v `PdfUctenkyIos` (buffer vlastní CoreGraphics, `CGBitmapContextCreate(null, …)`, zápis po řádcích podle bytesPerRow) s kontrolou délky řádku loga; pinovaný buffer Kotlinu tím odpadá.
+- **Přijatá a zbytková rizika iOS:**
+  - Bez `CGImageSourceSetAllowableTypes`: volba platí pro celý proces (iOS 17.2+), pro jeden zdroj až iOS 27. Typ hlídá `GetType` a allowlist magických bajtů v `BezpecnyDekoder`.
+  - ImageIO je útočná plocha: parsery metadat běží dřív než kontrola mezí. Zmírnění: kontrola typu a mezí, Mutex a timeout v obalu.
+  - ImageIO nepozná useknutý PNG nebo JPEG: vrátí `Ok` s neúplným obrázkem, kdežto Android vrací `Poskozeny`. Obsluha to vidí v náhledu před uložením.
+  - MPO (`public.mpo-image`) se odmítá, rozdíl proti Androidu. **Ověřit ručně HDR JPEG z iPhonu.**
+  - Paměť: velký nebo prokládaný PNG až ~160–320 MB přechodně (`SubsampleFactor` pomáhá hlavně u JPEG). Na slabším iPhonu může systém proces ukončit; fronta EET je odolná.
+- **Kritické testy (tester, opus):** fuzz PNG a JPEG (pevný seed), dekompresní bomby 30 000 × 30 000, velký JPEG a velký PNG v limitu (`DekoderObrazkuIosKritickyTest`); základní testy v `DekoderObrazkuIosTest`; hodnoty jasu 0/255/54/182/18 ve společném `JasLogaTest`.
+- **Zbývá:** ruční ověření na iPhonu (Soubory, logo, náhled, tisk a PDF), včetně HDR JPEG a velkého PNG.
