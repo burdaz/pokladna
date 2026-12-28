@@ -16,7 +16,7 @@ Jednoduchá open-source pokladna pro prodejce ve stánku s evidencí tržeb **EE
 
 **iPhone:** verze pro iPhone zatím vydaná není. V `main` už jsou hotové její části (mimo jiné export, záloha a obnova přes soubory a tisk přes Bluetooth LE) a sdílený kód se pro ni průběžně překládá a testuje.
 
-> **Stav:** Android verze 0.3.0 (24. 12. 2026) je ke stažení jako soubor APK na [pokladna.ok3nko.cz](https://pokladna.ok3nko.cz), včetně otisku podpisového certifikátu pro ověření pravosti. Vydání na Google Play se připravuje. Verzi 0.1.0 autor 19. 12. 2026 vyzkoušel v ostrém prostředí Finanční správy ([docs/39](docs/39-prvni-ostry-test.md)).
+> **Stav:** Android verze 0.4.0 (28. 12. 2026) je ke stažení jako soubor APK na [pokladna.ok3nko.cz](https://pokladna.ok3nko.cz), včetně otisku podpisového certifikátu pro ověření pravosti. Vydání na Google Play se připravuje. Verzi 0.1.0 autor 19. 12. 2026 vyzkoušel v ostrém prostředí Finanční správy ([docs/39](docs/39-prvni-ostry-test.md)).
 
 ## Technologie
 
