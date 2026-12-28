@@ -174,7 +174,7 @@ Pravidla pro C (bezpečnostní nálezy; dodržet při zavedení):
 5. V terminálu autora: `POKLADNA_KEYSTORE_FILE="$HOME/.pokladna-signing/pokladna-release.p12" POKLADNA_KEY_ALIAS=pokladna tools/release/build-release.sh` (nebo cesta a alias v `local.properties`); potvrdit dialogy Keychain (bez „Always Allow“). Po `BUILD SUCCESSFUL` skript bez výpisu prohledává build a cache na heslo (při cache 8,6 GB minuty) – nepřerušovat. Chyba „keystore password was incorrect“ = v Keychain je jiné heslo: položku `pokladna-keystore` smazat a založit znovu (kap. 3).
 6. Zkontrolovat výstup skriptu: otisk shodný, SHA-256 souborů zapsat.
 7. **Kontroly artefaktu volá `build-release.sh` sám** (kap. 3, krok 7) nad podepsaným APK i AAB, dřív než výstupy zkopíruje do `build/release/`; ve výstupu musí být „Kontroly artefaktu (ID, vývojové náhrady, manifest APK i AAB): OK“. Jde o **pojistku prostředí** (`27` kap. 4.4: `check-apk-prostredi.sh --release`, ID `cz.ok3nko.pokladna`, bez `application-debuggable`), kontrolu vývojových náhrad v dexu (`check-apk-vyvoj.sh`) a kontrolu manifestu a `res/xml` (`kontrola-manifestu.sh --release <APK> --aab <AAB>`, PR 7c). U AAB běží M1–M9 a kontrola ID nad universal APK z AAB, M10 je zdrojový grep. `bundletool build-apks` podepisuje **jen ladicím keystore** `~/.android/debug.keystore`, nikdy produkčním klíčem, a heslo nejde nikdy v argumentech příkazu. Selže-li kontrola, výstupy nepoužívat. Ručně je stačí spustit jen při hledání příčiny, stejnými příkazy nad soubory v `androidApp/build/outputs/`.
-8. Google Play: nahrát `build/release/pokladna-X.Y.Z.aab` (interní test → **staged rollout**, ne rovnou 100 %). **Play App Signing s vlastním klíčem** (kap. 4, `13` #1): při registraci aplikace zvolit „Use existing app signing key“ a nahrát klíč přes PEPK; výchozí volbu Play Console (klíč vygenerovaný Googlem) nikdy nepotvrdit. Jinak by APK z Play a z GitHubu měla jiný podpis, navzájem by se neaktualizovala a otisk zveřejněný na webu by neplatil. Před rozšířením mimo interní test ověřit APK nainstalované z Play: `apksigner verify --print-certs` (APK stažené z App bundle explorer, nebo `adb shell pm path cz.ok3nko.pokladna` + `adb pull`) musí vypsat otisk z `tools/release/cert-sha256.txt`. Při neshodě nevydávat.
+8. Google Play: nahrát `build/release/pokladna-X.Y.Z.aab` (interní test → **staged rollout**, ne rovnou 100 %). **Play App Signing s vlastním klíčem** (kap. 4, `13` #1): při registraci aplikace zvolit „Use existing app signing key“ a nahrát klíč přes PEPK (během PEPK stejně jako během buildu neběží žádná session Claude Code ani agent, bod 4); výchozí volbu Play Console (klíč vygenerovaný Googlem) nikdy nepotvrdit. Jinak by APK z Play a z GitHubu měla jiný podpis, navzájem by se neaktualizovala a otisk zveřejněný na webu by neplatil. Před rozšířením mimo interní test ověřit APK nainstalované z Play: `apksigner verify --print-certs` (APK stažené z App bundle explorer, nebo `adb shell pm path cz.ok3nko.pokladna` + `adb pull`) musí vypsat otisk z `tools/release/cert-sha256.txt`. Při neshodě nevydávat.
 9. GitHub Release: `build/release/pokladna-X.Y.Z.apk` + SHA-256 + otisk certifikátu.
 10. iOS: Archive → TestFlight (nový PATCH pro každý upload); **ručně ověřit TestFlight build: otevře Domů, ne chybovou obrazovku pojistky**; App Store **phased release**. Postupné vydávání je mitigace falešné blokace pojistkou (blokace = žádná evidence, `17` kap. 6).
 11. **Minimální čas kódu (`core`):** aktualizovat konstantu `MIN_CAS_KODU_S`: nastavit na půlnoc (Praha) dne vzniku PR se změnou; nikdy později než sestavení release buildu – budoucí hodnota zablokuje prodej (`PRED_VERZI_APLIKACE`, nelze potvrdit; `25` kap. 4.2, 4.7). Konstanta nesmí klesnout pod hodnotu předchozí verze (z času buildu se negeneruje, kvůli reprodukovatelnosti). Změna jde přes PR před krokem 1.
@@ -188,7 +188,7 @@ Odškrtává autor. Postup sestavení je v bodech 1–14 výše. Seznam vydání
 
 **Před sloučením release PR**
 
-- [ ] **Den vydání v `MIN_CAS_KODU_S`:** 28. 12. 2026 0:00 = `1_798_412_400`. Build s datem v budoucnosti do toho dne **nic neprodá** a obsluha to nemůže potvrdit (bod 11); platí i pro debug buildy z `main` a testy na zařízení se skutečnými hodinami. S datem v budoucnosti neslučovat, hodiny telefonu neposouvat. Změnit na třech místech: konstanta v `KontrolaHodin.kt`, `KontrolaHodinTest.konstantyOdpovidajiDatum` a tento řádek. S datem od 1. 1. 2027 posunout i roky v `MazaniCiselnaRadaTest` (`y`).
+- [ ] **Den vydání v `MIN_CAS_KODU_S`:** 28. 12. 2026 0:00 = `1_798_412_400`. Build s datem v budoucnosti do toho dne **nic neprodá** a obsluha to nemůže potvrdit (bod 11); platí i pro debug buildy z `main` a testy na zařízení se skutečnými hodinami. S datem v budoucnosti neslučovat, hodiny telefonu neposouvat. Změnit na třech místech: konstanta v `KontrolaHodin.kt`, `KontrolaHodinTest.konstantyOdpovidajiDatum` a tento řádek. S datem od 1. 1. 2027 posunout i roky v `MazaniCiselnaRadaTest` (`y`), od 14. 1. 2027 i výchozí `FakeHodiny` (`core/…/commonTest/…/platform/Fake.kt`, 15. 1. 2027; jinak selže `ObnovaVolbaZTest` a testy s výchozími hodinami).
 
 **Build**
 
@@ -206,7 +206,7 @@ Odškrtává autor. Postup sestavení je v bodech 1–14 výše. Seznam vydání
 
 **Web** (`web/README.md`)
 
-- [ ] Doplnit datum a SHA-256 do `web/index.html` (STAŽENÍ 2 z 2, zástupný text `DOPLNIT-…-PO-SESTAVENI`; po buildu navazujícím PR řídicí session), web nahrát s APK.
+- [ ] Po buildu samostatný web PR (jako u 0.3.0 #171, připraví řídicí session): `web/index.html` STAŽENÍ 2 z 2 – číslo verze v textu i v odkazu, datum a SHA-256 z výstupu sestavení. Web nahrát s APK až po jeho sloučení (`web/README.md`, Vydání nové verze). Release PR mění na webu jen návod („Aplikace neumí ověřit podpis Finanční správy“).
 
 **Doporučení (neblokuje, rozhodnutí autora 26. 12. 2026)**
 
@@ -215,6 +215,8 @@ Otevřené body z 0.3.0 **nejsou branou vydání**, autor je provede podle uvá�
 - R-8: proxy s uživatelskou CA, spojení se musí odmítnout (`09` kap. 8a).
 - Restart telefonu s čekající tržbou: po startu se odešle (PG).
 - Odolnost: pád aplikace, vybitá baterie, výpadek sítě uprostřed odeslání (`12` fáze 5).
+- Před produkčním vydáním na Google Play (ne před uzavřeným testem): vlastní provoz a zkušební den s kontrolou výpisu tržeb v DIS+ proti exportu (po 1. 1. 2027, `42` B7, `12` fáze 6).
+- Certifikát GFŘ pro podpis odpovědí vyprší 8. 6. 2027: hlídat PG-CZ/PR-CZ kap. 3.3 (bod v `12` fáze 6, `37` kap. 6.6, `42` ř. 66).
 - ALPN a `Alt-Svc` produkčního serveru (`09` S9, `26` D10); ochranné známky názvu (`13` bod 25); QR v dalších bankách (dosud ověřena jedna).
 
 ### Ztráta nebo kompromitace klíče
