@@ -381,6 +381,11 @@ Neověřeno: druhý import `.p12` hned po prvním, sdílení exportu, fyzický i
 
 **Převod kódů kroků** (ruční postup s písmeny vznikl mimo repo, údaje o zařízení se do repa nedávají) na `52` kap. 12: A ↔ 1–4 · B ↔ 4 (záloha iCloud) a O aplikaci (`53` kap. 7) · C ↔ 5 · D ↔ 15, 16 · E ↔ výběr `.p12` z iCloud Drive (`53` 11.3) · F ↔ export, záloha, sdílení (`53` 11.3) · G ↔ tisk BLE (`53` 6) · H ↔ 6 · I ↔ 7, 8, 11 · J ↔ 2 [B8], 12, 13, 17 · K ↔ 9 · N ↔ skutečná úloha na pozadí přes noc · L ↔ S10 (R-8).
 
-- **Záloha do iCloud Drive a Nextcloudu selhává.** Řeší se samostatně (`fix/ios-export-cloud`). B-iOS-10 zůstává zúžená brána: po opravě uložit zálohu z iPhonu a obnovit ji na Androidu (`54` kap. 0.2a).
+- **Záloha do iCloud Drive a Nextcloudu selhávala.** Opraveno v #202 (`fix/ios-export-cloud`); uložení do Nextcloudu a obnova na Androidu ověřeny 27.–28. 12. 2026, viz „Doplnění 27.–28. 12. 2026“ níže.
 - **Vynechané části** (rozhodnutí autora 26. 12. 2026, duplicitní nebo neblokující): E, G, H, I, J, K, N, L a z části F vše kromě kroku F7. Neověřené proto zůstávají S8 a skutečné BGTask (I, K, N), pád a hodiny (J, B-iOS-13), S10 s proxy (L, B-iOS-3 odloženo spolu s Android R-8).
-- **`fullfsync`** se neměřil (část J vynechána): autor 26. 12. 2026 rozhodl zapnout bez měření (`52` Q21 B, `16` O4) → B-iOS-8 splněno v kódu (`fix/ios-fullfsync`). **Zbývá zapsat:** první PG prodej s buildem z `main` po merge (DB se otevře bez `NeshodaPragmat`, `Prijato`) a dojem ze zpomalení prodeje. `F_FULLFSYNC` adresáře (kap. 6) pragma nepokrývá.
+- **`fullfsync`** se neměřil (část J vynechána): autor 26. 12. 2026 rozhodl zapnout bez měření (`52` Q21 B, `16` O4) → B-iOS-8 splněno v kódu (`fix/ios-fullfsync`). Potvrzeno na iPhonu 28. 12. 2026, viz „Doplnění 27.–28. 12. 2026“ níže. `F_FULLFSYNC` adresáře (kap. 6) pragma nepokrývá.
+
+### Doplnění 27.–28. 12. 2026
+
+- **B-iOS-10 (zúžená brána) splněna.** Záloha z iPhonu (ladicí build Debug z větve `fix/ios-export-cloud`, PLAYGROUND) uložená do Nextcloudu a obnovená na emulátoru Android API 37 s `main` 992d9fe4: náhled správný, „Obnoveno“, 12 tržeb „Přijato (test)“, čeká 0. Klíč certifikátu chybí, což je očekávané (K2 A: klíč se do zálohy nedává a na jiném zařízení se certifikát načte znovu).
+- **B-iOS-8 potvrzena na iPhonu.** `main` 2aac0819 dne 28. 12. 2026: otevření DB v PLAYGROUND bez upozornění (bez `NeshodaPragmat`), ochrana souborů v pořádku, prodej `Prijato` za 317 ms.
