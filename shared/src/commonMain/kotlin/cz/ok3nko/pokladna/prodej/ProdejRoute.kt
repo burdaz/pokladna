@@ -60,7 +60,7 @@ fun ProdejRoute(
             onCislice = viewModel::cislice,
             onDveNuly = viewModel::dveNuly,
             onSmazPosledni = viewModel::smazPosledni,
-            onSmazVse = viewModel::smazVse,
+            onPridat = viewModel::pridat,
             onPredvolba = viewModel::pridejPredvolbu,
             onOdeberJednotku = viewModel::odeberJednotku,
             onHotove = { brana.pust(viewModel::hotove) },

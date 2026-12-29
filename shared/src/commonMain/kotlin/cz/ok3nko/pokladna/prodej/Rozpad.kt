@@ -29,7 +29,7 @@ fun overRozpad(vstup: String, celkem: Halere): Rozpad {
     }
 }
 
-/** „Část hotově“: jako tlačítko QR a jen při celku nad 1 Kč (menší nejde rozdělit na celé Kč a zbytek). */
+/** „QR + Hotově“: jako tlačítko QR a jen při celku nad 1 Kč (menší nejde rozdělit na celé Kč a zbytek). */
 val ProdejUiState.lzeCastHotove: Boolean get() = lzeQr && celkem.hodnota > HALERU_V_KC
 
 internal const val HALERU_V_KC = 100L

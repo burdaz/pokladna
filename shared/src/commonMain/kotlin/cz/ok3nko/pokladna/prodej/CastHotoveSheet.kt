@@ -1,10 +1,12 @@
-@file:Suppress("MatchingDeclarationName") // soubor = tlačítko „Část hotově“ a jeho sheet
+@file:Suppress("MatchingDeclarationName") // soubor = tlačítko „QR + Hotově“ a jeho sheet
 
 package cz.ok3nko.pokladna.prodej
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -22,10 +24,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.em
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_back
-import cz.ok3nko.pokladna.resources.komb_part_button
 import cz.ok3nko.pokladna.resources.komb_part_cash
 import cz.ok3nko.pokladna.resources.komb_part_empty
 import cz.ok3nko.pokladna.resources.komb_part_over_limit
@@ -34,6 +36,8 @@ import cz.ok3nko.pokladna.resources.komb_part_show_qr
 import cz.ok3nko.pokladna.resources.komb_part_show_qr_disabled
 import cz.ok3nko.pokladna.resources.komb_part_too_high
 import cz.ok3nko.pokladna.resources.komb_part_total
+import cz.ok3nko.pokladna.resources.sale_qr_cash
+import cz.ok3nko.pokladna.ui.components.JedenRadek
 import cz.ok3nko.pokladna.ui.components.PanelZdola
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.formaty.formatKc
@@ -41,31 +45,41 @@ import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * „Část hotově“ na řádku částky Prodeje a sheet s číselníkem (docs/50 kap. 3). Zadání drží sheet sám; Zpět ho
- * zahodí a košík zůstane. Při psaní se tlačítko jen zakazuje, aby se číselník nehýbal; kartě QR ustoupí.
+ * „QR + Hotově“ mezi platbami a sheet s číselníkem (docs/50 kap. 3). Zadání drží sheet sám; Zpět ho zahodí a košík
+ * zůstane. Nejde-li část zadat (i s kartou QR), tlačítko se jen zakáže, aby se platby nehýbaly.
  */
 @Composable
-internal fun CastHotove(uiState: ProdejUiState, akce: ProdejQrAkce) {
-    if (!uiState.qrZapnuto || uiState.kartaQrVidet) return
+internal fun CastHotove(uiState: ProdejUiState, akce: ProdejQrAkce, modifier: Modifier = Modifier) {
+    if (!uiState.qrZapnuto) return
     var otevreno by rememberSaveable { mutableStateOf(false) }
-    val lze = uiState.lzeCastHotove
+    val lze = uiState.lzeCastHotove && !uiState.kartaQrVidet
     LaunchedEffect(lze) { if (!lze) otevreno = false }
-    TextButton(
-        onClick = { otevreno = true },
-        enabled = lze,
-        modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
-    ) {
-        Text(text = stringResource(Res.string.komb_part_button), style = MaterialTheme.typography.labelLarge)
-    }
-    if (otevreno && lze) {
-        CastHotoveSheet(
-            celkem = uiState.celkem,
-            onZpet = { otevreno = false },
-            onQr = {
-                otevreno = false
-                akce.onQrSCasti(it)
-            },
-        )
+    // obal: sheet nesmí v řadě plateb zabrat vlastní mezeru
+    Box(modifier) {
+        OutlinedButton(
+            onClick = { otevreno = true },
+            enabled = lze,
+            shape = MaterialTheme.shapes.medium,
+            contentPadding = ODSAZENI_PLATBY,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            JedenRadek(
+                stringResource(Res.string.sale_qr_cash),
+                MaterialTheme.typography.labelMedium.copy(lineHeight = RADKOVANI_POPISKU_PLATBY.em),
+                zarovnani = TextAlign.Center,
+                radku = 2,
+            )
+        }
+        if (otevreno && lze) {
+            CastHotoveSheet(
+                celkem = uiState.celkem,
+                onZpet = { otevreno = false },
+                onQr = {
+                    otevreno = false
+                    akce.onQrSCasti(it)
+                },
+            )
+        }
     }
 }
 

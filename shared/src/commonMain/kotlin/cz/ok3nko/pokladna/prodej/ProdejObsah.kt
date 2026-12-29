@@ -6,37 +6,48 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,9 +85,9 @@ import cz.ok3nko.pokladna.resources.komb_lost_storage_full
 import cz.ok3nko.pokladna.resources.komb_res_storage_full
 import cz.ok3nko.pokladna.resources.komb_unclear_text
 import cz.ok3nko.pokladna.resources.komb_unclear_title
+import cz.ok3nko.pokladna.resources.qr_card_link
 import cz.ok3nko.pokladna.resources.qr_lost_storage_full
 import cz.ok3nko.pokladna.resources.qr_unclear_text
-import cz.ok3nko.pokladna.resources.sale_cash
 import cz.ok3nko.pokladna.resources.sale_confirm_cash
 import cz.ok3nko.pokladna.resources.sale_exact
 import cz.ok3nko.pokladna.resources.sale_failed_title
@@ -88,6 +99,7 @@ import cz.ok3nko.pokladna.resources.sale_presets_more
 import cz.ok3nko.pokladna.resources.sale_presets_title
 import cz.ok3nko.pokladna.resources.sale_received
 import cz.ok3nko.pokladna.resources.sale_received_too_low
+import cz.ok3nko.pokladna.resources.sale_remove_one
 import cz.ok3nko.pokladna.resources.sale_return
 import cz.ok3nko.pokladna.resources.sale_saved_open
 import cz.ok3nko.pokladna.resources.sale_saving
@@ -108,6 +120,7 @@ import cz.ok3nko.pokladna.resources.vratka_unclear_text
 import cz.ok3nko.pokladna.resources.vratka_unclear_title
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.FrontaChip
+import cz.ok3nko.pokladna.ui.components.JedenRadek
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.PanelZdola
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
@@ -118,6 +131,7 @@ import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -129,7 +143,7 @@ class ProdejAkce(
     val onCislice: (Char) -> Unit,
     val onDveNuly: () -> Unit,
     val onSmazPosledni: () -> Unit,
-    val onSmazVse: () -> Unit,
+    val onPridat: () -> Unit,
     val onPredvolba: (Predvolba) -> Unit,
     val onOdeberJednotku: (Int) -> Unit,
     val onHotove: () -> Unit,
@@ -167,7 +181,10 @@ class ProdejAkce(
     }
 }
 
-/** Bezstavový obsah obrazovky Prodej (preview, testy); pořadí shora: lišta, karty/pruhy, košík, číselník, akce. */
+/**
+ * Bezstavový obsah obrazovky Prodej (preview, testy); pořadí shora: lišta, karty a pruhy, košík, předvolby,
+ * „K zaplacení“, platby, číselník. Rozložení podle výšky a písma: [rozlozeniProdeje].
+ */
 @Composable
 fun ProdejObsah(
     uiState: ProdejUiState,
@@ -179,57 +196,43 @@ fun ProdejObsah(
     /** Informační připomenutí ročního exportu (docs/40 kap. 5): pod pruhy a kartami, které chtějí zásah. */
     pripominka: @Composable () -> Unit = {},
 ) {
-    val rozmery = PokladnaTheme.rozmery
     var menu by rememberSaveable { mutableStateOf(false) }
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .padding(horizontal = rozmery.okraj),
-        verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
-    ) {
-        Lista(uiState, test, akce, onMenu = { menu = true })
-        val povoleno = uiState.pripravenost?.prodejPovolen == true
-        // karta času blokuje Hotově a QR: číselník a předvolby ustoupí, aby karta s tlačítky dostala místo i při
-        // velkém písmu (částka a zakázané Hotově/QR zůstávají vidět); totéž připomínka převzaté hotovosti
-        val padVidet = povoleno && uiState.ciselnikVidet
-        // Ukotvení ke spodku: předvolby, součet, číselník a Hotově jsou pevně dole (nehýbou se při změně košíku);
-        // volné místo mezi lištou a předvolbami dostane `weight(1f)` oblast s pruhy, kartami a košíkem (vlastní
-        // posuv, bez pevné minimální výšky). Při velkém písmu se posouvá jen tato horní část.
-        Column(
-            modifier = Modifier.weight(1f).verticalScroll(posunKVysledku(uiState)),
-            verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
-        ) {
-            // chybové karty (čas, výsledek prodeje, připravenost) jsou nad pruhy; čas je vždy první
-            KartaCasu(uiState.cas, uiState.nastaveniCasu, akce.cas)
-            StavovaKarta(uiState, akce)
-            // karta QR nad pruhy: jde o peníze zákazníka a řeší se hned; pruhy trvají i dny, zásah hlásí i chip
-            QrKarty(uiState, akce.qr)
-            Pruhy(uiState, akce)
-            zaplaceneQr()
-            pripominka()
-            PosledniTrzba(uiState, akce)
-            if (povoleno) Kosik(uiState, akce)
+    // uvnitř okrajů: `maxHeight` je už bez pruhu prostředí a systémových lišt
+    BoxWithConstraints(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
+        val hustota = LocalDensity.current
+        val vysky = with(hustota) { vyskyProdeje(fontScale) { it.sp.toDp().value } }
+        // se schovaným číselníkem je místa dost, rozložení zůstává pevné
+        val rozlozeni = if (uiState.padVidet) {
+            rozlozeniProdeje(maxHeight.value, vysky, hustota.fontScale)
+        } else {
+            Rozlozeni.PLNE
         }
-        if (povoleno) {
-            // částka a předvolby hned pod ní (i při prázdném košíku): nad předvolbami nezůstává volné místo
-            // „Část hotově“ na řádku částky: vlastní řádek by vzal místo pruhům a košíku (docs/50 kap. 3)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(rozmery.mezera),
-            ) {
-                CastHotove(uiState, akce.qr)
-                CastkaProdeje(uiState.celkem, Modifier.weight(1f))
+        // v posuvném rozložení by posun k řádku odvezl klávesnici i platby: místo řádku blikne „K zaplacení“
+        val posuvne = rozlozeni == Rozlozeni.POSUVNE
+        val pridany = sledujPridane(uiState.pridano, posunout = !posuvne)
+        val horni: @Composable (Modifier, Modifier) -> Unit = { karta, qr ->
+            HorniCast(uiState, akce, zaplaceneQr, pripominka, karta, qr, pridany.takeUnless { posuvne })
+        }
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = PokladnaTheme.rozmery.okraj),
+            verticalArrangement = Arrangement.spacedBy(MEZERA_PRODEJE),
+        ) {
+            Lista(uiState, test, akce, rozlozeni, onMenu = { menu = true })
+            if (posuvne) {
+                PosuvnyObsah(uiState, akce, vysky, pridany, horni, Modifier.weight(1f))
+            } else {
+                PevnyObsah(uiState, akce, rozlozeni, horni)
             }
-            if (padVidet) {
-                Predvolby(uiState, akce)
-                Cislovnik(uiState.lzeMenitKosik, akce)
-            }
-            HlavniAkce(uiState, akce)
         }
     }
+    DialogyProdeje(uiState, akce, menu, onZavritMenu = { menu = false })
+}
+
+/** Menu ☰, panely a dialogy nad obrazovkou. */
+@Composable
+private fun DialogyProdeje(uiState: ProdejUiState, akce: ProdejAkce, menu: Boolean, onZavritMenu: () -> Unit) {
     if (menu) {
-        val zavri = { menu = false }
+        val zavri = onZavritMenu
         MenuProdeje(
             // Prodej běží jen nad DB v režimu PLNY (JEN_OVERENI není v kořenovém grafu, `OvereneProstredi`)
             jenOvereni = false,
@@ -249,8 +252,8 @@ fun ProdejObsah(
 }
 
 /**
- * Posun horní části: karta výsledku je nahoře, po volbě na kartě QR níž by byla mimo zobrazenou část. Totéž karta QR,
- * která zamkla košík: bez ní by nebylo vidět, proč číselník a platby nejdou.
+ * Posun horní části: karta výsledku je nahoře, po volbě na kartě QR níž by byla mimo zobrazenou část. Totéž karta času
+ * a karta QR, která zamkla košík: bez nich by nebylo vidět, proč číselník a platby nejdou.
  */
 @Composable
 private fun posunKVysledku(uiState: ProdejUiState): ScrollState {
@@ -258,7 +261,139 @@ private fun posunKVysledku(uiState: ProdejUiState): ScrollState {
     LaunchedEffect(uiState.stavProdeje) { if (uiState.maKartuVysledku) posun.animateScrollTo(0) }
     val zamykaKarta = uiState.rezervaceKosiku != null && !uiState.qrSeOtevira
     LaunchedEffect(zamykaKarta) { if (zamykaKarta) posun.animateScrollTo(0) }
+    LaunchedEffect(uiState.cas.blokuje) { if (uiState.cas.blokuje) posun.animateScrollTo(0) }
     return posun
+}
+
+private val ProdejUiState.povoleno: Boolean get() = pripravenost?.prodejPovolen == true
+
+/**
+ * Karta času blokuje Hotově a QR: číselník a předvolby ustoupí, aby karta s tlačítky dostala místo i při velkém písmu
+ * (částka a zakázané Hotově/QR zůstávají vidět); totéž připomínka převzaté hotovosti.
+ */
+private val ProdejUiState.padVidet: Boolean get() = povoleno && ciselnikVidet
+
+/** Vše nad „K zaplacení“: karty, pruhy, poslední tržba a košík. [karta] a [qr] jsou cíle posunu. */
+@Composable
+private fun HorniCast(
+    uiState: ProdejUiState,
+    akce: ProdejAkce,
+    zaplaceneQr: @Composable () -> Unit,
+    pripominka: @Composable () -> Unit,
+    karta: Modifier,
+    qr: Modifier,
+    pridany: PridanyRadek?,
+) {
+    // chybové karty (čas, výsledek prodeje, připravenost) jsou nad pruhy; čas je vždy první
+    KartaCasu(uiState.cas, uiState.nastaveniCasu, akce.cas)
+    // obal jen s kartou: prázdný by přidal mezeru
+    if (uiState.maKartuVysledku) {
+        Column(karta, verticalArrangement = Arrangement.spacedBy(MEZERA_PRODEJE)) { StavovaKarta(uiState, akce) }
+    } else {
+        StavovaKarta(uiState, akce)
+    }
+    // karta QR nad pruhy: jde o peníze zákazníka a řeší se hned; pruhy trvají i dny, zásah hlásí i chip
+    if (uiState.maCiziQr) {
+        Column(qr, verticalArrangement = Arrangement.spacedBy(MEZERA_PRODEJE)) { QrKarty(uiState, akce.qr) }
+    } else {
+        QrKarty(uiState, akce.qr)
+    }
+    Pruhy(uiState, akce)
+    zaplaceneQr()
+    pripominka()
+    PosledniTrzba(uiState, akce)
+    if (uiState.povoleno) Kosik(uiState, akce, ukazRozepsanou = !uiState.padVidet, pridany = pridany)
+}
+
+/**
+ * Ukotvení ke spodku: předvolby, součet, platby a číselník jsou pevně dole (nehýbou se při změně košíku); pruhy, karty
+ * a košík dostanou zbytek s vlastním posuvem.
+ */
+@Composable
+private fun ColumnScope.PevnyObsah(
+    uiState: ProdejUiState,
+    akce: ProdejAkce,
+    rozlozeni: Rozlozeni,
+    horni: @Composable (Modifier, Modifier) -> Unit,
+) {
+    Column(
+        modifier = Modifier.weight(1f).verticalScroll(posunKVysledku(uiState)),
+        verticalArrangement = Arrangement.spacedBy(MEZERA_PRODEJE),
+    ) {
+        horni(Modifier, Modifier)
+    }
+    if (uiState.povoleno) {
+        if (uiState.padVidet && rozlozeni == Rozlozeni.PLNE) Predvolby(uiState, akce)
+        KZaplaceni(uiState)
+        Spodek(uiState, akce, uiState.padVidet)
+    }
+}
+
+/** Platby a pod nimi číselník; bez číselníku jen spodní okraj. */
+@Composable
+private fun Spodek(uiState: ProdejUiState, akce: ProdejAkce, padVidet: Boolean) {
+    Platby(uiState, akce)
+    if (padVidet) {
+        RadekZadani(uiState, akce)
+        Klavesnice(uiState, akce)
+    } else {
+        Spacer(Modifier.height(OKRAJ_DOLE - MEZERA_PRODEJE))
+    }
+}
+
+/**
+ * Nízký displej nebo velké písmo (docs/57): pod lištou se posouvá vše. Klidová poloha drží nahoře „K zaplacení“
+ * a platby, klávesnice se vytáhne posunem; na kartu neúspěchu obrazovka odjede a po „Rozumím“ se vrátí.
+ */
+@Composable
+private fun PosuvnyObsah(
+    uiState: ProdejUiState,
+    akce: ProdejAkce,
+    vysky: VyskyProdeje,
+    pridany: PridanyRadek,
+    horni: @Composable (Modifier, Modifier) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val posun = remember { ScrollState(0) }
+    val karta = remember { BringIntoViewRequester() }
+    val qr = remember { BringIntoViewRequester() }
+    val rozsah = rememberCoroutineScope()
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        // skutečný výřez pod lištou, ne spočítaný
+        val vyrez = maxHeight.value
+        val spodek = vysky.spodek + if (uiState.maCiziQr) VYSKA_RADKU_QR.value + MEZERA_PRODEJE.value else 0f
+        val klid = with(LocalDensity.current) { klidovyPosun(vyrez, spodek).dp.roundToPx() }
+        LaunchedEffect(klid, uiState.maKartuVysledku) {
+            withFrameNanos {}
+            if (uiState.maKartuVysledku) karta.bringIntoView() else posun.scrollTo(klid)
+        }
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(posun, reverseScrolling = true),
+            verticalArrangement = Arrangement.spacedBy(MEZERA_PRODEJE, Alignment.Bottom),
+        ) {
+            horni(Modifier.bringIntoViewRequester(karta), Modifier.bringIntoViewRequester(qr))
+            KZaplaceni(uiState, zvyrazneni = { pridany.sila })
+            // karta QR je nad klidovou polohou a QR šedé: řádek říká proč a vede na ni
+            if (uiState.maCiziQr) RadekNevyrizenaQr { rozsah.launch { qr.bringIntoView() } }
+            Spodek(uiState, akce, padVidet = true)
+        }
+    }
+}
+
+@Composable
+private fun RadekNevyrizenaQr(onClick: () -> Unit) {
+    val stavy = PokladnaTheme.stavy
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(VYSKA_RADKU_QR),
+        color = stavy.varovaniKontejner,
+        contentColor = stavy.naVarovaniKontejner,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+            JedenRadek(stringResource(Res.string.qr_card_link), MaterialTheme.typography.labelLarge)
+        }
+    }
 }
 
 @Composable
@@ -279,37 +414,46 @@ private fun Pruhy(uiState: ProdejUiState, akce: ProdejAkce) {
 }
 
 @Composable
-private fun Lista(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, onMenu: () -> Unit) {
+private fun Lista(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, rozlozeni: Rozlozeni, onMenu: () -> Unit) {
     val mezera = PokladnaTheme.rozmery.mezera / 2
-    if (LocalDensity.current.fontScale <= FONT_JEDNORADKOVA_LISTA) {
-        // 100 %: plný název vždy celý (softWrap = false), chip dostane zbytek a případně se zkrátí
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = mezera),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(mezera),
-        ) {
+    val predvolbyVListe = uiState.padVidet && rozlozeni != Rozlozeni.PLNE && uiState.predvolbyNactene
+    // posuvné rozložení má lištu vždy na jeden řádek, chip se případně zkrátí
+    val jedenRadek = rozlozeni == Rozlozeni.POSUVNE || LocalDensity.current.fontScale <= FONT_JEDNORADKOVA_LISTA
+    val vlevo: @Composable () -> Unit = {
+        if (predvolbyVListe) {
+            PredvolbyVListe(uiState, akce)
+        } else {
             Text(
                 text = stringResource(Res.string.common_app_name),
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                FrontaChip(uiState.chip, test, akce.onStavEet)
+        }
+    }
+    if (jedenRadek) {
+        // 100 %: plný název vždy celý, chip dostane zbytek a případně se zkrátí
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = LISTA_NAHORE)) {
+            // ☰ a aspoň ikona bubliny mají místo vždy, levý prvek nejvýš zbytek
+            val dotyk = PokladnaTheme.rozmery.dotykMin
+            val nejvysVlevo = maxWidth - dotyk - MIN_SIRKA_BUBLINY - mezera * 2
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(mezera),
+            ) {
+                Box(Modifier.widthIn(max = nejvysVlevo)) { vlevo() }
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    FrontaChip(uiState.chip, test, akce.onStavEet)
+                }
+                MenuTlacitko(onMenu)
             }
-            MenuTlacitko(onMenu)
         }
     } else {
-        // velké písmo: název s ellipsis nahoře, chip pod ním
-        Column(modifier = Modifier.fillMaxWidth().padding(top = mezera)) {
+        // velké písmo: název s ellipsis (nebo „Předvolby“) nahoře, chip pod ním
+        Column(modifier = Modifier.fillMaxWidth().padding(top = LISTA_NAHORE)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(Res.string.common_app_name),
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Box(modifier = Modifier.weight(1f)) { vlevo() }
                 MenuTlacitko(onMenu)
             }
             FrontaChip(uiState.chip, test, akce.onStavEet)
@@ -317,7 +461,25 @@ private fun Lista(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, onMen
     }
 }
 
-private const val FONT_JEDNORADKOVA_LISTA = 1.15f
+/** Nahrazuje řadu předvoleb na nízkém displeji; bez předvoleb odkaz na jejich přidání. */
+@Composable
+private fun PredvolbyVListe(uiState: ProdejUiState, akce: ProdejAkce) {
+    val bez = uiState.predvolby.isEmpty()
+    // pevná výška: s ní počítá výška lišty i při velkém písmu
+    OutlinedButton(
+        onClick = if (bez) akce.onPridatPredvolby else akce.onDalsiPredvolby,
+        enabled = bez || uiState.lzeMenitKosik,
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        modifier = Modifier.height(PokladnaTheme.rozmery.dotykMin),
+    ) {
+        JedenRadek(
+            stringResource(if (bez) Res.string.sale_presets_add else Res.string.sale_presets_title),
+            MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+private val MIN_SIRKA_BUBLINY = 48.dp
 
 /** Karty, které nahrazují číselník, a karty výsledku prodeje (`Selhal`, `Nejasny`). */
 @Composable
@@ -451,20 +613,24 @@ internal fun AkceNastaveniCasu(nastaveni: NastaveniCasuUi, onNastavit: () -> Uni
 
 @Composable
 private fun PosledniTrzba(uiState: ProdejUiState, akce: ProdejAkce) {
-    // vždy viditelná (nemizí při přidání položky → rozvržení se neposouvá)
-    val t = uiState.posledni ?: return
+    // s košíkem ustoupí položkám; naťukaná částka ji neskryje
+    val t = uiState.posledni?.takeIf { uiState.kosik.isEmpty() } ?: return
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(Res.string.sale_last_receipt, t.poradCis, formatCas(t.datTrzby)),
-            style = MaterialTheme.typography.bodyMedium,
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = PokladnaTheme.rozmery.dotykMin)
                 .clickable { akce.onDetailPosledni(t.id.hodnota) },
-        )
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                text = stringResource(Res.string.sale_last_receipt, t.poradCis, formatCas(t.datTrzby)),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         TextButton(
             onClick = akce.onHistorie,
             modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
@@ -473,67 +639,105 @@ private fun PosledniTrzba(uiState: ProdejUiState, akce: ProdejAkce) {
 }
 
 @Composable
-private fun Kosik(uiState: ProdejUiState, akce: ProdejAkce) {
+private fun Kosik(uiState: ProdejUiState, akce: ProdejAkce, ukazRozepsanou: Boolean, pridany: PridanyRadek?) {
     // žije v posuvné horní oblasti (weight 1): přibývání položek nehýbe předvolbami, číselníkem ani akcemi dole
     Column(modifier = Modifier.fillMaxWidth()) {
-        KosikRadky(uiState, akce)
-    }
-}
-
-@Composable
-private fun KosikRadky(uiState: ProdejUiState, akce: ProdejAkce) {
-    uiState.kosik.forEachIndexed { i, r ->
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = r.nazev, style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = "${r.mnozstvi} × ${formatKc(r.cenaKs)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            Text(text = formatKc(r.celkem), style = MaterialTheme.typography.titleMedium)
-            TextButton(
-                onClick = { akce.onOdeberJednotku(i) },
-                enabled = uiState.lzeMenitKosik,
-                modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
-            ) {
-                Text(text = "−", style = MaterialTheme.typography.headlineSmall)
+        uiState.kosik.forEachIndexed { i, r ->
+            val zvyraznit = pridany?.takeIf { uiState.pridano?.index == i }
+            RadekKosikuUi(r, Modifier.zvyrazni(zvyraznit, MaterialTheme.colorScheme.primaryContainer)) {
+                val popis = stringResource(Res.string.sale_remove_one, r.nazev)
+                TextButton(
+                    onClick = { akce.onOdeberJednotku(i) },
+                    enabled = uiState.lzeMenitKosik,
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.size(PokladnaTheme.rozmery.dotykMin).semantics { contentDescription = popis },
+                ) {
+                    Text(text = "−", style = MaterialTheme.typography.headlineSmall)
+                }
             }
         }
+        // schovaný číselník: řádek „Zadáváte“ není vidět a součet by seznamu neodpovídal
+        if (ukazRozepsanou) uiState.rozepsana?.let { RadekKosikuUi(it) }
     }
 }
 
-/** Nejvýš 2 řady (2 × 56 dp + mezera); zbytek za tlačítkem „Další“ (sheet se všemi), číselník zůstává celý vidět. */
+/** Cíl posunu a podbarvení naposledy přidaného řádku; síla se čte až při kreslení. */
+private fun Modifier.zvyrazni(radek: PridanyRadek?, barva: Color): Modifier = if (radek == null) {
+    this
+} else {
+    bringIntoViewRequester(radek.pozice).drawBehind { drawRect(barva, alpha = radek.sila) }
+}
+
+@Composable
+private fun RadekKosikuUi(r: RadekKosiku, modifier: Modifier = Modifier, odebrat: @Composable () -> Unit = {}) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = r.nazev, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = "${r.mnozstvi} × ${formatKc(r.cenaKs)}",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Text(text = formatKc(r.celkem), style = MaterialTheme.typography.titleMedium)
+        odebrat()
+    }
+}
+
+/** Jedna řada předvoleb; zbytek za tlačítkem „Další“ (sheet se všemi). */
 @Composable
 private fun Predvolby(uiState: ProdejUiState, akce: ProdejAkce) {
+    val vyska = with(LocalDensity.current) { vyskaPredvolby { it.sp.toDp().value }.dp }
     if (uiState.predvolby.isEmpty()) {
         // prázdný seznam: odkaz do Nastavení (ne u ještě nenačtených předvoleb – nesmí problikávat)
         if (uiState.predvolbyNactene) {
-            TextButton(
-                onClick = akce.onPridatPredvolby,
-                modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
-            ) {
+            TextButton(onClick = akce.onPridatPredvolby, modifier = Modifier.height(vyska)) {
                 Text(text = stringResource(Res.string.sale_presets_add), style = MaterialTheme.typography.labelLarge)
             }
         }
         return
     }
     // vlastní rozložení (PredvolbyRozlozeni.kt): předvolby, poslední dítě je „Další“ (vidět jen při přetečení)
-    RadyPredvoleb(PREDVOLBY_RAD, PokladnaTheme.rozmery.mezera / 2, Modifier.fillMaxWidth()) {
-        uiState.predvolby.forEach { p -> TlacitkoPredvolby(p, uiState.lzeMenitKosik, akce) }
+    RadaPredvoleb(MEZERA_PRODEJE, vyska, Modifier.fillMaxWidth()) {
+        uiState.predvolby.forEach { p -> PredvolbaVRade(p, uiState.lzePridatRadek, akce) }
         OutlinedButton(
             onClick = akce.onDalsiPredvolby,
             enabled = uiState.lzeMenitKosik,
-            modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+            contentPadding = ODSAZENI_PREDVOLBY_V_RADE,
         ) {
-            Text(text = stringResource(Res.string.sale_presets_more), style = MaterialTheme.typography.labelMedium)
+            Text(
+                text = stringResource(Res.string.sale_presets_more),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+            )
         }
     }
 }
+
+@Composable
+private fun PredvolbaVRade(p: Predvolba, povoleno: Boolean, akce: ProdejAkce) {
+    OutlinedButton(
+        onClick = { akce.onPredvolba(p) },
+        enabled = povoleno,
+        shape = MaterialTheme.shapes.large,
+        contentPadding = ODSAZENI_PREDVOLBY_V_RADE,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = p.nazev,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(text = formatKc(p.cena), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+    }
+}
+
+private val ODSAZENI_PREDVOLBY_V_RADE = PaddingValues(5.dp)
 
 @Composable
 private fun TlacitkoPredvolby(p: Predvolba, povoleno: Boolean, akce: ProdejAkce) {
@@ -568,151 +772,12 @@ private fun PredvolbySheet(uiState: ProdejUiState, akce: ProdejAkce) {
                 horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
                 verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
             ) {
-                uiState.predvolby.forEach { p -> TlacitkoPredvolby(p, uiState.lzeMenitKosik, akce) }
+                uiState.predvolby.forEach { p -> TlacitkoPredvolby(p, uiState.lzePridatRadek, akce) }
             }
         }
     }
 }
 
-@Composable
-private fun Cislovnik(povoleno: Boolean, akce: ProdejAkce) {
-    val rozmery = PokladnaTheme.rozmery
-    val radky = listOf(listOf("7", "8", "9"), listOf("4", "5", "6"), listOf("1", "2", "3"), listOf("00", "0", "⌫"))
-    Column(verticalArrangement = Arrangement.spacedBy(rozmery.mezera / 2)) {
-        radky.forEach { radek ->
-            Row(horizontalArrangement = Arrangement.spacedBy(rozmery.mezera / 2)) {
-                radek.forEach { znak ->
-                    OutlinedButton(
-                        onClick = {
-                            when (znak) {
-                                "00" -> akce.onDveNuly()
-                                "⌫" -> akce.onSmazPosledni()
-                                else -> akce.onCislice(znak.single())
-                            }
-                        },
-                        enabled = povoleno,
-                        modifier = Modifier.weight(1f).heightIn(min = rozmery.tlacitkoVyska),
-                    ) {
-                        Text(text = znak, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HlavniAkce(uiState: ProdejUiState, akce: ProdejAkce) {
-    val rozmery = PokladnaTheme.rozmery
-    // QR v playgroundu i v PRODUKCI (od 19. 12. 2026); skrytí řídí `qrZapnuto`
-    val qr: @Composable (Modifier) -> Unit = { m ->
-        if (uiState.qrZapnuto) {
-            OutlinedButton(
-                onClick = akce.qr.onQr,
-                enabled = uiState.lzeQr,
-                contentPadding = if (LocalZkusebni.current) PADDING_ZKOUSKA else ButtonDefaults.ContentPadding,
-                modifier = m.heightIn(min = rozmery.hlavniAkceVyska),
-            ) {
-                if (LocalZkusebni.current) {
-                    JedenRadekZkousky(MistoZkousky.PRODEJ_QR.text())
-                } else {
-                    Text(text = MistoZkousky.PRODEJ_QR.text(), style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
-    }
-    val hotove: @Composable (Modifier) -> Unit = { m ->
-        if (LocalZkusebni.current) {
-            HotoveZkouska(uiState, akce, m)
-        } else {
-            PrimaryActionButton(
-                text = if (uiState.probiha) {
-                    stringResource(Res.string.sale_saving)
-                } else {
-                    stringResource(Res.string.sale_cash, formatKc(uiState.celkemHotove))
-                },
-                onClick = akce.onHotove,
-                enabled = uiState.lzeHotove,
-                modifier = m,
-            )
-        }
-    }
-    if (LocalZkusebni.current) {
-        // zkouška: dlouhé popisky pod sebou na celou šířku (vejdou se i při písmu 200 % a na úzkém displeji)
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(bottom = rozmery.mezera),
-            verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
-        ) {
-            qr(Modifier.fillMaxWidth())
-            hotove(Modifier)
-        }
-    } else {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = rozmery.mezera),
-            horizontalArrangement = Arrangement.spacedBy(rozmery.mezera),
-        ) {
-            qr(Modifier.weight(1f))
-            hotove(Modifier.weight(2f))
-        }
-    }
-}
-
-/**
- * Hlavní akce ve zkoušce: jeden řádek „ZKOUŠKA – HOTOVĚ  částka“, který se automaticky zmenší, aby se vešel celý (i
- * 123 456 Kč při písmu 200 % na šířce 360 dp). Výška tlačítka se nemění.
- */
-@Composable
-private fun HotoveZkouska(uiState: ProdejUiState, akce: ProdejAkce, modifier: Modifier) {
-    Button(
-        onClick = akce.onHotove,
-        enabled = uiState.lzeHotove,
-        shape = MaterialTheme.shapes.medium,
-        contentPadding = PADDING_ZKOUSKA,
-        modifier = modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.hlavniAkceVyska),
-    ) {
-        JedenRadekZkousky(
-            if (uiState.probiha) {
-                stringResource(Res.string.sale_saving)
-            } else {
-                MistoZkousky.PRODEJ_HOTOVE.text(formatKc(uiState.celkemHotove))
-            },
-        )
-    }
-}
-
-private val PADDING_ZKOUSKA = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-
-/** Popisek tlačítka na jeden řádek: velikost písma klesá z `labelLarge` až na 8 sp, text se nikdy nezalomí. */
-@Composable
-private fun JedenRadekZkousky(text: String) {
-    val styl = MaterialTheme.typography.labelLarge
-    BasicText(
-        text = text,
-        style = styl.copy(color = LocalContentColor.current, textAlign = TextAlign.Center),
-        maxLines = 1,
-        softWrap = false,
-        autoSize = TextAutoSize.StepBased(minFontSize = MIN_PISMO_ZKOUSKA, maxFontSize = styl.fontSize),
-    )
-}
-
-/** Celková částka vedle „Část hotově“: vždy jeden řádek, zmenší se jen dlouhá částka při velkém písmu. */
-@Composable
-private fun CastkaProdeje(castka: Halere, modifier: Modifier) {
-    val styl = MaterialTheme.typography.displaySmall
-    BasicText(
-        text = formatKc(castka),
-        style = styl.copy(color = LocalContentColor.current, fontWeight = FontWeight.Bold, textAlign = TextAlign.End),
-        maxLines = 1,
-        softWrap = false,
-        autoSize = TextAutoSize.StepBased(minFontSize = MIN_PISMO_CASTKY, maxFontSize = styl.fontSize),
-        modifier = modifier,
-    )
-}
-
-private val MIN_PISMO_ZKOUSKA = 8.sp
-private val MIN_PISMO_CASTKY = 8.sp
-
-private const val PREDVOLBY_RAD = 2
 private val PRIJATO_PREDVOLBY = listOf(100L, 200L, 500L, 1_000L)
 private const val HALERU_NA_KC = 100L
 

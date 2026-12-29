@@ -86,7 +86,7 @@ private fun RadekMenu(text: String, onClick: () -> Unit) {
     }
 }
 
-/** Tlačítko ☰ (≥ 56 dp), které otevírá menu. */
+/** Tlačítko ☰ (≥ 48 dp), které otevírá menu. */
 @Composable
 fun MenuTlacitko(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val popis = stringResource(Res.string.menu_open)
@@ -94,8 +94,8 @@ fun MenuTlacitko(onClick: () -> Unit, modifier: Modifier = Modifier) {
         onClick = onClick,
         contentPadding = PaddingValues(0.dp),
         modifier = modifier
-            .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
-            .widthIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
+            .heightIn(min = PokladnaTheme.rozmery.dotykMin)
+            .widthIn(min = PokladnaTheme.rozmery.dotykMin)
             .semantics { contentDescription = popis },
     ) {
         Text(text = "☰", style = MaterialTheme.typography.headlineSmall)

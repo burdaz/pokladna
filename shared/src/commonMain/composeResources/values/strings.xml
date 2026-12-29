@@ -43,7 +43,15 @@
     <!-- Prodej -->
     <string name="sale_loading_title">Načítám evidenci…</string>
     <string name="sale_loading_text">Chvilku strpení, otevírám databázi.</string>
-    <string name="sale_cash">HOTOVĚ  %1$s</string>
+    <string name="sale_cash">Hotově</string>
+    <string name="sale_qr_cash">QR +\nHotově</string>
+    <string name="sale_cash_rounded">hotově %1$s</string>
+    <string name="sale_entering">Zadáváte</string>
+    <string name="sale_entering_amount">+ %1$s</string>
+    <string name="sale_add">Přidat</string>
+    <!-- popisy pro čtečku u ⌫ a „−“ -->
+    <string name="sale_delete_digit">Smazat poslední číslici</string>
+    <string name="sale_remove_one">Odebrat jeden kus: %1$s</string>
     <string name="sale_saving">Ukládám…</string>
     <string name="sale_default_description">Zboží</string>
     <string name="sale_to_pay">K zaplacení</string>
@@ -146,6 +154,7 @@
     <string name="chip_pending">Čeká: %1$d</string>
     <string name="chip_all_done">Vše evidováno</string>
     <string name="chip_all_done_test">Vše přijato (test)</string>
+    <string name="chip_all_done_test_short">Vše přijato</string>
 
     <!-- Potvrzení -->
     <string name="confirm_sold">Prodáno</string>
