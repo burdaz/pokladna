@@ -54,7 +54,7 @@ internal fun KZaplaceni(uiState: ProdejUiState, modifier: Modifier = Modifier) {
         shape = MaterialTheme.shapes.medium,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = K_ZAPLACENI_ODSAZENI),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MEZERA_PRODEJE),
         ) {
@@ -82,15 +82,10 @@ internal fun KZaplaceni(uiState: ProdejUiState, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-internal fun vyskaPlateb() = with(LocalDensity.current) {
-    maxOf(VYSKA_PLATEB_MIN, (2 * RADEK_PLATBY_SP).sp.toDp() + 8.dp)
-}
-
 /** Zleva „QR + Hotově“, QR, Hotově; bez QR jen Hotově přes celou šířku. */
 @Composable
 internal fun Platby(uiState: ProdejUiState, akce: ProdejAkce) {
-    val vyska = vyskaPlateb()
+    val vyska = with(LocalDensity.current) { vyskaPlateb { it.sp.toDp().value }.dp }
     val hotove: @Composable (Modifier) -> Unit = { m ->
         Button(
             onClick = akce.onHotove,
@@ -258,6 +253,8 @@ private const val FONT_POPISEK_ZADANI = 1.3f
 
 /** Odsazení popisku levého tlačítka z obou stran dohromady. */
 private const val REZERVA_POPISKU = 10f
+
+internal val VYSKA_RADKU_QR = 48.dp
 
 internal val ODSAZENI_PLATBY = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
 private val ODSAZENI_KLAVESY = PaddingValues(horizontal = 4.dp, vertical = 0.dp)

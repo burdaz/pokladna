@@ -193,6 +193,9 @@ data class ProdejUiState(
     val kartaQrVidet: Boolean
         get() = kartaNedokoncene != null || propadleQr.isNotEmpty() || pripominkaHotovosti != null
 
+    /** Se zobrazeným číselníkem: QR, která nepatří ke košíku a brání nové (nedokončená nebo propadlá). */
+    val maCiziQr: Boolean get() = ciselnikVidet && (kartaNedokoncene != null || propadleQr.isNotEmpty())
+
     /** Zobrazená karta „Nedokončená QR“. */
     val kartaNedokoncene: NedokoncenaQrKarta? get() = nedokoncenaQr.takeUnless { qrSeOtevira }
 

@@ -187,9 +187,60 @@ private fun ProdejKosikVelkePismo200Preview() = Obal(pismo = 2f) {
     ProdejObsah(prodej("90", kosik, chip = ChipFronty.Ceka(2)), true, ProdejAkce.Zadne)
 }
 
-// Referenční zařízení 360×800 dp (Motorola): číselník, součet, předvolby (≥ 2 řady) a Hotově bez scrollu.
-// Rozpočet výšky: 800 − banner 54 − navigace 48 = 698 dp; pevné části ≈ 594 dp (lišta 54 + 5 mezer × 12 + předvolby
-// ≤ 118 + součet 44 + číselník 4 × 56 + 3 × 6 = 242 + akce 64 + 12), na košík zbývá ≈ 104 dp (130 %: ≈ 55 dp).
+// Rozložení podle výšky (docs/57): 360×800 předvolby v řadě; 360×640 a 200 % pod tlačítkem v liště nebo posuv.
+@Preview(widthDp = 360, heightDp = 640)
+@Composable
+private fun ProdejMalyDisplejPreview() = Obal {
+    ProdejObsah(prodej("60", KOSIK_QR), true, ProdejAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 640)
+@Composable
+private fun ProdejMalyDisplejPismo200Preview() = Obal(pismo = 2f) {
+    ProdejObsah(prodej("123456", KOSIK_QR), true, ProdejAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejPismo200Preview() = Obal(pismo = 2f) {
+    ProdejObsah(prodej("60", KOSIK_QR), true, ProdejAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejHaleryPreview() = Obal {
+    val kosik = listOf(RadekKosiku("Perník", 1, Halere(2_450), 1))
+    ProdejObsah(prodej(kosik = kosik), true, ProdejAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejDlouhePredvolbyPreview() = Obal {
+    val predvolby = listOf(
+        Predvolba(1, "Med květový pastovaný se skořicí 500 g", Halere(18_000)),
+        Predvolba(2, "Medovina tradiční z lipového medu 0,75 l", Halere(25_000)),
+        Predvolba(3, "Svíčka", Halere(9_000)),
+    )
+    ProdejObsah(prodej(predvolby = predvolby), true, ProdejAkce.Zadne)
+}
+
+// Cizí nedokončená QR na nízkém displeji: řádek s odkazem na kartu.
+@Preview(widthDp = 360, heightDp = 640)
+@Composable
+private fun ProdejCiziQrMalyDisplejPreview() = Obal {
+    val karta = NedokoncenaQrKarta("2710000123", 1_800_000_000L, Halere(36_000), Halere(36_000))
+    ProdejObsah(prodej("90").copy(nedokoncenaQr = karta), true, ProdejAkce.Zadne)
+}
+
+// Karta QR z košíku: číselník je schovaný a naťukaná částka je poslední řádek.
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejQrZKosikuSNatukanouPreview() = Obal {
+    val karta = NedokoncenaQrKarta("2710000123", 1_800_000_000L, Halere(45_000), Halere(45_000))
+    val stav = prodej("90", KOSIK_QR).copy(nedokoncenaQr = karta, rezervaceKosiku = karta.poradCis)
+    ProdejObsah(stav, true, ProdejAkce.Zadne)
+}
+
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun ProdejPrazdny360x800Preview() = Obal {
@@ -207,7 +258,7 @@ private fun ProdejKosik360x800Pismo130Preview() = Obal(pismo = 1.3f) {
     ProdejObsah(prodej("90", kosik, chip = ChipFronty.VseEvidovano), true, ProdejAkce.Zadne)
 }
 
-// Předvolby: víc než 2 řady → „Další“ (sheet se všemi), blok hned pod částkou i při prázdném košíku.
+// Předvolby: co se nevejde do řady, je pod „Další“ (sheet se všemi).
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun ProdejMnohoPredvoleb360x800Preview() = Obal {

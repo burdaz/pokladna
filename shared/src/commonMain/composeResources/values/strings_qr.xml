@@ -14,6 +14,8 @@
 
     <!-- Prodej: karty nedokončené a propadlé QR -->
     <string name="qr_card_title">Nedokončená QR platba</string>
+    <!-- Prodej na nízkém displeji: řádek s odkazem na kartu mimo obraz -->
+    <string name="qr_card_link">Nevyřízená QR platba ›</string>
     <string name="qr_card_text">Doklad č. %1$s na %2$s, číslo přiděleno v %3$s. Pokud zákazník platbu už odeslal, zvolte Dokončit a Zaplaceno.</string>
     <string name="qr_amount_unknown">částku nezjištěnou</string>
     <string name="qr_card_cart_locked">Košík teď nejde změnit. Nejdřív dokončete nebo zrušte QR platbu.</string>
