@@ -82,8 +82,8 @@ class ProdejViewModelKombinovanaTest {
     @Test
     fun jenZrusitNechaKosikAPripomeneHotovost() = testVm {
         val s = sKombinaci()
-        // karta nedokončené QR číselník nechá (s dřívější QR se smí dál prodávat), jen „Část hotově“ ustoupí
-        assertTrue(s.vm.uiState.value.ciselnikVidet && s.vm.uiState.value.kartaQrVidet)
+        // QR z tohoto košíku ho zamyká: zakázaný číselník uvolní místo kartě s důvodem
+        assertTrue(!s.vm.uiState.value.ciselnikVidet && s.vm.uiState.value.kartaQrVidet)
         s.vm.zeptejSeNaZruseniQr(s.karta())
         s.vm.zrusQr()
         assertEquals(listOf("2710000002"), s.jadro.prodej.zrusena)

@@ -171,11 +171,13 @@ data class ProdejUiState(
 
     /**
      * Číselník a předvolby ustoupí kartě času a připomínce převzaté hotovosti (vrátí se po „Rozumím“). Nedokončené QR
-     * ne: s dřívější otevřenou QR se smí dál prodávat hotově. U nejasného výsledku je číselník stejně zakázaný,
-     * místo dostane karta s tlačítkem (ne u `Hotovo`: po každém prodeji by probliklo rozložení).
+     * ne: s dřívější otevřenou QR se smí dál prodávat hotově. U nejasného výsledku a u QR z tohoto košíku je číselník
+     * stejně zakázaný, místo dostane karta s důvodem a tlačítky (ne u `Hotovo` ani `qrSePripravuje`: probliklo by
+     * rozložení).
      */
     val ciselnikVidet: Boolean
-        get() = !cas.blokuje && !nejasny && (pripominkaHotovosti == null || nedokoncenaQr != null)
+        get() = !cas.blokuje && !nejasny && rezervaceKosiku == null &&
+            (pripominkaHotovosti == null || nedokoncenaQr != null)
 
     /** Vrácené drobné, jen je-li zadáno přijato. */
     val vratit: Halere? get() = prijato?.let { Halere(maxOf(0L, it.hodnota - celkemHotove.hodnota)) }
@@ -433,7 +435,14 @@ class ProdejViewModel internal constructor(
     ): ProdejUiState {
         val radky = radky(l)
         // výsledek „Zaplaceno“ QR patří QR obrazovce a `NeverohodnyCas` kartě času; chyba se v Prodeji neukazuje
-        val stav = if (sp is StavProdeje.Selhal && patriJinemu(sp)) StavProdeje.Volny else sp
+        val stav = when {
+            sp is StavProdeje.Selhal && patriJinemu(sp) -> StavProdeje.Volny
+
+            // relace je volná, ale čtení rezervace selhalo: košík je zamčený, karta „Ověřit znovu“ musí zůstat
+            sp is StavProdeje.Volny && l.hledana != null -> StavProdeje.Nejasny(TypOperace.QR_REZERVACE)
+
+            else -> sp
+        }
         val propadle = e.upozorneni.filterIsInstance<UpozorneniPriOtevreni.PropadlaQrPoRestartu>()
             .map { PropadlaQrKarta(it.poradCis, it.pridelen, Halere(it.castkaQr), Halere(it.celkem)) }
         // po volbě nového čísla zařízení rezervace propadne, zákazník ji ale mohl zaplatit: košík drží dál
@@ -772,9 +781,14 @@ class ProdejViewModel internal constructor(
     /** Potvrzení po varování → `zaevidujPropadlouQr`; Potvrzení tržby se otevře po `Hotovo`. */
     fun zaevidujPropadlou() {
         val k = lokalni.value.dialogPropadla ?: return
+        val predchozi = lokalni.value.evidovanaPropadla
         lokalni.update { it.copy(dialogPropadla = null, evidovanaPropadla = k.poradCis) }
         val castHotove = Halere(k.celkem.hodnota - k.castkaQr.hodnota)
-        if (!relace.zaevidujPropadlouQr(k.poradCis, k.celkem, castHotove)) hlaska(HlaskaQr.Obsazeno)
+        if (!relace.zaevidujPropadlouQr(k.poradCis, k.celkem, castHotove)) {
+            // nespustilo se: platí číslo operace, která ještě běží nebo čeká na ověření
+            lokalni.update { it.copy(evidovanaPropadla = predchozi) }
+            hlaska(HlaskaQr.Obsazeno)
+        }
     }
 
     /** „Platba nepřišla“ je nevratná: nejdřív potvrzení s číslem a částkou. */
@@ -863,7 +877,11 @@ class ProdejViewModel internal constructor(
 
     fun zavriPredvolby() = lokalni.update { it.copy(predvolbyVse = false) }
 
-    fun overZnovu() = relace.overZnovu()
+    fun overZnovu() {
+        // relace už ověřila, čeká se jen na čtení rezervace tohoto košíku
+        if (relace.stav.value is StavProdeje.Volny && lokalni.value.hledana != null) nactiRezervaci()
+        relace.overZnovu()
+    }
 
     /** Zavře kartu chyby po `Selhal` (košík zůstane). */
     fun zahodChybu() = relace.novy()

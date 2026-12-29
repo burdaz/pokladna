@@ -561,6 +561,64 @@ class ProdejViewModelQrTest {
         assertEquals(1, s.jadro.prodej.pocetRezervaci)
     }
 
+    /** Před rezervací se teprve čte účet: relace je volná, takže Hotově i změnu košíku drží jen zámek z ťuknutí. */
+    @Test
+    fun cteniUctuPredRezervaciKosikDrzi() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        val brana = CompletableDeferred<Unit>()
+        s.jadro.nastaveni.branaCteniProdejce = brana
+        s.vm.qr()
+        assertIs<StavProdeje.Volny>(s.relace.stav.value)
+        assertTrue(s.vm.uiState.value.qrSePripravuje)
+        s.zkusZmenitAZaplatit()
+        assertEquals(0, s.jadro.prodej.pocetProdeju)
+        brana.complete(Unit)
+        assertEquals(0, s.jadro.prodej.pocetProdeju)
+        assertEquals(Halere(36_000), s.jadro.prodej.rezervujVolani.single().second)
+        assertEquals(2, s.vm.uiState.value.kosik.single().mnozstvi)
+        assertEquals("2710000002", s.vm.uiState.value.rezervaceKosiku)
+    }
+
+    /** Hotově čeká na ověření času a obsluha mezitím ťukne na QR: po ověření smí vzniknout jen QR. */
+    @Test
+    fun hotoveCekajiciNaCasPoTuknutiNaQrNeproda() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        val brana = CompletableDeferred<Unit>()
+        backgroundScope.launch { s.relace.vykonej { brana.await() } } // jiné čtení drží Mutex
+        val overeni = s.jadro.prodej.pocetOverCas
+        s.vm.hotove()
+        s.vm.qr()
+        assertEquals(overeni, s.jadro.prodej.pocetOverCas, "obě ťuknutí čekají na ověření času")
+        brana.complete(Unit)
+        assertEquals(0, s.jadro.prodej.pocetProdeju)
+        assertEquals(1, s.jadro.prodej.pocetRezervaci)
+        assertEquals("2710000002", s.vm.uiState.value.rezervaceKosiku)
+    }
+
+    /** O nejasném zrušení rozhodne až ověření: otevřená QR košík drží dál, zrušená ho pustí. */
+    @Test
+    fun nejasneZruseniKosikPustiJenKdyzJeQrZrusena() = testVm {
+        for (zrusena in listOf(false, true)) {
+            val s = sestav()
+            s.vm.naplnKosik()
+            s.vm.qr()
+            s.jadro.prodej.zrus = ProdejVysledek.Chyba("x")
+            s.jadro.prodej.otevrenaVynucena = ProdejVysledek.Chyba("cteni")
+            s.zrusNedokoncenou()
+            assertTrue(s.vm.uiState.value.nejasny)
+            assertEquals("2710000002", s.vm.uiState.value.rezervaceKosiku)
+            s.jadro.prodej.otevrenaVynucena = null
+            if (zrusena) s.jadro.prodej.rezervace = null
+            s.vm.overZnovu()
+            assertFalse(s.vm.uiState.value.nejasny)
+            assertEquals(!zrusena, s.vm.uiState.value.kosikZamcen, "zrušená: $zrusena")
+            s.vm.hotove()
+            assertEquals(if (zrusena) 1 else 0, s.jadro.prodej.pocetProdeju, "zrušená: $zrusena")
+        }
+    }
+
     @Test
     fun neuspesnaRezervaceKosikOdemkne() = testVm {
         val s = sestav()
@@ -616,6 +674,24 @@ class ProdejViewModelQrTest {
         assertTrue(s.vm.uiState.value.lzeMenitKosik && s.vm.uiState.value.lzeHotove)
     }
 
+    /** Ověření projde, ale následné čtení rezervace selže: zamčený košík nesmí zůstat bez „Ověřit znovu“. */
+    @Test
+    fun chybaCteniPoOvereniNechaKartuOveritZnovu() = testVm {
+        val s = sestav()
+        s.jadro.prodej.rezervuj = ProdejVysledek.Chyba("x")
+        s.jadro.prodej.otevrenaVynucena = ProdejVysledek.Chyba("cteni")
+        s.vm.naplnKosik()
+        s.vm.qr()
+        s.jadro.prodej.otevrenaVynucena = null
+        s.jadro.prodej.otevrenaPostupne += listOf(ProdejVysledek.Ok(null), ProdejVysledek.Chyba("cteni"))
+        s.vm.overZnovu()
+        assertIs<StavProdeje.Volny>(s.relace.stav.value)
+        assertTrue(s.vm.uiState.value.nejasny && s.vm.uiState.value.kosikZamcen)
+        s.vm.overZnovu()
+        assertFalse(s.vm.uiState.value.nejasny)
+        assertTrue(s.vm.uiState.value.lzeMenitKosik && s.vm.uiState.value.lzeHotove)
+    }
+
     /** Čtení po commitu vidí rezervaci zavřenou dřív, než „Ověřit znovu“ tržbu najde; košík se vyprázdnit musí. */
     @Test
     fun nejasneZaplacenoPoOvereniKosikVyprazdni() = testVm {
@@ -644,6 +720,7 @@ class ProdejViewModelQrTest {
         s.vm.naplnKosik()
         s.vm.cislice('5')
         assertTrue(s.vm.uiState.value.lzeMenitKosik && s.vm.uiState.value.lzeHotove)
+        assertTrue(s.vm.uiState.value.ciselnikVidet)
         assertNull(s.vm.uiState.value.rezervaceKosiku)
         s.vm.hotove()
         assertEquals(1, s.jadro.prodej.pocetProdeju)
@@ -669,6 +746,37 @@ class ProdejViewModelQrTest {
         s.vm.zeptejSeNaPropadlou(s.vm.uiState.value.propadleQr.single())
         s.vm.zaevidujPropadlou()
         assertTrue(s.vm.uiState.value.kosik.isEmpty())
+    }
+
+    /** Tržba za propadlou QR vyprázdní jen košík, ze kterého QR vznikla, a to i po nejasném výsledku. */
+    @Test
+    fun zaevidovanaPropadlaVyprazdniJenSvujKosik() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        s.vm.qr()
+        s.propadni()
+        s.jadro.prodej.zaevidujPropadlou = ProdejVysledek.Chyba("x")
+        s.jadro.prodej.posledniPoPropadle = ProdejVysledek.Chyba("cteni")
+        s.vm.zeptejSeNaPropadlou(s.vm.uiState.value.propadleQr.single())
+        s.vm.zaevidujPropadlou()
+        s.jadro.upozorneniFlow.value = emptyList() // commit proběhl, core kartu odebral
+        assertTrue(s.vm.uiState.value.nejasny)
+        s.zkusZmenitAZaplatit()
+        assertEquals(2, s.vm.uiState.value.kosik.single().mnozstvi)
+        s.jadro.prodej.posledni = ProdejVysledek.Ok(hotova(6, "2710000003", Halere(36_000)))
+        s.vm.overZnovu()
+        assertIs<StavProdeje.Hotovo>(s.relace.stav.value)
+        assertTrue(s.vm.uiState.value.kosik.isEmpty())
+        assertEquals(0, s.jadro.prodej.pocetProdeju)
+
+        // po restartu aplikace: propadlá QR k novému košíku nepatří
+        val cizi = sestav()
+        cizi.propadni()
+        cizi.vm.naplnKosik()
+        cizi.vm.zeptejSeNaPropadlou(cizi.vm.uiState.value.propadleQr.single())
+        cizi.vm.zaevidujPropadlou()
+        assertIs<StavProdeje.Hotovo>(cizi.relace.stav.value)
+        assertEquals(2, cizi.vm.uiState.value.kosik.single().mnozstvi)
     }
 
     @Test
