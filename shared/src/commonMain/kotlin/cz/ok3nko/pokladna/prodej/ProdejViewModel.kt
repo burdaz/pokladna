@@ -61,29 +61,30 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
-/**
- * Řádek košíku; částky v haléřích (v 4c-1 vždy celé Kč). [volna] = částka z číselníku (výchozí popis), odebírá se
- * smazáním vstupu.
- */
-data class RadekKosiku(
-    val nazev: String,
-    val mnozstvi: Int,
-    val cenaKs: Halere,
-    val predvolbaId: Long? = null,
-    val volna: Boolean = false,
-) {
+/** Řádek košíku; částky v haléřích (v 4c-1 vždy celé Kč). Ručně zadaná částka nemá [predvolbaId]. */
+data class RadekKosiku(val nazev: String, val mnozstvi: Int, val cenaKs: Halere, val predvolbaId: Long? = null) {
     val celkem: Halere get() = Halere(cenaKs.hodnota * mnozstvi)
 }
+
+/** Naposledy přidaný řádek košíku; [poradi] odliší dvě stejné události (obrazovka na ni posune). */
+data class Pridano(val index: Int, val poradi: Int)
+
+/** `core` bere nejvýš 200 položek (`ValidaceProdeje`); jedno místo zbývá naťukané částce. */
+internal const val MAX_RADKU = 199
 
 /** Stav obrazovky Prodej. Bez hotových textů (texty z Compose resources). */
 data class ProdejUiState(
     /** Číslice zadané částky v celých Kč (bez úvodních nul). */
     val vstup: String = "",
+    /** Jen zapsané položky; naťukaná částka je zvlášť v [rozepsana]. */
     val kosik: List<RadekKosiku> = emptyList(),
+    /** Naťukaná částka s výchozím popisem; `null` = nic nenaťukáno. */
+    val rozepsana: RadekKosiku? = null,
+    /** Poslední přidaný řádek; `null` po odebrání a vyprázdnění. */
+    val pridano: Pridano? = null,
     val predvolby: List<Predvolba> = emptyList(),
     /** `false`, dokud se předvolby z databáze nenačetly (prázdný seznam ≠ nenačteno). */
     val predvolbyNactene: Boolean = false,
-    val celkem: Halere = Halere(0),
     /** `null` = jádro (ještě) neběží. */
     val pripravenost: Pripravenost? = null,
     val chip: ChipFronty = ChipFronty.Neznamy,
@@ -130,6 +131,13 @@ data class ProdejUiState(
     /** Počet tržeb čekajících na odeslání (`StavFronty.cekajici`). */
     val cekajici: Int = 0,
 ) {
+    /** Zapsané položky i naťukaná částka: tolik se zaplatí. */
+    val celkem: Halere
+        get() = Halere(kosik.sumOf { it.celkem.hodnota } + (rozepsana?.celkem?.hodnota ?: 0L))
+
+    /** Výchozí popis se ještě nenačetl: `core` by řádek bez názvu odmítl. */
+    val popisChybi: Boolean get() = rozepsana?.nazev?.isBlank() == true
+
     /** Pruh „Na pozadí se tržby neodesílají“: omezené pozadí a něco čeká; na Androidu nikdy. */
     val pruhPozadi: Boolean get() = pozadiOmezene && cekajici > 0
 
@@ -158,11 +166,17 @@ data class ProdejUiState(
     /** Číselník, ⌫, předvolby a „−“. */
     val lzeMenitKosik: Boolean get() = prodejDostupny && !kosikZamcen && !hotoveBezi
 
+    /** Další řádek košíku (předvolby, „Přidat“). */
+    val lzePridatRadek: Boolean get() = lzeMenitKosik && kosik.size < MAX_RADKU
+
+    val lzePridat: Boolean get() = lzePridatRadek && rozepsana != null && !popisChybi
+
     /** K úhradě hotově: [celkem] na celé Kč (pravidlo `core`); QR se platí přesně [celkem]. */
     val celkemHotove: Halere get() = zaokrouhlenaHotovost(celkem)
 
     /** Hotově i QR stojí, dokud karta času blokuje (hotovost se nesmí převzít dřív, docs/29 kap. 4.3). */
-    val hotoveMozne: Boolean get() = prodejDostupny && celkemHotove.hodnota > 0 && !kosikZamcen && !cas.blokuje
+    val hotoveMozne: Boolean
+        get() = prodejDostupny && celkemHotove.hodnota > 0 && !popisChybi && !kosikZamcen && !cas.blokuje
 
     /** Tlačítko Hotově; po ťuknutí se zakáže, rozběhnutý prodej se řídí [hotoveMozne]. */
     val lzeHotove: Boolean get() = hotoveMozne && !hotoveBezi
@@ -173,7 +187,7 @@ data class ProdejUiState(
     /** QR na celek i na část; dokud existuje nedokončená nebo propadlá QR, nový QR nelze (`RezervaceExistuje`). */
     val lzeQr: Boolean
         get() = qrZapnuto && prodejDostupny && celkem.hodnota > 0 && nedokoncenaQr == null && propadleQr.isEmpty() &&
-            !kosikZamcen && !hotoveBezi && !cas.blokuje
+            !popisChybi && !kosikZamcen && !hotoveBezi && !cas.blokuje
 
     /** Karta QR nad košíkem (nedokončená, propadlá) nebo připomínka převzaté hotovosti. */
     val kartaQrVidet: Boolean
@@ -223,6 +237,9 @@ class ProdejViewModel internal constructor(
     private data class Lokalni(
         val vstup: String = "",
         val kosik: List<RadekKosiku> = emptyList(),
+        val pridano: Pridano? = null,
+        /** Počítadlo pro [Pridano]; nikdy se nenuluje. */
+        val poradi: Int = 0,
         val sheetOtevren: Boolean = false,
         val prijato: Halere? = null,
         val posledni: HotovaTrzba? = null,
@@ -317,6 +334,7 @@ class ProdejViewModel internal constructor(
                             it.copy(
                                 vstup = "",
                                 kosik = emptyList(),
+                                pridano = null,
                                 sheetOtevren = false,
                                 prijato = null,
                                 vazba = null,
@@ -454,7 +472,6 @@ class ProdejViewModel internal constructor(
         nc: NastaveniCasuUi,
         c: PotvrzeniCasuUi,
     ): ProdejUiState {
-        val radky = radky(l)
         // výsledek „Zaplaceno“ QR patří QR obrazovce a `NeverohodnyCas` kartě času; chyba se v Prodeji neukazuje
         val vlastni = if (sp is StavProdeje.Selhal && patriJinemu(sp)) StavProdeje.Volny else sp
         // relace je volná, ale čtení rezervace selhalo: košík je zamčený, karta „Ověřit znovu“ musí zůstat
@@ -469,10 +486,11 @@ class ProdejViewModel internal constructor(
         val nevyrizena = l.vazba?.takeIf { v -> !v.uzavrena || propadle.any { it.poradCis == v.poradCis } }
         return ProdejUiState(
             vstup = l.vstup,
-            kosik = radky,
+            kosik = l.kosik,
+            rozepsana = rozepsana(l),
+            pridano = l.pridano,
             predvolby = p.seznam,
             predvolbyNactene = p.nacteno,
-            celkem = Halere(radky.sumOf { it.celkem.hodnota }),
             pripravenost = e.pripravenost,
             chip = e.chip,
             stavProdeje = stav,
@@ -515,15 +533,14 @@ class ProdejViewModel internal constructor(
                 NedokoncenaQrKarta(it.poradCis, it.pridelen, it.castkaQr?.let(::Halere), it.celkem?.let(::Halere))
             }
 
-    /** Řádky košíku včetně volné částky z číselníku (řádek s výchozím popisem); `celkem` = jejich součet. */
-    private fun radky(l: Lokalni): List<RadekKosiku> {
+    /** Naťukaná částka z číselníku jako řádek s výchozím popisem. */
+    private fun rozepsana(l: Lokalni): RadekKosiku? {
         val kc = l.vstup.toLongOrNull() ?: 0L
-        return if (kc > 0) {
-            l.kosik + RadekKosiku(l.vychoziPopis, 1, Halere(kc * HALERU_NA_KC), volna = true)
-        } else {
-            l.kosik
-        }
+        return if (kc > 0) RadekKosiku(l.vychoziPopis, 1, Halere(kc * HALERU_NA_KC)) else null
     }
+
+    /** Co se zaplatí: zapsané položky a naťukaná částka jako poslední. */
+    private fun radkyKPlatbe(l: Lokalni): List<RadekKosiku> = l.kosik + listOfNotNull(rozepsana(l))
 
     // --- číselník a košík ---
 
@@ -544,32 +561,39 @@ class ProdejViewModel internal constructor(
         zmenKosik { it.copy(vstup = it.vstup.dropLast(1)) }
     }
 
-    fun smazVse() {
-        zmenKosik { it.copy(vstup = "", kosik = emptyList(), prijato = null) }
+    /** „Přidat“: naťukanou částku zapíše do košíku jako vlastní řádek (i vedle stejné částky). */
+    fun pridat() {
+        zmenKosik { l ->
+            val r = rozepsana(l) ?: return@zmenKosik l
+            if (r.nazev.isBlank() || l.kosik.size >= MAX_RADKU) return@zmenKosik l
+            l.copy(vstup = "", kosik = l.kosik + r).oznac(l.kosik.size)
+        }
     }
+
+    private fun Lokalni.oznac(index: Int) = copy(poradi = poradi + 1, pridano = Pridano(index, poradi + 1))
 
     /** Ťuk na předvolbu: přidá jednu položku (stejná předvolba zvýší množství). */
     fun pridejPredvolbu(p: Predvolba) {
         zmenKosik { l ->
             // sloučit jen při shodě id, ceny i názvu: po změně předvolby se stará cena nesmí dostat do EET
             val i = l.kosik.indexOfFirst { it.predvolbaId == p.id && it.cenaKs == p.cena && it.nazev == p.nazev }
+            if (i < 0 && l.kosik.size >= MAX_RADKU) return@zmenKosik l
             val novy = if (i < 0) {
                 l.kosik + RadekKosiku(p.nazev, 1, p.cena, p.id)
             } else {
                 l.kosik.toMutableList().also { it[i] = it[i].copy(mnozstvi = it[i].mnozstvi + 1) }
             }
-            l.copy(kosik = novy, predvolbyVse = false)
+            l.copy(kosik = novy, predvolbyVse = false).oznac(if (i < 0) l.kosik.size else i)
         }
     }
 
     /** Odebere jednu jednotku řádku košíku. */
     fun odeberJednotku(index: Int) {
         zmenKosik { l ->
-            if (index == l.kosik.size && radky(l).getOrNull(index)?.volna == true) return@zmenKosik l.copy(vstup = "")
             val r = l.kosik.getOrNull(index) ?: return@zmenKosik l
             val novy = l.kosik.toMutableList()
             if (r.mnozstvi > 1) novy[index] = r.copy(mnozstvi = r.mnozstvi - 1) else novy.removeAt(index)
-            l.copy(kosik = novy)
+            l.copy(kosik = novy, pridano = null)
         }
     }
 
@@ -631,7 +655,7 @@ class ProdejViewModel internal constructor(
         relace.prodejHotove(polozky, zaokrouhlenaHotovost(soucet(polozky)))
     }
 
-    private fun polozkyKosiku(): List<NovaPolozka> = radky(lokalni.value).map { r ->
+    private fun polozkyKosiku(): List<NovaPolozka> = radkyKPlatbe(lokalni.value).map { r ->
         NovaPolozka(r.nazev, r.mnozstvi * TISICIN, r.cenaKs, r.celkem, r.predvolbaId?.let(::PredvolbaId))
     }
 

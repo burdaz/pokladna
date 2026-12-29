@@ -137,7 +137,7 @@ private fun prodej(
     vstup = vstup,
     kosik = kosik,
     predvolby = predvolby,
-    celkem = Halere(kosik.sumOf { it.celkem.hodnota } + (vstup.toLongOrNull() ?: 0L) * 100),
+    rozepsana = vstup.toLongOrNull()?.let { RadekKosiku("Zboží", 1, Halere(it * 100)) },
     pripravenost = pripravenost,
     chip = chip,
 )

@@ -129,7 +129,7 @@ class ProdejAkce(
     val onCislice: (Char) -> Unit,
     val onDveNuly: () -> Unit,
     val onSmazPosledni: () -> Unit,
-    val onSmazVse: () -> Unit,
+    val onPridat: () -> Unit,
     val onPredvolba: (Predvolba) -> Unit,
     val onOdeberJednotku: (Int) -> Unit,
     val onHotove: () -> Unit,
@@ -483,19 +483,7 @@ private fun Kosik(uiState: ProdejUiState, akce: ProdejAkce) {
 @Composable
 private fun KosikRadky(uiState: ProdejUiState, akce: ProdejAkce) {
     uiState.kosik.forEachIndexed { i, r ->
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = r.nazev, style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = "${r.mnozstvi} × ${formatKc(r.cenaKs)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            Text(text = formatKc(r.celkem), style = MaterialTheme.typography.titleMedium)
+        RadekKosikuUi(r) {
             TextButton(
                 onClick = { akce.onOdeberJednotku(i) },
                 enabled = uiState.lzeMenitKosik,
@@ -504,6 +492,26 @@ private fun KosikRadky(uiState: ProdejUiState, akce: ProdejAkce) {
                 Text(text = "−", style = MaterialTheme.typography.headlineSmall)
             }
         }
+    }
+    uiState.rozepsana?.let { RadekKosikuUi(it) }
+}
+
+@Composable
+private fun RadekKosikuUi(r: RadekKosiku, odebrat: @Composable () -> Unit = {}) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = r.nazev, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = "${r.mnozstvi} × ${formatKc(r.cenaKs)}",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Text(text = formatKc(r.celkem), style = MaterialTheme.typography.titleMedium)
+        odebrat()
     }
 }
 

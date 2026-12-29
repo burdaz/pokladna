@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Opravy po ručním průchodu a review: volná částka jako řádek, jednorázová událost, zrušení VM během prodeje. */
@@ -45,14 +46,13 @@ class ProdejViewModelOpravyTest {
         val (vm, _, _) = sestav()
         vm.pridejPredvolbu(med)
         vm.zadej("50")
-        val radky = vm.uiState.value.kosik
-        assertEquals(2, radky.size)
-        assertTrue(radky.last().volna)
-        assertEquals("Zboží", radky.last().nazev)
+        assertEquals(1, vm.uiState.value.kosik.size)
+        assertEquals("Zboží", vm.uiState.value.rozepsana?.nazev)
         assertEquals(Halere(23_000), vm.uiState.value.celkem)
-        // odebrání volné částky smaže vstup, předvolba zůstane
-        vm.odeberJednotku(1)
-        assertEquals("", vm.uiState.value.vstup)
+        // naťukanou částku maže ⌫, předvolba zůstane
+        vm.smazPosledni()
+        vm.smazPosledni()
+        assertNull(vm.uiState.value.rozepsana)
         assertEquals(1, vm.uiState.value.kosik.size)
     }
 

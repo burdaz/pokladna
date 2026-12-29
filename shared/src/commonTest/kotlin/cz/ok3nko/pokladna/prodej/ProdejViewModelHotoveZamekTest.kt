@@ -93,10 +93,9 @@ class ProdejViewModelHotoveZamekTest {
         "⌫" to { it.smazPosledni() },
         "5" to { it.cislice('5') },
         "00" to { it.dveNuly() },
-        "smazat vše" to { it.smazVse() },
+        "Přidat" to { it.pridat() },
         "předvolba" to { it.pridejPredvolbu(med) },
         "− u předvolby" to { it.odeberJednotku(0) },
-        "− u naťukané částky" to { it.odeberJednotku(1) },
         "QR" to { it.qr() },
         "QR + Hotově" to { it.qr(Halere(10_000)) },
         "druhé Hotově" to { it.hotove() },
@@ -174,6 +173,7 @@ class ProdejViewModelHotoveZamekTest {
             assertFalse(s.ui.lzeHotove || s.ui.lzeQr || s.ui.lzeMenitKosik, popis)
             tukni(s.vm)
             assertEquals(Halere(30_500), s.ui.celkem, popis)
+            assertEquals("125", s.ui.vstup, popis)
             assertEquals(0, s.jadro.prodej.pocetProdeju, popis)
             brana.complete(Unit)
             s.overProdej("Med" to 180L, "Zboží" to 125L, popis = popis)
@@ -202,6 +202,7 @@ class ProdejViewModelHotoveZamekTest {
                     assertTrue(s.ui.lzeMenitKosik && s.ui.lzeHotove && s.ui.lzeQr, "$popis: uiState je zastaralý")
                     tukni(s.vm)
                     runCurrent()
+                    assertEquals("125", s.ui.vstup, popis)
                     assertEquals(0, s.jadro.prodej.pocetProdeju, popis)
                     brana.complete(Unit)
                     runCurrent()
@@ -346,6 +347,7 @@ class ProdejViewModelHotoveZamekTest {
             assertFalse(s.ui.lzeHotove || s.ui.lzeQr || s.ui.lzeMenitKosik, popis)
             tukni(s.vm)
             assertEquals(Halere(30_500), s.ui.celkem, popis)
+            assertEquals("125", s.ui.vstup, popis)
             assertEquals(Halere(50_000), s.ui.prijato, "$popis: zadané Přijato zůstává")
             assertEquals(0, s.jadro.prodej.pocetProdeju, popis)
             assertTrue(s.ui.lzePotvrditHotove, popis)

@@ -55,6 +55,7 @@ class ProdejViewModelTest {
             object : NastaveniProdeje {
                 override val pomuckaVraceni = pomucka
             },
+            vychoziPopisZdroj = { "Zboží" },
         )
         return Sestava(vm, relace, j)
     }

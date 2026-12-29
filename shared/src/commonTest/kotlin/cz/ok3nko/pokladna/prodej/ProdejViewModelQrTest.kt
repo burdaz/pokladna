@@ -460,7 +460,7 @@ class ProdejViewModelQrTest {
         vm.cislice('5')
         vm.dveNuly()
         vm.smazPosledni()
-        vm.smazVse()
+        vm.pridat()
         vm.pridejPredvolbu(med)
         vm.odeberJednotku(0)
         vm.hotove()
@@ -481,12 +481,14 @@ class ProdejViewModelQrTest {
         s.vm.naplnKosik()
         s.vm.cislice('5')
         val kosik = s.vm.uiState.value.kosik
+        val rozepsana = s.vm.uiState.value.rozepsana
         s.vm.qr()
         s.zkusZmenitAZaplatit()
         val st = s.vm.uiState.value
         assertEquals(kosik, st.kosik)
+        assertEquals(rozepsana, st.rozepsana)
         assertEquals("2710000002", st.rezervaceKosiku)
-        assertFalse(st.lzeMenitKosik || st.lzeHotove || st.lzeQr || st.lzeCastHotove || st.sheetOtevren)
+        assertFalse(st.lzeMenitKosik || st.lzeHotove || st.lzeQr || st.lzeCastHotove || st.sheetOtevren || st.lzePridat)
         assertEquals(0, s.jadro.prodej.pocetProdeju)
         assertEquals(1, s.jadro.prodej.pocetRezervaci)
         // Zaplaceno: jedna tržba, prázdný odemčený košík
@@ -542,10 +544,10 @@ class ProdejViewModelQrTest {
         s.jadro.nastaveni.udaje =
             UdajeProdejce("Jan", null, "Praha", null, null, "Med květový", "19-2000145399/0800", null)
         s.vm.priNavratuDoPopredi()
-        assertEquals("Med květový", s.vm.uiState.value.kosik.single().nazev)
+        assertEquals("Med květový", s.vm.uiState.value.rozepsana?.nazev)
         assertTrue(s.vm.uiState.value.kosikZamcen)
         s.relace.zaplacenoQr("2710000002", Halere(500), Halere(0))
-        assertTrue(s.vm.uiState.value.kosik.isEmpty())
+        assertNull(s.vm.uiState.value.rozepsana)
     }
 
     @Test
@@ -865,7 +867,7 @@ class ProdejViewModelQrTest {
         val s = sestav(j)
         s.vm.cislice('5')
         s.vm.cislice('0')
-        assertEquals("Med květový", s.vm.uiState.value.kosik.single().nazev)
+        assertEquals("Med květový", s.vm.uiState.value.rozepsana?.nazev)
     }
 
     @Test
@@ -874,6 +876,6 @@ class ProdejViewModelQrTest {
         j.nastaveni.udaje = UdajeProdejce("Jan", null, "Praha", null, null, null, null, null)
         val s = sestav(j)
         s.vm.cislice('5')
-        assertEquals("Zboží", s.vm.uiState.value.kosik.single().nazev)
+        assertEquals("Zboží", s.vm.uiState.value.rozepsana?.nazev)
     }
 }
