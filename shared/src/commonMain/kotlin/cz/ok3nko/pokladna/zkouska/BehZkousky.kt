@@ -17,8 +17,8 @@ internal interface BehZkousky {
     val beh: StateFlow<ZkusebniBeh?>
 
     /**
-     * Kořen se chystá složit strom zkoušky [beh] (hlavní vlákno, dřív než strom sáhne na graf). `false` = graf už je
-     * zavřený, strom se nesmí složit.
+     * Kořen se chystá složit strom zkoušky [beh] (hlavní vlákno, dřív než strom sáhne na graf). `false` = běh už
+     * skončil, strom se nesmí složit.
      */
     fun stromSlozen(beh: ZkusebniBeh): Boolean
 

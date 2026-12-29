@@ -89,7 +89,11 @@ internal class ZkusebniBeh private constructor(
 
     /** Zavře graf Koinu; idempotentní. Jen na hlavním vlákně a jen bez složeného stromu. */
     fun zavriGraf() {
-        if (grafZavreny.compareAndSet(expectedValue = false, newValue = true)) bezpecne("graf") { app.close() }
+        if (grafZavreny.compareAndSet(expectedValue = false, newValue = true)) {
+            // strom, který konec evidence přežil, mohl mezitím založit nové ViewModely
+            bezpecne("ViewModely") { vlastnikVm.viewModelStore.clear() }
+            bezpecne("graf") { app.close() }
+        }
     }
 
     /** Selhání úklidu zkoušky nesmí shodit proces s ostrou evidencí. */
@@ -133,7 +137,12 @@ internal class ZkusebniBeh private constructor(
             val app = koinApplication {
                 modules(modulyGrafu(stav) + zaklad + platformniModulPovoleno(stav, platforma, dodatecne))
             }
-            return ZkusebniBeh(app, hlavni)
+            return try {
+                ZkusebniBeh(app, hlavni)
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                app.close()
+                throw e
+            }
         }
     }
 }

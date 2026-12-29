@@ -5,6 +5,9 @@ import kotlinx.coroutines.sync.Mutex
 /** Jediný zámek tisku v procesu, společný ostrému i zkušebnímu grafu. */
 internal val zamekTiskuProcesu = Mutex()
 
+/** Jediný zámek zápisu profilu tiskárny v procesu. */
+internal val zamekProfiluProcesu = Mutex()
+
 /**
  * Zámek tisku na iPhonu: aplikace má jeden proces, stačí zámek v paměti (docs/53 kap. 6.2). Zámek drží po celou
  * úlohu (připojení, odesílání i dotisk), proto se po tu dobu nezhasíná displej: po automatickém zamčení by iOS

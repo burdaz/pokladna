@@ -57,7 +57,7 @@ internal class OperaceZkouskyIos(
     override val beh: StateFlow<ZkusebniBeh?> = aktualni.asStateFlow()
 
     override fun stromSlozen(beh: ZkusebniBeh): Boolean {
-        if (beh.zavreny) return false
+        if (beh.zavreny || aktualni.value !== beh) return false
         slozeny.value = beh
         return true
     }

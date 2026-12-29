@@ -47,6 +47,8 @@ internal fun modulTiskuIos(
                 vydavatel = VydavatelTiskuJadro(jadro) { texty.nacti() },
                 podminky = StavBluetoothIos(central),
                 textyStranky = { nactiTextyZkusebniStranky(nazevVerzeIos()) },
+                // scope grafu: tisk zkoušky skončí s ní, jinak by dál držel tiskárnu (docs/56)
+                scope = get(NAZEV_SCOPE_APLIKACE),
                 logger = logger,
             ),
             uloziste = ulozene,
