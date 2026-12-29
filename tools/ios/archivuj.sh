@@ -137,7 +137,7 @@ Kontroly archivu i .ipa: OK
   archiv:  $cil
   .ipa:    $ipa (kontrolní export; Organizer při nahrání exportuje a podepíše znovu se stejným nastavením)
   údaje:   $vystup/build.txt
-Nahrání (autor): Xcode › Window › Organizer › Archives › „iosApp“ s komentářem „Pokladna $verze, commit $kratke“ ›
+Nahrání (autor): Xcode › Window › Organizer › Archives › „iosApp“ s komentářem „Pokladna $verze, commit ${kratke}“ ›
   Distribute App › $metoda › Upload; „Manage Version and Build Number“ vypnout.
   Poznámka buildu v App Store Connect: commit $kratke, větev $vetev.
 EOF

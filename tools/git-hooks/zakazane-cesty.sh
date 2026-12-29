@@ -39,6 +39,12 @@ zakazana_cesta() {
       echo "Podpisový soubor (docs/21)"
       rc=1
       ;;
+    # iOS (docs/54 Q9 A, kap. 2.2): tým podpisu jen lokálně; archiv, export a symboly obsahují cesty z Macu
+    # a profil s Team ID
+    Config.local.xcconfig|*/Config.local.xcconfig|*.ipa|*.xcarchive|*.xcarchive/*|*.dSYM|*.dSYM/*|*.dSYM.zip)
+      echo "iOS: lokální tým podpisu, archiv, export nebo symboly (docs/21 kap. 6)"
+      rc=1
+      ;;
     *.db|*.db-wal|*.db-shm|*.db-journal|*.db.*)
       echo "Databáze SQLite (může obsahovat tržby a údaje prodejce)"
       rc=1
@@ -65,6 +71,17 @@ zakazana_cesta() {
 obsahuje_privatni_klic() {
   local n
   n=$(LC_ALL=C grep -acE '^\+.*-----BEGIN ([A-Z]+ )*PRIVATE KEY-----' || true)
+  [ "${n:-0}" -gt 0 ]
+}
+
+# obsahuje_tym_napevno < DIFF
+# Vrátí 0, když přidané řádky diffu na stdin nastavují DEVELOPMENT_TEAM na doslovné Team ID (10 znaků A-Z0-9,
+# i v uvozovkách) – výběr týmu v Xcode (Signing & Capabilities) ho zapíše do project.pbxproj. Povolený je jen
+# odkaz "${TEAM_ID}" / $(TEAM_ID) (tým v Config.local.xcconfig, docs/54 Q9 A). Hodnota se nevypisuje.
+# Vstup se čte celý (bez SIGPIPE u zapisovatele, viz obsahuje_privatni_klic).
+obsahuje_tym_napevno() {
+  local n
+  n=$(LC_ALL=C grep -acE '^\+.*DEVELOPMENT_TEAM(\[[^]]*\])?[[:space:]]*=[[:space:]]*"?[A-Z0-9]{10}"?[[:space:]]*;?[[:space:]]*$' || true)
   [ "${n:-0}" -gt 0 ]
 }
 

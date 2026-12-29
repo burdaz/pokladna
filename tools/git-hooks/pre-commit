@@ -40,6 +40,11 @@ if obsahuje_privatni_klic < "$diff_f"; then
   fail=1
 fi
 
+if obsahuje_tym_napevno < "$diff_f"; then
+  echo "✖ Commit nastavuje DEVELOPMENT_TEAM napevno (Team ID) – tým jen v iosApp/Configuration/Config.local.xcconfig (docs/54 Q9 A)" >&2
+  fail=1
+fi
+
 if vzory=$(obsahuje_heslo_natvrdo < "$diff_f"); then
   while IFS= read -r p; do
     echo "✖ Commit obsahuje podpisové heslo zapsané natvrdo (vzor: $p) – hesla jen z Keychain/prostředí (docs/21)" >&2
