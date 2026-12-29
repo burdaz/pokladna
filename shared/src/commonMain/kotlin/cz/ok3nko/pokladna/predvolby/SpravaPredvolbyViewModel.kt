@@ -21,9 +21,10 @@ enum class ChybaPredvoleb { DB_NEDOSTUPNA, CHYBA, PRILIS_MNOHO, NEEXISTUJE, JEN_
 enum class NacteniPredvoleb { NACITA, HOTOVO, CHYBA }
 
 /**
- * Formulář přidání/úpravy. [id] `null` = nová předvolba. [cenaKc] jsou jen číslice (celé Kč). Příznaky `chyba…`
- * pocházejí z `NeplatnyVstup.pole` jádra; [chyba] je ostatní důvod selhání uložení. [puvodniCena] je cena upravované
- * předvolby; má-li haléře (budoucí import), cenu v editoru nelze změnit ([cenaZamcena]) a uloží se beze změny.
+ * Formulář přidání/úpravy. [id] `null` = nová předvolba. [cenaKc] je text ceny přesně tak, jak ho obsluha zadala;
+ * na celé Kč se převede až při uložení ([cenaZeVstupu]). Příznaky `chyba…` pocházejí z `NeplatnyVstup.pole` jádra;
+ * [chyba] je ostatní důvod selhání uložení. [puvodniCena] je cena upravované předvolby; má-li haléře (budoucí import),
+ * cenu v editoru nelze změnit ([cenaZamcena]) a uloží se beze změny.
  */
 data class EditorPredvolby(
     val id: Long? = null,
@@ -38,6 +39,19 @@ data class EditorPredvolby(
 }
 
 private const val HALERU_NA_KC = 100L
+
+/** Víc číslic by přesáhlo nejvyšší cenu jádra (9 999 999 999 haléřů). */
+private const val MAX_CISLIC = 8
+
+/**
+ * Celé Kč → haléře. Cokoli kromě číslic („12,50“, „12 Kč“, mezera), prázdný text a moc číslic dá nulu, kterou jádro
+ * odmítne jako neplatnou cenu – spolu s případnou chybou názvu, takže se obě ukážou najednou.
+ */
+private fun cenaZeVstupu(text: String): Halere {
+    val cislice = text.trimStart('0')
+    val platna = cislice.length <= MAX_CISLIC && cislice.all { it in '0'..'9' }
+    return Halere(if (platna) (cislice.toLongOrNull() ?: 0L) * HALERU_NA_KC else 0L)
+}
 
 /** Stav obrazovky Nastavení › Předvolby. */
 data class SpravaPredvolbyUiState(
@@ -128,12 +142,11 @@ class SpravaPredvolbyViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
         s.copy(editor = s.editor?.copy(nazev = nazev, chybaNazvu = false, chyba = null))
     }
 
-    /** Jen číslice (celé Kč); ostatní znaky se zahodí. U ceny s haléři se změna ignoruje. */
+    /** Text ceny beze změny; vadný zápis odmítne až [ulozit]. U ceny s haléři se změna ignoruje. */
     fun zmenCenu(cenaKc: String) = _uiState.update { s ->
         val e = s.editor
         if (e == null || e.cenaZamcena) return@update s
-        val c = cenaKc.filter { it in '0'..'9' }.trimStart('0').take(MAX_CISLIC)
-        s.copy(editor = e.copy(cenaKc = c, chybaCeny = false, chyba = null))
+        s.copy(editor = e.copy(cenaKc = cenaKc, chybaCeny = false, chyba = null))
     }
 
     fun ulozit() {
@@ -145,7 +158,7 @@ class SpravaPredvolbyViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
             _uiState.update { it.copy(editor = e.copy(chyba = ChybaPredvoleb.DB_NEDOSTUPNA)) }
             return
         }
-        val cena = e.puvodniCena?.takeIf { e.cenaZamcena } ?: Halere((e.cenaKc.toLongOrNull() ?: 0L) * HALERU_NA_KC)
+        val cena = e.puvodniCena?.takeIf { e.cenaZamcena } ?: cenaZeVstupu(e.cenaKc)
         _uiState.update { it.copy(bezi = true) }
         viewModelScope.launch {
             val v = if (e.id == null) p.pridej(e.nazev, cena) else p.uprav(e.id, e.nazev, cena)
@@ -236,9 +249,5 @@ class SpravaPredvolbyViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
         PredvolbyVysledek.Neexistuje -> ChybaPredvoleb.NEEXISTUJE
         PredvolbyVysledek.JenOvereni -> ChybaPredvoleb.JEN_OVERENI
         else -> ChybaPredvoleb.CHYBA
-    }
-
-    private companion object {
-        const val MAX_CISLIC = 7
     }
 }
