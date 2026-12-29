@@ -24,10 +24,17 @@ import cz.ok3nko.pokladna.resources.error_paid_before_restart
 import cz.ok3nko.pokladna.resources.qr_cancel_failed
 import cz.ok3nko.pokladna.resources.qr_cancel_failed_storage_full
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -37,6 +44,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** QR v Prodeji: tlačítko, hlášky, karty nedokončené a propadlé QR (docs/36 kap. 5). */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ProdejViewModelQrTest {
     private class Predvolby(vararg p: Predvolba) : PredvolbyZdroj {
         override val predvolby: StateFlow<NactenePredvolby> = MutableStateFlow(NactenePredvolby(p.toList(), true))
@@ -734,6 +742,101 @@ class ProdejViewModelQrTest {
         assertNull(s.vm.uiState.value.rezervaceKosiku)
         s.vm.hotove()
         assertEquals(1, s.jadro.prodej.pocetProdeju)
+    }
+
+    /** Ťuknutí hned po QR, dokud obrazovka ukazuje starý stav: košík i rezervace zůstanou z okamžiku ťuknutí. */
+    @Test
+    fun zamekQrPlatiISOpozdenymUiState() {
+        val tuknuti: List<Pair<String, (ProdejViewModel) -> Unit>> = listOf(
+            "⌫" to { it.smazPosledni() },
+            "7" to { it.cislice('7') },
+            "Přidat" to { it.pridat() },
+            "předvolba" to { it.pridejPredvolbu(med) },
+            "−" to { it.odeberJednotku(0) },
+            "Hotově" to { it.hotove() },
+            "okno Hotově" to { it.otevriHotove() },
+            "druhé QR" to { it.qr() },
+        )
+        val d = StandardTestDispatcher()
+        Dispatchers.setMain(d)
+        try {
+            runTest(d) {
+                tuknuti.forEach { (popis, tukni) ->
+                    val s = sestav()
+                    runCurrent()
+                    s.vm.naplnKosik()
+                    s.vm.cislice('5')
+                    runCurrent()
+                    s.vm.qr()
+                    val pred = s.vm.uiState.value
+                    assertTrue(pred.lzeMenitKosik && pred.lzeHotove && pred.lzeQr, "$popis: uiState je zastaralý")
+                    tukni(s.vm)
+                    runCurrent()
+                    assertEquals("5", s.vm.uiState.value.vstup, popis)
+                    assertEquals(2, s.vm.uiState.value.kosik.single().mnozstvi, popis)
+                    assertEquals(Halere(36_500), s.jadro.prodej.rezervujVolani.single().second, popis)
+                    assertEquals(0, s.jadro.prodej.pocetProdeju, popis)
+                    assertEquals("2710000002", s.vm.uiState.value.rezervaceKosiku, popis)
+                }
+            }
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    // --- řádek „Nevyřízená QR platba“ (`maCiziQr`) ---
+
+    @Test
+    fun ciziOtevrenaQrJeCiziAPoZruseniNe() = testVm {
+        val s = sestav(FakeJadro().also { it.prodej.rezervace = qrRezervace("2710000004") })
+        assertTrue(s.vm.uiState.value.maCiziQr, "i s prázdným košíkem")
+        s.vm.naplnKosik()
+        assertTrue(s.vm.uiState.value.maCiziQr)
+        s.zrusNedokoncenou()
+        assertFalse(s.vm.uiState.value.maCiziQr)
+        assertFalse(sestav().vm.uiState.value.maCiziQr, "bez QR")
+    }
+
+    @Test
+    fun ciziPropadlaQrJeCizi() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        s.propadni()
+        assertNull(s.vm.uiState.value.nedokoncenaQr)
+        assertTrue(s.vm.uiState.value.maCiziQr)
+        s.jadro.upozorneniFlow.value = emptyList()
+        assertFalse(s.vm.uiState.value.maCiziQr)
+    }
+
+    /** QR z košíku má místo číselníku vlastní kartu, řádek o cizí QR nepatří ani k propadlé. */
+    @Test
+    fun qrZKosikuNeniCizi() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        s.vm.qr()
+        s.vm.prodejZobrazen()
+        assertNotNull(s.vm.uiState.value.kartaNedokoncene)
+        assertFalse(s.vm.uiState.value.maCiziQr)
+        s.propadni()
+        assertEquals(1, s.vm.uiState.value.propadleQr.size)
+        assertFalse(s.vm.uiState.value.maCiziQr)
+    }
+
+    /** Od ťuknutí na QR do návratu z QR obrazovky je číselník vidět, řádek o cizí QR přitom nesmí probliknout. */
+    @Test
+    fun behemOtevreniQrNeniCizi() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        val stavy = mutableListOf<ProdejUiState>()
+        backgroundScope.launch { s.vm.uiState.collect { stavy += it } }
+        val brana = CompletableDeferred<Unit>()
+        s.jadro.prodej.branaQr = brana
+        s.vm.qr()
+        assertTrue(s.vm.uiState.value.qrSeOtevira)
+        brana.complete(Unit)
+        val st = s.vm.uiState.value
+        assertTrue(st.qrSeOtevira && st.ciselnikVidet && st.nedokoncenaQr != null)
+        assertTrue(stavy.none { it.maCiziQr })
     }
 
     /** Po volbě nového čísla zařízení rezervace z košíku propadne; zákazník ji ale mohl zaplatit. */

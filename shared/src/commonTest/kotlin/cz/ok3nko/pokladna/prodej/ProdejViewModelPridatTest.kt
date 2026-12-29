@@ -8,14 +8,22 @@ import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.QrRezervace
+import cz.ok3nko.pokladna.jadro.hotova
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.predvolby.NactenePredvolby
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -24,6 +32,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** „Přidat“ (docs/57): naťukaná částka jako další řádek; platby nesou `kosik + rozepsana`. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ProdejViewModelPridatTest {
     private class Predvolby(vararg p: Predvolba) : PredvolbyZdroj {
         override val predvolby: StateFlow<NactenePredvolby> = MutableStateFlow(NactenePredvolby(p.toList(), true))
@@ -98,6 +107,17 @@ class ProdejViewModelPridatTest {
         assertEquals(listOf(1, 1, 1), s.ui.kosik.map { it.mnozstvi })
         s.vm.odeberJednotku(2)
         assertEquals(listOf(7L, null), s.ui.kosik.map { it.predvolbaId })
+    }
+
+    /** Opačné pořadí: předvolba přidaná po ručním řádku stejného názvu a ceny ho nezvýší. */
+    @Test
+    fun predvolbaSeNeslouciSDrivejsimRucnimRadkem() = testVm {
+        val s = sestav()
+        s.pridej("60")
+        repeat(2) { s.vm.pridejPredvolbu(Predvolba(7, "Zboží", Halere(6_000))) }
+        assertEquals(listOf(null, 7L), s.ui.kosik.map { it.predvolbaId })
+        assertEquals(listOf(1, 2), s.ui.kosik.map { it.mnozstvi })
+        assertEquals(Halere(18_000), s.ui.celkem)
     }
 
     @Test
@@ -188,6 +208,105 @@ class ProdejViewModelPridatTest {
         assertEquals("2", s.ui.vstup)
         s.vm.hotove()
         assertEquals(MAX_RADKU + 1, s.prodej.poslednePolozky.size)
+        assertEquals(Halere((MAX_RADKU + 2) * 100L), s.prodej.posledniCelkem)
+    }
+
+    /** Limit platí i pro nové předvolby a QR nese stejných 200 položek; po „−“ jde zase přidat. */
+    @Test
+    fun plnyKosikZPredvolebZaplatiQrAPoOdebraniUvolniMisto() = testVm {
+        val s = sestav()
+        repeat(MAX_RADKU + 1) { s.vm.pridejPredvolbu(Predvolba(10L + it, "P$it", Halere(100))) }
+        assertEquals(MAX_RADKU, s.ui.kosik.size)
+        s.vm.zadej("2")
+        s.vm.qr()
+        val (polozky, celkem) = s.prodej.rezervujVolani.single()
+        assertEquals(MAX_RADKU + 1, polozky.size)
+        assertEquals("Zboží" to 200L, polozky.strucne().last())
+        assertEquals(Halere((MAX_RADKU + 2) * 100L), celkem)
+        s.vm.zeptejSeNaZruseniQr(assertNotNull(s.ui.nedokoncenaQr))
+        s.vm.zrusQr()
+        s.vm.odeberJednotku(0)
+        assertTrue(s.ui.lzePridat)
+        s.vm.pridat()
+        assertEquals(MAX_RADKU, s.ui.kosik.size)
+        assertEquals(Halere(200), s.ui.kosik.last().cenaKs)
+        assertEquals("", s.ui.vstup)
+    }
+
+    /** Skutečná obrazovka překreslí `uiState` až po ťuknutí: rychlá ťuknutí nic nezdvojí ani neztratí. */
+    @Test
+    fun rychlaTuknutiSOpozdenymUiStatePlatiPresneZadanouCastku() {
+        val d = StandardTestDispatcher()
+        Dispatchers.setMain(d)
+        try {
+            runTest(d) {
+                for (platbaQr in listOf(false, true)) {
+                    val s = sestav()
+                    runCurrent()
+                    s.vm.pridejPredvolbu(med)
+                    runCurrent()
+                    s.vm.zadej("60")
+                    s.vm.pridat()
+                    s.vm.pridat()
+                    s.vm.zadej("20")
+                    assertEquals(Halere(18_000), s.ui.celkem, "uiState je zastaralý")
+                    if (platbaQr) s.vm.qr() else s.vm.hotove()
+                    runCurrent()
+                    val (polozky, celkem) = if (platbaQr) {
+                        s.prodej.rezervujVolani.single()
+                    } else {
+                        assertEquals(1, s.prodej.pocetProdeju)
+                        s.prodej.poslednePolozky to s.prodej.posledniCelkem
+                    }
+                    assertEquals(listOf("Med" to 18_000L, "Zboží" to 6_000L, "Zboží" to 2_000L), polozky.strucne())
+                    assertEquals(Halere(26_000), celkem)
+                }
+            }
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    /** Nejasný prodej: do ověření košík stojí; nalezená tržba vyprázdní i naťukanou částku, nenalezená nechá obojí. */
+    @Test
+    fun nejasneHotoveDrziKosikDoOvereniANeprodaDvakrat() = testVm {
+        for (ulozena in listOf(true, false)) {
+            val s = sestav()
+            s.pridej("125")
+            s.vm.zadej("60")
+            s.prodej.prodej = ProdejVysledek.Chyba("x")
+            s.prodej.posledniPoProdeji = ProdejVysledek.Chyba("cteni")
+            s.vm.hotove()
+            assertTrue(s.ui.nejasny)
+            s.vm.pridat()
+            s.vm.cislice('5')
+            s.vm.pridejPredvolbu(med)
+            s.vm.hotove()
+            s.vm.qr()
+            assertEquals(1, s.ui.kosik.size)
+            assertEquals("60", s.ui.vstup)
+            assertEquals(1, s.prodej.pocetProdeju)
+            assertEquals(0, s.prodej.pocetRezervaci)
+            s.prodej.posledni = ProdejVysledek.Ok(if (ulozena) hotova(2, celkem = Halere(18_500)) else null)
+            s.vm.overZnovu()
+            assertFalse(s.ui.nejasny)
+            assertEquals(Halere(if (ulozena) 0 else 18_500), s.ui.celkem, "uložená: $ulozena")
+            assertEquals(if (ulozena) "" else "60", s.ui.vstup)
+            assertEquals(1, s.prodej.pocetProdeju)
+        }
+    }
+
+    /** Košík změněný po zrušení QR už k ní nepatří: její pozdní „Zaplaceno“ přidané zboží nesmaže. */
+    @Test
+    fun poZmeneKosikuPozdniZaplacenoZruseneQrKosikNevyprazdni() = testVm {
+        val s = sestav()
+        s.vm.zadej("125")
+        s.vm.qr()
+        s.relace.zrusQr("2710000002") // na QR obrazovce
+        s.vm.pridat()
+        s.vm.zadej("60")
+        s.relace.zaplacenoQr("2710000002", Halere(12_500), Halere(0))
+        assertEquals(Halere(18_500), s.ui.celkem)
     }
 
     @Test
@@ -225,6 +344,27 @@ class ProdejViewModelPridatTest {
         s.prodej.branaQr!!.complete(Unit)
         s.vm.pridat()
         assertTrue(s.ui.kosik.isEmpty(), "ani s otevřenou QR")
+    }
+
+    /** Neví se, zda rezervace vznikla: „Přidat“ stojí, dokud ji čtení nenajde nebo nevyloučí. */
+    @Test
+    fun nejasnaRezervaceQrDrziNatukanouDoOvereni() = testVm {
+        for (vznikla in listOf(true, false)) {
+            val s = sestav()
+            s.vm.zadej("60")
+            s.prodej.rezervuj = ProdejVysledek.Chyba("x")
+            s.prodej.otevrenaVynucena = ProdejVysledek.Chyba("cteni")
+            s.vm.qr()
+            assertTrue(s.ui.nejasny)
+            s.vm.pridat()
+            assertEquals("60", s.ui.vstup)
+            s.prodej.otevrenaVynucena = null
+            if (vznikla) s.prodej.rezervace = QrRezervace("2710000002", Halere(6_000), Halere(6_000), 1_800_000_000)
+            s.vm.overZnovu()
+            s.vm.pridat()
+            assertEquals(if (vznikla) 0 else 1, s.ui.kosik.size, "vznikla: $vznikla")
+            assertEquals(Halere(6_000), s.ui.celkem)
+        }
     }
 
     @Test
