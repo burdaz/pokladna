@@ -6,3 +6,4 @@
 CLAUDE.md
 .claude/settings.json
 local.properties
+iosApp/Configuration/Config.local.xcconfig
