@@ -36,6 +36,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.koin.core.module.Module
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUUID
 import platform.posix.setenv
@@ -52,6 +53,8 @@ internal class TestovaciDomov {
     val podpora = "$cesta/Library/Application Support"
 
     init {
+        // Foundation si domov pamatuje po prvním volání: bez toho by dalším testům zůstal tento, už smazaný
+        NSHomeDirectory()
         check(NSFileManager.defaultManager.createDirectoryAtPath(cesta, true, null, null))
         setenv("CFFIXED_USER_HOME", cesta, 1)
     }
