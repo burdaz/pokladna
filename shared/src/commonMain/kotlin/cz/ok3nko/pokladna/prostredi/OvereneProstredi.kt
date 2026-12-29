@@ -12,7 +12,10 @@ internal const val ID_PRODUKCE = "cz.ok3nko.pokladna"
 /** ID ladicí instalace (Android `applicationIdSuffix`, iOS `BUNDLE_ID_SUFFIX[config=Debug]`). */
 internal const val ID_LADICI = "cz.ok3nko.pokladna.debug"
 
-/** Druh procesu (docs/45 kap. 3.1); odvozuje ho jen platformní adaptér pojistky z názvu procesu (iOS: vždy hlavní). */
+/**
+ * Druh procesu (docs/45 kap. 3.1); určuje ho jen platformní adaptér pojistky. Android z názvu procesu; iOS má proces
+ * jeden a [ZKOUSKA] dostane jen zkušební graf (docs/56 kap. 3.5).
+ */
 internal enum class DruhProcesu { HLAVNI, ZKOUSKA, JINY }
 
 /**
@@ -41,8 +44,11 @@ internal enum class InstalaceIos {
 
 /**
  * Surové vstupy pojistky z platformního adaptéru; `null` = nezjištěno.
- * [chybaCteni] = jen `simpleName` výjimky při čtení (bez zprávy). [druhProcesu] a [instalace] jsou povinné,
- * bez výchozí hodnoty.
+ * [chybaCteni] = jen `simpleName` výjimky při čtení (bez zprávy). [druhProcesu], [instalace] a [zkouskaVGrafu] jsou
+ * povinné, bez výchozí hodnoty.
+ *
+ * [zkouskaVGrafu] = zkouška na této platformě neběží ve vlastním procesu, ale jako izolovaný graf vedle ostrého
+ * (iOS `true`, Android `false`; docs/56 kap. 3.5). [druhProcesu] pak znamená druh grafu.
  */
 internal class VstupyPojistky(
     val ladiciBinarka: Boolean?,
@@ -50,6 +56,7 @@ internal class VstupyPojistky(
     val chybaCteni: String? = null,
     val druhProcesu: DruhProcesu,
     val instalace: InstalaceIos,
+    val zkouskaVGrafu: Boolean,
 )
 
 /** Důvod blokace; [kod] se ukazuje na chybové obrazovce (`PROSTŘEDÍ-P5`) a zapisuje do logu. */
@@ -61,7 +68,7 @@ enum class DuvodBlokace(val kod: String) {
     LADICI_BINARKA_PRODUKCNI_ID("P5"),
     VYDANI_BINARKA_LADICI_ID("P6"),
 
-    /** Zkušební proces v ladicí binárce: playground by otevřely dva procesy (docs/45 kap. 3.1). */
+    /** Zkušební **proces** v ladicí binárce: playground by otevřely dva procesy (docs/45 kap. 3.1); jen Android. */
     ZKOUSKA_V_LADICI_BINARCE("P7"),
 
     /** Jiný než hlavní a zkušební proces: nic se nespustí (jako dnes). */
@@ -88,7 +95,10 @@ enum class Provoz {
     /** Hlavní proces vydané binárky: PRODUKCE. */
     OSTRY,
 
-    /** Zkušební proces vydané binárky: DB playground, nikdy neodesílá ani nepodepisuje. */
+    /**
+     * Zkouška: zkušební proces vydané binárky (Android), nebo zkušební graf (iOS, i v ladicí binárce). DB playground,
+     * nikdy neodesílá ani nepodepisuje.
+     */
     ZKUSEBNI,
 }
 
@@ -124,7 +134,7 @@ class OvereneProstredi private constructor(val prostredi: EetEnvironment, val pr
         /**
          * Rozhodovací tabulka docs/27 kap. 3. Čistá, nikdy nehází. Povoleno ⇔ (debug, ID_LADICI) nebo
          * (release, ID_PRODUKCE); porovnání ID přesné (`==`, bez trim, citlivé na velikost písmen). Vydaná binárka
-         * navíc musí mít povolenou instalaci (docs/54 kap. 4.3), ladicí ne.
+         * navíc musí mít povolenou instalaci (docs/54 kap. 4.3), i pro zkoušku; ladicí ne.
          *
          * Pořadí blokací: nejdřív [duvodBlokace] (P1–P8), teprve pak [duvodInstalace] (P9–P12).
          */
@@ -136,10 +146,8 @@ class OvereneProstredi private constructor(val prostredi: EetEnvironment, val pr
             }
             val provoz = provozPro(v)
                 ?: return StavStartu.Zablokovano(duvodBlokace(v), typ)
-            val instalace = when (provoz) {
-                Provoz.VYVOJ -> null
-                Provoz.OSTRY, Provoz.ZKUSEBNI -> duvodInstalace(v.instalace)
-            }
+            // podle binárky, ne podle provozu: zkouška v ladicí binárce (iOS) běží i na simulátoru (docs/56 kap. 3.5)
+            val instalace = if (v.jeLadici()) null else duvodInstalace(v.instalace)
             return if (instalace == null) {
                 StavStartu.Povoleno(OvereneProstredi(prostrediProvozu(provoz), provoz), typ)
             } else {
@@ -156,13 +164,16 @@ class OvereneProstredi private constructor(val prostredi: EetEnvironment, val pr
             InstalaceIos.NEZJISTENO -> DuvodBlokace.INSTALACE_NEZJISTENA
         }
 
-        /** Tabulka docs/45 kap. 3.1: (typ, ID, druh procesu) → provoz; vše ostatní je blokace (`null`). */
+        private fun VstupyPojistky.jeLadici(): Boolean = ladiciBinarka == true && idAplikace == ID_LADICI
+
+        /** Tabulka docs/45 kap. 3.1 a docs/56 kap. 3.5: vstupy → provoz; vše ostatní je blokace (`null`). */
         private fun provozPro(v: VstupyPojistky): Provoz? {
-            val ladici = v.ladiciBinarka == true && v.idAplikace == ID_LADICI
+            val ladici = v.jeLadici()
             val vydani = v.ladiciBinarka == false && v.idAplikace == ID_PRODUKCE
             return when {
                 v.chybaCteni != null -> null
                 ladici && v.druhProcesu == DruhProcesu.HLAVNI -> Provoz.VYVOJ
+                ladici && v.druhProcesu == DruhProcesu.ZKOUSKA && v.zkouskaVGrafu -> Provoz.ZKUSEBNI
                 vydani && v.druhProcesu == DruhProcesu.HLAVNI -> Provoz.OSTRY
                 vydani && v.druhProcesu == DruhProcesu.ZKOUSKA -> Provoz.ZKUSEBNI
                 else -> null

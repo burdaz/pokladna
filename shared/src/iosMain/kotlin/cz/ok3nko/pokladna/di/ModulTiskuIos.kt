@@ -17,6 +17,7 @@ import cz.ok3nko.pokladna.printing.VydavatelTiskuJadro
 import cz.ok3nko.pokladna.printing.ZamekTiskuIos
 import cz.ok3nko.pokladna.printing.centralProcesu
 import cz.ok3nko.pokladna.printing.nactiTextyZkusebniStranky
+import cz.ok3nko.pokladna.printing.zamekTiskuProcesu
 import cz.ok3nko.pokladna.uctenka.ZdrojTextuUctenky
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -41,7 +42,7 @@ internal fun modulTiskuIos(
             sluzba = TiskovaSluzba(
                 transporty = transporty,
                 uloziste = ulozene,
-                zamek = ZamekTiskuIos(IdleTimerIos::tisk),
+                zamek = ZamekTiskuIos(zamekTiskuProcesu, IdleTimerIos::tisk),
                 kreslic = KreslicRastruIos(),
                 vydavatel = VydavatelTiskuJadro(jadro) { texty.nacti() },
                 podminky = StavBluetoothIos(central),

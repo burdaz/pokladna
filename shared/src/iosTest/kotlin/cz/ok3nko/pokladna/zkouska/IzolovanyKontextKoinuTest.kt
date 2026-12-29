@@ -156,7 +156,9 @@ class IzolovanyKontextKoinuTest {
                         CompositionLocalProvider(LocalViewModelStoreOwner provides vlastnik) { videno += o to precti() }
                     }
                 } else {
-                    CompositionLocalProvider(LocalViewModelStoreOwner provides ostryVlastnik) { videno += o to precti() }
+                    CompositionLocalProvider(LocalViewModelStoreOwner provides ostryVlastnik) {
+                        videno += o to precti()
+                    }
                 }
             },
         ) { prekresli ->

@@ -34,6 +34,7 @@ import cz.ok3nko.pokladna.prostredi.Provoz
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
+import cz.ok3nko.pokladna.zkouska.BehZkousky
 import cz.ok3nko.pokladna.zkouska.KonecZkousky
 import cz.ok3nko.pokladna.zkouska.KonecZkouskyViewModel
 import cz.ok3nko.pokladna.zkouska.PrepinacZkousky
@@ -81,6 +82,8 @@ internal class PlatformaPozadi(
     val stavPozadi: StavPozadiPlatformy = StavPozadiVzdyDostupne,
     /** Volba „Nezhasínat displej“ (docs/52 kap. 4.6a): továrna nad relací; mimo iOS volba neexistuje. */
     val nezhasinani: (RelacePokladny, CoroutineScope) -> NezhasinaniDispleje = { _, _ -> NezhasinaniNedostupne },
+    /** Zkouška ve stejném procesu (docs/56): jen ostrý graf na iOS; jinak `null` a v grafu není. */
+    val behZkousky: BehZkousky? = null,
 )
 
 /**
@@ -232,6 +235,7 @@ internal fun modulPlatformyPozadi(platforma: PlatformaPozadi): Module = module {
     single<StavPopredi> { platforma.stavPopredi }
     single<PlanovacPozadi> { platforma.pozadi }
     single<PrepinacZkousky> { platforma.prepinacZkousky }
+    platforma.behZkousky?.let { beh -> single<BehZkousky> { beh } }
     single<StavPozadiPlatformy> { platforma.stavPozadi }
     // RelacePokladny se bere líně (definice je v modulProstredi)
     single<NezhasinaniDispleje> { platforma.nezhasinani(get<RelacePokladny>(), get(NAZEV_SCOPE_APLIKACE)) }

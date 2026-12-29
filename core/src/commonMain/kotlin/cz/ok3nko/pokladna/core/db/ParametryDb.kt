@@ -63,6 +63,9 @@ internal class SouborDb(val prostredi: EetEnvironment) {
 
     val nazev: String get() = "$zaklad.db"
 
+    /** Patří soubor [nazevSouboru] k DB tohoto prostředí (DB, pomocné, odložené, snímky i příznaky)? */
+    fun patri(nazevSouboru: String): Boolean = nazevSouboru.startsWith("$zaklad.")
+
     val db: NazevSouboru.Db get() = NazevSouboru.Db.zeSouboruDb(nazev)
     val priznak: NazevSouboru.Smazatelny.Priznak
         get() = NazevSouboru.Smazatelny.Priznak.zeSouboruDb("$zaklad.poskozena")

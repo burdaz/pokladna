@@ -52,6 +52,9 @@ internal class RelaceDb(
     private val jadra = MutableStateFlow<Map<EetEnvironment, PokladnaCore>>(emptyMap())
     private val zamek = Mutex()
 
+    /** Po [zavriNatrvalo]: žádné další otevření (mimo zkoušku na iPhonu vždy `false`). */
+    private val ukoncena = MutableStateFlow(false)
+
     /** Hlídač nových tržeb jádra (jeden na prostředí); měněno jen pod [zamek]. */
     private val hlidaci = mutableMapOf<EetEnvironment, Pair<PokladnaCore, Job>>()
 
@@ -92,6 +95,19 @@ internal class RelaceDb(
     /** Konec zkušebního procesu (docs/45 kap. 3.5): zavře otevřené jádro, proces hned potom skončí. */
     internal suspend fun zavriKvuliKonci() {
         jadra.value.values.forEach { it.zavri() }
+    }
+
+    /**
+     * Konec zkušebního grafu, po kterém proces běží dál (iPhone, docs/56 kap. 4.3): relace už DB nikdy neotevře
+     * a otevřené jádro zavře. Počká na rozběhnuté otevírání; instanci, kterou by zrušené otevírání nechalo v registru
+     * `core`, zavírá volající.
+     */
+    internal suspend fun zavriNatrvalo() {
+        ukoncena.value = true
+        zamek.withLock {
+            zavriKvuliKonci()
+            jadra.value = emptyMap()
+        }
     }
 
     /** Čekají tržby nebo běží dávka (rozhoduje o plánu při odchodu do pozadí). */
@@ -188,13 +204,15 @@ internal class RelaceDb(
      * Tělo otevření pod [zamek]. Hlídač nových tržeb je jeden na prostředí: po výměně jádra se hlídač starého jádra
      * zruší, vrátí-li se tatáž instance z registru, nezakládá se podruhé.
      */
-    @Suppress("CyclomaticComplexMethod") // otevření, PG odložení, úklid obnovy, spuštění START na jednom místě
+    // otevření, PG odložení, úklid obnovy, spuštění START na jednom místě; dva návraty jsou jen vstupní podmínky
+    @Suppress("CyclomaticComplexMethod", "ReturnCount")
     private suspend fun otevriPodZamkem(
         db: PovolenaDb,
         zalozeni: Zalozeni,
         spustitStart: Boolean,
         hlavni: Boolean,
     ): OtevreniVysledek {
+        if (ukoncena.value) return OtevreniVysledek.NeocekavanaChyba(RELACE_UKONCENA)
         otevrena(db.prostredi)?.let { return okZ(it) }
         if (hlavni) aktualni.value = StavRelace.Otevira
         if (!uklidPredProvedeny) {
@@ -242,6 +260,7 @@ internal class RelaceDb(
 
     private companion object {
         const val NEPOVOLENA_DB = "NepovolenaDb"
+        const val RELACE_UKONCENA = "RelaceUkoncena"
     }
 }
 

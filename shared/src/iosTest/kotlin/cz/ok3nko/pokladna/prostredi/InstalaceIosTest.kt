@@ -39,9 +39,25 @@ class InstalaceIosTest {
 
     @Test
     fun vydanaBinarkaSeZjistenouInstalaciNaSimulatoruJeZablokovana() {
-        val vstupy = VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.HLAVNI, vstupyPojistky().instalace)
-        val stav = OvereneProstredi.vyhodnot(vstupy)
-        assertEquals(StavStartu.Zablokovano(DuvodBlokace.PRODUKCE_NA_SIMULATORU, TYP_RELEASE), stav)
+        // zkušební graf má stejnou kontrolu instalace jako ostrý
+        for (adapter in listOf(vstupyPojistky(), vstupyPojistkyZkousky())) {
+            val vstupy = with(adapter) {
+                VstupyPojistky(false, ID_PRODUKCE, null, druhProcesu, instalace, zkouskaVGrafu)
+            }
+            val stav = OvereneProstredi.vyhodnot(vstupy)
+            assertEquals(StavStartu.Zablokovano(DuvodBlokace.PRODUKCE_NA_SIMULATORU, TYP_RELEASE), stav)
+        }
+    }
+
+    @Test
+    fun adapterZkouskyCteTotezAHlasiZkouskuVGrafu() {
+        val ostry = vstupyPojistky()
+        val zkouska = vstupyPojistkyZkousky()
+        assertEquals(DruhProcesu.HLAVNI to DruhProcesu.ZKOUSKA, ostry.druhProcesu to zkouska.druhProcesu)
+        assertEquals(ostry.ladiciBinarka, zkouska.ladiciBinarka)
+        assertEquals(ostry.idAplikace, zkouska.idAplikace)
+        assertEquals(ostry.instalace, zkouska.instalace)
+        assertTrue(ostry.zkouskaVGrafu && zkouska.zkouskaVGrafu)
     }
 
     @Test

@@ -150,7 +150,7 @@ class PeriferieIosTest {
     private fun TestScope.sluzba(uloziste: FakeUloziste, nezhasinat: (Boolean) -> Unit = {}) = TiskovaSluzba(
         transporty = listOf(transport),
         uloziste = uloziste,
-        zamek = ZamekTiskuIos(nezhasinat),
+        zamek = ZamekTiskuIos(nezhasinat = nezhasinat),
         kreslic = FakeKreslic(),
         vydavatel = FakeVydavatel(),
         podminky = FakePodminky(),
