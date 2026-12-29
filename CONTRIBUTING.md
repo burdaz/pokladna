@@ -1,6 +1,6 @@
 # Jak přispívat
 
-Díky za zájem. Projekt je ve vývoji: postup je v [docs/12-plan-vyvoje.md](docs/12-plan-vyvoje.md), rozhodnutí v [docs/13-zakladni-rozhodnuti.md](docs/13-zakladni-rozhodnuti.md). Začněte dokumentem [docs/00-README.md](docs/00-README.md).
+Díky za zájem. Projekt je ve vývoji; plán a vývojová dokumentace jsou interní, v repozitáři není. Než začnete na větší změně, domluvte se v issue.
 
 ## Postup
 
@@ -31,13 +31,13 @@ Merge je squash, proto **název PR = zpráva commitu v `main`**; kontroluje ho w
 ## Kód
 
 - Kotlin Multiplatform. V `eet/commonMain` a `core` nepoužívat JVM API (`java.*`, `javax.*`).
-- Styl: ktlint + detekt běží v CI (job `lint`) a jsou **blokující** – nález shodí build; lokálně `./gradlew ktlintCheck detekt` (reporty v `build/reports/`), formát vlastních změn opraví `./gradlew ktlintFormat` (výstup projít, `docs/11`, „Lint: ktlint a detekt“). Nové nálezy detektu řešit v kódu, do baseline se nepřidávají. Texty UI jen v Compose resources.
+- Styl: ktlint + detekt běží v CI (job `lint`) a jsou **blokující** – nález shodí build; lokálně `./gradlew ktlintCheck detekt` (reporty v `build/reports/`), formát vlastních změn opraví `./gradlew ktlintFormat` (výstup projít). Nové nálezy detektu řešit v kódu, do baseline se nepřidávají. Texty UI jen v Compose resources.
 - Testy: nová logika s unit testy v `commonTest`.
-- **Pravidla EET** jsou v [CLAUDE.md](CLAUDE.md), sekce „EET – pravidla“. Změny kanonické serializace (`EetXml`) musí projít golden testy a `tools/eet-verify/verify_template.py`.
+- **Pravidla EET** hlídají testy modulu `eet` (mimo jiné `GoldenTest` a `SignatureJvmTest`). Změny kanonické serializace (`EetXml`) musí projít golden testy a `tools/eet-verify/verify_template.py`.
 
 ## Co nikdy necommitovat
 
-`docs/zdroje/` (podklady FS, část TLP:AMBER), certifikáty `.p12`/`.pfx`, keystore, hesla, `local.properties`. Pre-commit hook to hlídá:
+`docs/` (interní dokumentace a podklady FS, část TLP:AMBER), certifikáty `.p12`/`.pfx`, keystore, hesla, `local.properties`. Pre-commit hook to hlídá:
 
 ```bash
 git config core.hooksPath tools/git-hooks
@@ -49,4 +49,4 @@ Příspěvky jsou pod licencí [Apache-2.0](LICENSE).
 
 ---
 
-*English:* contributions are welcome. Open an issue first, work in a branch, use Conventional Commits (`type(scope)?: description`; types `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `revert`; the PR title becomes the squash commit and is checked by the `pr-title` workflow), and open a PR with green CI. ktlint and detekt run in CI and are blocking; fix the formatting of your changes with `./gradlew ktlintFormat` (review its output) and fix new detekt findings in code. Never commit certificates, keystores, passwords or `docs/zdroje/`. Code and docs are in Czech.
+*English:* contributions are welcome. Open an issue first, work in a branch, use Conventional Commits (`type(scope)?: description`; types `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `revert`; the PR title becomes the squash commit and is checked by the `pr-title` workflow), and open a PR with green CI. ktlint and detekt run in CI and are blocking; fix the formatting of your changes with `./gradlew ktlintFormat` (review its output) and fix new detekt findings in code. Never commit certificates, keystores, passwords or `docs/`. Code and comments are in Czech.

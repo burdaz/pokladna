@@ -1,4 +1,8 @@
 # Gitignorované soubory, které Claude Code zkopíruje do nového worktree (claude --worktree / agenti s isolation: worktree).
 # Zůstávají jen na tomto Macu – do gitu nikdy (hlídá .gitignore a tools/git-hooks/pre-commit).
-docs/zdroje/
+# docs/ a tools/claude/ se nekopírují: do worktree je připojí odkaz na hlavní kopii (nastavení
+# worktree.symlinkDirectories), aby se úpravy neztratily s worktree; kopírování docs/zdroje/ by šlo přes ten
+# odkaz zpět do hlavní kopie.
+CLAUDE.md
+.claude/settings.json
 local.properties

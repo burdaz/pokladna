@@ -12,4 +12,4 @@ labels: enhancement
 
 **Alternativy**
 
-**Souvislost se zadáním** (odkaz na `docs/06` nebo `docs/12`, pokud se týká)
+**Souvislost** (související issue nebo PR, pokud existuje)
