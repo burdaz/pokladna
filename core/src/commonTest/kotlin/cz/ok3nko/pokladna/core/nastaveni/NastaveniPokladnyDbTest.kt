@@ -13,6 +13,7 @@ import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.konfigurace.ChybaUctu
 import cz.ok3nko.pokladna.core.konfigurace.VarovaniUctu
 import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.prodej.ChybaVstupu
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.prodej.ValidaceProdeje
@@ -190,6 +191,25 @@ class NastaveniPokladnyDbTest {
             mapOf(PoleProdejce.VYCHOZI_POPIS to ChybaPoleProdejce.Delka(100)),
             chyby(o.n.ulozProdejce(udaje(popis = emoji.repeat(51)))),
         )
+    }
+
+    /** Výchozí popis je název naťukané částky: uložený musí projít validací položek, jinak neprojde žádná platba. */
+    @Test
+    fun ulozenyVychoziPopisProjdeValidaciProdeje() = runTest {
+        val o = otevri()
+        val nbsp = Char(0xA0)
+        val spropitneNfd = "Spropitne" + Char(0x301)
+        val pravidla = ValidaceProdeje.PravidlaDoplnku(zaokrouhleni = true, spropitne = true, maxSpropitne = null)
+        val zaseknute = listOf(
+            "Zaokrouhlení", "Spropitné", "  Spropitné ", "${nbsp}Zaokrouhlení$nbsp",
+            "spropitné", "ZAOKROUHLENÍ", spropitneNfd, "Spropitné pro kuchaře",
+        ).filter { vstup ->
+            val r = o.n.ulozProdejce(udaje(popis = vstup))
+            val popis = (r as? VysledekProdejce.Ulozeno)?.udaje?.vychoziPopis ?: return@filter false
+            val p = NovaPolozka(popis, 1000, Halere(1000), Halere(1000))
+            ValidaceProdeje.polozky(listOf(p), 1000, null, pravidla) is ValidaceProdeje.Vysledek.Chyba
+        }
+        assertEquals(emptyList(), zaseknute)
     }
 
     @Test
