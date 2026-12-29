@@ -117,6 +117,8 @@ data class ProdejUiState(
     val rezervaceKosiku: String? = null,
     /** Od ťuknutí na QR do vzniku rezervace (nebo do ověření, zda vznikla). */
     val qrSePripravuje: Boolean = false,
+    /** Od ťuknutí na QR do návratu z QR obrazovky: karta nové QR by při každém přechodu jen problikla. */
+    val qrSeOtevira: Boolean = false,
     /** Po „Jen zrušit QR“ u kombinace: převzatá hotovost, kterou je třeba vrátit nebo doplatit (docs/50 4.2). */
     val pripominkaHotovosti: PripominkaHotovosti? = null,
     /** Karta času z `overCas`/prodeje a potvrzovací dialog bez PINu (docs/36 kap. 2.1, 3.2). */
@@ -167,16 +169,19 @@ data class ProdejUiState(
 
     /** Karta QR nad košíkem (nedokončená, propadlá) nebo připomínka převzaté hotovosti. */
     val kartaQrVidet: Boolean
-        get() = nedokoncenaQr != null || propadleQr.isNotEmpty() || pripominkaHotovosti != null
+        get() = kartaNedokoncene != null || propadleQr.isNotEmpty() || pripominkaHotovosti != null
+
+    /** Zobrazená karta „Nedokončená QR“. */
+    val kartaNedokoncene: NedokoncenaQrKarta? get() = nedokoncenaQr.takeUnless { qrSeOtevira }
 
     /**
      * Číselník a předvolby ustoupí kartě času a připomínce převzaté hotovosti (vrátí se po „Rozumím“). Nedokončené QR
      * ne: s dřívější otevřenou QR se smí dál prodávat hotově. U nejasného výsledku a u QR z tohoto košíku je číselník
-     * stejně zakázaný, místo dostane karta s důvodem a tlačítky (ne u `Hotovo` ani `qrSePripravuje`: probliklo by
+     * stejně zakázaný, místo dostane karta s důvodem a tlačítky (ne u `Hotovo` ani `qrSeOtevira`: probliklo by
      * rozložení).
      */
     val ciselnikVidet: Boolean
-        get() = !cas.blokuje && !nejasny && rezervaceKosiku == null &&
+        get() = !cas.blokuje && !nejasny && (rezervaceKosiku == null || qrSeOtevira) &&
             (pripominkaHotovosti == null || nedokoncenaQr != null)
 
     /** Vrácené drobné, jen je-li zadáno přijato. */
@@ -223,6 +228,8 @@ class ProdejViewModel internal constructor(
         val vazba: Vazba? = null,
         /** Od ťuknutí na QR do výsledku rezervace; proti dvojímu ťuknutí a změně košíku mezitím. */
         val qrBezi: Boolean = false,
+        /** Odeslaná navigace na QR obrazovku; ruší ji návrat na Prodej ([priNavratuDoPopredi]). */
+        val otviraSeQr: Boolean = false,
         /** Rezervace z aktuálního košíku skončila nejasně; rozhodne nejbližší úspěšné čtení ([nactiRezervaci]). */
         val hledana: Hledana? = null,
         /** Číslo propadlé QR, kterou obsluha právě zaevidovává (tržba dostane nové číslo). */
@@ -435,13 +442,12 @@ class ProdejViewModel internal constructor(
     ): ProdejUiState {
         val radky = radky(l)
         // výsledek „Zaplaceno“ QR patří QR obrazovce a `NeverohodnyCas` kartě času; chyba se v Prodeji neukazuje
-        val stav = when {
-            sp is StavProdeje.Selhal && patriJinemu(sp) -> StavProdeje.Volny
-
-            // relace je volná, ale čtení rezervace selhalo: košík je zamčený, karta „Ověřit znovu“ musí zůstat
-            sp is StavProdeje.Volny && l.hledana != null -> StavProdeje.Nejasny(TypOperace.QR_REZERVACE)
-
-            else -> sp
+        val vlastni = if (sp is StavProdeje.Selhal && patriJinemu(sp)) StavProdeje.Volny else sp
+        // relace je volná, ale čtení rezervace selhalo: košík je zamčený, karta „Ověřit znovu“ musí zůstat
+        val stav = if (vlastni is StavProdeje.Volny && l.hledana != null) {
+            StavProdeje.Nejasny(TypOperace.QR_REZERVACE)
+        } else {
+            vlastni
         }
         val propadle = e.upozorneni.filterIsInstance<UpozorneniPriOtevreni.PropadlaQrPoRestartu>()
             .map { PropadlaQrKarta(it.poradCis, it.pridelen, Halere(it.castkaQr), Halere(it.celkem)) }
@@ -471,6 +477,7 @@ class ProdejViewModel internal constructor(
             nedokoncenaQr = nedokoncena(l, e.upozorneni),
             rezervaceKosiku = nevyrizena?.poradCis,
             qrSePripravuje = l.qrBezi || l.hledana != null,
+            qrSeOtevira = l.qrBezi || l.otviraSeQr,
             dialogNeprisla = l.dialogNeprisla,
             pripominkaHotovosti = l.pripominka,
             propadleQr = propadle,
@@ -657,7 +664,7 @@ class ProdejViewModel internal constructor(
     private fun zpracujRezervaci(v: VysledekRezervace, hledana: Hledana) {
         when (v) {
             is VysledekRezervace.Ok -> {
-                lokalni.update { it.copy(vazba = Vazba(v.rezervace)) }
+                lokalni.update { it.copy(vazba = Vazba(v.rezervace), otviraSeQr = true) }
                 kanalQr.trySend(v.rezervace.poradCis)
             }
 
@@ -879,7 +886,8 @@ class ProdejViewModel internal constructor(
 
     fun overZnovu() {
         // relace už ověřila, čeká se jen na čtení rezervace tohoto košíku
-        if (relace.stav.value is StavProdeje.Volny && lokalni.value.hledana != null) nactiRezervaci()
+        val overeno = relace.stav.value.let { it is StavProdeje.Volny || it is StavProdeje.Selhal }
+        if (overeno && lokalni.value.hledana != null) nactiRezervaci()
         relace.overZnovu()
     }
 
@@ -891,6 +899,7 @@ class ProdejViewModel internal constructor(
     /** Při návratu do popředí (ON_START/ON_RESUME) – hodiny se přepočítají (docs/33 kap. 2.2). */
     fun priNavratuDoPopredi() {
         (zdroj.stav.value as? StavJadra.Otevreno)?.jadro?.prepocitejCas()
+        lokalni.update { it.copy(otviraSeQr = false) }
         // popis a rezervace se mohly změnit v Nastavení nebo na QR obrazovce; čas po návratu z „Nastavit čas“
         nactiPopis()
         nactiRezervaci()

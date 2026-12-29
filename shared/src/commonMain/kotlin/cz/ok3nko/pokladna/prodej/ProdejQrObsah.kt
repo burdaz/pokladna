@@ -94,7 +94,7 @@ internal fun QrKarty(uiState: ProdejUiState, akce: ProdejQrAkce) {
     if (uiState.nedokoncenaQr == null) {
         uiState.pripominkaHotovosti?.let { KartaPripominky(it, akce.onZavritPripominku) }
     }
-    uiState.nedokoncenaQr?.let { k ->
+    uiState.kartaNedokoncene?.let { k ->
         KartaBlokace(
             titulek = stringResource(Res.string.qr_card_title),
             text = textNedokoncene(k),

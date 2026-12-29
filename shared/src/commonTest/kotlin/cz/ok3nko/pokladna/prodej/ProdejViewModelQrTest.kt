@@ -3,6 +3,8 @@ package cz.ok3nko.pokladna.prodej
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.core.nastaveni.UdajeProdejce
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
@@ -687,6 +689,11 @@ class ProdejViewModelQrTest {
         s.vm.overZnovu()
         assertIs<StavProdeje.Volny>(s.relace.stav.value)
         assertTrue(s.vm.uiState.value.nejasny && s.vm.uiState.value.kosikZamcen)
+        // neúspěch jiné obrazovky (storno) zůstane v relaci: karta ani „Ověřit znovu“ se tím nesmí ztratit
+        s.jadro.prodej.stornoVysledek = ProdejVysledek.RestartRady
+        s.relace.storno(TrzbaId(1), Halere(100), ZpusobVraceni.HOTOVE)
+        assertIs<StavProdeje.Selhal>(s.relace.stav.value)
+        assertTrue(s.vm.uiState.value.nejasny)
         s.vm.overZnovu()
         assertFalse(s.vm.uiState.value.nejasny)
         assertTrue(s.vm.uiState.value.lzeMenitKosik && s.vm.uiState.value.lzeHotove)

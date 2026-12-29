@@ -82,7 +82,10 @@ class ProdejViewModelKombinovanaTest {
     @Test
     fun jenZrusitNechaKosikAPripomeneHotovost() = testVm {
         val s = sKombinaci()
-        // QR z tohoto košíku ho zamyká: zakázaný číselník uvolní místo kartě s důvodem
+        // při přechodu na QR obrazovku se rozložení nemění (karta by jen problikla)
+        assertTrue(s.vm.uiState.value.ciselnikVidet && !s.vm.uiState.value.kartaQrVidet)
+        // po návratu: QR z tohoto košíku ho zamyká, zakázaný číselník uvolní místo kartě s důvodem
+        s.vm.priNavratuDoPopredi()
         assertTrue(!s.vm.uiState.value.ciselnikVidet && s.vm.uiState.value.kartaQrVidet)
         s.vm.zeptejSeNaZruseniQr(s.karta())
         s.vm.zrusQr()

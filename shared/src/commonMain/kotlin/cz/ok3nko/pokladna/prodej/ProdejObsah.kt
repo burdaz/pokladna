@@ -257,7 +257,8 @@ fun ProdejObsah(
 private fun posunKVysledku(uiState: ProdejUiState): ScrollState {
     val posun = rememberScrollState()
     LaunchedEffect(uiState.stavProdeje) { if (uiState.maKartuVysledku) posun.animateScrollTo(0) }
-    LaunchedEffect(uiState.rezervaceKosiku) { if (uiState.rezervaceKosiku != null) posun.animateScrollTo(0) }
+    val zamykaKarta = uiState.rezervaceKosiku != null && !uiState.qrSeOtevira
+    LaunchedEffect(zamykaKarta) { if (zamykaKarta) posun.animateScrollTo(0) }
     return posun
 }
 
