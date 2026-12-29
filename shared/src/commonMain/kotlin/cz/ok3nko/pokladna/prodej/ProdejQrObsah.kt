@@ -74,7 +74,7 @@ class ProdejQrAkce(
     val onPropadlaNeprisla: (PropadlaQrKarta) -> Unit,
     val onPotvrditNeprislou: () -> Unit,
     val onZavritNeprislou: () -> Unit,
-    /** „Část hotově“: QR na zbytek po zadané hotové části (docs/50 kap. 3). */
+    /** „QR + Hotově“: QR na zbytek po zadané hotové části (docs/50 kap. 3). */
     val onQrSCasti: (Halere) -> Unit = {},
     /** „Prodat jen za X hotově“ v dialogu zrušení karty (docs/50 kap. 4.2). */
     val onProdatZaHotove: () -> Unit = {},

@@ -1,5 +1,7 @@
 package cz.ok3nko.pokladna.prodej
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -19,9 +21,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -32,6 +40,7 @@ import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.sale_add
 import cz.ok3nko.pokladna.resources.sale_cash
 import cz.ok3nko.pokladna.resources.sale_cash_rounded
+import cz.ok3nko.pokladna.resources.sale_delete_digit
 import cz.ok3nko.pokladna.resources.sale_entering
 import cz.ok3nko.pokladna.resources.sale_entering_amount
 import cz.ok3nko.pokladna.resources.sale_qr
@@ -46,10 +55,11 @@ import kotlin.math.ceil
 
 /** Spodní část Prodeje (docs/57): „K zaplacení“, platby, řádek „Zadáváte“ a klávesnice. */
 @Composable
-internal fun KZaplaceni(uiState: ProdejUiState, modifier: Modifier = Modifier) {
+internal fun KZaplaceni(uiState: ProdejUiState, modifier: Modifier = Modifier, pridano: Pridano? = null) {
+    val barvy = MaterialTheme.colorScheme
     Surface(
-        modifier = modifier.fillMaxWidth().heightIn(min = K_ZAPLACENI_MIN),
-        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = modifier.fillMaxWidth().heightIn(min = K_ZAPLACENI_MIN).semantics(mergeDescendants = true) {},
+        color = lerp(barvy.primaryContainer, barvy.secondaryContainer, zvyrazneniPridane(pridano)),
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shape = MaterialTheme.shapes.medium,
     ) {
@@ -134,6 +144,10 @@ internal fun Platby(uiState: ProdejUiState, akce: ProdejAkce) {
 internal fun RadekZadani(uiState: ProdejUiState, akce: ProdejAkce) {
     val castka = uiState.rozepsana?.celkem
     val barvy = MaterialTheme.colorScheme
+    val hodnota = castka?.let { stringResource(Res.string.sale_entering_amount, formatKc(it)) } ?: formatKc(Halere(0))
+    // čtečka čte popisek s částkou jako celek i tehdy, když popisek není vidět
+    val popis = "${stringResource(Res.string.sale_entering)} $hodnota"
+    val smazat = stringResource(Res.string.sale_delete_digit)
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = MEZERA_PRODEJE).height(VYSKA_ZADANI),
         horizontalArrangement = Arrangement.spacedBy(MEZERA_PRODEJE),
@@ -147,7 +161,8 @@ internal fun RadekZadani(uiState: ProdejUiState, akce: ProdejAkce) {
                     if (castka == null) BorderStroke(1.dp, barvy.outlineVariant) else BorderStroke(2.dp, barvy.primary),
                     MaterialTheme.shapes.medium,
                 )
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 12.dp)
+                .clearAndSetSemantics { contentDescription = popis },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MEZERA_PRODEJE),
         ) {
@@ -160,8 +175,7 @@ internal fun RadekZadani(uiState: ProdejUiState, akce: ProdejAkce) {
             }
             val styl = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
             JedenRadek(
-                text = castka?.let { stringResource(Res.string.sale_entering_amount, formatKc(it)) }
-                    ?: formatKc(Halere(0)),
+                text = hodnota,
                 styl = if (castka == null) styl.copy(color = barvy.onSurfaceVariant) else styl,
                 zarovnani = TextAlign.End,
                 nejmensi = MIN_PISMO_CASTKY,
@@ -172,7 +186,7 @@ internal fun RadekZadani(uiState: ProdejUiState, akce: ProdejAkce) {
             onClick = akce.onSmazPosledni,
             enabled = uiState.lzeMenitKosik && castka != null,
             contentPadding = PaddingValues(0.dp),
-            modifier = Modifier.width(SIRKA_SMAZAT).height(VYSKA_ZADANI),
+            modifier = Modifier.width(SIRKA_SMAZAT).height(VYSKA_ZADANI).semantics { contentDescription = smazat },
         ) {
             Text(text = "⌫", style = stylKlavesy())
         }
@@ -235,6 +249,19 @@ private fun Pridat(povoleno: Boolean, onClick: () -> Unit, modifier: Modifier) {
         )
     }
 }
+
+/** Síla zvýraznění po přidání položky: 1 v okamžiku přidání, do 800 ms zhasne; `null` = nic. */
+@Composable
+internal fun zvyrazneniPridane(pridano: Pridano?): Float {
+    val sila = remember { Animatable(0f) }
+    LaunchedEffect(pridano) {
+        sila.snapTo(if (pridano == null) 0f else 1f)
+        if (pridano != null) sila.animateTo(0f, tween(DOBA_ZVYRAZNENI_MS))
+    }
+    return sila.value
+}
+
+private const val DOBA_ZVYRAZNENI_MS = 800
 
 /** Písmo číslic roste se systémovým jen do 34 dp, aby se vešlo do klávesy. */
 @Composable
