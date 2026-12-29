@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.em
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_back
@@ -64,7 +65,7 @@ internal fun CastHotove(uiState: ProdejUiState, akce: ProdejQrAkce, modifier: Mo
         ) {
             JedenRadek(
                 stringResource(Res.string.sale_qr_cash),
-                MaterialTheme.typography.labelMedium,
+                MaterialTheme.typography.labelMedium.copy(lineHeight = RADKOVANI_POPISKU_PLATBY.em),
                 zarovnani = TextAlign.Center,
                 radku = 2,
             )

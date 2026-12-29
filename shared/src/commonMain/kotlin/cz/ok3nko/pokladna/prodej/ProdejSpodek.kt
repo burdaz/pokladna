@@ -283,5 +283,5 @@ private const val REZERVA_POPISKU = 10f
 
 internal val VYSKA_RADKU_QR = 48.dp
 
-internal val ODSAZENI_PLATBY = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
+internal val ODSAZENI_PLATBY = PaddingValues(horizontal = 5.dp, vertical = ODSAZENI_PLATBY_SVISLE)
 private val ODSAZENI_KLAVESY = PaddingValues(horizontal = 4.dp, vertical = 0.dp)

@@ -1,7 +1,10 @@
 package cz.ok3nko.pokladna.prodej
 
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import cz.ok3nko.pokladna.ui.theme.PokladnaRozmery
+import cz.ok3nko.pokladna.ui.theme.PokladnaTypografie
+import kotlin.math.ceil
 
 // Rozměry a pravidlo rozložení Prodeje (docs/57): berou je composable i výpočet. Výšky jsou v dp.
 
@@ -21,28 +24,32 @@ internal const val FONT_JEDNORADKOVA_LISTA = 1.15f
 /** Nad tímto písmem jsou předvolby vždy pod tlačítkem v liště. */
 internal const val FONT_PREDVOLBY_V_RADE = 1.3f
 
-private const val VYSKA_PLATEB_MIN = 64f
-private const val ODSAZENI_PLATEB = 8f
+internal val ODSAZENI_PLATBY_SVISLE = 4.dp
+
+/** Řádkování dvouřádkového popisku „QR + Hotově“ jako násobek písma: drží i po samočinném zmenšení. */
+internal const val RADKOVANI_POPISKU_PLATBY = 1.2f
+
 private const val VYSKA_PREDVOLBY_MIN = 56f
 private const val ODSAZENI_PREDVOLBY = 14f
 private const val RADKY_KLAVES = 4
 
-// řádkování použitých stylů v sp (`PokladnaTypografie`)
-private const val RADEK_HEADLINE_MEDIUM = 38
-private const val RADEK_TITLE_SMALL = 26
-private const val RADEK_BODY_LARGE = 26
-private const val RADEK_BODY_MEDIUM = 24
-private const val RADEK_LABEL_MEDIUM = 22
-private const val RADEK_LABEL_SMALL = 20
+private val TextStyle.radek get() = lineHeight.value.toInt()
 
 private val ROZMERY = PokladnaRozmery()
 
-/** Výška všech tří platebních tlačítek; [sp] převádí sp na dp (i nelineárně). */
-internal fun vyskaPlateb(sp: (Int) -> Float): Float =
-    maxOf(VYSKA_PLATEB_MIN, 2 * sp(RADEK_LABEL_MEDIUM) + ODSAZENI_PLATEB)
+/**
+ * Výška všech tří platebních tlačítek: dotykové minimum, nebo dva řádky popisku „QR + Hotově“ s odsazením. [sp]
+ * převádí sp na dp (i nelineárně); řádek se zaokrouhluje nahoru, jinak by se popisek zbytečně zmenšil.
+ */
+internal fun vyskaPlateb(sp: (Int) -> Float): Float {
+    val radek = ceil(RADKOVANI_POPISKU_PLATBY * sp(PokladnaTypografie.labelMedium.fontSize.value.toInt()))
+    return maxOf(ROZMERY.dotykMin.value, 2 * radek + 2 * ODSAZENI_PLATBY_SVISLE.value)
+}
 
-internal fun vyskaPredvolby(sp: (Int) -> Float): Float =
-    maxOf(VYSKA_PREDVOLBY_MIN, sp(RADEK_LABEL_MEDIUM) + sp(RADEK_LABEL_SMALL) + ODSAZENI_PREDVOLBY)
+internal fun vyskaPredvolby(sp: (Int) -> Float): Float = maxOf(
+    VYSKA_PREDVOLBY_MIN,
+    sp(PokladnaTypografie.labelMedium.radek) + sp(PokladnaTypografie.labelSmall.radek) + ODSAZENI_PREDVOLBY,
+)
 
 /**
  * Výšky bloků včetně mezer pod nimi. [spodek] = „K zaplacení“ se dvěma řádky až spodní okraj (klidová poloha
@@ -70,16 +77,17 @@ internal fun vyskyProdeje(pismo: Float, sp: (Int) -> Float): VyskyProdeje {
     val zaplaceni = { radky: Float -> maxOf(K_ZAPLACENI_MIN.value, radky + 2 * K_ZAPLACENI_ODSAZENI.value) }
     // od plateb k ⌫ jsou dvě mezery (16 dp)
     val zadani = VYSKA_ZADANI.value + mezera
-    val dvaRadky = zaplaceni(sp(RADEK_TITLE_SMALL) + sp(RADEK_LABEL_SMALL))
+    val typ = PokladnaTypografie
+    val dvaRadky = zaplaceni(sp(typ.titleSmall.radek) + sp(typ.labelSmall.radek))
     return VyskyProdeje(
         lista = VYSKA_LISTY_JEDNORADKOVE + if (pismo <= FONT_JEDNORADKOVA_LISTA) 0f else dotyk,
         predvolby = vyskaPredvolby(sp) + mezera,
-        zaplaceni = zaplaceni(sp(RADEK_HEADLINE_MEDIUM)) + mezera,
+        zaplaceni = zaplaceni(sp(typ.headlineMedium.radek)) + mezera,
         platby = platby + 2 * mezera,
         zadani = zadani,
         // včetně mezery pod košíkem
         klavesnice = klavesy + mezera,
-        radekKosiku = maxOf(dotyk, sp(RADEK_BODY_LARGE) + sp(RADEK_BODY_MEDIUM)),
+        radekKosiku = maxOf(dotyk, sp(typ.bodyLarge.radek) + sp(typ.bodyMedium.radek)),
         spodek = dvaRadky + mezera + platby + 2 * mezera + zadani + klavesy,
     )
 }

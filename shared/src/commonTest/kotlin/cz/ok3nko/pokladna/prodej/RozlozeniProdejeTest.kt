@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class RozlozeniProdejeTest {
-    /** Šířky zleva proti tabulce v celých dp (±1 dp zaokrouhlení) a se součtem přesně na celý řádek. */
+    /** Šířky zleva v celých dp (±1 dp zaokrouhlení) a se součtem přesně na celý řádek. */
     private fun overSirky(w: Int, min: Int, kombi: Int, qr: Int, hotove: Int) {
         val s = sirkyPlateb(w.toFloat(), min.toFloat())
         val popis = "w=$w min=$min: $s"
@@ -15,7 +15,10 @@ class RozlozeniProdejeTest {
         assertEquals(hotove.toFloat(), s.hotove, 1f, popis)
     }
 
-    /** Tabulka z docs/57: šířky 411, 360 a 320 dp (W = bez okrajů a dvou mezer). */
+    /**
+     * Levé tlačítko má pětinu řádku, delší popisek ho rozšíří nejvýš na třetinu na úkor QR; Hotově má dvě pětiny.
+     * Šířky řádku 363, 312 a 272 dp odpovídají displejům 411, 360 a 320 dp.
+     */
     @Test
     fun sirkyPlatebPodleDispleje() {
         // 100 %: 1 : 2 : 2
@@ -35,23 +38,37 @@ class RozlozeniProdejeTest {
     @Test
     fun uzkyPopisekNezmensiLevePodPetinu() = overSirky(300, min = 10, kombi = 60, qr = 120, hotove = 120)
 
-    // --- výšky a rozložení (tabulky docs/57) ---
+    // --- výšky a rozložení ---
 
     private fun linearne(pismo: Float) = vyskyProdeje(pismo) { it * pismo }
 
-    /** 200 % na Androidu 14+: nelineární převod sp (řádkování podle náhledu 4b). */
+    /** 200 % na Androidu 14+: nelineární převod sp (odhad z náhledu velkého písma, neměřený na zařízení). */
     private val nelinearni200 = vyskyProdeje(2f) { sp -> NELINEARNI.getValue(sp) }
 
+    /**
+     * Platby: aspoň 48 dp, jinak dva řádky po 1,2 násobku písma 16 sp (zaokrouhlené nahoru) a 2 × 4 dp. Řádky:
+     * 100 % 19,2 → 20; 130 % 24,96 → 25; 200 % lineárně 38,4 → 39, nelineárně (16 sp = 28 dp) 33,6 → 34.
+     */
+    @Test
+    fun vyskaPlatebPodlePisma() {
+        assertEquals(48f, vyskaPlateb { it.toFloat() })
+        assertEquals(58f, vyskaPlateb { it * 1.3f })
+        assertEquals(86f, vyskaPlateb { it * 2f })
+        assertEquals(76f, vyskaPlateb { NELINEARNI.getValue(it) })
+    }
+
+    /** Lišta, předvolby, „K zaplacení“, platby (+ 16 dp), „Zadáváte“ a klávesnice; vše i s mezerou. */
     @Test
     fun vyskyBloku() {
         val v100 = linearne(1f)
-        assertEquals(listOf(62f, 64f, 52f, 80f, 64f, 230f), v100.bloky())
+        assertEquals(listOf(62f, 64f, 52f, 64f, 64f, 230f), v100.bloky())
         assertEquals(50f, v100.radekKosiku)
         val v130 = linearne(1.3f)
-        val tabulka130 = listOf(110f, 77f, 63f, 81f, 64f, 230f)
-        v130.bloky().forEachIndexed { i, v -> assertEquals(tabulka130[i], v, 1f, "blok $i") }
+        // 48 + 62 (dva řádky lišty); 28,6 + 26 + 14 + 8; 49,4 + 6 + 8; 58 + 16
+        val ocekavano130 = listOf(110f, 76.6f, 63.4f, 74f, 64f, 230f)
+        v130.bloky().forEachIndexed { i, v -> assertEquals(ocekavano130[i], v, TOLERANCE, "blok $i") }
         assertEquals(65f, v130.radekKosiku, TOLERANCE)
-        assertEquals(listOf(110f, 59f, 94f, 64f, 230f), nelinearni200.bloky().filterIndexed { i, _ -> i != 1 })
+        assertEquals(listOf(110f, 59f, 92f, 64f, 230f), nelinearni200.bloky().filterIndexed { i, _ -> i != 1 })
         assertEquals(73f, nelinearni200.radekKosiku)
     }
 
@@ -80,27 +97,29 @@ class RozlozeniProdejeTest {
         assertEquals(Rozlozeni.SETRNE, rozlozeniProdeje(900f, linearne(1.31f), 1.31f))
     }
 
+    /** Při 100 %: bloky bez předvoleb 472 dp, s nimi 536 dp, řádek košíku 50 dp. */
     @Test
     fun hranaPresneJednohoRadku() {
         val v = linearne(1f)
-        assertEquals(Rozlozeni.PLNE, rozlozeniProdeje(602f, v, 1f))
-        assertEquals(Rozlozeni.SETRNE, rozlozeniProdeje(601f, v, 1f))
-        assertEquals(Rozlozeni.SETRNE, rozlozeniProdeje(538f, v, 1f))
-        assertEquals(Rozlozeni.POSUVNE, rozlozeniProdeje(537f, v, 1f))
+        assertEquals(Rozlozeni.PLNE, rozlozeniProdeje(586f, v, 1f))
+        assertEquals(Rozlozeni.SETRNE, rozlozeniProdeje(585f, v, 1f))
+        assertEquals(Rozlozeni.SETRNE, rozlozeniProdeje(522f, v, 1f))
+        assertEquals(Rozlozeni.POSUVNE, rozlozeniProdeje(521f, v, 1f))
     }
 
     // --- posuvné rozložení ---
 
+    /** „K zaplacení“ se dvěma řádky + 8 + platby + 16 + 56 + 8 + klávesnice 210 + okraj 12. */
     @Test
-    fun spodekPodleTabulky() {
-        assertEquals(426f, linearne(1f).spodek)
-        assertEquals(465f, nelinearni200.spodek)
-        assertEquals(504f, linearne(2f).spodek)
+    fun spodekPosuvnehoRozlozeni() {
+        assertEquals(410f, linearne(1f).spodek)
+        assertEquals(463f, nelinearni200.spodek)
+        assertEquals(494f, linearne(2f).spodek)
     }
 
     /**
-     * V klidu leží „K zaplacení“ i platby (s řádkem o cizí QR i bez něj) celé ve výřezu, a to pro každý displej
-     * z tabulky docs/57 a oba převody písma.
+     * V klidu leží „K zaplacení“ i platby (s řádkem o cizí QR i bez něj) celé ve výřezu, a to pro výřezy malých
+     * displejů (320×568 až 360×640 dp, s pruhem TEST i zkoušky) a oba převody písma.
      */
     @Test
     fun klidovaPolohaUkazeCastkuAPlatby() {
@@ -123,9 +142,9 @@ class RozlozeniProdejeTest {
 
     @Test
     fun klidovyPosunJenKdyzSeSpodekNevejde() {
-        assertEquals(0f, klidovyPosun(458f, 426f))
-        assertEquals(19f, klidovyPosun(446f, 465f))
-        assertEquals(70f, klidovyPosun(434f, 504f))
+        assertEquals(0f, klidovyPosun(458f, 410f))
+        assertEquals(17f, klidovyPosun(446f, 463f))
+        assertEquals(60f, klidovyPosun(434f, 494f))
     }
 
     private companion object {
@@ -134,6 +153,6 @@ class RozlozeniProdejeTest {
         /** Klávesnice se spodním okrajem. */
         const val KLAVESY = 222f
         const val MEZERA_POD_PLATBAMI = 16f
-        val NELINEARNI = mapOf(20 to 33f, 22 to 35f, 24 to 35f, 26 to 38f, 38 to 45f)
+        val NELINEARNI = mapOf(16 to 28f, 20 to 33f, 22 to 35f, 24 to 35f, 26 to 38f, 38 to 45f)
     }
 }
