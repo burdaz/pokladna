@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -25,14 +28,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.jadro.BarvaChipu
@@ -42,6 +50,7 @@ import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.chip_action_needed
 import cz.ok3nko.pokladna.resources.chip_all_done
 import cz.ok3nko.pokladna.resources.chip_all_done_test
+import cz.ok3nko.pokladna.resources.chip_all_done_test_short
 import cz.ok3nko.pokladna.resources.chip_checking
 import cz.ok3nko.pokladna.resources.chip_idle
 import cz.ok3nko.pokladna.resources.chip_over_24h
@@ -54,7 +63,9 @@ import cz.ok3nko.pokladna.resources.env_block_share_log
 import cz.ok3nko.pokladna.resources.playground_banner
 import cz.ok3nko.pokladna.resources.report_log_note
 import cz.ok3nko.pokladna.resources.zk_banner
+import cz.ok3nko.pokladna.resources.zk_banner_description
 import cz.ok3nko.pokladna.resources.zk_banner_end
+import cz.ok3nko.pokladna.resources.zk_chip_short
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
@@ -104,9 +115,9 @@ fun PlaygroundPruh(modifier: Modifier = Modifier) {
 }
 
 /**
- * Velký pruh „ZKUŠEBNÍ REŽIM – tržby se neevidují“ nad celou aplikací místo pruhu playgroundu (docs/45 kap. 3.4):
- * tmavý pruh s bílým tučným textem, může se zalomit (písmo 200 %), nejde zavřít; [onUkoncit] = konec zkoušky.
- * Stavový řádek si odsadí sám, [PruhNadObsahem] s tím počítá.
+ * Velký pruh „ZKUŠEBNÍ REŽIM“ nad celou aplikací místo pruhu playgroundu (docs/45 kap. 3.4): tmavý pruh s bílým tučným
+ * textem na jeden řádek (čtečka čte i „tržby se neevidují“), nejde zavřít; [onUkoncit] = konec zkoušky. Výšku drží
+ * „Ukončit“. Stavový řádek si odsadí sám, [PruhNadObsahem] s tím počítá.
  */
 @Composable
 fun ZkusebniPruh(modifier: Modifier = Modifier, onUkoncit: () -> Unit = {}) {
@@ -116,15 +127,14 @@ fun ZkusebniPruh(modifier: Modifier = Modifier, onUkoncit: () -> Unit = {}) {
             .fillMaxWidth()
             .background(s.zkouska)
             .statusBarsPadding()
-            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            .padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        val popis = stringResource(Res.string.zk_banner_description)
+        JedenRadek(
             text = stringResource(Res.string.zk_banner),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = s.naZkouska,
-            modifier = Modifier.weight(1f),
+            styl = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = s.naZkouska),
+            modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = popis },
         )
         TextButton(onClick = onUkoncit, modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin)) {
             Text(
@@ -259,29 +269,57 @@ fun FrontaChip(chip: ChipFronty, test: Boolean, onClick: () -> Unit, modifier: M
         BarvaChipu.ZLUTA -> Triple(s.varovaniKontejner, s.naVarovaniKontejner, "⚠")
         BarvaChipu.CERVENA -> Triple(m.errorContainer, m.onErrorContainer, "⛔")
     }
+    // čtečka čte plný text, v liště je místo jen na krátký
     val popis = textChipu(chip, test)
+    val viditelny = when {
+        LocalZkusebni.current -> stringResource(Res.string.zk_chip_short)
+        test && chip == ChipFronty.VseEvidovano -> stringResource(Res.string.chip_all_done_test_short)
+        else -> popis
+    }
+    // viditelně jen po výšku textu; dotykových 48 dp drží `Surface(onClick)` sama
     Surface(
         onClick = onClick,
-        modifier = modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
+        modifier = modifier.semantics { contentDescription = popis },
         color = pozadi,
         contentColor = text,
         shape = MaterialTheme.shapes.extraLarge,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp).clearAndSetSemantics {},
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(text = ikona, style = MaterialTheme.typography.labelSmall)
             Text(
-                text = popis,
+                text = viditelny,
                 style = MaterialTheme.typography.labelSmall,
-                maxLines = if (LocalZkusebni.current) 2 else 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
+
+/** Text na jeden řádek: písmo klesá z velikosti [styl]u až na [nejmensi], nikdy se nezalomí. */
+@Composable
+internal fun JedenRadek(
+    text: String,
+    styl: TextStyle,
+    modifier: Modifier = Modifier,
+    zarovnani: TextAlign = TextAlign.Start,
+    nejmensi: TextUnit = MIN_PISMO_POPISKU,
+) {
+    BasicText(
+        text = text,
+        style = styl.copy(color = styl.color.takeOrElse { LocalContentColor.current }, textAlign = zarovnani),
+        maxLines = 1,
+        softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = nejmensi, maxFontSize = styl.fontSize),
+        modifier = modifier,
+    )
+}
+
+internal val MIN_PISMO_POPISKU = 12.sp
 
 /** Text chipu fronty; ve zkoušce vždy „Zkouška – neodesílá se“ (docs/45 kap. 3.3), žádný stav fronty. */
 @Composable

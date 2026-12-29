@@ -146,6 +146,7 @@
     <string name="chip_pending">Čeká: %1$d</string>
     <string name="chip_all_done">Vše evidováno</string>
     <string name="chip_all_done_test">Vše přijato (test)</string>
+    <string name="chip_all_done_test_short">Vše přijato</string>
 
     <!-- Potvrzení -->
     <string name="confirm_sold">Prodáno</string>
