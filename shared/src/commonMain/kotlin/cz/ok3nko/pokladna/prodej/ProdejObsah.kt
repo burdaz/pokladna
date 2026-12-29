@@ -224,7 +224,7 @@ fun ProdejObsah(
             }
             if (padVidet) {
                 Predvolby(uiState, akce)
-                Cislovnik(uiState.prodejDostupny, akce)
+                Cislovnik(uiState.lzeMenitKosik, akce)
             }
             HlavniAkce(uiState, akce)
         }
@@ -249,11 +249,15 @@ fun ProdejObsah(
     QrDialogy(uiState, akce.qr)
 }
 
-/** Posun horní části: karta výsledku je nahoře, po volbě na kartě QR níž by byla mimo zobrazenou část. */
+/**
+ * Posun horní části: karta výsledku je nahoře, po volbě na kartě QR níž by byla mimo zobrazenou část. Totéž karta QR,
+ * která zamkla košík: bez ní by nebylo vidět, proč číselník a platby nejdou.
+ */
 @Composable
 private fun posunKVysledku(uiState: ProdejUiState): ScrollState {
     val posun = rememberScrollState()
     LaunchedEffect(uiState.stavProdeje) { if (uiState.maKartuVysledku) posun.animateScrollTo(0) }
+    LaunchedEffect(uiState.rezervaceKosiku) { if (uiState.rezervaceKosiku != null) posun.animateScrollTo(0) }
     return posun
 }
 
@@ -494,7 +498,7 @@ private fun KosikRadky(uiState: ProdejUiState, akce: ProdejAkce) {
             Text(text = formatKc(r.celkem), style = MaterialTheme.typography.titleMedium)
             TextButton(
                 onClick = { akce.onOdeberJednotku(i) },
-                enabled = uiState.prodejDostupny,
+                enabled = uiState.lzeMenitKosik,
                 modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
             ) {
                 Text(text = "−", style = MaterialTheme.typography.headlineSmall)
@@ -520,9 +524,10 @@ private fun Predvolby(uiState: ProdejUiState, akce: ProdejAkce) {
     }
     // vlastní rozložení (PredvolbyRozlozeni.kt): předvolby, poslední dítě je „Další“ (vidět jen při přetečení)
     RadyPredvoleb(PREDVOLBY_RAD, PokladnaTheme.rozmery.mezera / 2, Modifier.fillMaxWidth()) {
-        uiState.predvolby.forEach { p -> TlacitkoPredvolby(p, uiState.prodejDostupny, akce) }
+        uiState.predvolby.forEach { p -> TlacitkoPredvolby(p, uiState.lzeMenitKosik, akce) }
         OutlinedButton(
             onClick = akce.onDalsiPredvolby,
+            enabled = !uiState.kosikZamcen,
             modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
         ) {
             Text(text = stringResource(Res.string.sale_presets_more), style = MaterialTheme.typography.labelMedium)
@@ -563,7 +568,7 @@ private fun PredvolbySheet(uiState: ProdejUiState, akce: ProdejAkce) {
                 horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
                 verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
             ) {
-                uiState.predvolby.forEach { p -> TlacitkoPredvolby(p, uiState.prodejDostupny, akce) }
+                uiState.predvolby.forEach { p -> TlacitkoPredvolby(p, uiState.lzeMenitKosik, akce) }
             }
         }
     }
@@ -585,7 +590,7 @@ private fun Cislovnik(povoleno: Boolean, akce: ProdejAkce) {
                                 else -> akce.onCislice(znak.single())
                             }
                         },
-                        enabled = povoleno || znak == "⌫",
+                        enabled = povoleno,
                         modifier = Modifier.weight(1f).heightIn(min = rozmery.tlacitkoVyska),
                     ) {
                         Text(text = znak, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)

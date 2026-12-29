@@ -5,9 +5,11 @@ package cz.ok3nko.pokladna.prodej
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.FontWeight
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_back
@@ -20,9 +22,11 @@ import cz.ok3nko.pokladna.resources.qr_cancel_confirm_title
 import cz.ok3nko.pokladna.resources.qr_cancel_failed
 import cz.ok3nko.pokladna.resources.qr_cancel_failed_storage_full
 import cz.ok3nko.pokladna.resources.qr_card_cancel
+import cz.ok3nko.pokladna.resources.qr_card_cart_locked
 import cz.ok3nko.pokladna.resources.qr_card_finish
 import cz.ok3nko.pokladna.resources.qr_card_title
 import cz.ok3nko.pokladna.resources.qr_lost_arrived
+import cz.ok3nko.pokladna.resources.qr_lost_cart_locked
 import cz.ok3nko.pokladna.resources.qr_lost_decline_confirm
 import cz.ok3nko.pokladna.resources.qr_lost_decline_storage_full
 import cz.ok3nko.pokladna.resources.qr_lost_decline_text
@@ -96,6 +100,7 @@ internal fun QrKarty(uiState: ProdejUiState, akce: ProdejQrAkce) {
             text = textNedokoncene(k),
             uroven = UrovenStavu.VAROVANI,
         ) {
+            if (k.poradCis == uiState.rezervaceKosiku) DuvodZamceni(Res.string.qr_card_cart_locked)
             PrimaryActionButton(
                 text = stringResource(Res.string.qr_card_finish),
                 onClick = { akce.onDokoncit(k.poradCis) },
@@ -123,6 +128,7 @@ internal fun QrKarty(uiState: ProdejUiState, akce: ProdejQrAkce) {
             },
             uroven = UrovenStavu.VAROVANI,
         ) {
+            if (k.poradCis == uiState.rezervaceKosiku) DuvodZamceni(Res.string.qr_lost_cart_locked)
             PrimaryActionButton(
                 text = stringResource(Res.string.qr_lost_arrived),
                 onClick = { akce.onPropadlaPrisla(k) },
@@ -135,6 +141,12 @@ internal fun QrKarty(uiState: ProdejUiState, akce: ProdejQrAkce) {
             )
         }
     }
+}
+
+/** Proč nejde měnit košík ani platit; jen u karty QR, která vznikla z právě zobrazeného košíku. */
+@Composable
+private fun DuvodZamceni(text: StringResource) {
+    Text(text = stringResource(text), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
 }
 
 @Composable

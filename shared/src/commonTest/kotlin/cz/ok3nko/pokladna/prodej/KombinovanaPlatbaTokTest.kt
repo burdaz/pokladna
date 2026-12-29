@@ -127,14 +127,28 @@ class KombinovanaPlatbaTokTest {
         assertTrue(zProdeje.stav.kosik.isEmpty())
     }
 
-    /** Košík změněný po rezervaci je jiný nákup: tržba za hotovost ho nesmí smazat. */
+    /** Košík nejde po rezervaci změnit; tržba za převzatou hotovost ho vyprázdní celý. */
     @Test
-    fun zmenenyKosikProdejHotovostiNesmaze() = testVm {
+    fun kosikSOtevrenouKombinaciNejdeZmenit() = testVm {
         val s = sKombinaci()
+        s.prodej.pridejPredvolbu(Predvolba(2, "Čaj", Halere(8_000)))
+        assertEquals(listOf("Med"), s.stav.kosik.map { it.nazev })
+        s.zeptejSeAProdej()
+        assertEquals(listOf("prodej:8"), s.potvrzeni)
+        assertTrue(s.stav.kosik.isEmpty())
+    }
+
+    /** Košík, který k otevřené QR nepatří (po restartu aplikace), je jiný nákup: tržba za hotovost ho nesmí smazat. */
+    @Test
+    fun jinyKosikProdejHotovostiNesmaze() = testVm {
+        val j = FakeJadro()
+        j.prodej.rezervace = rezervace
+        j.prodej.hotovostZaQr = ProdejVysledek.Ok(trzba)
+        val s = S(this, j)
         s.prodej.pridejPredvolbu(Predvolba(2, "Čaj", Halere(8_000)))
         s.zeptejSeAProdej()
         assertEquals(listOf("prodej:8"), s.potvrzeni)
-        assertEquals(listOf("Med", "Čaj"), s.stav.kosik.map { it.nazev })
+        assertEquals(listOf("Čaj"), s.stav.kosik.map { it.nazev })
     }
 
     // --- nejasný výsledek ---

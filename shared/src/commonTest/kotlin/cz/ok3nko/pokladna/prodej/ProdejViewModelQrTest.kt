@@ -442,7 +442,7 @@ class ProdejViewModelQrTest {
         s.vm.naplnKosik()
         s.vm.qr()
         assertEquals("2710000002", s.vm.uiState.value.rezervaceKosiku)
-        assertTrue(s.vm.uiState.value.hotoveZakazano)
+        assertTrue(s.vm.uiState.value.kosikZamcen)
         assertFalse(s.vm.uiState.value.lzeHotove)
         s.vm.hotove()
         s.vm.potvrditHotove()
@@ -453,18 +453,235 @@ class ProdejViewModelQrTest {
         assertTrue(s.vm.uiState.value.lzeHotove)
     }
 
+    /** Vyzkouší každou cestu, kterou jde košík změnit nebo zaplatit jinak než otevřenou QR. */
+    private fun S.zkusZmenitAZaplatit() {
+        vm.cislice('5')
+        vm.dveNuly()
+        vm.smazPosledni()
+        vm.smazVse()
+        vm.pridejPredvolbu(med)
+        vm.odeberJednotku(0)
+        vm.hotove()
+        vm.otevriHotove()
+        vm.potvrditHotove()
+        vm.qr()
+        vm.qr(Halere(10_000))
+    }
+
+    private fun S.zrusNedokoncenou() {
+        vm.zeptejSeNaZruseniQr(assertNotNull(vm.uiState.value.nedokoncenaQr))
+        vm.zrusQr()
+    }
+
     @Test
-    fun zmenaKosikuMazeVazbuNaRezervaci() = testVm {
+    fun otevrenaQrZKosikuZamkneKosikIVsechnyPlatby() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        s.vm.cislice('5')
+        val kosik = s.vm.uiState.value.kosik
+        s.vm.qr()
+        s.zkusZmenitAZaplatit()
+        val st = s.vm.uiState.value
+        assertEquals(kosik, st.kosik)
+        assertEquals("2710000002", st.rezervaceKosiku)
+        assertFalse(st.lzeMenitKosik || st.lzeHotove || st.lzeQr || st.lzeCastHotove || st.sheetOtevren)
+        assertEquals(0, s.jadro.prodej.pocetProdeju)
+        assertEquals(1, s.jadro.prodej.pocetRezervaci)
+        // Zaplaceno: jedna tržba, prázdný odemčený košík
+        s.relace.zaplacenoQr("2710000002", Halere(36_500), Halere(0))
+        assertTrue(s.vm.uiState.value.kosik.isEmpty())
+        s.relace.novy()
+        assertTrue(s.vm.uiState.value.lzeMenitKosik)
+        s.vm.cislice('7')
+        assertEquals(Halere(700), s.vm.uiState.value.celkem)
+    }
+
+    @Test
+    fun poZruseniQrJdeKosikZmenitIZaplatit() = testVm {
         val s = sestav()
         s.vm.naplnKosik()
         s.vm.qr()
-        assertNotNull(s.vm.uiState.value.rezervaceKosiku)
-        s.vm.cislice('5') // změna košíku (volná částka)
-        assertNull(s.vm.uiState.value.rezervaceKosiku)
-        // rezervace existuje dál (karta), ale Hotově není blokované vazbou a Zaplaceno košík nevyprázdní
-        assertNotNull(s.vm.uiState.value.nedokoncenaQr)
+        s.zrusNedokoncenou()
+        assertTrue(s.vm.uiState.value.lzeMenitKosik && s.vm.uiState.value.lzeQr)
+        s.vm.odeberJednotku(0)
+        assertEquals(1, s.vm.uiState.value.kosik.single().mnozstvi)
+        s.vm.hotove()
+        assertEquals(1, s.jadro.prodej.pocetProdeju)
+    }
+
+    /** Zrušení na QR obrazovce Prodej pozná jen z nového čtení rezervace. */
+    @Test
+    fun zruseniMimoProdejKosikOdemkneAPonecha() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        s.vm.qr()
+        s.relace.zrusQr("2710000002")
+        val st = s.vm.uiState.value
+        assertTrue(st.lzeMenitKosik && st.lzeHotove)
+        assertEquals(2, st.kosik.single().mnozstvi)
+    }
+
+    @Test
+    fun neuspesneZruseniKosikNeodemkne() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        s.vm.qr()
+        s.jadro.prodej.zrus = ProdejVysledek.Chyba("x")
+        s.zrusNedokoncenou()
+        assertTrue(s.vm.uiState.value.kosikZamcen)
+    }
+
+    /** Jiný výchozí popis přejmenuje řádek volné částky; dřív se tím vazba na QR ztratila. */
+    @Test
+    fun zmenaVychozihoPopisuKosikNeodemkne() = testVm {
+        val s = sestav()
+        s.vm.cislice('5')
+        s.vm.qr()
+        s.jadro.nastaveni.udaje =
+            UdajeProdejce("Jan", null, "Praha", null, null, "Med květový", "19-2000145399/0800", null)
+        s.vm.priNavratuDoPopredi()
+        assertEquals("Med květový", s.vm.uiState.value.kosik.single().nazev)
+        assertTrue(s.vm.uiState.value.kosikZamcen)
+        s.relace.zaplacenoQr("2710000002", Halere(500), Halere(0))
+        assertTrue(s.vm.uiState.value.kosik.isEmpty())
+    }
+
+    @Test
+    fun meziTuknutimNaQrARezervaciKosikNejdeZmenit() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        s.jadro.prodej.branaQr = CompletableDeferred()
+        s.vm.qr()
+        assertTrue(s.vm.uiState.value.qrSePripravuje)
+        s.zkusZmenitAZaplatit()
+        s.jadro.prodej.branaQr!!.complete(Unit)
+        assertEquals(2, s.vm.uiState.value.kosik.single().mnozstvi)
+        assertEquals("2710000002", s.vm.uiState.value.rezervaceKosiku)
+        assertEquals(0, s.jadro.prodej.pocetProdeju)
+        assertEquals(1, s.jadro.prodej.pocetRezervaci)
+    }
+
+    @Test
+    fun neuspesnaRezervaceKosikOdemkne() = testVm {
+        val s = sestav()
+        s.jadro.prodej.rezervuj = ProdejVysledek.ProstrediNepovoleno
+        s.vm.naplnKosik()
+        s.vm.qr()
+        assertTrue(s.vm.uiState.value.lzeMenitKosik && s.vm.uiState.value.lzeHotove)
+    }
+
+    /** Nejde-li rezervaci přečíst, košík zůstává zamčený a karta, která ho uvolní, vidět. */
+    @Test
+    fun chybaCteniRezervaceKosikNeodemkneAKartaZustane() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        s.vm.qr()
+        s.jadro.prodej.otevrenaVynucena = ProdejVysledek.Chyba("cteni")
+        s.vm.priNavratuDoPopredi()
+        s.zkusZmenitAZaplatit()
+        assertEquals("2710000002", s.vm.uiState.value.nedokoncenaQr?.poradCis)
+        assertEquals("2710000002", s.vm.uiState.value.rezervaceKosiku)
+        assertEquals(0, s.jadro.prodej.pocetProdeju)
+    }
+
+    @Test
+    fun rezervaceDohledanaAzOverenimZamkneKosik() = testVm {
+        val s = sestav()
+        s.jadro.prodej.rezervuj = ProdejVysledek.Chyba("x")
+        s.jadro.prodej.otevrenaVynucena = ProdejVysledek.Chyba("cteni")
+        s.vm.naplnKosik()
+        s.vm.qr()
+        assertTrue(s.vm.uiState.value.nejasny)
+        s.jadro.prodej.otevrenaVynucena = null
+        s.jadro.prodej.rezervace = qrRezervace("2710000007", kc = 360)
+        s.vm.overZnovu()
+        s.zkusZmenitAZaplatit()
+        assertEquals("2710000007", s.vm.uiState.value.rezervaceKosiku)
+        assertEquals(0, s.jadro.prodej.pocetProdeju)
+        s.jadro.prodej.zaplaceno = ProdejVysledek.Ok(hotova(5, "2710000007"))
+        s.relace.zaplacenoQr("2710000007", Halere(36_000), Halere(0))
+        assertTrue(s.vm.uiState.value.kosik.isEmpty())
+    }
+
+    @Test
+    fun rezervaceNevzniklaOvereniKosikOdemkne() = testVm {
+        val s = sestav()
+        s.jadro.prodej.rezervuj = ProdejVysledek.Chyba("x")
+        s.jadro.prodej.otevrenaVynucena = ProdejVysledek.Chyba("cteni")
+        s.vm.naplnKosik()
+        s.vm.qr()
+        assertTrue(s.vm.uiState.value.kosikZamcen)
+        s.jadro.prodej.otevrenaVynucena = null
+        s.vm.overZnovu()
+        assertTrue(s.vm.uiState.value.lzeMenitKosik && s.vm.uiState.value.lzeHotove)
+    }
+
+    /** Čtení po commitu vidí rezervaci zavřenou dřív, než „Ověřit znovu“ tržbu najde; košík se vyprázdnit musí. */
+    @Test
+    fun nejasneZaplacenoPoOvereniKosikVyprazdni() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        s.vm.qr()
+        s.jadro.prodej.zaplaceno = ProdejVysledek.Chyba("x")
+        s.jadro.prodej.posledni = ProdejVysledek.Ok(null)
+        s.jadro.prodej.posledniPoZaplaceno = ProdejVysledek.Chyba("cteni")
         s.relace.zaplacenoQr("2710000002", Halere(36_000), Halere(0))
-        assertEquals(2, s.vm.uiState.value.kosik.first().mnozstvi)
+        assertTrue(s.vm.uiState.value.nejasny)
+        s.jadro.prodej.rezervace = null
+        s.vm.priNavratuDoPopredi()
+        s.zkusZmenitAZaplatit()
+        assertEquals(2, s.vm.uiState.value.kosik.single().mnozstvi)
+        s.jadro.prodej.posledni = ProdejVysledek.Ok(hotova(5, "2710000002"))
+        s.vm.overZnovu()
+        assertIs<StavProdeje.Hotovo>(s.relace.stav.value)
+        assertTrue(s.vm.uiState.value.kosik.isEmpty())
+        assertEquals(0, s.jadro.prodej.pocetProdeju)
+    }
+
+    @Test
+    fun ciziQrProdejHotoveNeblokuje() = testVm {
+        val s = sestav(FakeJadro().also { it.prodej.rezervace = qrRezervace("2710000004") })
+        s.vm.naplnKosik()
+        s.vm.cislice('5')
+        assertTrue(s.vm.uiState.value.lzeMenitKosik && s.vm.uiState.value.lzeHotove)
+        assertNull(s.vm.uiState.value.rezervaceKosiku)
+        s.vm.hotove()
+        assertEquals(1, s.jadro.prodej.pocetProdeju)
+    }
+
+    /** Po volbě nového čísla zařízení rezervace z košíku propadne; zákazník ji ale mohl zaplatit. */
+    private fun S.propadni() {
+        jadro.prodej.rezervace = null
+        jadro.upozorneniFlow.value =
+            listOf(UpozorneniPriOtevreni.PropadlaQrPoRestartu("2710000002", 1_800_000_000L, 36_000L, 36_000L))
+        relace.oznamZmenuRezervace()
+    }
+
+    @Test
+    fun propadlaQrZKosikuHoDrziAZaevidovaniVyprazdni() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        s.vm.qr()
+        s.propadni()
+        s.zkusZmenitAZaplatit()
+        assertEquals("2710000002", s.vm.uiState.value.rezervaceKosiku)
+        assertEquals(0, s.jadro.prodej.pocetProdeju)
+        s.vm.zeptejSeNaPropadlou(s.vm.uiState.value.propadleQr.single())
+        s.vm.zaevidujPropadlou()
+        assertTrue(s.vm.uiState.value.kosik.isEmpty())
+    }
+
+    @Test
+    fun odmitnutaPropadlaQrKosikOdemkne() = testVm {
+        val s = sestav()
+        s.vm.naplnKosik()
+        s.vm.qr()
+        s.propadni()
+        s.vm.zeptejSeNaNeprislou(s.vm.uiState.value.propadleQr.single())
+        s.vm.potvrdNeprislou()
+        s.jadro.upozorneniFlow.value = emptyList() // core kartu po odmítnutí odebere
+        assertTrue(s.vm.uiState.value.lzeMenitKosik && s.vm.uiState.value.lzeHotove)
+        assertEquals(2, s.vm.uiState.value.kosik.single().mnozstvi)
     }
 
     @Test
@@ -477,7 +694,7 @@ class ProdejViewModelQrTest {
         s.vm.qr()
         assertEquals(HlaskaQr.SestaveniSelhaloOtevrena, s.vm.uiState.value.qrHlaska)
         assertEquals("2710000002", s.vm.uiState.value.rezervaceKosiku)
-        assertTrue(s.vm.uiState.value.hotoveZakazano)
+        assertTrue(s.vm.uiState.value.kosikZamcen)
         assertTrue(s.qr.isEmpty())
     }
 
