@@ -10,13 +10,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +34,7 @@ import cz.ok3nko.pokladna.resources.komb_part_show_qr
 import cz.ok3nko.pokladna.resources.komb_part_show_qr_disabled
 import cz.ok3nko.pokladna.resources.komb_part_too_high
 import cz.ok3nko.pokladna.resources.komb_part_total
+import cz.ok3nko.pokladna.ui.components.PanelZdola
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
@@ -91,16 +89,12 @@ private fun StavRozpadu(rozpad: Rozpad) {
     Text(text = stringResource(text), style = MaterialTheme.typography.bodyMedium, color = barva)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CastHotoveSheet(celkem: Halere, onZpet: () -> Unit, onQr: (Halere) -> Unit) {
     var vstup by rememberSaveable { mutableStateOf("") }
     val rozpad = overRozpad(vstup, celkem)
     val platny = rozpad as? Rozpad.Platny
-    ModalBottomSheet(
-        onDismissRequest = onZpet,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
+    PanelZdola(onZavrit = onZpet) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

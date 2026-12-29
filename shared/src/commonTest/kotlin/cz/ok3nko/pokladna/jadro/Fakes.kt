@@ -131,6 +131,9 @@ class FakeProdej : ProdejPristup {
 
     /** Vynucený výsledek čtení `otevrenaRezervace` (chyba čtení). */
     var otevrenaVynucena: ProdejVysledek<QrRezervace?>? = null
+
+    /** Výsledky nejbližších čtení `otevrenaRezervace` po sobě; po vyčerpání platí [otevrenaVynucena] nebo „DB“. */
+    val otevrenaPostupne = ArrayDeque<ProdejVysledek<QrRezervace?>>()
     var sestav: ProdejVysledek<VysledekQrPlatby> = ProdejVysledek.Ok(testQr())
     var pocetRezervaci = 0
     var pocetZaplaceno = 0
@@ -332,6 +335,7 @@ class FakeProdej : ProdejPristup {
 
     override suspend fun otevrenaRezervace(): ProdejVysledek<QrRezervace?> {
         pocetOtevrena++
+        otevrenaPostupne.removeFirstOrNull()?.let { return it }
         return otevrenaVynucena ?: ProdejVysledek.Ok(rezervace)
     }
 

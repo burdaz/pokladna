@@ -22,10 +22,8 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -111,6 +109,7 @@ import cz.ok3nko.pokladna.resources.vratka_unclear_title
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.FrontaChip
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
+import cz.ok3nko.pokladna.ui.components.PanelZdola
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
@@ -224,7 +223,7 @@ fun ProdejObsah(
             }
             if (padVidet) {
                 Predvolby(uiState, akce)
-                Cislovnik(uiState.prodejDostupny, akce)
+                Cislovnik(uiState.lzeMenitKosik, akce)
             }
             HlavniAkce(uiState, akce)
         }
@@ -249,11 +248,16 @@ fun ProdejObsah(
     QrDialogy(uiState, akce.qr)
 }
 
-/** Posun horní části: karta výsledku je nahoře, po volbě na kartě QR níž by byla mimo zobrazenou část. */
+/**
+ * Posun horní části: karta výsledku je nahoře, po volbě na kartě QR níž by byla mimo zobrazenou část. Totéž karta QR,
+ * která zamkla košík: bez ní by nebylo vidět, proč číselník a platby nejdou.
+ */
 @Composable
 private fun posunKVysledku(uiState: ProdejUiState): ScrollState {
     val posun = rememberScrollState()
     LaunchedEffect(uiState.stavProdeje) { if (uiState.maKartuVysledku) posun.animateScrollTo(0) }
+    val zamykaKarta = uiState.rezervaceKosiku != null && !uiState.qrSeOtevira
+    LaunchedEffect(zamykaKarta) { if (zamykaKarta) posun.animateScrollTo(0) }
     return posun
 }
 
@@ -494,7 +498,7 @@ private fun KosikRadky(uiState: ProdejUiState, akce: ProdejAkce) {
             Text(text = formatKc(r.celkem), style = MaterialTheme.typography.titleMedium)
             TextButton(
                 onClick = { akce.onOdeberJednotku(i) },
-                enabled = uiState.prodejDostupny,
+                enabled = uiState.lzeMenitKosik,
                 modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
             ) {
                 Text(text = "−", style = MaterialTheme.typography.headlineSmall)
@@ -520,9 +524,10 @@ private fun Predvolby(uiState: ProdejUiState, akce: ProdejAkce) {
     }
     // vlastní rozložení (PredvolbyRozlozeni.kt): předvolby, poslední dítě je „Další“ (vidět jen při přetečení)
     RadyPredvoleb(PREDVOLBY_RAD, PokladnaTheme.rozmery.mezera / 2, Modifier.fillMaxWidth()) {
-        uiState.predvolby.forEach { p -> TlacitkoPredvolby(p, uiState.prodejDostupny, akce) }
+        uiState.predvolby.forEach { p -> TlacitkoPredvolby(p, uiState.lzeMenitKosik, akce) }
         OutlinedButton(
             onClick = akce.onDalsiPredvolby,
+            enabled = uiState.lzeMenitKosik,
             modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
         ) {
             Text(text = stringResource(Res.string.sale_presets_more), style = MaterialTheme.typography.labelMedium)
@@ -547,10 +552,10 @@ private fun TlacitkoPredvolby(p: Predvolba, povoleno: Boolean, akce: ProdejAkce)
 }
 
 /** Sheet se všemi předvolbami; ťuk přidá položku a sheet zavře (VM). */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PredvolbySheet(uiState: ProdejUiState, akce: ProdejAkce) {
-    ModalBottomSheet(onDismissRequest = akce.onZavritPredvolby) {
+    PanelZdola(onZavrit = akce.onZavritPredvolby) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -563,7 +568,7 @@ private fun PredvolbySheet(uiState: ProdejUiState, akce: ProdejAkce) {
                 horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
                 verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
             ) {
-                uiState.predvolby.forEach { p -> TlacitkoPredvolby(p, uiState.prodejDostupny, akce) }
+                uiState.predvolby.forEach { p -> TlacitkoPredvolby(p, uiState.lzeMenitKosik, akce) }
             }
         }
     }
@@ -585,7 +590,7 @@ private fun Cislovnik(povoleno: Boolean, akce: ProdejAkce) {
                                 else -> akce.onCislice(znak.single())
                             }
                         },
-                        enabled = povoleno || znak == "⌫",
+                        enabled = povoleno,
                         modifier = Modifier.weight(1f).heightIn(min = rozmery.tlacitkoVyska),
                     ) {
                         Text(text = znak, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
@@ -712,10 +717,9 @@ private val PRIJATO_PREDVOLBY = listOf(100L, 200L, 500L, 1_000L)
 private const val HALERU_NA_KC = 100L
 
 /** Sheet „Hotově“: K zaplacení, volitelné Přijato (100/200/500/1000/přesně), Vrátit, Potvrdit. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HotoveSheet(uiState: ProdejUiState, akce: ProdejAkce) {
-    ModalBottomSheet(onDismissRequest = akce.onZavritHotove) {
+    PanelZdola(onZavrit = akce.onZavritHotove) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
