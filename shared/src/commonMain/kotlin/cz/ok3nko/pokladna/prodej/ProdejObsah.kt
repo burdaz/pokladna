@@ -528,7 +528,7 @@ private fun Predvolby(uiState: ProdejUiState, akce: ProdejAkce) {
         uiState.predvolby.forEach { p -> TlacitkoPredvolby(p, uiState.lzeMenitKosik, akce) }
         OutlinedButton(
             onClick = akce.onDalsiPredvolby,
-            enabled = !uiState.kosikZamcen,
+            enabled = uiState.lzeMenitKosik,
             modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
         ) {
             Text(text = stringResource(Res.string.sale_presets_more), style = MaterialTheme.typography.labelMedium)

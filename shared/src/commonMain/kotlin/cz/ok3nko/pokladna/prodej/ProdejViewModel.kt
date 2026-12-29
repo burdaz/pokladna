@@ -905,7 +905,7 @@ class ProdejViewModel internal constructor(
         viewModelScope.launch { cas.potvrd() }
     }
 
-    fun otevriPredvolby() = lokalni.update { it.copy(predvolbyVse = true) }
+    fun otevriPredvolby() = lokalni.update { if (kosikDrzi(it)) it else it.copy(predvolbyVse = true) }
 
     fun zavriPredvolby() = lokalni.update { it.copy(predvolbyVse = false) }
 
@@ -924,12 +924,15 @@ class ProdejViewModel internal constructor(
     /** Při návratu do popředí (ON_START/ON_RESUME) – hodiny se přepočítají (docs/33 kap. 2.2). */
     fun priNavratuDoPopredi() {
         (zdroj.stav.value as? StavJadra.Otevreno)?.jadro?.prepocitejCas()
-        lokalni.update { it.copy(otviraSeQr = false) }
+        prodejZobrazen()
         // popis a rezervace se mohly změnit v Nastavení nebo na QR obrazovce; čas po návratu z „Nastavit čas“
         nactiPopis()
         nactiRezervaci()
         overCas()
     }
+
+    /** Prodej je zpátky na obrazovce (ON_START i ON_RESUME): karta zamčeného košíku se smí ukázat. */
+    fun prodejZobrazen() = lokalni.update { it.copy(otviraSeQr = false) }
 
     /** „Rozumím“ u jednorázového upozornění; trvalá `core` ignoruje. */
     fun zavriUpozorneni(u: UpozorneniPriOtevreni) {

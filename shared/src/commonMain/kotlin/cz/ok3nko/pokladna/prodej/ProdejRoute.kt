@@ -45,6 +45,8 @@ fun ProdejRoute(
     val test = koinInject<SestaveniInfo>().jeTest
     // při návratu do popředí se přepočítají hodiny (docs/33 kap. 2.2)
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.priNavratuDoPopredi() }
+    // návrat gestem uprostřed přechodu na QR obrazovku nepřinese ON_START, jen ON_RESUME
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.prodejZobrazen() }
     // jednorázová událost (přechod Probiha → Hotovo), ne stav: Potvrzení se po návratu znovu neotevře
     LaunchedEffect(viewModel) { viewModel.otevreniPotvrzeni.collect { onPotvrzeni(it) } }
     // jednorázová událost: QR obrazovka po rezervaci nebo „Dokončit“
