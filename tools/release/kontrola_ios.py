@@ -272,6 +272,8 @@ def obsah_ipa(cesta):
             casti = n.rstrip("/").split("/")
             if casti[0] in ("Symbols", "SwiftSupport") and len(casti) <= 2:
                 continue
+            if casti == ["Payload"] and n.endswith("/") and typ != stat.S_IFLNK:
+                continue  # adresářová položka Payload/ (ZIP z ditto i z exportu Xcode)
             if casti[0] != "Payload" or len(casti) < 2 or not casti[1].endswith(".app"):
                 chyby.append("položka mimo Payload/<aplikace>.app: %s" % n)
                 continue
@@ -405,7 +407,7 @@ def _samotest():
                     z.writestr(zi, b"/etc/passwd")
             return obsah_ipa(p)
         app = "Payload/Pokladna.app/"
-        nazev, ch = ipa([app, app + "Pokladna", app + "Info.plist", app + "_CodeSignature/CodeResources",
+        nazev, ch = ipa(["Payload/", app, app + "Pokladna", app + "Info.plist", app + "_CodeSignature/CodeResources",
                          "Symbols/", "Symbols/ABC.symbols"])
         if ch or nazev != "Pokladna.app":
             selhani.append("ipa ok: %s %s" % (nazev, ch))

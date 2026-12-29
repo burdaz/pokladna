@@ -38,7 +38,8 @@ trap 'rm -f "$errlog"; if [ -n "$tmpdir" ]; then rm -rf "$tmpdir"; fi' EXIT
 case "${1:-}" in
   --samotest)
     [ $# -eq 1 ] || { echo "Použití: $0 [--ipa <soubor> | --samotest]" >&2; exit 2; }
-    exec "${kontrola[@]}" samotest
+    "${kontrola[@]}" samotest
+    exit $?
     ;;
   --ipa)
     [ $# -eq 2 ] && [ -f "$2" ] || { echo "✖ --ipa čeká existující soubor .ipa" >&2; exit 2; }
@@ -64,9 +65,26 @@ case "${1:-}" in
       echo "✖ PrivacyInfo.xcprivacy v balíku chybí nebo se liší od iosApp/iosApp/PrivacyInfo.xcprivacy" >&2
       fail=1
     fi
-    # symboly Kotlinu pro záznam pádu (docs/52 kap. 18 bod 5; STRIP_INSTALLED_PRODUCT v Config.xcconfig)
-    if ! xcrun nm "$bal/Pokladna" 2>/dev/null | grep -q 'kfun:'; then
-      echo "✖ binárka bez symbolů kfun: (archiv odstranil symboly, záznam pádu by měl jen druh výjimky)" >&2
+    # symboly Kotlinu pro záznam pádu (docs/52 kap. 18 bod 5; STRIP_STYLE v Config.xcconfig)
+    # a bez ladicích záznamů STABS s cestami z Macu (STRIP_STYLE = debugging). Výstup nm celý do souboru, ne přes
+    # rouru do grep -q (pipefail + SIGPIPE by ohlásil chybu i u správné binárky).
+    if xcrun nm -a "$bal/Pokladna" >"$tmpdir/nm.txt" 2>"$errlog"; then
+      kfun=$(grep -c 'kfun:' "$tmpdir/nm.txt" || true)
+      stabs=$(grep -cE ' (SO|OSO|SOL|BINCL) ' "$tmpdir/nm.txt" || true)
+      if [ "$kfun" -eq 0 ]; then
+        echo "✖ binárka bez symbolů kfun: (archiv odstranil symboly, záznam pádu by měl jen druh výjimky)" >&2
+        fail=1
+      fi
+      if [ "$stabs" -ne 0 ]; then
+        echo "✖ binárka má $stabs ladicích záznamů STABS s cestami z Macu (STRIP_STYLE[config=Release] = debugging)" >&2
+        fail=1
+      fi
+    else
+      echo "✖ nm nad binárkou selhal" >&2
+      fail=1
+    fi
+    if LC_ALL=C grep -aq '/Users/' "$bal/Pokladna"; then
+      echo "✖ binárka obsahuje cestu /Users/… (domovský adresář z Macu)" >&2
       fail=1
     fi
     if [ "$fail" -ne 0 ]; then
@@ -84,7 +102,8 @@ case "${1:-}" in
 esac
 
 # --- TestFlight: entitlements, Info.plist, manifest soukromí, lokální tým ---
-if ent=$(find "$root/iosApp" -name '*.entitlements' -not -path '*/build/*' | head -5) && [ -n "$ent" ]; then
+ent=$(find "$root/iosApp" -name '*.entitlements' -not -path '*/build/*') || ent="(find selhal)"
+if [ -n "$ent" ]; then
   echo "✖ v iosApp/ je soubor *.entitlements (App ID bez capabilities, docs/54 kap. 5.1):" >&2
   echo "$ent" >&2
   fail=1
@@ -125,9 +144,11 @@ fi
 
 # --- tým jen z Config.xcconfig ---
 pbx="$proj/project.pbxproj"
-if grep -n 'DEVELOPMENT_TEAM' "$pbx" | grep -v 'DEVELOPMENT_TEAM = "${TEAM_ID}";' >&2; then
-  echo "✖ project.pbxproj nastavuje DEVELOPMENT_TEAM napevno (Team v Signing & Capabilities)." \
-    "Tým patří jen do TEAM_ID v iosApp/Configuration/Config.xcconfig." >&2
+# vypisují se jen čísla řádků: hodnota by byla Team ID (i ve veřejném logu CI)
+if radky=$(grep -n 'DEVELOPMENT_TEAM' "$pbx" | grep -v 'DEVELOPMENT_TEAM = "${TEAM_ID}";' | cut -d: -f1) &&
+  [ -n "$radky" ]; then
+  echo "✖ project.pbxproj nastavuje DEVELOPMENT_TEAM napevno (Team v Signing & Capabilities), řádky:" $radky "." \
+    "Tým patří jen do TEAM_ID v iosApp/Configuration/Config.local.xcconfig." >&2
   fail=1
 fi
 
@@ -142,12 +163,18 @@ targets = [e["buildSettings"] for e in json.load(sys.stdin)
 if len(targets) != 1:
     sys.exit("čeká se právě jeden target iosApp, nalezeno %d" % len(targets))
 s = targets[0]
-print(s.get("PRODUCT_BUNDLE_IDENTIFIER", ""), s.get("KOTLIN_FRAMEWORK_BUILD_TYPE", "-"))
+print(s.get("PRODUCT_BUNDLE_IDENTIFIER", ""), s.get("KOTLIN_FRAMEWORK_BUILD_TYPE", "-"),
+      "-" if not s.get("CODE_SIGN_ENTITLEMENTS") else "nastaveno")
 '); then
     xcb_fail "$config/$sdk"
     return
   fi
-  local actual=${out% *} kfbt=${out##* }
+  local actual kfbt csent
+  read -r actual kfbt csent <<<"$out"
+  if [ "$csent" != "-" ]; then
+    echo "✖ iOS $config ($sdk): CODE_SIGN_ENTITLEMENTS je nastavené (App ID bez capabilities, docs/54 kap. 5.1)." >&2
+    fail=1
+  fi
   if [ "$actual" = "$expected" ]; then
     echo "iOS $config ($sdk): PRODUCT_BUNDLE_IDENTIFIER $actual – OK"
   else

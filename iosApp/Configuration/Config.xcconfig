@@ -31,6 +31,7 @@ OTHER_LDFLAGS = $(inherited) -lsqlite3 -lz
 
 // Symboly v archivu (docs/52 kap. 18 bod 5, N11): funkce Kotlinu jsou v binárce lokální symboly a výchozí strip
 // archivu (App Store, TestFlight) je odstraní všechny; záznam pádu (ZachytPaduIos) by měl jen druh výjimky.
-// Release proto symboly ponechá (binárka +~23 MB, jen názvy funkcí open-source kódu, bez cest a DWARF).
-// dSYM vzniká vždy (DEBUG_INFORMATION_FORMAT = dwarf-with-dsym), do App Store Connect jde s archivem.
-STRIP_INSTALLED_PRODUCT[config=Release] = NO
+// Release proto odstraní jen ladicí záznamy (strip -S: STABS SO/OSO s cestami z Macu) a symboly ponechá
+// (binárka +~18 MB, jen názvy funkcí open-source kódu). Hlídá check-bundle-id.sh --ipa (kfun: ano, SO/OSO ne).
+// dSYM vzniká před stripem (DEBUG_INFORMATION_FORMAT = dwarf-with-dsym), do App Store Connect jde s archivem.
+STRIP_STYLE[config=Release] = debugging

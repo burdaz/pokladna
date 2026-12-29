@@ -8,9 +8,10 @@
 #   - tools/release/check-bundle-id.sh (bundle ID, entitlements v projektu, Info.plist, PrivacyInfo,
 #     Config.local.xcconfig jen s TEAM_ID) a Config.local.xcconfig existuje (bez týmu nejde App Store podpis);
 #   - OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED nenastavené (jinak by krok Xcode přeskočil Gradle a vzal starý framework).
-# Pak: `xcodebuild archive` (Release, čistá DerivedData) do výchozí složky archivů Xcode (Organizer ho uvidí),
+# Pak: `xcodebuild archive` (Release, čistá DerivedData, smaže se i při chybě) do build/ios-archiv/<verze>-<sha>/,
 # kontrola archivu (ID, verze, PokladnaSestavenoS, dSYM), `-exportArchive` (App Store Connect, jen export)
-# a tools/release/check-bundle-id.sh --ipa nad výsledkem. Team ID se nevypisuje.
+# a tools/release/check-bundle-id.sh --ipa nad výsledkem. Teprve po všech kontrolách dostane archiv komentář
+# (commit, větev) a přesune se do výchozí složky archivů Xcode, kde ho uvidí Organizer. Team ID se nevypisuje.
 # Exit: 0 = v pořádku, 1 = selhaný krok nebo kontrola, 2 = nesplněná stráž nebo špatné argumenty.
 #
 # Použití: tools/ios/archivuj.sh
@@ -25,6 +26,10 @@ stop() {
   echo "✖ $1" >&2
   exit "${2:-2}"
 }
+
+# Chyby podpisu z Xcode obsahují Team ID (např. „No Account for Team …“): na konzoli jen maskované, celé jen v logu
+# v build/ (mimo git).
+maskuj() { sed -E 's/[A-Z0-9]{10}/<TÝM>/g'; }
 
 [ $# -eq 0 ] || stop "Použití: $0 (bez argumentů)"
 [ "$(uname -s)" = Darwin ] || stop "jen na macOS"
@@ -44,21 +49,26 @@ verze=$(sed -n 's/^MARKETING_VERSION=\([0-9.]*\)$/\1/p' version.properties)
 [ -f iosApp/Configuration/Config.local.xcconfig ] || stop "chybí iosApp/Configuration/Config.local.xcconfig (TEAM_ID, docs/54 Q9 A)"
 tools/release/check-bundle-id.sh || stop "check-bundle-id.sh selhal"
 
+
 kratke=${sha:0:8}
 datum=$(date +%Y-%m-%d)
-archivy="$HOME/Library/Developer/Xcode/Archives/$datum"
-archiv="$archivy/Pokladna $verze ($kratke).xcarchive"
 vystup="$root/build/ios-archiv/$verze-$kratke"
-[ ! -e "$archiv" ] || stop "archiv už existuje: $archiv"
+# Archiv vzniká ve výstupu a do složky archivů Xcode (Organizer) se přesune až po všech kontrolách: archiv, který
+# kontrolou neprošel, se v Organizer k nahrání neobjeví.
+archiv="$vystup/Pokladna.xcarchive"
+archivy="$HOME/Library/Developer/Xcode/Archives/$datum"
+cil="$archivy/Pokladna $verze ($kratke).xcarchive"
 [ ! -e "$vystup" ] || stop "výstup už existuje: $vystup (smazat ručně)"
-mkdir -p "$archivy" "$vystup"
+[ ! -e "$cil" ] || stop "archiv už v Organizer je: $cil"
+mkdir -p "$vystup"
 dd="$vystup/DerivedData"
 log="$vystup/xcodebuild.log"
+trap 'rm -rf "$dd"' EXIT
 
 echo "Archiv: $verze, větev $vetev, commit $kratke (log: $log)"
 if ! xcodebuild -project "$proj" -scheme iosApp -configuration Release -destination 'generic/platform=iOS' \
     -derivedDataPath "$dd" -archivePath "$archiv" -allowProvisioningUpdates archive >"$log" 2>&1; then
-  grep -E 'error:|BUILD FAILED|ARCHIVE FAILED' "$log" | tail -20 >&2 || true
+  grep -E 'error:|BUILD FAILED|ARCHIVE FAILED' "$log" | tail -20 | maskuj >&2 || true
   stop "xcodebuild archive selhal" 1
 fi
 
@@ -94,30 +104,40 @@ cat >"$vystup/ExportOptions.plist" <<'EOF'
 EOF
 if ! xcodebuild -exportArchive -archivePath "$archiv" -exportPath "$vystup/export" \
     -exportOptionsPlist "$vystup/ExportOptions.plist" -allowProvisioningUpdates >>"$log" 2>&1; then
-  grep -E 'error:|EXPORT FAILED' "$log" | tail -20 >&2 || true
+  grep -E 'error:|EXPORT FAILED' "$log" | tail -20 | maskuj >&2 || true
   stop "xcodebuild -exportArchive selhal" 1
 fi
 ipa="$vystup/export/Pokladna.ipa"
 [ -f "$ipa" ] || stop "export bez Pokladna.ipa" 1
 tools/release/check-bundle-id.sh --ipa "$ipa" || stop "kontrola .ipa selhala – nenahrávat" 1
-rm -rf "$dd"
 
+# --- až po kontrolách: popisek v Organizer a přesun do složky archivů Xcode ---
+# Organizer ukazuje název schématu („iosApp“); komentář archivu rozliší buildy stejné verze.
+"$PB" -c "Delete :Comment" "$archiv/Info.plist" >/dev/null 2>&1 || true
+"$PB" -c "Add :Comment string Pokladna $verze, commit $kratke, větev $vetev" "$archiv/Info.plist"
 shasum -a 256 "$ipa" | sed "s#  .*#  Pokladna.ipa#" >"$vystup/Pokladna.ipa.sha256"
 {
   echo "verze=$verze"
   echo "vetev=$vetev"
   echo "commit=$sha"
   echo "sestaveno_s=$sestaveno"
-  echo "archiv=$archiv"
+  echo "archiv=$cil"
 } >"$vystup/build.txt"
+mkdir -p "$archivy"
+mv "$archiv" "$cil"
 
+if [ "$vetev" = main ]; then
+  metoda="App Store Connect"
+else
+  metoda="TestFlight Internal Only (build z větve, docs/54 Q16 A)"
+fi
 cat <<EOF
 
 Kontroly archivu i .ipa: OK
-  archiv:  $archiv
-  .ipa:    $ipa (jen ke kontrole; nahrává se z archivu v Organizer)
+  archiv:  $cil
+  .ipa:    $ipa (kontrolní export; Organizer při nahrání exportuje a podepíše znovu se stejným nastavením)
   údaje:   $vystup/build.txt
-Nahrání (autor): Xcode › Window › Organizer › Archives › „Pokladna $verze ($kratke)“ › Distribute App ›
-  App Store Connect (u buildu z jiné větve než main „TestFlight Internal Only“) › Upload;
-  „Manage Version and Build Number“ vypnout. Poznámka buildu v App Store Connect: commit $kratke, větev $vetev.
+Nahrání (autor): Xcode › Window › Organizer › Archives › „iosApp“ s komentářem „Pokladna $verze, commit $kratke“ ›
+  Distribute App › $metoda › Upload; „Manage Version and Build Number“ vypnout.
+  Poznámka buildu v App Store Connect: commit $kratke, větev $vetev.
 EOF
