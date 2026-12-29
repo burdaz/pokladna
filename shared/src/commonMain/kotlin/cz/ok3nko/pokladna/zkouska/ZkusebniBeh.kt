@@ -55,6 +55,12 @@ internal class ZkusebniBeh private constructor(
     /** ViewModely zkoušky; nikdy nesdílí úložiště s ostrou částí. */
     val vlastnikVm: ViewModelStoreOwner = VlastnikVm()
 
+    // vše se bere hned: chybějící definice = běh nevznikne, ne výjimka při startu nebo konci
+    private val planovac = koin.get<PlanovacPopredi>()
+    private val relace = koin.get<RelaceDb>()
+    private val scopeZkousky = koin.get<CoroutineScope>(NAZEV_SCOPE_APLIKACE)
+    private val logger = koin.getOrNull<Logger>()
+
     private val zamek = Mutex()
     private var evidenceZavrena = false
     private val grafZavreny = AtomicBoolean(false)
@@ -63,7 +69,7 @@ internal class ZkusebniBeh private constructor(
     val zavreny: Boolean get() = grafZavreny.load()
 
     /** Začne sledovat popředí: je-li aplikace vidět, hned otevře zkušební DB. Volat jednou. */
-    fun start() = koin.get<PlanovacPopredi>().start()
+    fun start() = planovac.start()
 
     /**
      * Zavře relaci a DB, zahodí ViewModely a zruší scope; idempotentní, nehází. Na DB i na scope čeká nejvýš
@@ -72,8 +78,6 @@ internal class ZkusebniBeh private constructor(
     suspend fun zavriEvidenci() = zamek.withLock {
         if (evidenceZavrena) return@withLock
         evidenceZavrena = true
-        val scopeZkousky = koin.get<CoroutineScope>(NAZEV_SCOPE_APLIKACE)
-        val relace = koin.get<RelaceDb>()
         // jádro se zavírá nezrušitelně, proto běží zvlášť a limit platí jen pro čekání na něj
         val zavirani = CoroutineScope(Dispatchers.Default).launch { bezpecne("zavreni DB") { relace.zavriNatrvalo() } }
         withTimeoutOrNull(LIMIT_MS) { zavirani.join() }
@@ -85,15 +89,15 @@ internal class ZkusebniBeh private constructor(
 
     /** Zavře graf Koinu; idempotentní. Jen na hlavním vlákně a jen bez složeného stromu. */
     fun zavriGraf() {
-        if (grafZavreny.compareAndSet(expectedValue = false, newValue = true)) app.close()
+        if (grafZavreny.compareAndSet(expectedValue = false, newValue = true)) bezpecne("graf") { app.close() }
     }
 
     /** Selhání úklidu zkoušky nesmí shodit proces s ostrou evidencí. */
-    private suspend fun bezpecne(krok: String, akce: suspend () -> Unit) {
+    private inline fun bezpecne(krok: String, akce: () -> Unit) {
         try {
             akce()
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            koin.getOrNull<Logger>()?.w(tag = TAG_ZKOUSKY) { "konec behu, $krok: ${e::class.simpleName}" }
+            logger?.w(tag = TAG_ZKOUSKY) { "konec behu, $krok: ${e::class.simpleName}" }
         }
     }
 

@@ -75,6 +75,20 @@ class OchranaSouboruIosTest {
         assertEquals(true, sys.zalohaVyloucena(a))
     }
 
+    /** Zkouška běží ve stejném procesu: její soubory nesmí ostré DB vypnout sondu ani přepsat diagnostiku. */
+    @Test
+    fun problemZkouskySeOstreDbNetyka() = sCore { a ->
+        val zkouska = "$a/$NAZEV_ADRESARE_ZKOUSKY"
+        platforma.mkdir(zkouska)
+        platforma.zapis("$zkouska/x.db", byteArrayOf(1))
+        assertEquals(emptyList(), OchranaSouboruIos.zajistiSoubory(a))
+        val spatna = Zaznam(trida = { if (it.endsWith("x.db")) NSFileProtectionComplete else null })
+        assertEquals(listOf(Problem.SOUBOR_TRIDA), OchranaSouboruIos.zajistiSoubory(zkouska, spatna))
+        assertFalse(OchranaSouboruIos.tridaNeopravitelna)
+        assertEquals(emptyList(), OchranaSouboruIos.posledniProblemy)
+        assertEquals(true, chranenaDataDostupnaIos())
+    }
+
     @Test
     fun neopravitelnaTridaSouboruNastaviPriznakProSondu() = sCore { a ->
         platforma.zapis("$a/x.db", byteArrayOf(1))

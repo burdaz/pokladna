@@ -66,18 +66,19 @@ internal class OperaceZkouskyIos(
         slozeny.compareAndSet(beh, null)
     }
 
-    override fun znackaExistuje(): Boolean = znacka().existuje()
+    // chyba čtení = existuje (kontrakt `OperaceZkousky`)
+    override fun znackaExistuje(): Boolean = bezpecne("čtení značky", true) { znacka().existuje() }
 
-    override fun zapisZnacku(): Boolean = znacka().zapis()
+    override fun zapisZnacku(): Boolean = bezpecne("zápis značky", false) { znacka().zapis() }
 
-    override fun smazZnacku(): Boolean = znacka().smaz()
+    override fun smazZnacku(): Boolean = bezpecne("smazání značky", false) { znacka().smaz() }
 
     override suspend fun ukonciProces(): Boolean = withContext(NonCancellable) {
         zamek.withLock {
             aktualni.value?.let { ukonciPodZamkem(it) }
             // otevírání, které se minulý konec nedočkal
-            if (evidence.drzi()) zavriZbylou()
-            val volno = !evidence.drzi()
+            if (drzi()) zavriZbylou()
+            val volno = !drzi()
             if (!volno) logger?.w(tag = TAG_ZKOUSKY) { "zkušební DB se nezavřela včas" }
             volno
         }
@@ -85,19 +86,32 @@ internal class OperaceZkouskyIos(
 
     override suspend fun spust(nova: Boolean, kontext: Any?): Boolean = withContext(Dispatchers.Default) {
         zamek.withLock {
-            val b = if (smiSpustit() && (!nova || uklid())) sestav() else null
-            if (b != null) {
+            val b = bezpecne("sestavení", null) { if (smiSpustit() && (!nova || uklid())) sestav() else null }
+            b != null && bezpecne("start", false) {
                 pozorovani = pozoruj(b)
                 aktualni.value = b
                 b.start()
-            }
-            b != null
+                true
+            }.also { spusteno -> if (!spusteno) ukonciPodZamkem(b) }
         }
     }
 
+    /** Chyba zkoušky nesmí shodit proces s ostrou evidencí; do logu jen typ výjimky. */
+    private inline fun <T> bezpecne(krok: String, priChybe: T, akce: () -> T): T = try {
+        akce()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        logger?.w(tag = TAG_ZKOUSKY) { "zkouška, $krok: ${e::class.simpleName}" }
+        priChybe
+    }
+
+    /** Nejde-li zjistit, bere se registr jako obsazený. */
+    private suspend fun drzi(): Boolean = bezpecne("registr", true) { evidence.drzi() }
+
     private suspend fun smiSpustit(): Boolean {
         val duvod = when {
-            aktualni.value != null || evidence.drzi() -> "předchozí běh neskončil"
+            aktualni.value != null || drzi() -> "předchozí běh neskončil"
             !evidence.oddelena() -> "úložiště není oddělené"
             else -> return true
         }
@@ -114,15 +128,8 @@ internal class OperaceZkouskyIos(
         return vysledek == VysledekUklidu.Uklizeno
     }
 
-    private fun sestav(): ZkusebniBeh? = try {
+    private fun sestav(): ZkusebniBeh? =
         vytvorBeh().also { if (it == null) logger?.w(tag = TAG_ZKOUSKY) { "zkouška odmítnuta: pojistka" } }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // chyba zkoušky nesmí shodit ostrou evidenci
-        logger?.w(tag = TAG_ZKOUSKY) { "zkouška se nesestavila: ${e::class.simpleName}" }
-        null
-    }
 
     /**
      * Konec potvrzený obsluhou a limit na pozadí. `Unconfined`: událost popředí se zpracuje přímo na vlákně, které ji
@@ -152,7 +159,7 @@ internal class OperaceZkouskyIos(
     }
 
     private suspend fun ukonci(b: ZkusebniBeh) = withContext(NonCancellable) {
-        zamek.withLock { if (aktualni.value === b) ukonciPodZamkem(b) }
+        zamek.withLock { if (aktualni.value === b) bezpecne("konec", Unit) { ukonciPodZamkem(b) } }
     }
 
     /**
@@ -165,7 +172,7 @@ internal class OperaceZkouskyIos(
         pozorovani = null
         withTimeoutOrNull(LIMIT_STROMU_MS) { pockejNaOdebrani(b) }
         b.zavriEvidenci()
-        if (evidence.drzi()) zavriZbylou()
+        if (drzi()) zavriZbylou()
         scope.launch(hlavni) {
             pockejNaOdebrani(b)
             b.zavriGraf()
@@ -178,15 +185,7 @@ internal class OperaceZkouskyIos(
 
     /** Čeká nejvýš [ZkusebniBeh.LIMIT_MS]; zavírání doběhne i po něm. */
     private suspend fun zavriZbylou() {
-        val zavirani = scope.launch {
-            try {
-                evidence.zavriZbylou()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                logger?.w(tag = TAG_ZKOUSKY) { "zbylá zkušební DB: ${e::class.simpleName}" }
-            }
-        }
+        val zavirani = scope.launch { bezpecne("zbylá DB", Unit) { evidence.zavriZbylou() } }
         withTimeoutOrNull(ZkusebniBeh.LIMIT_MS) { zavirani.join() }
     }
 

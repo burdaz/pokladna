@@ -183,7 +183,7 @@ internal fun interface FabrikaEet {
  * Graf vývoje a ostrého provozu (docs/45 kap. 3.2): odesílač EET, úložiště a správa klíčů, skutečné QR.
  * Jen tady vzniká [KlicoveUloziste] a odesílač; zkušební graf je nemá ([modulZkusebni]).
  */
-internal val modulOdesilani: Module = module {
+internal fun modulOdesilani(): Module = module {
     single<SpravaKlicu> { SpravaKlicuPlatforma(KlicoveUloziste(), get<SestaveniInfo>()) }
     single<UlozisteKlicu> {
         val uloziste = KlicoveUloziste()
@@ -202,7 +202,7 @@ internal val modulOdesilani: Module = module {
  * Graf zkušebního procesu (docs/45 kap. 3.2): **žádný odesílač, klíč ani podepisovač**, správa klíčů odmítá import,
  * QR je jen ukázka. Nesmí obsahovat `UlozisteKlicu`, `KlicoveUloziste` ani `ktorEetOdesilacFactory` (hlídá test).
  */
-internal val modulZkusebni: Module = module {
+internal fun modulZkusebni(): Module = module {
     single<SpravaKlicu> { ZkusebniSpravaKlicu }
     single<FabrikaEet> { FabrikaEet { planovac, verze -> ParametryEet.bezOdesilani(planovac, verze) } }
     single { SESTAVOVAC_QR_UKAZKA }

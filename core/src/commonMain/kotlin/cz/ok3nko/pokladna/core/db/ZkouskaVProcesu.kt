@@ -31,8 +31,11 @@ suspend fun UlozisteDb.drziZkusebniInstanci(): Boolean = RegistrDb.zaznam(klicZk
 suspend fun UlozisteDb.zavriZkusebniInstanci() {
     val z = RegistrDb.zaznam(klicZkousky())
     z.zamkni {
-        z.instance?.zavriPodZamkem()
-        z.instance = null
+        // instanci s odesíláním zkouška otevřít nemohla: je cizí, zůstane otevřená
+        z.instance?.takeIf { !it.maOdesilani }?.let {
+            it.zavriPodZamkem()
+            z.instance = null
+        }
     }
 }
 

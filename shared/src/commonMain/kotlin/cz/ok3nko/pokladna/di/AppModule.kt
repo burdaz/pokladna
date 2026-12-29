@@ -53,7 +53,9 @@ import org.koin.dsl.module
 
 // Tajemství (hesla, klíče) nikdy do grafu přes parametersOf ani single.
 // `RelacePokladny` a aplikační scope `named("aplikace")` dodává `di/ModulyProstredi.kt` (graf Povoleno).
-internal val appModule = module {
+// Funkce, ne `val`: viz `pokladnaModuly`.
+@Suppress("LongMethod") // jen výčet definic
+internal fun appModule() = module {
     // SpravaKlicu a SestavovacQr dodává graf podle provozu (modulOdesilani / modulZkusebni, docs/45 kap. 3.2)
     single<ZdrojJadra> {
         ZdrojJadraRelace(get(), get(), get(named("aplikace")), get(), get<SestaveniInfo>().jeZkusebni)

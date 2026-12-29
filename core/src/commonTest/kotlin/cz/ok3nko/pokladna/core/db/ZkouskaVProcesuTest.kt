@@ -94,6 +94,16 @@ class ZkouskaVProcesuTest {
         assertTrue(Otevirac("$a/ostra").uloziste().drziZkusebniInstanci())
     }
 
+    /** Kdyby zkouška omylem mířila do ostrého adresáře: ostré jádro nezavře a registr zůstane obsazený. */
+    @Test
+    fun zavreniNechaInstanciSOdesilanim() = sCore { a ->
+        val o = Otevirac(a)
+        val ostra = o.ok()
+        o.uloziste().zavriZkusebniInstanci()
+        assertEquals(ZdraviDb.OK, ostra.zdravi.value)
+        assertTrue(o.uloziste().drziZkusebniInstanci())
+    }
+
     @Test
     fun zavreniZbyleInstanceJeIdempotentniANovaZkouskaJdeOtevrit() = sCore { a ->
         val o = zkouska(a)

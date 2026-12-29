@@ -9,7 +9,7 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 /** ViewModely Uzávěrky (docs/40); skládá se v `pokladnaModuly` vedle `appModule`. */
-internal val uzaverkaModul = module {
+internal fun uzaverkaModul() = module {
     // `uzavri` běží v aplikačním scope (odchod z obrazovky ho nezruší)
     viewModel { UzaverkaViewModel(get(), get(named("aplikace")), getOrNull<Logger>()) }
     viewModel { UzaverkySeznamViewModel(get(), getOrNull<Logger>()) }

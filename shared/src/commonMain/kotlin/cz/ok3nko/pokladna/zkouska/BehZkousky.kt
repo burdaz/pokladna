@@ -49,5 +49,5 @@ internal class EvidenceZkouskyCore(private val zkouska: () -> UlozisteDb, privat
 
     override suspend fun zavriZbylou() = zkouska().zavriZkusebniInstanci()
 
-    override fun uklid(): VysledekUklidu = zkouska().uklidZkusebniDb()
+    override fun uklid(): VysledekUklidu = if (oddelena()) zkouska().uklidZkusebniDb() else VysledekUklidu.Chyba
 }

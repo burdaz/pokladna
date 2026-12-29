@@ -21,7 +21,7 @@ import org.koin.dsl.module
  * Obnova ze zálohy (docs/43, Z3c); skládá se v `pokladnaModuly`. [RelaceDb] a [PlatformaPozadi] dodává
  * `modulProstredi` (stejný graf Povoleno); `ObnovaZalohy` vzniká líně až při prvním použití.
  */
-internal val obnovaModul = module {
+internal fun obnovaModul() = module {
     single<ObnovaPristup> {
         val prostredi = get<RelaceDb>().prostredi
         val platforma = get<PlatformaPozadi>()

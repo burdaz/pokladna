@@ -18,7 +18,8 @@
 #       (modulOdesilani), DiagnostikaScreen.kt, certifikat/{SpravaKlicuPlatforma,DiagnostikaCertifikatuViewModel}.kt,
 #       di/PokladnaDi.android.kt a pozadi/PlanovacWorkManager.kt (definice);
 #       `zarizeniTrezor(` (i `::`; docs/56 kap. 3.3) jen v di/PlatformaPozadi.ios.kt a di/PokladnaDi.android.kt
-#   P4 aliasy a hvězdičky: import EetEnvironment `as` / `.*` / `.<člen>`, import ktorEetOdesilacFactory `as`,
+#   P4 aliasy a hvězdičky: import EetEnvironment `as` / `.*` / `.<člen>`, import `as` u ktorEetOdesilacFactory,
+#       koinApplication a zarizeniTrezor,
 #       alias OvereneProstredi/SestaveniInfo/PovolenaDb (import `as`, typealias) – všude; Swift bez `EetEnvironment`
 #   P5  `isDebugBinary`, `FLAG_DEBUGGABLE`, `jeLadiciSestaveni`, `BuildConfig.DEBUG` jen v adaptérech
 #   P6  žádný přepis vstupu z Xcode (Gradle property kotlin.env…Override) v `**/*.kts`, `**/gradle.properties`,
@@ -39,7 +40,8 @@
 #       a v adaptéru VstupyPojistky.android.kt; aliasy a import členů hlídá P4
 #   P10 izolace zkušebního grafu na iPhonu (docs/56 kap. 3.3); jen shared/src/commonMain a shared/src/ios*Main (Android má
 #       pro zkoušku vlastní proces): `koinApplication` (i composable `KoinApplication(`) jen v zkouska/ZkusebniBeh.kt;
-#       globální Koin (`KoinPlatform…`, `GlobalContext`, `KoinComponent`, `by inject(`, `inject<`, `loadKoinModules`, `unloadKoinModules`, `stopKoin`,
+#       modul Koinu nikdy jako `val` (drží vytvořené singletony, dva grafy by je sdílely), jen jako funkce;
+#       globální Koin (`KoinPlatform…`, `GlobalContext`, `KoinComponent`, `KoinScopeComponent`, `by inject(`, `inject<`, `loadKoinModules`, `unloadKoinModules`, `stopKoin`,
 #       import `org.koin.mp.` a `org.koin.core.context.`) jen v di/PokladnaDi.ios.kt, di/PlatformaPozadi.ios.kt,
 #       pozadi/PraceNaPozadiIos.kt a di/PokladnaDi.kt
 # Rozsah P1–P5 a P9: `shared/src/**/*.kt`, `androidApp/src/**/*.kt` (i src/debug, src/release), `iosApp/**/*.swift`;
@@ -101,15 +103,16 @@ P1_N4='KontrolaProstrediCertifikatu.vyhodnot('
 P1_DRUH_VZOR="[pP]rocessName|druhProcesu$S\\(|PRIPONA_PROCESU_ZKOUSKY"
 P3_KLICE_VZOR="(^|[^A-Za-z0-9_])(KlicoveUloziste|SpravaKlicuPlatforma|PlanovacWorkManager)$S\\(|::$S(KlicoveUloziste|SpravaKlicuPlatforma|PlanovacWorkManager)$K"
 P3_TREZOR_VZOR="(^|[^A-Za-z0-9_])zarizeniTrezor$S\\(|::${S}zarizeniTrezor$K"
-P10_GRAF_VZOR="(^|[^A-Za-z0-9_])[kK]oin(Multiplatform)?Application(Preview)?$S[({]|::${S}koinApplication$K"
-P10_GLOBALNI_VZOR="KoinPlatform|GlobalContext|KoinComponent|by[[:space:]]+inject$S[(<{]|(^|[^A-Za-z0-9_])inject$S<|loadKoinModules|stopKoin|import[[:space:]]+\`?org\`?\\.\`?koin\`?\\.(\`?mp\`?\\.|\`?core\`?\\.\`?context\`?\\.)"
+P10_GRAF_VZOR="(^|[^A-Za-z0-9_])[kK]oin(Multiplatform)?Application(Preview)?$S[({]|::${S}koinApplication$K|KoinApplication$S\\.$S(init|Companion)$K"
+P10_MODUL_VZOR="(^|[^A-Za-z0-9_])va[lr][[:space:]][^=]*(=|by[[:space:]]+lazy$S(\\([^)]*\\)$S)?\\{)$S(listOf$S\\($S)?module$S[({]|(^|[^A-Za-z0-9_])va[lr][[:space:]][^=]*:$S(List$S<$S)?Module$S>?$S(=|by[[:space:]]|$)"
+P10_GLOBALNI_VZOR="KoinPlatform|GlobalContext|Koin(Scope)?Component|by[[:space:]]+inject$S[(<{]|(^|[^A-Za-z0-9_])inject$S<|loadKoinModules|stopKoin|import[[:space:]]+\`?org\`?\\.\`?koin\`?\\.(\`?mp\`?\\.|\`?core\`?\\.\`?context\`?\\.)"
 P2_VZOR="SestaveniInfo$S\\(|::${S}SestaveniInfo$K"
 P3_VZOR="([sS]etOf|[lL]istOf|[aA]rrayOf)$S(<${S}EetEnvironment$S>)?$S\\($S([A-Za-z0-9_.]*\\.)?EetEnvironment\\.|build(Set|List)$S[<({].*EetEnvironment\\.|EetEnvironment\\.(entries|values)|ktorEetOdesilacFactory$S\\(|::${S}ktorEetOdesilacFactory$K|OtevreniParametry$S\\(|::${S}OtevreniParametry$K"
 P3_DIAG='ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND))'
 P3_DB_VZOR="PovolenaDb$S\\(|::${S}PovolenaDb$K"
 P3_KOIN_VZOR="(startKoin|spustitPokladnaDi)$S[({]|::$S(startKoin|spustitPokladnaDi)$K"
 I="import[[:space:]]+[A-Za-z0-9_.\`]*"
-P4_VZOR="${I}EetEnvironment\`?[[:space:]]+as([[:space:]]|$)|${I}EetEnvironment\`?\\.|${I}ktorEetOdesilacFactory\`?[[:space:]]+as([[:space:]]|$)|${I}(OvereneProstredi|SestaveniInfo|PovolenaDb|InstalaceIos)\`?[[:space:]]+as([[:space:]]|$)|${I}InstalaceIos\`?\\.|typealias[^=]*=$S[A-Za-z0-9_.\`]*(EetEnvironment|OvereneProstredi|SestaveniInfo|PovolenaDb|InstalaceIos)$K"
+P4_VZOR="${I}EetEnvironment\`?[[:space:]]+as([[:space:]]|$)|${I}EetEnvironment\`?\\.|${I}(ktorEetOdesilacFactory|koinApplication|zarizeniTrezor)\`?[[:space:]]+as([[:space:]]|$)|${I}(OvereneProstredi|SestaveniInfo|PovolenaDb|InstalaceIos)\`?[[:space:]]+as([[:space:]]|$)|${I}InstalaceIos\`?\\.|typealias[^=]*=$S[A-Za-z0-9_.\`]*(EetEnvironment|OvereneProstredi|SestaveniInfo|PovolenaDb|InstalaceIos)$K"
 P5_VZOR='isDebugBinary|FLAG_DEBUGGABLE|jeLadiciSestaveni|BuildConfig\.DEBUG'
 P9_ZJISTENI_VZOR='mobileprovision|isiOSAppOnMac|jeSimulatorIos'
 P9_HODNOTY_VZOR="InstalaceIos\`?$S(\\.|::)$S\`?([A-Z][A-Z_]+|entries|values|valueOf)|enum(ValueOf|Values|Entries)$S<[A-Za-z0-9_.\`]*InstalaceIos"
@@ -238,6 +241,7 @@ if [ "${1:-}" != "--samotest" ]; then
     "$P9_HODNOTY_VZOR" "$OP" "$IZ" "$VA" "$VI"
   mimo P9 "NEPOUZIVA_SE mimo pojistku a Android adaptér" "$P9_ANDROID_VZOR" "$OP" "$VA"
   izolace P10 "další graf Koinu mimo zkouska/ZkusebniBeh.kt" "$P10_GRAF_VZOR" "$ZB"
+  izolace P10 "modul Koinu jako val (dva grafy by sdílely singletony) – použij funkci" "$P10_MODUL_VZOR"
   izolace P10 "globální Koin mimo start a práci na pozadí (zkouška by sáhla do ostrého grafu)" \
     "$P10_GLOBALNI_VZOR" "$DI" "$PI" "$PN" "$PD"
   hledej P6 "přepis vstupu z Xcode (rozpojí typ binárky a bundle ID)" "$P6A_VZOR" "${OVERRIDE[@]}"
@@ -569,10 +573,19 @@ pripad 1 "P10 koinApplication v operacích iOS"  "$IN" 'val app = koinApplicatio
 pripad 1 "P10 koinApplication( v commonMain"    "$N" 'val app = koinApplication(konfigurace)'
 pripad 1 "P10 ::koinApplication"                "$N" 'val f = ::koinApplication'
 pripad 1 "P10 composable KoinApplication("      "$N" 'KoinApplication(konfigurace) { App() }'
+pripad 1 "P10 KoinApplication.init()"           "$N" 'val app = KoinApplication.init()'
+pripad 1 "P4 import koinApplication as"         "$N" 'import org.koin.dsl.koinApplication as graf'
+pripad 1 "P4 import zarizeniTrezor as"          "$N" 'import cz.ok3nko.pokladna.core.platform.zarizeniTrezor as t'
+pripad 1 "P10 modul jako val"                   "$N" 'internal val novyModul = module {'
+pripad 1 "P10 modul jako val s typem"           "$MP" 'internal val novyModul: Module = module {'
+pripad 1 "P10 modul jako lazy val"              "$N" 'val novyModul by lazy { module { } }'
+pripad 1 "P10 seznam modulů jako val"           "$PD" 'internal val moduly: List<Module> = listOf(a(), b())'
+pripad 0 "P10 modul jako funkce"                "$N" 'internal fun novyModul(): Module = module {'
+pripad 0 "P10 modul v parametru"                "$N" 'class X(val zaklad: Module, val dalsi: List<Module>)'
 pripad 1 "P10 koinApplication v startu iOS"     "$DI" 'val app = koinApplication { modules(m) }'
 pripad 0 "P10 typ KoinApplication povolen"      "$N" 'fun x(app: KoinApplication) = app.koin'
 P10_TVARY=( 'val k = KoinPlatform.getKoin()' 'val k = KoinPlatformTools.defaultContext()' 'val k = GlobalContext.get()'
-  'class X : KoinComponent' 'val r: Relace by inject()' 'val r = inject<Relace>()' 'loadKoinModules(m)'
+  'class X : KoinComponent' 'class X : KoinScopeComponent' 'val r: Relace by inject()' 'val r = inject<Relace>()' 'loadKoinModules(m)'
   'unloadKoinModules(m)' 'stopKoin()' 'import org.koin.mp.X' 'import org.koin.core.context.*' )
 # každý tvar zvlášť (střídavě commonMain a iosMain); mimo rozsah stačí všechny najednou, výsledek musí být 0
 i=0
