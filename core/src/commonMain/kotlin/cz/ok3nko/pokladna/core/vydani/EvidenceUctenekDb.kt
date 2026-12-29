@@ -11,6 +11,7 @@ import cz.ok3nko.pokladna.core.db.ZapisDb
 import cz.ok3nko.pokladna.core.db.sqliteKod
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.prodej.NazvyDoplnku
 import cz.ok3nko.pokladna.core.prodej.ValidaceProdeje
 import cz.ok3nko.pokladna.core.uctenka.DokladUctenky
 import cz.ok3nko.pokladna.core.uctenka.EvidenceUctenek
@@ -143,7 +144,8 @@ internal class EvidenceUctenekDb(
             // VS, kterým zákazník platil QR po restartu řady: z auditu (udalost se nemaže, Q6 A)
             vsPlatby = udalostQueries.vsPlatbyQrPoRestartu(t.porad_cis).executeAsOneOrNull()?.substr,
         )
-        val prodejce = ProdejceUctenky(pr.jmeno, pr.ico, pr.adresa, pr.provozovna, pr.text_paticka, pr.vychozi_popis)
+        val vychoziPopis = NazvyDoplnku.bezVyhrazeneho(pr.vychozi_popis)
+        val prodejce = ProdejceUctenky(pr.jmeno, pr.ico, pr.adresa, pr.provozovna, pr.text_paticka, vychoziPopis)
         return Nalezeno(
             Podklad(
                 doklad = doklad,

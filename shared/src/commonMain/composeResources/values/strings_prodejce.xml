@@ -3,6 +3,7 @@
 <resources>
     <string name="seller_name_hint">Jméno nebo název, jak je uvedeno v rejstříku. Značka stánku patří do textu na konci účtenky.</string>
     <string name="seller_err_ico_checksum">IČO neprojde kontrolou. Zkontrolujte překlepy.</string>
+    <string name="seller_err_reserved">Názvy „Spropitné“ a „Zaokrouhlení“ jsou vyhrazené. Zadejte jiný popis.</string>
     <string name="seller_res_ico_missing">Doplňte IČO. Je povinné na účtence (zákon o ochraně spotřebitele § 16), bez něj nejde údaje uložit.</string>
     <string name="seller_res_invalid">Údaje se neuložily. Opravte pole označená chybou.</string>
     <string name="receipt_screen_ico_missing">Na účtence chybí IČO. Patří na ni podle zákona o ochraně spotřebitele (§ 16). Doplňte ho v údajích prodejce, nově odeslané PDF i další účtenky ho už budou mít.</string>
