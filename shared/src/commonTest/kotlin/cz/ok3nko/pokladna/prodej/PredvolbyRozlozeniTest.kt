@@ -3,31 +3,37 @@ package cz.ok3nko.pokladna.prodej
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** Řada 300 px, „Další“ 50, mezera 10, nejmenší šířka 72: strop předvolby je (300 − 50 − 2 × 10) / 2 = 115. */
 class PredvolbyRozlozeniTest {
-    private fun pocet(sirky: List<Int>, dalsi: Int = 50, max: Int = 300) = pocetPredvoleb(sirky, dalsi, max, 10)
+    private fun sirky(vararg prirozene: Int, max: Int = 300, dalsi: Int = 50) =
+        sirkyPredvoleb(prirozene.toList(), dalsi, max, mezera = 10, minSirka = 72)
 
     @Test
     fun vejdouVsechnyBezDalsi() {
-        assertEquals(2, pocet(listOf(100, 100)))
-        // přesně na šířku: 145 + 10 + 145
-        assertEquals(2, pocet(listOf(145, 145)))
-        assertEquals(0, pocet(emptyList()))
+        assertEquals(listOf(100, 100), sirky(100, 100))
+        // tři nejmenší: 72 + 10 + 72 + 10 + 72 = 236
+        assertEquals(listOf(72, 72, 72), sirky(30, 30, 30))
+        assertEquals(emptyList(), sirky())
     }
 
     @Test
-    fun priPretekaniSePocitaIDalsi() {
-        // 100+10+100+10+50 = 270; třetí předvolba by potřebovala 380
-        assertEquals(2, pocet(listOf(100, 100, 100)))
-        // Další 90: 310 > 300, vejde se jen jedna
-        assertEquals(1, pocet(listOf(100, 100, 100), dalsi = 90))
-        // bez Další by se dvě vešly, ale všechny ne
-        assertEquals(1, pocet(listOf(140, 140, 140)))
+    fun priPretekaniSePocitaIDalsiAZbytekSeRozdeli() {
+        // 80 + 10 + 80 + 10 + 50 = 230; třetí by potřebovala 320, zbylých 70 dostanou dvě viditelné
+        assertEquals(listOf(115, 115), sirky(80, 80, 80, 80))
+        // zbytek po dělení dostane první
+        assertEquals(listOf(116, 115), sirky(80, 80, 80, 80, max = 301))
     }
 
-    /** Strop poloviny místa vedle „Další“ (`RadaPredvoleb`) zaručí dvě viditelné i s dlouhými názvy. */
+    /** I s velmi dlouhými názvy jsou vidět dvě předvolby a „Další“. */
     @Test
-    fun dveNejsirsiPredvolbyAJesteDalsiSeVejdou() {
-        val strop = (300 - 50 - 2 * 10) / 2
-        assertEquals(2, pocet(listOf(strop, strop, strop)))
+    fun dlouheNazvyOmeziStrop() {
+        assertEquals(listOf(115, 115), sirky(500, 500, 500))
+        assertEquals(listOf(115, 115), sirky(500, 500))
+    }
+
+    @Test
+    fun sirokeDalsiUbereStrop() {
+        // strop (300 − 90 − 20) / 2 = 95
+        assertEquals(listOf(95, 95), sirky(200, 200, 200, dalsi = 90))
     }
 }

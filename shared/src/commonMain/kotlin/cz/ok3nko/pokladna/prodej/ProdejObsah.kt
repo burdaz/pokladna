@@ -3,7 +3,6 @@
 package cz.ok3nko.pokladna.prodej
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -195,24 +197,21 @@ fun ProdejObsah(
     pripominka: @Composable () -> Unit = {},
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
-    // co bylo přidáno před otevřením obrazovky (např. před Historií), se znovu nezvýrazní
-    val priOtevreni = remember { uiState.pridano }
-    val pridano = uiState.pridano.takeIf { it != priOtevreni }
     // uvnitř okrajů: `maxHeight` je už bez pruhu prostředí a systémových lišt
     BoxWithConstraints(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
-        val vyska = maxHeight.value
         val hustota = LocalDensity.current
         val vysky = with(hustota) { vyskyProdeje(fontScale) { it.sp.toDp().value } }
         // se schovaným číselníkem je místa dost, rozložení zůstává pevné
         val rozlozeni = if (uiState.padVidet) {
-            rozlozeniProdeje(vyska, vysky, hustota.fontScale)
+            rozlozeniProdeje(maxHeight.value, vysky, hustota.fontScale)
         } else {
             Rozlozeni.PLNE
         }
         // v posuvném rozložení by posun k řádku odvezl klávesnici i platby: místo řádku blikne „K zaplacení“
         val posuvne = rozlozeni == Rozlozeni.POSUVNE
+        val pridany = sledujPridane(uiState.pridano, posunout = !posuvne)
         val horni: @Composable (Modifier, Modifier) -> Unit = { karta, qr ->
-            HorniCast(uiState, akce, zaplaceneQr, pripominka, karta, qr, pridano.takeUnless { posuvne })
+            HorniCast(uiState, akce, zaplaceneQr, pripominka, karta, qr, pridany.takeUnless { posuvne })
         }
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = PokladnaTheme.rozmery.okraj),
@@ -220,7 +219,7 @@ fun ProdejObsah(
         ) {
             Lista(uiState, test, akce, rozlozeni, onMenu = { menu = true })
             if (posuvne) {
-                PosuvnyObsah(uiState, akce, vysky, vyska, pridano, horni, Modifier.weight(1f))
+                PosuvnyObsah(uiState, akce, vysky, pridany, horni, Modifier.weight(1f))
             } else {
                 PevnyObsah(uiState, akce, rozlozeni, horni)
             }
@@ -253,8 +252,8 @@ private fun DialogyProdeje(uiState: ProdejUiState, akce: ProdejAkce, menu: Boole
 }
 
 /**
- * Posun horní části: karta výsledku je nahoře, po volbě na kartě QR níž by byla mimo zobrazenou část. Totéž karta QR,
- * která zamkla košík: bez ní by nebylo vidět, proč číselník a platby nejdou.
+ * Posun horní části: karta výsledku je nahoře, po volbě na kartě QR níž by byla mimo zobrazenou část. Totéž karta času
+ * a karta QR, která zamkla košík: bez nich by nebylo vidět, proč číselník a platby nejdou.
  */
 @Composable
 private fun posunKVysledku(uiState: ProdejUiState): ScrollState {
@@ -262,6 +261,7 @@ private fun posunKVysledku(uiState: ProdejUiState): ScrollState {
     LaunchedEffect(uiState.stavProdeje) { if (uiState.maKartuVysledku) posun.animateScrollTo(0) }
     val zamykaKarta = uiState.rezervaceKosiku != null && !uiState.qrSeOtevira
     LaunchedEffect(zamykaKarta) { if (zamykaKarta) posun.animateScrollTo(0) }
+    LaunchedEffect(uiState.cas.blokuje) { if (uiState.cas.blokuje) posun.animateScrollTo(0) }
     return posun
 }
 
@@ -282,7 +282,7 @@ private fun HorniCast(
     pripominka: @Composable () -> Unit,
     karta: Modifier,
     qr: Modifier,
-    pridano: Pridano?,
+    pridany: PridanyRadek?,
 ) {
     // chybové karty (čas, výsledek prodeje, připravenost) jsou nad pruhy; čas je vždy první
     KartaCasu(uiState.cas, uiState.nastaveniCasu, akce.cas)
@@ -302,7 +302,7 @@ private fun HorniCast(
     zaplaceneQr()
     pripominka()
     PosledniTrzba(uiState, akce)
-    if (uiState.povoleno) Kosik(uiState, akce, ukazRozepsanou = !uiState.padVidet, pridano = pridano)
+    if (uiState.povoleno) Kosik(uiState, akce, ukazRozepsanou = !uiState.padVidet, pridany = pridany)
 }
 
 /**
@@ -350,8 +350,7 @@ private fun PosuvnyObsah(
     uiState: ProdejUiState,
     akce: ProdejAkce,
     vysky: VyskyProdeje,
-    vyska: Float,
-    pridano: Pridano?,
+    pridany: PridanyRadek,
     horni: @Composable (Modifier, Modifier) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -359,22 +358,25 @@ private fun PosuvnyObsah(
     val karta = remember { BringIntoViewRequester() }
     val qr = remember { BringIntoViewRequester() }
     val rozsah = rememberCoroutineScope()
-    val vyrez = vyska - VYSKA_LISTY_JEDNORADKOVE
-    val spodek = vysky.spodek + if (uiState.maCiziQr) VYSKA_RADKU_QR.value + MEZERA_PRODEJE.value else 0f
-    val klid = with(LocalDensity.current) { klidovyPosun(vyrez, spodek).dp.roundToPx() }
-    LaunchedEffect(klid, uiState.maKartuVysledku) {
-        withFrameNanos {}
-        if (uiState.maKartuVysledku) karta.bringIntoView() else posun.scrollTo(klid)
-    }
-    Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(posun, reverseScrolling = true),
-        verticalArrangement = Arrangement.spacedBy(MEZERA_PRODEJE, Alignment.Bottom),
-    ) {
-        horni(Modifier.bringIntoViewRequester(karta), Modifier.bringIntoViewRequester(qr))
-        KZaplaceni(uiState, pridano = pridano)
-        // karta QR je nad klidovou polohou a QR šedé: řádek říká proč a vede na ni
-        if (uiState.maCiziQr) RadekNevyrizenaQr { rozsah.launch { qr.bringIntoView() } }
-        Spodek(uiState, akce, padVidet = true)
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        // skutečný výřez pod lištou, ne spočítaný
+        val vyrez = maxHeight.value
+        val spodek = vysky.spodek + if (uiState.maCiziQr) VYSKA_RADKU_QR.value + MEZERA_PRODEJE.value else 0f
+        val klid = with(LocalDensity.current) { klidovyPosun(vyrez, spodek).dp.roundToPx() }
+        LaunchedEffect(klid, uiState.maKartuVysledku) {
+            withFrameNanos {}
+            if (uiState.maKartuVysledku) karta.bringIntoView() else posun.scrollTo(klid)
+        }
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(posun, reverseScrolling = true),
+            verticalArrangement = Arrangement.spacedBy(MEZERA_PRODEJE, Alignment.Bottom),
+        ) {
+            horni(Modifier.bringIntoViewRequester(karta), Modifier.bringIntoViewRequester(qr))
+            KZaplaceni(uiState, zvyrazneni = { pridany.sila })
+            // karta QR je nad klidovou polohou a QR šedé: řádek říká proč a vede na ni
+            if (uiState.maCiziQr) RadekNevyrizenaQr { rozsah.launch { qr.bringIntoView() } }
+            Spodek(uiState, akce, padVidet = true)
+        }
     }
 }
 
@@ -432,16 +434,20 @@ private fun Lista(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, rozlo
     }
     if (jedenRadek) {
         // 100 %: plný název vždy celý, chip dostane zbytek a případně se zkrátí
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = LISTA_NAHORE),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(mezera),
-        ) {
-            vlevo()
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                FrontaChip(uiState.chip, test, akce.onStavEet)
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = LISTA_NAHORE)) {
+            // ☰ a aspoň ikona bubliny mají místo vždy, levý prvek nejvýš zbytek
+            val dotyk = PokladnaTheme.rozmery.dotykMin
+            val nejvysVlevo = maxWidth - dotyk - MIN_SIRKA_BUBLINY - mezera * 2
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(mezera),
+            ) {
+                Box(Modifier.widthIn(max = nejvysVlevo)) { vlevo() }
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    FrontaChip(uiState.chip, test, akce.onStavEet)
+                }
+                MenuTlacitko(onMenu)
             }
-            MenuTlacitko(onMenu)
         }
     } else {
         // velké písmo: název s ellipsis (nebo „Předvolby“) nahoře, chip pod ním
@@ -459,18 +465,21 @@ private fun Lista(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, rozlo
 @Composable
 private fun PredvolbyVListe(uiState: ProdejUiState, akce: ProdejAkce) {
     val bez = uiState.predvolby.isEmpty()
+    // pevná výška: s ní počítá výška lišty i při velkém písmu
     OutlinedButton(
         onClick = if (bez) akce.onPridatPredvolby else akce.onDalsiPredvolby,
         enabled = bez || uiState.lzeMenitKosik,
-        modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        modifier = Modifier.height(PokladnaTheme.rozmery.dotykMin),
     ) {
-        Text(
-            text = stringResource(if (bez) Res.string.sale_presets_add else Res.string.sale_presets_title),
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
+        JedenRadek(
+            stringResource(if (bez) Res.string.sale_presets_add else Res.string.sale_presets_title),
+            MaterialTheme.typography.labelLarge,
         )
     }
 }
+
+private val MIN_SIRKA_BUBLINY = 48.dp
 
 /** Karty, které nahrazují číselník, a karty výsledku prodeje (`Selhal`, `Nejasny`). */
 @Composable
@@ -630,11 +639,12 @@ private fun PosledniTrzba(uiState: ProdejUiState, akce: ProdejAkce) {
 }
 
 @Composable
-private fun Kosik(uiState: ProdejUiState, akce: ProdejAkce, ukazRozepsanou: Boolean, pridano: Pridano?) {
+private fun Kosik(uiState: ProdejUiState, akce: ProdejAkce, ukazRozepsanou: Boolean, pridany: PridanyRadek?) {
     // žije v posuvné horní oblasti (weight 1): přibývání položek nehýbe předvolbami, číselníkem ani akcemi dole
     Column(modifier = Modifier.fillMaxWidth()) {
         uiState.kosik.forEachIndexed { i, r ->
-            RadekKosikuUi(r, Modifier.pridanyRadek(pridano?.takeIf { it.index == i })) {
+            val zvyraznit = pridany?.takeIf { uiState.pridano?.index == i }
+            RadekKosikuUi(r, Modifier.zvyrazni(zvyraznit, MaterialTheme.colorScheme.primaryContainer)) {
                 val popis = stringResource(Res.string.sale_remove_one, r.nazev)
                 TextButton(
                     onClick = { akce.onOdeberJednotku(i) },
@@ -651,18 +661,11 @@ private fun Kosik(uiState: ProdejUiState, akce: ProdejAkce, ukazRozepsanou: Bool
     }
 }
 
-/** Na přidaný řádek se košík posune a krátce ho podbarví. */
-@Composable
-private fun Modifier.pridanyRadek(pridano: Pridano?): Modifier {
-    val pozice = remember { BringIntoViewRequester() }
-    LaunchedEffect(pridano) {
-        if (pridano != null) {
-            withFrameNanos {}
-            pozice.bringIntoView()
-        }
-    }
-    val barva = MaterialTheme.colorScheme.primaryContainer
-    return bringIntoViewRequester(pozice).background(barva.copy(alpha = zvyrazneniPridane(pridano)))
+/** Cíl posunu a podbarvení naposledy přidaného řádku; síla se čte až při kreslení. */
+private fun Modifier.zvyrazni(radek: PridanyRadek?, barva: Color): Modifier = if (radek == null) {
+    this
+} else {
+    bringIntoViewRequester(radek.pozice).drawBehind { drawRect(barva, alpha = radek.sila) }
 }
 
 @Composable

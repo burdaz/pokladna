@@ -1,7 +1,5 @@
 package cz.ok3nko.pokladna.prodej
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -21,11 +19,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -55,11 +52,11 @@ import kotlin.math.ceil
 
 /** Spodní část Prodeje (docs/57): „K zaplacení“, platby, řádek „Zadáváte“ a klávesnice. */
 @Composable
-internal fun KZaplaceni(uiState: ProdejUiState, modifier: Modifier = Modifier, pridano: Pridano? = null) {
+internal fun KZaplaceni(uiState: ProdejUiState, modifier: Modifier = Modifier, zvyrazneni: () -> Float = { 0f }) {
     val barvy = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth().heightIn(min = K_ZAPLACENI_MIN).semantics(mergeDescendants = true) {},
-        color = lerp(barvy.primaryContainer, barvy.secondaryContainer, zvyrazneniPridane(pridano)),
+        color = lerp(barvy.primaryContainer, barvy.secondaryContainer, zvyrazneni()),
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shape = MaterialTheme.shapes.medium,
     ) {
@@ -68,16 +65,18 @@ internal fun KZaplaceni(uiState: ProdejUiState, modifier: Modifier = Modifier, p
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MEZERA_PRODEJE),
         ) {
-            Column {
-                Text(
+            // popisky mají omezenou šířku, ať neuberou částce; zmenší se, ale zůstanou celé
+            Column(Modifier.nejvysDilSirky(PODIL_POPISKU)) {
+                JedenRadek(
                     text = stringResource(Res.string.sale_to_pay),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    styl = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    nejmensi = MIN_PISMO_CASTKY,
                 )
                 if (uiState.celkemHotove != uiState.celkem) {
-                    Text(
+                    JedenRadek(
                         text = stringResource(Res.string.sale_cash_rounded, formatKc(uiState.celkemHotove)),
-                        style = MaterialTheme.typography.labelSmall,
+                        styl = MaterialTheme.typography.labelSmall,
+                        nejmensi = MIN_PISMO_CASTKY,
                     )
                 }
             }
@@ -90,6 +89,13 @@ internal fun KZaplaceni(uiState: ProdejUiState, modifier: Modifier = Modifier, p
             )
         }
     }
+}
+
+/** Šířka nejvýš [dil] z místa, které je k dispozici. */
+private fun Modifier.nejvysDilSirky(dil: Float) = layout { obsah, omezeni ->
+    val max = (omezeni.maxWidth * dil).toInt()
+    val p = obsah.measure(omezeni.copy(minWidth = 0, maxWidth = max))
+    layout(p.width, p.height) { p.placeRelative(0, 0) }
 }
 
 /** Zleva „QR + Hotově“, QR, Hotově; bez QR jen Hotově přes celou šířku. */
@@ -250,19 +256,6 @@ private fun Pridat(povoleno: Boolean, onClick: () -> Unit, modifier: Modifier) {
     }
 }
 
-/** Síla zvýraznění po přidání položky: 1 v okamžiku přidání, do 800 ms zhasne; `null` = nic. */
-@Composable
-internal fun zvyrazneniPridane(pridano: Pridano?): Float {
-    val sila = remember { Animatable(0f) }
-    LaunchedEffect(pridano) {
-        sila.snapTo(if (pridano == null) 0f else 1f)
-        if (pridano != null) sila.animateTo(0f, tween(DOBA_ZVYRAZNENI_MS))
-    }
-    return sila.value
-}
-
-private const val DOBA_ZVYRAZNENI_MS = 800
-
 /** Písmo číslic roste se systémovým jen do 34 dp, aby se vešlo do klávesy. */
 @Composable
 private fun stylKlavesy() = with(LocalDensity.current) {
@@ -277,6 +270,9 @@ private const val RADKOVANI = 1.2f
 
 /** Nad tímto písmem popisek „Zadáváte“ ustoupí částce. */
 private const val FONT_POPISEK_ZADANI = 1.3f
+
+/** Největší díl řádku „K zaplacení“ pro popisky; zbytek má částka. */
+private const val PODIL_POPISKU = 0.45f
 
 /** Odsazení popisku levého tlačítka z obou stran dohromady. */
 private const val REZERVA_POPISKU = 10f

@@ -67,7 +67,7 @@ internal data class VyskyProdeje(
 )
 
 /** Lišta na jeden řádek i s okrajem a mezerou pod ní. */
-internal val VYSKA_LISTY_JEDNORADKOVE = LISTA_NAHORE.value + ROZMERY.dotykMin.value + MEZERA_PRODEJE.value
+private val VYSKA_LISTY_JEDNORADKOVE = LISTA_NAHORE.value + ROZMERY.dotykMin.value + MEZERA_PRODEJE.value
 
 internal fun vyskyProdeje(pismo: Float, sp: (Int) -> Float): VyskyProdeje {
     val mezera = MEZERA_PRODEJE.value

@@ -200,6 +200,13 @@ private fun ProdejMalyDisplejPismo200Preview() = Obal(pismo = 2f) {
     ProdejObsah(prodej("123456", KOSIK_QR), true, ProdejAkce.Zadne)
 }
 
+// Bez předvoleb: odkaz na přidání je v liště a ☰ i bublina vedle něj zůstávají.
+@Preview(widthDp = 360, heightDp = 640)
+@Composable
+private fun ProdejMalyDisplejBezPredvolebPismo200Preview() = Obal(pismo = 2f) {
+    ProdejObsah(prodej(predvolby = emptyList()), true, ProdejAkce.Zadne)
+}
+
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun ProdejPismo200Preview() = Obal(pismo = 2f) {
