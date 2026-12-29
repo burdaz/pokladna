@@ -27,7 +27,7 @@ zakazana_cesta() {
       ;;
     # jen lokálně v hlavní kopii (.gitignore), ani přes git add -f: interní dokumentace, nastavení a nástroje
     # Claude Code, web
-    docs|docs/*|CLAUDE.md|.claude/agents|.claude/agents/*|.claude/settings.json|tools/claude|tools/claude/*|web|web/*)
+    docs|docs/*|CLAUDE.md|.claude|.claude/*|.mcp.json|tools/claude|tools/claude/*|web|web/*)
       echo "Interní dokumentace, nastavení či nástroj Claude Code nebo web (jen lokálně, mimo veřejné repo)"
       rc=1
       ;;
