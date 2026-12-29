@@ -22,10 +22,8 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -111,6 +109,7 @@ import cz.ok3nko.pokladna.resources.vratka_unclear_title
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.FrontaChip
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
+import cz.ok3nko.pokladna.ui.components.PanelZdola
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
@@ -553,10 +552,10 @@ private fun TlacitkoPredvolby(p: Predvolba, povoleno: Boolean, akce: ProdejAkce)
 }
 
 /** Sheet se všemi předvolbami; ťuk přidá položku a sheet zavře (VM). */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PredvolbySheet(uiState: ProdejUiState, akce: ProdejAkce) {
-    ModalBottomSheet(onDismissRequest = akce.onZavritPredvolby) {
+    PanelZdola(onZavrit = akce.onZavritPredvolby) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -718,10 +717,9 @@ private val PRIJATO_PREDVOLBY = listOf(100L, 200L, 500L, 1_000L)
 private const val HALERU_NA_KC = 100L
 
 /** Sheet „Hotově“: K zaplacení, volitelné Přijato (100/200/500/1000/přesně), Vrátit, Potvrdit. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HotoveSheet(uiState: ProdejUiState, akce: ProdejAkce) {
-    ModalBottomSheet(onDismissRequest = akce.onZavritHotove) {
+    PanelZdola(onZavrit = akce.onZavritHotove) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
