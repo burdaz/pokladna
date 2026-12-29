@@ -67,7 +67,15 @@ DerivedData/
 __pycache__/
 *.pyc
 
-# --- Claude Code (osobní nastavení; sdílené je .claude/settings.json) ---
+# --- Jen lokálně v hlavní kopii, ne ve veřejném repu: interní dokumentace, nastavení a nástroje Claude Code, web ---
+# Bez koncového lomítka, aby vzor zachytil i symbolické odkazy na hlavní kopii ve worktrees.
+# Hlídá i tools/git-hooks/zakazane-cesty.sh (pre-commit, pre-push), tedy i proti git add -f.
+/docs
+/CLAUDE.md
+/.claude/agents
+/.claude/settings.json
+/tools/claude
+/web
 .claude/settings.local.json
 .claude/worktrees/
 

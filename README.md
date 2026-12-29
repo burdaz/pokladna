@@ -16,11 +16,11 @@ Jednoduchá open-source pokladna pro prodejce ve stánku s evidencí tržeb **EE
 
 **iPhone:** verze pro iPhone zatím vydaná není. V `main` už jsou hotové její části (mimo jiné export, záloha a obnova přes soubory a tisk přes Bluetooth LE) a sdílený kód se pro ni průběžně překládá a testuje.
 
-> **Stav:** Android verze 0.4.0 (28. 12. 2026) je ke stažení jako soubor APK na [pokladna.ok3nko.cz](https://pokladna.ok3nko.cz), včetně otisku podpisového certifikátu pro ověření pravosti. Vydání na Google Play se připravuje. Verzi 0.1.0 autor 19. 12. 2026 vyzkoušel v ostrém prostředí Finanční správy ([docs/39](docs/39-prvni-ostry-test.md)).
+> **Stav:** Android verze 0.4.0 (28. 12. 2026) je ke stažení jako soubor APK na [pokladna.ok3nko.cz](https://pokladna.ok3nko.cz), včetně otisku podpisového certifikátu pro ověření pravosti. Vydání na Google Play se připravuje. Verzi 0.1.0 autor 19. 12. 2026 vyzkoušel v ostrém prostředí Finanční správy.
 
 ## Technologie
 
-Kotlin Multiplatform + Compose Multiplatform (viz [docs/08-volba-technologie.md](docs/08-volba-technologie.md)).
+Kotlin Multiplatform + Compose Multiplatform.
 
 | Modul | Obsah |
 |---|---|
@@ -29,11 +29,10 @@ Kotlin Multiplatform + Compose Multiplatform (viz [docs/08-volba-technologie.md]
 | `shared/` | sdílená aplikace: Compose UI, ViewModely, práce na pozadí |
 | `androidApp/` | Android aplikace |
 | `iosApp/` | Xcode projekt |
-| `docs/` | podklady: rozhraní EET, certifikáty, metodika, zákon, průzkum, zadání, rozhodnutí |
 | `tools/eet-verify/` | nezávislé ověření c14n/podpisu/SHA-256/času v Pythonu |
-| `web/` | stránky [pokladna.ok3nko.cz](https://pokladna.ok3nko.cz): úvod, návod, soukromí |
+| `tools/ci/`, `tools/git-hooks/` | kontroly CI a git hooky |
 
-Začněte dokumentem [docs/00-README.md](docs/00-README.md).
+Vývojová dokumentace (návrhy, rozhodnutí, plán) je interní a v repozitáři není; pravidla EET, která kód dodržuje, popisují komentáře a testy v modulu `eet`.
 
 ## Build
 
@@ -46,11 +45,11 @@ Požadavky: JDK 17+, Android SDK, pro iOS Mac s Xcode.
 open iosApp/iosApp.xcodeproj                                       # iOS (nastavte Team v Signing)
 ```
 
-Ladicí sestavení (`debug`) pracuje jen s testovacím prostředím Finanční správy (playground) a má žlutý pruh TEST. Všechny příkazy a vývojové prostředí: [docs/11-vyvojove-prostredi.md](docs/11-vyvojove-prostredi.md).
+Ladicí sestavení (`debug`) pracuje jen s testovacím prostředím Finanční správy (playground) a má žlutý pruh TEST. Kontroly, které běží v CI, jsou v `.github/workflows/ci.yml` a `tools/ci/`.
 
 ## Podklady FS a testovací certifikáty
 
-Oficiální dokumenty Finanční správy, testovací certifikáty `.p12` a text zákona patří do `docs/zdroje/`, které jsou **mimo git**. Část dokumentů je označena TLP:AMBER. Veřejně dostupné soubory stáhnete z [eet.gov.cz – Dokumenty ke stažení](https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-stazeni). Vzorové podepsané zprávy FS (veřejné) jsou jako golden data v `eet/src/commonMain/.../vzory/FsVzory.kt`.
+Oficiální dokumenty Finanční správy, testovací certifikáty `.p12` a text zákona jsou **mimo git** (lokálně v `docs/zdroje/`, odtud je čtou lokální integrační testy a ověřovací skripty). Část dokumentů je označena TLP:AMBER. Veřejně dostupné soubory stáhnete z [eet.gov.cz – Dokumenty ke stažení](https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-stazeni). Vzorové podepsané zprávy FS (veřejné) jsou jako golden data v `eet/src/commonMain/.../vzory/FsVzory.kt`.
 
 ## Upozornění
 

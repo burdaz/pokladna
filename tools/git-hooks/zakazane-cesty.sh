@@ -25,6 +25,12 @@ zakazana_cesta() {
       echo "Zakázaný soubor"
       rc=1
       ;;
+    # jen lokálně v hlavní kopii (.gitignore), ani přes git add -f: interní dokumentace, nastavení a nástroje
+    # Claude Code, web
+    docs|docs/*|CLAUDE.md|.claude/agents|.claude/agents/*|.claude/settings.json|tools/claude|tools/claude/*|web|web/*)
+      echo "Interní dokumentace, nastavení či nástroj Claude Code nebo web (jen lokálně, mimo veřejné repo)"
+      rc=1
+      ;;
     # podpisové soubory release (docs/21): App Store Connect API klíč, profily, keystore s jinou příponou,
     # výstup PEPK, podpisová konfigurace, keystore zakódovaný pro CI secrets, binární klíče (BEGIN je nevidí)
     # a dočasný keychain z iOS CI

@@ -310,7 +310,10 @@ kexe() {
 sestav_binarky() {
   local cil=IosArm64 modul
   [ "$SIMULATOR" = 0 ] || cil=IosSimulatorArm64
-  "$root/tools/claude/gradle.sh" ":core:linkDebugTest$cil" ":eet:linkDebugTest$cil" || exit 1
+  # tools/claude/gradle.sh (zkrácený výstup) jen lokálně u autora, ve veřejném repu není
+  local gradle="$root/gradlew"
+  [ -x "$root/tools/claude/gradle.sh" ] && gradle="$root/tools/claude/gradle.sh"
+  "$gradle" ":core:linkDebugTest$cil" ":eet:linkDebugTest$cil" || exit 1
   for modul in eet core; do
     [ -f "$(kexe $modul)" ] || { echo "✖ chybí $(kexe $modul)" >&2; exit 1; }
   done
