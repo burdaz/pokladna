@@ -13,6 +13,7 @@ import cz.ok3nko.pokladna.core.konfigurace.VarovaniUctu
 import cz.ok3nko.pokladna.core.konfigurace.VysledekUctu
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.prodej.ChybaVstupu
+import cz.ok3nko.pokladna.core.prodej.NazvyDoplnku
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.prodej.ValidaceTextu
 import cz.ok3nko.pokladna.core.qr.NastaveniQr
@@ -46,7 +47,8 @@ internal class NastaveniPokladnyDb(
                             it.adresa,
                             it.provozovna,
                             it.text_paticka,
-                            it.vychozi_popis,
+                            // uložené starší verzí nebo ze zálohy: formulář prázdný, prodej použije obecný název
+                            it.vychozi_popis?.takeUnless(NazvyDoplnku::jeDoplnek),
                             it.iban,
                             it.qr_zprava,
                         )
@@ -243,6 +245,9 @@ internal object ValidaceProdejce {
         // výchozí popis je návrh popisu sortimentu účtenky → stejné pravidlo jako ValidaceProdeje.ocistiPopis
         // (délka v jednotkách UTF-16), jinak by uložený popis při vydání vrátil NeplatnyPopis (oponent S1)
         val popis = text(PoleProdejce.VYCHOZI_POPIS, v.vychoziPopis, MAX_POPIS, false, delka = String::length)
+        if (PoleProdejce.VYCHOZI_POPIS !in chyby && popis?.let(NazvyDoplnku::jeDoplnek) == true) {
+            chyby[PoleProdejce.VYCHOZI_POPIS] = ChybaPoleProdejce.VyhrazenyNazev
+        }
 
         val ico = v.ico?.filter { !it.isWhitespace() }?.ifEmpty { null }
         ico?.let(::chybaIca)?.let { chyby[PoleProdejce.ICO] = it }

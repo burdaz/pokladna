@@ -201,8 +201,14 @@ class NastaveniPokladnyDbTest {
         val spropitneNfd = "Spropitne" + Char(0x301)
         val pravidla = ValidaceProdeje.PravidlaDoplnku(zaokrouhleni = true, spropitne = true, maxSpropitne = null)
         val zaseknute = listOf(
-            "Zaokrouhlení", "Spropitné", "  Spropitné ", "${nbsp}Zaokrouhlení$nbsp",
-            "spropitné", "ZAOKROUHLENÍ", spropitneNfd, "Spropitné pro kuchaře",
+            "Zaokrouhlení",
+            "Spropitné",
+            "  Spropitné ",
+            "${nbsp}Zaokrouhlení$nbsp",
+            "spropitné",
+            "ZAOKROUHLENÍ",
+            spropitneNfd,
+            "Spropitné pro kuchaře",
         ).filter { vstup ->
             val r = o.n.ulozProdejce(udaje(popis = vstup))
             val popis = (r as? VysledekProdejce.Ulozeno)?.udaje?.vychoziPopis ?: return@filter false
@@ -210,6 +216,57 @@ class NastaveniPokladnyDbTest {
             ValidaceProdeje.polozky(listOf(p), 1000, null, pravidla) is ValidaceProdeje.Vysledek.Chyba
         }
         assertEquals(emptyList(), zaseknute)
+    }
+
+    @Test
+    fun vyhrazenyVychoziPopisSeOdmitneANicSeNezapise() = runTest {
+        val o = otevri()
+        val nbsp = Char(0xA0)
+        for (popis in listOf("Zaokrouhlení", "Spropitné", "  Spropitné \t", "${nbsp}Zaokrouhlení$nbsp")) {
+            assertEquals(
+                mapOf(PoleProdejce.VYCHOZI_POPIS to ChybaPoleProdejce.VyhrazenyNazev),
+                chyby(o.n.ulozProdejce(udaje(popis = popis))),
+                popis,
+            )
+        }
+        assertEquals(0L, o.t.pocet("prodejce"))
+    }
+
+    @Test
+    fun podobneVychoziPopisyProjdou() = runTest {
+        val o = otevri()
+        val nfd = "Spropitne" + Char(0x301)
+        for (popis in listOf("spropitné", "ZAOKROUHLENÍ", nfd, "Spropitné pro kuchaře", "Zaokrouhleni")) {
+            assertEquals(popis, ulozeno(o.n.ulozProdejce(udaje(popis = popis))).udaje.vychoziPopis)
+            assertEquals(popis, o.nactene()?.vychoziPopis)
+        }
+    }
+
+    /** Hodnota ze starší verze nebo obnovené zálohy: nečte se a další uložení formuláře ji přepíše. */
+    @Test
+    fun drivUlozenyVyhrazenyPopisSeNacteJakoNullAUlozeniHoSmaze() = runTest {
+        val o = otevri()
+        val ocekavane = udaje(
+            ico = "12345679",
+            provozovna = "Stánek 7",
+            paticka = "Děkujeme",
+            iban = "CZ6508000000192000145399",
+            zprava = "DIKY",
+        )
+        fun ulozenyPopis() = o.t.db.konfiguraceQueries.udajeProdejce().executeAsOne().vychozi_popis
+        for (popis in listOf("Spropitné", "Zaokrouhlení")) {
+            with(ocekavane) {
+                o.t.db.konfiguraceQueries.ulozitProdejce(
+                    jmeno, ico, adresa, provozovna, textPaticka, popis, iban, qrZprava, 1,
+                )
+            }
+            val nactene = checkNotNull(o.nactene())
+            assertEquals(ocekavane, nactene, popis)
+            assertEquals(popis, ulozenyPopis())
+
+            ulozeno(o.n.ulozProdejce(nactene))
+            assertNull(ulozenyPopis())
+        }
     }
 
     @Test
