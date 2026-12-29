@@ -582,9 +582,9 @@ class ProdejViewModelQrTest {
         assertEquals("2710000002", s.vm.uiState.value.rezervaceKosiku)
     }
 
-    /** Hotově čeká na ověření času a obsluha mezitím ťukne na QR: po ověření smí vzniknout jen QR. */
+    /** Hotově čeká na ověření času a obsluha mezitím ťukne na QR: platí první ťuknutí, rezervace nevznikne. */
     @Test
-    fun hotoveCekajiciNaCasPoTuknutiNaQrNeproda() = testVm {
+    fun hotovePlatiIKdyzObsluhaHnedTukneNaQr() = testVm {
         val s = sestav()
         s.vm.naplnKosik()
         val brana = CompletableDeferred<Unit>()
@@ -592,11 +592,12 @@ class ProdejViewModelQrTest {
         val overeni = s.jadro.prodej.pocetOverCas
         s.vm.hotove()
         s.vm.qr()
-        assertEquals(overeni, s.jadro.prodej.pocetOverCas, "obě ťuknutí čekají na ověření času")
+        assertEquals(overeni, s.jadro.prodej.pocetOverCas, "Hotově čeká na ověření času")
         brana.complete(Unit)
-        assertEquals(0, s.jadro.prodej.pocetProdeju)
-        assertEquals(1, s.jadro.prodej.pocetRezervaci)
-        assertEquals("2710000002", s.vm.uiState.value.rezervaceKosiku)
+        assertEquals(1, s.jadro.prodej.pocetProdeju)
+        assertEquals(0, s.jadro.prodej.pocetRezervaci)
+        assertNull(s.vm.uiState.value.rezervaceKosiku)
+        assertTrue(s.vm.uiState.value.kosik.isEmpty())
     }
 
     /** O nejasném zrušení rozhodne až ověření: otevřená QR košík drží dál, zrušená ho pustí. */

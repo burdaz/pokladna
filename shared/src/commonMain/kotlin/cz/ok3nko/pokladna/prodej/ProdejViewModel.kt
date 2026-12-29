@@ -117,6 +117,8 @@ data class ProdejUiState(
     val rezervaceKosiku: String? = null,
     /** Od ťuknutí na QR do vzniku rezervace (nebo do ověření, zda vznikla). */
     val qrSePripravuje: Boolean = false,
+    /** Od ťuknutí na Hotově do spuštění prodeje (nebo otevření okna): čeká se na ověření času. */
+    val hotoveSePripravuje: Boolean = false,
     /** Od ťuknutí na QR do návratu z QR obrazovky: karta nové QR by při každém přechodu jen problikla. */
     val qrSeOtevira: Boolean = false,
     /** Po „Jen zrušit QR“ u kombinace: převzatá hotovost, kterou je třeba vrátit nebo doplatit (docs/50 4.2). */
@@ -150,22 +152,28 @@ data class ProdejUiState(
      */
     val kosikZamcen: Boolean get() = rezervaceKosiku != null || qrSePripravuje
 
+    /** Obsluha ťukla na Hotově: prodá se košík z okamžiku ťuknutí, jiná platba ani změna košíku už nejde. */
+    private val hotoveBezi: Boolean get() = hotoveSePripravuje || sheetOtevren
+
     /** Číselník, ⌫, předvolby a „−“. */
-    val lzeMenitKosik: Boolean get() = prodejDostupny && !kosikZamcen
+    val lzeMenitKosik: Boolean get() = prodejDostupny && !kosikZamcen && !hotoveBezi
 
     /** K úhradě hotově: [celkem] na celé Kč (pravidlo `core`); QR se platí přesně [celkem]. */
     val celkemHotove: Halere get() = zaokrouhlenaHotovost(celkem)
 
     /** Hotově i QR stojí, dokud karta času blokuje (hotovost se nesmí převzít dřív, docs/29 kap. 4.3). */
-    val lzeHotove: Boolean get() = prodejDostupny && celkemHotove.hodnota > 0 && !kosikZamcen && !cas.blokuje
+    val hotoveMozne: Boolean get() = prodejDostupny && celkemHotove.hodnota > 0 && !kosikZamcen && !cas.blokuje
+
+    /** Tlačítko Hotově; po ťuknutí se zakáže, rozběhnutý prodej se řídí [hotoveMozne]. */
+    val lzeHotove: Boolean get() = hotoveMozne && !hotoveBezi
 
     val lzePotvrditHotove: Boolean
-        get() = lzeHotove && (prijato == null || prijato.hodnota >= celkemHotove.hodnota)
+        get() = hotoveMozne && (prijato == null || prijato.hodnota >= celkemHotove.hodnota)
 
     /** QR na celek i na část; dokud existuje nedokončená nebo propadlá QR, nový QR nelze (`RezervaceExistuje`). */
     val lzeQr: Boolean
         get() = qrZapnuto && prodejDostupny && celkem.hodnota > 0 && nedokoncenaQr == null && propadleQr.isEmpty() &&
-            !kosikZamcen && !cas.blokuje
+            !kosikZamcen && !hotoveBezi && !cas.blokuje
 
     /** Karta QR nad košíkem (nedokončená, propadlá) nebo připomínka převzaté hotovosti. */
     val kartaQrVidet: Boolean
@@ -228,6 +236,8 @@ class ProdejViewModel internal constructor(
         val vazba: Vazba? = null,
         /** Od ťuknutí na QR do výsledku rezervace; proti dvojímu ťuknutí a změně košíku mezitím. */
         val qrBezi: Boolean = false,
+        /** Od ťuknutí na Hotově do spuštění prodeje: drží košík, než se ověří čas. */
+        val hotoveBezi: Boolean = false,
         /** Odeslaná navigace na QR obrazovku; ruší ji návrat na Prodej ([priNavratuDoPopredi]). */
         val otviraSeQr: Boolean = false,
         /** Rezervace z aktuálního košíku skončila nejasně; rozhodne nejbližší úspěšné čtení ([nactiRezervaci]). */
@@ -387,13 +397,17 @@ class ProdejViewModel internal constructor(
     /** Rozpad hledané rezervace (stejné pravidlo shody jako v [ProdejRelace]). */
     private data class Hledana(val celkem: Halere, val castHotove: Halere)
 
+    /** Zámek od QR; blokuje i rozběhnuté Hotově. */
     private fun zamceno(l: Lokalni) = l.qrBezi || l.hledana != null || l.vazba?.uzavrena == false
+
+    /** Zámek od QR nebo od Hotově (ťuknutí, otevřené okno): košík nejde měnit a další platba nezačne. */
+    private fun kosikDrzi(l: Lokalni) = zamceno(l) || l.hotoveBezi || l.sheetOtevren
 
     /** Jediná cesta, kterou obsluha mění košík; zámek se čte přímo z [lokalni], `uiState` může být o krok pozadu. */
     private fun zmenKosik(zmena: (Lokalni) -> Lokalni) {
         if (!uiState.value.lzeMenitKosik) return
         lokalni.update { l ->
-            if (zamceno(l)) return@update l
+            if (kosikDrzi(l)) return@update l
             val novy = zmena(l)
             // změněný košík už vyřízené rezervaci nepatří
             if (novy.vstup == l.vstup && novy.kosik == l.kosik) novy else novy.copy(vazba = null)
@@ -478,6 +492,7 @@ class ProdejViewModel internal constructor(
             rezervaceKosiku = nevyrizena?.poradCis,
             qrSePripravuje = l.qrBezi || l.hledana != null,
             qrSeOtevira = l.qrBezi || l.otviraSeQr,
+            hotoveSePripravuje = l.hotoveBezi,
             dialogNeprisla = l.dialogNeprisla,
             pripominkaHotovosti = l.pripominka,
             propadleQr = propadle,
@@ -564,16 +579,26 @@ class ProdejViewModel internal constructor(
      * Tlačítko Hotově: bez pomůcky vrácení (výchozí) tržba vznikne hned jedním ťuknutím; s pomůckou se otevře
      * sheet „Přijato → Vrátit“ (rozhodnutí autora 15. 12. 2026, docs/33 kap. 10).
      */
-    fun hotove() {
-        viewModelScope.launch {
-            // čas se ověří těsně před převzetím hotovosti: karta s tokenem, ne až generická chyba
-            if (!overPredHotovosti()) return@launch
-            if (nastaveni.pomuckaVraceni) otevriSheetHotove() else potvrditHotove()
-        }
-    }
+    fun hotove() = zahajHotove { if (nastaveni.pomuckaVraceni) otevriSheetHotove() else potvrditHotove() }
 
-    fun otevriHotove() {
-        viewModelScope.launch { if (overPredHotovosti()) otevriSheetHotove() }
+    fun otevriHotove() = zahajHotove(::otevriSheetHotove)
+
+    /**
+     * Čas se ověří těsně před převzetím hotovosti: karta s tokenem, ne až generická chyba. Ověření čeká na databázi,
+     * proto se košík zamkne hned v ťuknutí (jinak by se prodalo i to, co obsluha ťukne potom). Mezi uvolněním a
+     * prodejem mezera není: [ProdejRelace.prodejHotove] nastaví `Probiha` synchronně.
+     */
+    private fun zahajHotove(pokracuj: () -> Unit) {
+        val volno = relace.stav.value.let { it is StavProdeje.Volny || it is StavProdeje.Selhal }
+        if (!volno || kosikDrzi(lokalni.value)) return
+        lokalni.update { it.copy(hotoveBezi = true) }
+        viewModelScope.launch {
+            try {
+                if (overPredHotovosti()) pokracuj()
+            } finally {
+                lokalni.update { it.copy(hotoveBezi = false) }
+            }
+        }
     }
 
     /** `overCas()` a rozhodnutí, zda je Hotově (stále) povoleno. */
@@ -583,7 +608,7 @@ class ProdejViewModel internal constructor(
     }
 
     private fun otevriSheetHotove() {
-        if (!uiState.value.lzeHotove || zamceno(lokalni.value)) return
+        if (!uiState.value.hotoveMozne || zamceno(lokalni.value)) return
         lokalni.update { it.copy(sheetOtevren = true, prijato = null) }
     }
 
@@ -621,7 +646,7 @@ class ProdejViewModel internal constructor(
     fun qr(castHotove: Halere = Halere(0)) {
         val s = uiState.value
         // dvojí ťuknutí: druhé se zahodí hned (jinak by vyskočil zastaralý dialog „Dokončete předchozí operaci“)
-        if (!s.lzeQr || zamceno(lokalni.value)) return
+        if (!s.lzeQr || kosikDrzi(lokalni.value)) return
         val polozky = polozkyKosiku()
         val celkem = soucet(polozky)
         if (castHotove.hodnota < 0 || castHotove.hodnota >= celkem.hodnota) return
