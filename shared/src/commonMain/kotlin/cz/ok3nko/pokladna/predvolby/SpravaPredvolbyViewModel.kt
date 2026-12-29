@@ -40,8 +40,8 @@ data class EditorPredvolby(
 
 private const val HALERU_NA_KC = 100L
 
-/** Víc číslic by přesáhlo nejvyšší cenu jádra (9 999 999 999 haléřů). */
-private const val MAX_CISLIC = 8
+/** Nejvyšší cena 9 999 999 Kč: jeden kus jde ještě zaplatit QR platbou (limit SPAYD). */
+private const val MAX_CISLIC = 7
 
 /**
  * Celé Kč → haléře. Cokoli kromě číslic („12,50“, „12 Kč“, mezera), prázdný text a moc číslic dá nulu, kterou jádro

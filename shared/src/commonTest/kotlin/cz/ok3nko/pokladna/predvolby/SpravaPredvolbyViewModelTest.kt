@@ -73,7 +73,7 @@ class SpravaPredvolbyViewModelTest {
     @Test
     fun cenaSJinymZnakemNezCisliciSeOdmitneANeulozi() = testVm {
         val znaky = listOf("12,50", "12.50", "12,", "12 Kč", "1 200", " 12", "-12", "+12", "1e3", "٣")
-        val mimoRozsah = listOf("0", "", "123456789")
+        val mimoRozsah = listOf("0", "000", "", "10000000")
         for (vstup in znaky + mimoRozsah) {
             val (vm, _) = sestav(med)
             vm.pridat()
@@ -105,7 +105,8 @@ class SpravaPredvolbyViewModelTest {
 
     @Test
     fun cenaZCislicSeUloziVCelychKorunach() = testVm {
-        for ((vstup, cena) in listOf("1" to 100L, "0080" to 8_000L, "99999999" to 9_999_999_900L)) {
+        val ceny = listOf("1" to 100L, "0080" to 8_000L, "000000012" to 1_200L, "9999999" to 999_999_900L)
+        for ((vstup, cena) in ceny) {
             val (vm, _) = sestav()
             vm.pridat()
             vm.zmenNazev("Čaj")
