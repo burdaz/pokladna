@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Platnost buildu z TestFlightu (docs/54 kap. 5.4): pruh nad aplikací a místní oznámení; %1$s = datum (D. M. RRRR). -->
+<resources>
+    <string name="build_banner_before">Tato verze z TestFlightu přestane fungovat %1$s. Včas nainstalujte novější verzi z aplikace TestFlight, data zůstanou.</string>
+    <string name="build_banner_after">Tato verze z TestFlightu už mohla přestat fungovat. Nainstalujte novější verzi z aplikace TestFlight, data zůstanou.</string>
+    <string name="notif_build_title">Verze z TestFlightu brzy přestane fungovat</string>
+    <string name="notif_build_text">Pokladna z TestFlightu přestane fungovat %1$s. Otevřete ji a odešlete čekající tržby, pak nainstalujte novější verzi z aplikace TestFlight.</string>
+</resources>
