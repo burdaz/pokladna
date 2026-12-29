@@ -300,7 +300,10 @@ fun FrontaChip(chip: ChipFronty, test: Boolean, onClick: () -> Unit, modifier: M
     }
 }
 
-/** Text na jeden řádek: písmo klesá z velikosti [styl]u až na [nejmensi], nikdy se nezalomí. */
+/**
+ * Text na jeden řádek: písmo klesá z velikosti [styl]u až na [nejmensi], sám se nikdy nezalomí. [radku] > 1 jen pro
+ * text se zalomením `\n`.
+ */
 @Composable
 internal fun JedenRadek(
     text: String,
@@ -308,18 +311,19 @@ internal fun JedenRadek(
     modifier: Modifier = Modifier,
     zarovnani: TextAlign = TextAlign.Start,
     nejmensi: TextUnit = MIN_PISMO_POPISKU,
+    radku: Int = 1,
 ) {
     BasicText(
         text = text,
         style = styl.copy(color = styl.color.takeOrElse { LocalContentColor.current }, textAlign = zarovnani),
-        maxLines = 1,
+        maxLines = radku,
         softWrap = false,
         autoSize = TextAutoSize.StepBased(minFontSize = nejmensi, maxFontSize = styl.fontSize),
         modifier = modifier,
     )
 }
 
-internal val MIN_PISMO_POPISKU = 12.sp
+private val MIN_PISMO_POPISKU = 12.sp
 
 /** Text chipu fronty; ve zkoušce vždy „Zkouška – neodesílá se“ (docs/45 kap. 3.3), žádný stav fronty. */
 @Composable

@@ -87,8 +87,6 @@ import cz.ok3nko.pokladna.resources.receipt_screen_print_unconfirmed
 import cz.ok3nko.pokladna.resources.receipt_screen_title
 import cz.ok3nko.pokladna.resources.receipt_storno_of
 import cz.ok3nko.pokladna.resources.receipt_test_environment
-import cz.ok3nko.pokladna.resources.sale_cash
-import cz.ok3nko.pokladna.resources.sale_qr
 import cz.ok3nko.pokladna.resources.sale_saved_text
 import cz.ok3nko.pokladna.resources.sale_saved_title
 import cz.ok3nko.pokladna.resources.time_qr_note
@@ -168,8 +166,6 @@ import cz.ok3nko.pokladna.resources.zk_receipt_screen_print_busy
 import cz.ok3nko.pokladna.resources.zk_receipt_screen_print_unconfirmed
 import cz.ok3nko.pokladna.resources.zk_receipt_storno_of
 import cz.ok3nko.pokladna.resources.zk_receipt_title
-import cz.ok3nko.pokladna.resources.zk_sale_cash
-import cz.ok3nko.pokladna.resources.zk_sale_qr
 import cz.ok3nko.pokladna.resources.zk_sale_saved_text
 import cz.ok3nko.pokladna.resources.zk_sale_saved_title
 import cz.ok3nko.pokladna.resources.zk_start_chyba
@@ -193,10 +189,6 @@ val LocalZkusebni = staticCompositionLocalOf { false }
 internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: StringResource) {
     /** Chip fronty v liště a ve Stavu EET (kap. 3.3: „Zkouška – neodesílá se“). */
     CHIP_FRONTY(Res.string.chip_idle, Res.string.zk_chip),
-
-    /** Hlavní akce Prodeje (kap. 3.4). */
-    PRODEJ_HOTOVE(Res.string.sale_cash, Res.string.zk_sale_cash),
-    PRODEJ_QR(Res.string.sale_qr, Res.string.zk_sale_qr),
 
     /** Karta „Tržba uložena“ po obnoveném prodeji (kap. 3.3: obnovený prodej). */
     PRODEJ_ULOZENO_NADPIS(Res.string.sale_saved_title, Res.string.zk_sale_saved_title),

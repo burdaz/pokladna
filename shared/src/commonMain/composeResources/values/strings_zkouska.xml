@@ -73,8 +73,6 @@
 
     <!-- Prodej -->
     <string name="zk_chip">Zkouška – neodesílá se</string>
-    <string name="zk_sale_cash">ZKOUŠKA – HOTOVĚ  %1$s</string>
-    <string name="zk_sale_qr">ZKOUŠKA – QR</string>
     <string name="zk_sale_saved_title">Zkušební prodej uložen</string>
     <string name="zk_sale_saved_text">Zkušební prodej je uložený. Finanční správě se neodesílá. Otevřete jeho potvrzení.</string>
 
