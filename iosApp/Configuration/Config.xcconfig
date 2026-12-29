@@ -1,5 +1,7 @@
-// TEAM_ID: Apple Developer Team ID (Xcode → Signing & Capabilities). Prázdné = osobní tým, podpis na 7 dní.
-TEAM_ID=
+// TEAM_ID jen v Config.local.xcconfig vedle (mimo git, .gitignore; docs/54 Q9 A): jediný řádek TEAM_ID=<10 znaků>.
+// Načítá se NA ZAČÁTKU, takže pozdější řádky tohoto souboru (ID, verze) mají přednost a lokální soubor je nepřepíše.
+// Bez něj je TEAM_ID nedefinované = Personal Team (forky). Tvar souboru hlídá tools/release/check-bundle-id.sh.
+#include? "Config.local.xcconfig"
 // Bundle ID (docs/13 #3, #4): Release = cz.ok3nko.pokladna (konečné, neměnit), Debug = …pokladna.debug
 // (jako Android applicationIdSuffix) – debug = playground má vlastní kontejner (DB, logy) i Keychain
 // a nikdy nevidí produkční data. TEAM_ID do bundle ID nepatří (jen DEVELOPMENT_TEAM v pbxproj).
@@ -26,3 +28,10 @@ CURRENT_PROJECT_VERSION = $(MARKETING_VERSION)
 // driveru (-lsqlite3) se do aplikace nepřenesou; systémovou SQLite proto linkuje až aplikace. Totéž zlib
 // (-lz) pro ZIP kontejner zálohy v core (platform.zlib, docs/53 kap. 4.2).
 OTHER_LDFLAGS = $(inherited) -lsqlite3 -lz
+
+// Symboly v archivu (docs/52 kap. 18 bod 5, N11): funkce Kotlinu jsou v binárce lokální symboly a výchozí strip
+// archivu (App Store, TestFlight) je odstraní všechny; záznam pádu (ZachytPaduIos) by měl jen druh výjimky.
+// Release proto odstraní jen ladicí záznamy (strip -S: STABS SO/OSO s cestami z Macu) a symboly ponechá
+// (binárka +~18 MB, jen názvy funkcí open-source kódu). Hlídá check-bundle-id.sh --ipa (kfun: ano, SO/OSO ne).
+// dSYM vzniká před stripem (DEBUG_INFORMATION_FORMAT = dwarf-with-dsym), do App Store Connect jde s archivem.
+STRIP_STYLE[config=Release] = debugging

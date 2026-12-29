@@ -61,6 +61,11 @@ iosApp/build/
 iosApp/Configuration/Config.local.xcconfig
 *.xcuserstate
 DerivedData/
+# archiv a export pro TestFlight (docs/54 kap. 2.2): obsahují cesty z Macu, nepřikládat k vydání ani k issues
+*.xcarchive/
+*.ipa
+*.dSYM/
+*.dSYM.zip
 
 # --- Python (venv pro tools/eet-verify) ---
 .venv/

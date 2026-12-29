@@ -55,6 +55,14 @@ internal fun instalaceZProfilu(cestaBaliku: String?): InstalaceIos {
     }
 }
 
+/**
+ * TestFlight (docs/54 kap. 0.3 Q6, F10): instalace z obchodu (`OBCHOD`) **a zároveň** poslední část cesty účtenky
+ * obchodu je `sandboxReceipt`. Účtenka z App Storu (`receipt`) ani nic jiného neznamená TestFlight; build z obchodu
+ * nevyprší. Soubor účtenky se nečte, rozhoduje jen název v cestě.
+ */
+internal fun jeTestFlight(instalace: InstalaceIos, posledniCastCesty: String?): Boolean =
+    instalace == InstalaceIos.OBCHOD && posledniCastCesty == "sandboxReceipt"
+
 /** `lstat` cesty: `null` = existuje, jinak `errno` (přečtené hned po volání). */
 private fun chybaCesty(cesta: String): Int? = memScoped {
     val info = alloc<stat>()

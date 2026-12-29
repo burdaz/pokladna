@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Platnost buildu z TestFlightu (docs/54 kap. 5.4): pruh nad aplikací a místní oznámení; %1$s = datum (D. M. RRRR).
+     Datum je konzervativní (sestavení + 90 dní, skutečný konec je o něco později), proto „nejpozději … nainstalujte“. -->
+<resources>
+    <string name="build_banner_before">Nejpozději %1$s nainstalujte novější verzi z aplikace TestFlight, tato pak přestane fungovat. Data zůstanou.</string>
+    <string name="build_banner_after">Tato verze z TestFlightu už mohla přestat fungovat. Nainstalujte novější verzi z aplikace TestFlight, data zůstanou.</string>
+    <string name="notif_build_title">Verze z TestFlightu brzy přestane fungovat</string>
+    <string name="notif_build_text">Nejpozději %1$s nainstalujte novější verzi z aplikace TestFlight. Předtím Pokladnu otevřete a odešlete čekající tržby.</string>
+</resources>
