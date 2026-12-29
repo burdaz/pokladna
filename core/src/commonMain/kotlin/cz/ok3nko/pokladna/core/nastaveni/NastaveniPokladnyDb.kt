@@ -48,7 +48,7 @@ internal class NastaveniPokladnyDb(
                             it.provozovna,
                             it.text_paticka,
                             // uložené starší verzí nebo ze zálohy: formulář prázdný, prodej použije obecný název
-                            it.vychozi_popis?.takeUnless(NazvyDoplnku::jeDoplnek),
+                            NazvyDoplnku.bezVyhrazeneho(it.vychozi_popis),
                             it.iban,
                             it.qr_zprava,
                         )

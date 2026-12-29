@@ -200,22 +200,18 @@ class NastaveniPokladnyDbTest {
         val nbsp = Char(0xA0)
         val spropitneNfd = "Spropitne" + Char(0x301)
         val pravidla = ValidaceProdeje.PravidlaDoplnku(zaokrouhleni = true, spropitne = true, maxSpropitne = null)
-        val zaseknute = listOf(
-            "Zaokrouhlení",
-            "Spropitné",
-            "  Spropitné ",
-            "${nbsp}Zaokrouhlení$nbsp",
-            "spropitné",
-            "ZAOKROUHLENÍ",
-            spropitneNfd,
-            "Spropitné pro kuchaře",
-        ).filter { vstup ->
+        val vyhrazene = listOf("Zaokrouhlení", "Spropitné", "  Spropitné ", "${nbsp}Zaokrouhlení$nbsp")
+        val podobne = listOf("spropitné", "ZAOKROUHLENÍ", spropitneNfd, "Spropitné pro kuchaře")
+        val ulozene = mutableListOf<String>()
+        for (vstup in vyhrazene + podobne) {
             val r = o.n.ulozProdejce(udaje(popis = vstup))
-            val popis = (r as? VysledekProdejce.Ulozeno)?.udaje?.vychoziPopis ?: return@filter false
+            val popis = (r as? VysledekProdejce.Ulozeno)?.udaje?.vychoziPopis ?: continue
+            ulozene += popis
             val p = NovaPolozka(popis, 1000, Halere(1000), Halere(1000))
-            ValidaceProdeje.polozky(listOf(p), 1000, null, pravidla) is ValidaceProdeje.Vysledek.Chyba
+            val validace = ValidaceProdeje.polozky(listOf(p), 1000, null, pravidla)
+            assertFalse(validace is ValidaceProdeje.Vysledek.Chyba, popis)
         }
-        assertEquals(emptyList(), zaseknute)
+        assertEquals(podobne, ulozene)
     }
 
     @Test
