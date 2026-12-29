@@ -71,11 +71,49 @@ class SpravaPredvolbyViewModelTest {
     }
 
     @Test
-    fun cenaPrijmaJenCisliceBezUvodnichNul() = testVm {
-        val (vm, _) = sestav()
-        vm.pridat()
-        vm.zmenCenu("0a1 2,5")
-        assertEquals("125", vm.uiState.value.editor?.cenaKc)
+    fun cenaSJinymZnakemNezCisliciSeOdmitneANeulozi() = testVm {
+        val znaky = listOf("12,50", "12.50", "12,", "12 Kč", "1 200", " 12", "-12", "+12", "1e3", "٣")
+        val mimoRozsah = listOf("0", "000", "", "10000000")
+        for (vstup in znaky + mimoRozsah) {
+            val (vm, _) = sestav(med)
+            vm.pridat()
+            vm.zmenNazev("Čaj")
+            vm.zmenCenu(vstup)
+            vm.ulozit()
+            val e = assertNotNull(vm.uiState.value.editor, vstup)
+            assertTrue(e.chybaCeny, vstup)
+            assertFalse(e.chybaNazvu, vstup)
+            assertEquals(vstup, e.cenaKc)
+            assertEquals(listOf("Med"), vm.nazvy(), vstup)
+        }
+    }
+
+    @Test
+    fun vadnaCenaPriUpraveNechaPuvodniAPoOpraveSeUlozi() = testVm {
+        val (vm, _) = sestav(med)
+        vm.upravit(med)
+        vm.zmenCenu("12,50")
+        vm.ulozit()
+        assertTrue(assertNotNull(vm.uiState.value.editor).chybaCeny)
+        assertEquals(med.cena, vm.uiState.value.aktivni.single().cena)
+        vm.zmenCenu("12")
+        assertFalse(assertNotNull(vm.uiState.value.editor).chybaCeny)
+        vm.ulozit()
+        assertNull(vm.uiState.value.editor)
+        assertEquals(Halere(1_200), vm.uiState.value.aktivni.single().cena)
+    }
+
+    @Test
+    fun cenaZCislicSeUloziVCelychKorunach() = testVm {
+        val ceny = listOf("1" to 100L, "0080" to 8_000L, "000000012" to 1_200L, "9999999" to 999_999_900L)
+        for ((vstup, cena) in ceny) {
+            val (vm, _) = sestav()
+            vm.pridat()
+            vm.zmenNazev("Čaj")
+            vm.zmenCenu(vstup)
+            vm.ulozit()
+            assertEquals(Halere(cena), vm.uiState.value.aktivni.single().cena, vstup)
+        }
     }
 
     @Test
