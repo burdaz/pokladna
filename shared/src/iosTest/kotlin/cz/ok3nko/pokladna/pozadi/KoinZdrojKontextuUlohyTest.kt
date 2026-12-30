@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
 class KoinZdrojKontextuUlohyTest {
     private val pg = OvereneProstredi.vyhodnot(VstupyPojistky(ladiciBinarka = true, idAplikace = ID_LADICI))
     private val prod = OvereneProstredi.vyhodnot(
-        VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.HLAVNI, InstalaceIos.OBCHOD),
+        VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.HLAVNI, InstalaceIos.OBCHOD, zkouskaVGrafu = true),
     )
     private val blok = OvereneProstredi.vyhodnot(VstupyPojistky(ladiciBinarka = true, idAplikace = ID_PRODUKCE))
 

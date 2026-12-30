@@ -96,8 +96,11 @@ internal object OchranaSouboruIos {
             // soubor zmizel mezi výpisem a nastavením/čtením (`.tmp` snímku, ObnovaTmp, odklad) = není co chránit
             if (!tridaOk(cesta, op) && op.existuje(cesta)) problemy += Problem.SOUBOR_TRIDA
         }
-        if (Problem.SOUBOR_TRIDA in problemy) neopravitelnaTrida.store(true)
-        posledni.store(problemy.toList())
+        // příznak a poslední problémy platí pro ostrou DB; zkouška ve stejném procesu je nemění (docs/56)
+        if (adresar.substringAfterLast('/') != NAZEV_ADRESARE_ZKOUSKY) {
+            if (Problem.SOUBOR_TRIDA in problemy) neopravitelnaTrida.store(true)
+            posledni.store(problemy.toList())
+        }
         if (problemy.isEmpty()) {
             log.i { "Ochrana souborů DB: v pořádku (${soubory.size} souborů), záloha=vyloučeno" }
         } else {

@@ -96,6 +96,19 @@ class UlozisteTiskarnyIosTest {
         assertEquals(40, UlozisteTiskarnyIos(adresar).nacti()?.paketB, "nová instance čte totéž")
     }
 
+    /** Ostrý a zkušební graf mají každý svou instanci nad jedním souborem: souběžná změna se nesmí ztratit. */
+    @Test
+    fun soubezneZmenyZDvouInstanciSeNeztrati() = runTest {
+        assertTrue(uloziste.uloz(profil.copy(paketB = 20)))
+        val instance = listOf(uloziste, UlozisteTiskarnyIos(adresar))
+        withContext(Dispatchers.Default) {
+            repeat(100) { i ->
+                launch { assertTrue(instance[i % 2].uprav { it.copy(paketB = it.paketB + 1) }) }
+            }
+        }
+        assertEquals(120, uloziste.nacti()?.paketB)
+    }
+
     @Test
     fun profilJeVyloucenyZeZalohy() = runTest {
         assertTrue(uloziste.uloz(profil))

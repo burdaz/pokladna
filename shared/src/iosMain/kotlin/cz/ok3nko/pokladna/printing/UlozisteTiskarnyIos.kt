@@ -10,7 +10,6 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import platform.Foundation.NSApplicationSupportDirectory
@@ -34,14 +33,15 @@ import platform.posix.rename
 /**
  * Profil tiskárny na iPhonu (docs/47 U-A, docs/53 kap. 6.2; výjimka Z12/Z12b, Q5): `Application Support/tiskarna.cfg`
  * ve [FormatProfilu], mimo zálohy iCloudu i Finderu, čitelný po prvním odemčení. Zápis je atomický (`.tmp` →
- * `rename(2)`), poškozený nebo cizí obsah = `null`. Jeden proces, proto stačí zámek v paměti.
+ * `rename(2)`), poškozený nebo cizí obsah = `null`. Jeden proces, proto stačí zámek v paměti;
+ * je společný všem instancím, protože soubor sdílí ostrý a zkušební graf (docs/56 kap. 3.2).
  */
 internal class UlozisteTiskarnyIos(private val adresar: String = adresarAplikace(), logger: Logger? = null) :
     UlozisteTiskarny {
     private val log = logger?.withTag(Tagy.TISK)
     private val soubor = "$adresar/$SOUBOR"
     private val tmp = "$soubor.tmp"
-    private val zamek = Mutex()
+    private val zamek = zamekProfiluProcesu
 
     override suspend fun nacti(): ProfilTiskarny? = withContext(Dispatchers.IO) { cti() }
 

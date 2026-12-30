@@ -13,6 +13,7 @@ import cz.ok3nko.pokladna.pozadi.RelaceDb
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.pozadi.StavPopredi
 import cz.ok3nko.pokladna.pozadi.StavRelace
+import cz.ok3nko.pokladna.prostredi.DruhProcesu
 import cz.ok3nko.pokladna.prostredi.DuvodBlokace
 import cz.ok3nko.pokladna.prostredi.ID_LADICI
 import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
@@ -60,6 +61,23 @@ class ModulyProstrediTest {
                 assertNull(app.koin.getOrNull<Hodiny>(), "Hodiny: $duvod")
             } finally {
                 app.close()
+            }
+        }
+    }
+
+    /**
+     * Koin drží vytvořené `single` v objektu `Module`: tentýž modul ve dvou grafech jednoho procesu (zkouška na iPhonu)
+     * by zapsal zkušební prodej do ostré evidence. Každé složení proto musí mít vlastní moduly.
+     */
+    @Test
+    fun kazdyGrafMaVlastniModuly() {
+        val zkouska = VstupyPojistky(false, ID_PRODUKCE, druhProcesu = DruhProcesu.ZKOUSKA)
+        val stavy = listOf(ladici, produkce, zkouska).map(OvereneProstredi::vyhodnot)
+        for (prvni in stavy) {
+            for (druhy in stavy) {
+                val moduly = modulyGrafu(prvni)
+                val spolecne = modulyGrafu(druhy).count { m -> moduly.any { it === m } }
+                assertEquals(0, spolecne, "$prvni, $druhy")
             }
         }
     }

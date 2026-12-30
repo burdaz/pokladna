@@ -60,70 +60,107 @@ class PojistkaProstrediTest {
         chyba: String?,
         druh: DruhProcesu,
         instalace: InstalaceIos,
+        vGrafu: Boolean,
     ): Any = when {
         chyba != null -> DuvodBlokace.CHYBA_CTENI
+
         ladici == null -> DuvodBlokace.TYP_NEZJISTEN
+
         id == null -> DuvodBlokace.ID_NEZJISTENO
+
         id != ID_PRODUKCE && id != ID_LADICI -> DuvodBlokace.CIZI_ID
+
         ladici && id == ID_PRODUKCE -> DuvodBlokace.LADICI_BINARKA_PRODUKCNI_ID
+
         !ladici && id == ID_LADICI -> DuvodBlokace.VYDANI_BINARKA_LADICI_ID
+
         druh == DruhProcesu.JINY -> DuvodBlokace.JINY_PROCES
-        ladici && druh == DruhProcesu.ZKOUSKA -> DuvodBlokace.ZKOUSKA_V_LADICI_BINARCE
+
+        ladici && druh == DruhProcesu.ZKOUSKA ->
+            if (vGrafu) Provoz.ZKUSEBNI else DuvodBlokace.ZKOUSKA_V_LADICI_BINARCE
+
         ladici -> Provoz.VYVOJ
+
         instalace == InstalaceIos.SIMULATOR -> DuvodBlokace.PRODUKCE_NA_SIMULATORU
+
         instalace == InstalaceIos.MAC -> DuvodBlokace.PRODUKCE_NA_MACU
+
         instalace == InstalaceIos.VYVOJOVA -> DuvodBlokace.VYVOJOVA_INSTALACE
+
         instalace == InstalaceIos.NEZJISTENO -> DuvodBlokace.INSTALACE_NEZJISTENA
+
         druh == DruhProcesu.HLAVNI -> Provoz.OSTRY
+
         else -> Provoz.ZKUSEBNI
     }
 
-    @Test
-    @Suppress("NestedBlockDepth") // kartézský součin (typ × ID × chyba × druh procesu × instalace)
-    fun kartezskySoucinOdpovidaTabulce() {
-        var pocet = 0
-        val povoleno = mutableListOf<Provoz>()
-        for (ladici in listOf(true, false, null)) {
-            for (id in vsechnaId) {
-                for (chyba in listOf(null, "X", "")) {
-                    for (druh in DruhProcesu.entries) {
-                        for (instalace in InstalaceIos.entries) {
-                            pocet++
-                            val stav = OvereneProstredi.vyhodnot(VstupyPojistky(ladici, id, chyba, druh, instalace))
-                            val popis = "ladici=$ladici id=$id chyba=$chyba druh=$druh instalace=$instalace"
-                            val typ = when (ladici) {
-                                true -> "debug"
-                                false -> "release"
-                                null -> "?"
-                            }
-                            assertEquals(typ, stav.typBinarky, popis)
-                            when (val o = ocekavany(ladici, id, chyba, druh, instalace)) {
-                                is Provoz -> {
-                                    povoleno += o
-                                    val p = assertIs<StavStartu.Povoleno>(stav, popis).overene
-                                    assertEquals(o, p.provoz, popis)
-                                    // PRODUKCE jen v ostrém provozu; zkouška i vývoj mají playground
-                                    assertEquals(
-                                        if (o == Provoz.OSTRY) EetEnvironment.PRODUKCE else EetEnvironment.PLAYGROUND,
-                                        p.prostredi,
-                                        popis,
-                                    )
-                                }
-
-                                else -> assertEquals(o, assertIs<StavStartu.Zablokovano>(stav, popis).duvod, popis)
-                            }
-                        }
-                    }
+    /** Kartézský součin (typ × ID × chyba × druh procesu × instalace) pro obě platformy. */
+    private fun vsechnyVstupy(vGrafu: Boolean): List<VstupyPojistky> = listOf(true, false, null).flatMap { ladici ->
+        vsechnaId.flatMap { id ->
+            listOf(null, "X", "").flatMap { chyba ->
+                DruhProcesu.entries.flatMap { druh ->
+                    InstalaceIos.entries.map { VstupyPojistky(ladici, id, chyba, druh, it, vGrafu) }
                 }
             }
         }
-        // invariant (jen bez chyby čtení): vývoj pro všech 6 instalací; vydaná aplikace (ostrý provoz i zkouška)
-        // jen s OBCHOD a NEPOUZIVA_SE
+    }
+
+    /** Ověří všechny vstupy proti tabulce a vrátí počty povolených provozů. */
+    private fun overTabulku(vGrafu: Boolean): Map<Provoz, Int> {
+        val povoleno = mutableListOf<Provoz>()
+        val vstupy = vsechnyVstupy(vGrafu)
+        assertEquals(3 * vsechnaId.size * 3 * 3 * 6, vstupy.size)
+        for (v in vstupy) {
+            val stav = OvereneProstredi.vyhodnot(v)
+            val popis = "ladici=${v.ladiciBinarka} id=${v.idAplikace} chyba=${v.chybaCteni} druh=${v.druhProcesu} " +
+                "instalace=${v.instalace} vGrafu=$vGrafu"
+            val typ = when (v.ladiciBinarka) {
+                true -> "debug"
+                false -> "release"
+                null -> "?"
+            }
+            assertEquals(typ, stav.typBinarky, popis)
+            val o = ocekavany(v.ladiciBinarka, v.idAplikace, v.chybaCteni, v.druhProcesu, v.instalace, vGrafu)
+            if (o is Provoz) {
+                povoleno += o
+                val p = assertIs<StavStartu.Povoleno>(stav, popis).overene
+                assertEquals(o, p.provoz, popis)
+                // PRODUKCE jen v ostrém provozu; zkouška i vývoj mají playground
+                val prostredi = if (o == Provoz.OSTRY) EetEnvironment.PRODUKCE else EetEnvironment.PLAYGROUND
+                assertEquals(prostredi, p.prostredi, popis)
+            } else {
+                assertEquals(o, assertIs<StavStartu.Zablokovano>(stav, popis).duvod, popis)
+            }
+        }
+        return povoleno.groupingBy { it }.eachCount()
+    }
+
+    /**
+     * Invariant (jen bez chyby čtení): vývoj pro všech 6 instalací; vydaná aplikace (ostrý provoz i zkouška) jen
+     * s OBCHOD a NEPOUZIVA_SE. Zkouška v grafu (iOS) přidá jen ladicí zkoušku pro všech 6 instalací (docs/56 kap. 3.5).
+     */
+    @Test
+    fun kartezskySoucinOdpovidaTabulce() {
+        assertEquals(mapOf(Provoz.VYVOJ to 6, Provoz.OSTRY to 2, Provoz.ZKUSEBNI to 2), overTabulku(vGrafu = false))
         assertEquals(
-            mapOf(Provoz.VYVOJ to 6, Provoz.OSTRY to 2, Provoz.ZKUSEBNI to 2),
-            povoleno.groupingBy { it }.eachCount(),
+            mapOf(Provoz.VYVOJ to 6, Provoz.OSTRY to 2, Provoz.ZKUSEBNI to 2 + 6),
+            overTabulku(vGrafu = true),
         )
-        assertEquals(3 * vsechnaId.size * 3 * 3 * 6, pocet)
+    }
+
+    /** docs/56 kap. 3.5: `zkouskaVGrafu` rozhoduje jen o zkoušce v ladicí binárce, nikde jinde. */
+    @Test
+    fun zkouskaVGrafuMeniJenZkouskuVLadiciBinarce() {
+        val zmenene = vsechnyVstupy(vGrafu = false).zip(vsechnyVstupy(vGrafu = true)).filter { (proces, graf) ->
+            OvereneProstredi.vyhodnot(proces).toString() != OvereneProstredi.vyhodnot(graf).toString()
+        }
+        assertEquals(InstalaceIos.entries.size, zmenene.size)
+        for ((proces, graf) in zmenene) {
+            assertEquals(DruhProcesu.ZKOUSKA, graf.druhProcesu)
+            assertEquals(true to ID_LADICI, graf.ladiciBinarka to graf.idAplikace)
+            assertEquals(DuvodBlokace.ZKOUSKA_V_LADICI_BINARCE, blokace(proces))
+            assertEquals(Provoz.ZKUSEBNI, assertIs<StavStartu.Povoleno>(OvereneProstredi.vyhodnot(graf)).overene.provoz)
+        }
     }
 
     /** docs/54 kap. 4.3: instalace rozhoduje jen u vydané binárky; P1–P8 mají před P9–P12 přednost. */
@@ -137,7 +174,7 @@ class PojistkaProstrediTest {
         )
         for ((instalace, duvod) in blokujici) {
             fun vstupy(ladici: Boolean?, id: String?, chyba: String? = null, druh: DruhProcesu = DruhProcesu.HLAVNI) =
-                VstupyPojistky(ladici, id, chyba, druh, instalace)
+                VstupyPojistky(ladici, id, chyba, druh, instalace, zkouskaVGrafu = false)
             assertEquals(duvod, blokace(vstupy(false, ID_PRODUKCE)))
             assertEquals(duvod, blokace(vstupy(false, ID_PRODUKCE, druh = DruhProcesu.ZKOUSKA)))
             assertEquals(DuvodBlokace.CHYBA_CTENI, blokace(vstupy(false, ID_PRODUKCE, "X")))
@@ -298,7 +335,7 @@ class PojistkaProstrediTest {
             "pojistka: ZABLOKOVANO kod=P11 binarka=release id=cz.ok3nko.pokladna instalace=VYVOJOVA",
             radekBlokace(
                 vyvojova,
-                VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.HLAVNI, InstalaceIos.VYVOJOVA),
+                VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.HLAVNI, InstalaceIos.VYVOJOVA, true),
             ),
         )
         val chyba = StavStartu.Zablokovano(DuvodBlokace.CHYBA_CTENI, "?")

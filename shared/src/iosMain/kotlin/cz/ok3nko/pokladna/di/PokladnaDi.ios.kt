@@ -3,24 +3,27 @@ package cz.ok3nko.pokladna.di
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.cas.modulNastaveniCasu
+import cz.ok3nko.pokladna.core.db.ulozisteDb
 import cz.ok3nko.pokladna.log.inicializujLogovani
-import cz.ok3nko.pokladna.nastaveni.uctenka.logo.BezpecnyDekoder
-import cz.ok3nko.pokladna.nastaveni.uctenka.logo.DekoderObrazku
-import cz.ok3nko.pokladna.nastaveni.uctenka.logo.DekoderObrazkuIos
+import cz.ok3nko.pokladna.log.logovaniProcesu
 import cz.ok3nko.pokladna.platnost.TAG_PLATNOST
 import cz.ok3nko.pokladna.platnost.UNCentrumOznameniBuildu
 import cz.ok3nko.pokladna.platnost.naplanujOznameniBuildu
 import cz.ok3nko.pokladna.platnost.zjistiPlatnostBuildu
 import cz.ok3nko.pokladna.pozadi.spustPraciNaPozadiIos
 import cz.ok3nko.pokladna.pozadi.zaregistrujUlohyPozadi
+import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.PlatnostBuildu
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.TAG_PROSTREDI
 import cz.ok3nko.pokladna.prostredi.ZdrojPlatnostiBuildu
 import cz.ok3nko.pokladna.prostredi.provedStart
 import cz.ok3nko.pokladna.prostredi.vstupyPojistky
+import cz.ok3nko.pokladna.prostredi.vstupyPojistkyZkousky
 import cz.ok3nko.pokladna.uctenka.PdfUctenky
-import cz.ok3nko.pokladna.uctenka.PdfUctenkyIos
+import cz.ok3nko.pokladna.zkouska.ZkusebniBeh
+import cz.ok3nko.pokladna.zkouska.loggerZkousky
+import cz.ok3nko.pokladna.zkouska.sledujZnackuIos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,19 +48,14 @@ fun startPokladnaDi() {
         initLogu = { ladici, typ -> inicializujLogovani(ladiciBuild = ladici, typBinarky = typ) },
         platformniModul = { stav, logovani ->
             module {
-                includes(modulSouboruIos())
-                single<PdfUctenky> { PdfUctenkyIos() }
+                includes(zakladniModulIos(logovani))
                 single<ZdrojPlatnostiBuildu> { ZdrojPlatnostiBuildu { platnost } }
-                single<DekoderObrazku> { BezpecnyDekoder(DekoderObrazkuIos(), getOrNull<Logger>()) }
-                if (logovani != null) {
-                    single { logovani }
-                    single { logovani.logger }
-                }
                 if (stav is StavStartu.Povoleno) {
+                    val zkouska = if (ZKOUSKA_POVOLENA_IOS) ::zkusebniBeh else null
                     includes(
                         platformniModulPovoleno(
                             stav,
-                            platformaPozadi(stav.overene.povoleneDb()),
+                            platformaPozadi(stav.overene.povoleneDb(), zkouska),
                             listOf(modulNastaveniCasu(), modulTiskuIos()),
                         ),
                     )
@@ -67,6 +65,7 @@ fun startPokladnaDi() {
     )
     if (stav is StavStartu.Povoleno) {
         val koin = KoinPlatform.getKoin()
+        sledujZnackuIos(koin.get())
         spustPlanovani(koin)
         spustPraciNaPozadiIos(koin)
         // PDF účtenek starší 24 h (docs/34 kap. 8); mimo hlavní vlákno, `uklid` je best-effort
@@ -75,6 +74,21 @@ fun startPokladnaDi() {
         uklidSouboruNaPozadi(koin)
         planujOznameniBuildu(koin, platnost)
     }
+}
+
+/**
+ * Zkušební graf vedle ostrého (docs/56 kap. 3): vlastní pojistka prostředí, základ stejný jako u ostrého grafu,
+ * logování procesu s označenými řádky. Nevolá `inicializujLogovani` ani `zaznamenejProstredi` (patří ostrému grafu).
+ */
+private fun zkusebniBeh(sdilene: SdileneSluzbyIos): ZkusebniBeh? {
+    val logovani = logovaniProcesu()
+    return ZkusebniBeh.vytvor(
+        stav = OvereneProstredi.vyhodnot(vstupyPojistkyZkousky()),
+        platforma = platformaPozadiZkousky(sdilene),
+        zaklad = zakladniModulIos(logovani, logovani?.let(::loggerZkousky)),
+        dodatecne = listOf(modulNastaveniCasu(), modulTiskuIos()),
+        ostreUloziste = ulozisteDb(),
+    )
 }
 
 /** Log (jednou) a plánování oznámení o konci platnosti buildu; mimo hlavní vlákno, selhání jen do logu. */

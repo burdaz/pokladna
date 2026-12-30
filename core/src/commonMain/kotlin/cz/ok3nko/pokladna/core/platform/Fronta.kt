@@ -55,12 +55,24 @@ interface PlanovacOdesilani {
  * @param odesilace z povolených prostředí buildu (docs/27 `povoleneDb`); `vytvor` jen při otevřené politice
  * @param verzeAplikace `versionCode`; aktualizace uvolní blokace `SYSTEMOVA` a `ODPOVED_PROSTREDI`
  */
-class ParametryEet(
+class ParametryEet private constructor(
     val odesilace: EetOdesilacFactory,
     val klice: UlozisteKlicu,
     val planovac: PlanovacOdesilani,
     val verzeAplikace: Int,
+    /**
+     * `false` jen z [bezOdesilani]. Instanci z registru dostane jen graf se stejnou hodnotou (docs/56 kap. 3.4), jinak
+     * by zkouška na iPhonu mohla převzít jádro s odesílačem.
+     */
+    internal val maOdesilani: Boolean,
 ) {
+    constructor(
+        odesilace: EetOdesilacFactory,
+        klice: UlozisteKlicu,
+        planovac: PlanovacOdesilani,
+        verzeAplikace: Int,
+    ) : this(odesilace, klice, planovac, verzeAplikace, maOdesilani = true)
+
     companion object {
         /**
          * Zkušební režim (docs/45 kap. 3.2): odesílání neexistuje. Továrna i podepisovač vyhodí
@@ -72,6 +84,7 @@ class ParametryEet(
             klice = UlozisteKlicu { _, _, _ -> throw IllegalArgumentException(ZPRAVA_BEZ_ODESILANI) },
             planovac = planovac,
             verzeAplikace = verzeAplikace,
+            maOdesilani = false,
         )
 
         private const val ZPRAVA_BEZ_ODESILANI = "Zkušební režim neodesílá"

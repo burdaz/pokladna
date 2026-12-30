@@ -5,7 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import cz.ok3nko.pokladna.di.PlatformaPozadi
-import org.koin.mp.KoinPlatform
+import org.koin.compose.getKoin
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
@@ -29,7 +29,9 @@ import platform.UserNotifications.UNUserNotificationCenter
 internal actual fun rememberOznameni(): OznameniStav {
     // Dokud iOS nesmí otevřít PRODUKCI (`produkcePovolena = false`, do PR C), žádné oznámení se neposílá (R7,
     // připomínka i „lhůta končí“ jsou jen PRODUKCE): UI proto nic neukazuje a systém o oprávnění nežádá.
-    val posila = remember { KoinPlatform.getKoinOrNull()?.getOrNull<PlatformaPozadi>()?.produkcePovolena == true }
+    // Koin z kompozice, ne globální: ve zkoušce vedle ostrého grafu platí platforma zkoušky (docs/56 kap. 3.3)
+    val koin = getKoin()
+    val posila = remember(koin) { koin.getOrNull<PlatformaPozadi>()?.produkcePovolena == true }
     return if (posila) rememberOznameniIos() else remember { OznameniStav(NepodporovanaOznameni) }
 }
 

@@ -74,7 +74,7 @@ private fun logovaniPriBlokaci(
  * Zablokovano: stav + ViewModel chybové obrazovky.
  */
 internal fun modulyGrafu(stav: StavStartu): List<Module> = when (stav) {
-    is StavStartu.Povoleno -> pokladnaModuly + modulProstredi(stav.overene) + modulyProvozu(stav.overene.provoz) +
+    is StavStartu.Povoleno -> pokladnaModuly() + modulProstredi(stav.overene) + modulyProvozu(stav.overene.provoz) +
         module {
             single { stav.overene }
             single { SestaveniInfo(stav.overene) }
@@ -91,8 +91,8 @@ internal fun modulyGrafu(stav: StavStartu): List<Module> = when (stav) {
 
 /** Vyčerpávající `when` podle [Provoz]: nový provoz bez grafu se nepřeloží (docs/45 kap. 3.2). */
 private fun modulyProvozu(provoz: Provoz): List<Module> = when (provoz) {
-    Provoz.VYVOJ, Provoz.OSTRY -> listOf(modulOdesilani)
-    Provoz.ZKUSEBNI -> listOf(modulZkusebni)
+    Provoz.VYVOJ, Provoz.OSTRY -> listOf(modulOdesilani())
+    Provoz.ZKUSEBNI -> listOf(modulZkusebni())
 }
 
 /**

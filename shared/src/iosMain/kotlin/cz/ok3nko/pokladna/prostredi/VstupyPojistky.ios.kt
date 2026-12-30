@@ -12,17 +12,26 @@ import kotlin.native.Platform
  * (nil → null). Každé čtení zvlášť; výjimka → `null` + název výjimky. Původ instalace ([zjistiInstalaci]) má
  * vlastní `NEZJISTENO` a do `chybaCteni` nejde (zablokoval by i ladicí binárku).
  */
-internal fun vstupyPojistky(): VstupyPojistky {
+internal fun vstupyPojistky(): VstupyPojistky = vstupy(DruhProcesu.HLAVNI)
+
+/**
+ * Vstupy pro zkušební graf vedle ostrého (docs/56 kap. 3.5): totéž čtení, takže vydaná aplikace musí mít i pro zkoušku
+ * povolenou instalaci (P9–P12).
+ */
+internal fun vstupyPojistkyZkousky(): VstupyPojistky = vstupy(DruhProcesu.ZKOUSKA)
+
+private fun vstupy(druhGrafu: DruhProcesu): VstupyPojistky {
     val typ = runCatching { jeLadiciSestaveni() }
     val id = runCatching { NSBundle.mainBundle.bundleIdentifier }
     val chyba = (typ.exceptionOrNull() ?: id.exceptionOrNull())?.let { it::class.simpleName ?: "?" }
-    // iOS nemá druhý proces (docs/45 kap. 3.8): vždy hlavní
     return VstupyPojistky(
         ladiciBinarka = typ.getOrNull(),
         idAplikace = id.getOrNull(),
         chybaCteni = chyba,
-        druhProcesu = DruhProcesu.HLAVNI,
+        druhProcesu = druhGrafu,
         instalace = zjistiInstalaci(),
+        // iOS nemá druhý proces: zkouška je izolovaný graf
+        zkouskaVGrafu = true,
     )
 }
 

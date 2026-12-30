@@ -16,8 +16,10 @@
 #       a `spustitPokladnaDi(` (i `::`) jen v di/PokladnaDi.kt a prostredi/Start.kt;
 #       `KlicoveUloziste(`, `SpravaKlicuPlatforma(`, `PlanovacWorkManager(` (i `::`; docs/45 kap. 4) jen v di/ModulyProstredi.kt
 #       (modulOdesilani), DiagnostikaScreen.kt, certifikat/{SpravaKlicuPlatforma,DiagnostikaCertifikatuViewModel}.kt,
-#       di/PokladnaDi.android.kt a pozadi/PlanovacWorkManager.kt (definice)
-#   P4  aliasy a hvězdičky: import EetEnvironment `as` / `.*` / `.<člen>`, import ktorEetOdesilacFactory `as`,
+#       di/PokladnaDi.android.kt a pozadi/PlanovacWorkManager.kt (definice);
+#       `zarizeniTrezor(` (i `::`; docs/56 kap. 3.3) jen v di/PlatformaPozadi.ios.kt a di/PokladnaDi.android.kt
+#   P4 aliasy a hvězdičky: import EetEnvironment `as` / `.*` / `.<člen>`, import `as` u ktorEetOdesilacFactory,
+#       koinApplication a zarizeniTrezor,
 #       alias OvereneProstredi/SestaveniInfo/PovolenaDb (import `as`, typealias) – všude; Swift bez `EetEnvironment`
 #   P5  `isDebugBinary`, `FLAG_DEBUGGABLE`, `jeLadiciSestaveni`, `BuildConfig.DEBUG` jen v adaptérech
 #   P6  žádný přepis vstupu z Xcode (Gradle property kotlin.env…Override) v `**/*.kts`, `**/gradle.properties`,
@@ -36,6 +38,12 @@
 #       hodnoty `InstalaceIos.X` (i entries/valueOf a enumValueOf<InstalaceIos>) jen v OvereneProstredi.kt,
 #       InstalaceIos.kt a obou adaptérech; `NEPOUZIVA_SE` (pustí release bez zjišťování) jen v OvereneProstredi.kt
 #       a v adaptéru VstupyPojistky.android.kt; aliasy a import členů hlídá P4
+#   P10 izolace zkušebního grafu na iPhonu (docs/56 kap. 3.3); jen shared/src/commonMain a shared/src/ios*Main (Android má
+#       pro zkoušku vlastní proces): `koinApplication` (i composable `KoinApplication(`) jen v zkouska/ZkusebniBeh.kt;
+#       modul Koinu nikdy jako `val` (drží vytvořené singletony, dva grafy by je sdílely), jen jako funkce;
+#       globální Koin (`KoinPlatform…`, `GlobalContext`, `KoinComponent`, `KoinScopeComponent`, `by inject(`, `inject<`, `loadKoinModules`, `unloadKoinModules`, `stopKoin`,
+#       import `org.koin.mp.` a `org.koin.core.context.`) jen v di/PokladnaDi.ios.kt, di/PlatformaPozadi.ios.kt,
+#       pozadi/PraceNaPozadiIos.kt a di/PokladnaDi.kt
 # Rozsah P1–P5 a P9: `shared/src/**/*.kt`, `androidApp/src/**/*.kt` (i src/debug, src/release), `iosApp/**/*.swift`;
 # testové zdroje (`<modul>/src/*Test`, `<modul>/src/test`, ukotveno ke kořeni modulu) vyňaté. Povolené soubory přesnou celou cestou.
 # Komentáře se nevynechávají (zákaz platí i pro ně – stačí je přeformulovat). Literály
@@ -73,10 +81,15 @@ PW=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/pozadi/PlanovacWorkManager.k
 IZ=shared/src/iosMain/kotlin/cz/ok3nko/pokladna/prostredi/InstalaceIos.kt
 SS=shared/src/iosSimulatorArm64Main/kotlin/cz/ok3nko/pokladna/prostredi/Simulator.kt
 SA=shared/src/iosArm64Main/kotlin/cz/ok3nko/pokladna/prostredi/Simulator.kt
+PI=shared/src/iosMain/kotlin/cz/ok3nko/pokladna/di/PlatformaPozadi.ios.kt
+PN=shared/src/iosMain/kotlin/cz/ok3nko/pokladna/pozadi/PraceNaPozadiIos.kt
+ZB=$SH/zkouska/ZkusebniBeh.kt
 
 ZDROJE=( ':(glob)shared/src/**/*.kt' ':(glob)androidApp/src/**/*.kt' ':(glob)iosApp/**/*.swift'
   ':(exclude,glob)*/src/*Test/**' ':(exclude,glob)*/src/test/**' )
 SWIFT=( ':(glob)iosApp/**/*.swift' )
+# P10: společný a iOS kód; Android má pro zkoušku vlastní proces
+IZOLACE=( ':(glob)shared/src/commonMain/**/*.kt' ':(glob)shared/src/ios*Main/**/*.kt' )
 # P6a (přepis vstupu z Xcode): build soubory, iosApp, workflow a skripty; P6b (-g, debuggable): build soubory
 OVERRIDE=( ':(glob)**/*.kts' ':(glob)**/gradle.properties' ':(glob)iosApp/**' ':(glob).github/workflows/**'
   ':(glob)tools/**/*.sh' ':(exclude,literal)tools/ci/kontrola-prostredi.sh' )
@@ -89,13 +102,17 @@ P1_VZOR="(vyhodnot|VstupyPojistky|provedStart)$S\\(|::$S(vyhodnot|VstupyPojistky
 P1_N4='KontrolaProstrediCertifikatu.vyhodnot('
 P1_DRUH_VZOR="[pP]rocessName|druhProcesu$S\\(|PRIPONA_PROCESU_ZKOUSKY"
 P3_KLICE_VZOR="(^|[^A-Za-z0-9_])(KlicoveUloziste|SpravaKlicuPlatforma|PlanovacWorkManager)$S\\(|::$S(KlicoveUloziste|SpravaKlicuPlatforma|PlanovacWorkManager)$K"
+P3_TREZOR_VZOR="(^|[^A-Za-z0-9_])zarizeniTrezor$S\\(|::${S}zarizeniTrezor$K"
+P10_GRAF_VZOR="(^|[^A-Za-z0-9_])[kK]oin(Multiplatform)?Application(Preview)?$S[({]|::${S}koinApplication$K|KoinApplication$S\\.$S(init|Companion)$K"
+P10_MODUL_VZOR="(^|[^A-Za-z0-9_])va[lr][[:space:]][^=]*(=|by[[:space:]]+lazy$S(\\([^)]*\\)$S)?\\{)$S(listOf$S\\($S)?module$S[({]|(^|[^A-Za-z0-9_])va[lr][[:space:]][^=]*:$S(List$S<$S)?Module$S>?$S(=|by[[:space:]]|$)"
+P10_GLOBALNI_VZOR="KoinPlatform|GlobalContext|Koin(Scope)?Component|by[[:space:]]+inject$S[(<{]|(^|[^A-Za-z0-9_])inject$S<|loadKoinModules|stopKoin|import[[:space:]]+\`?org\`?\\.\`?koin\`?\\.(\`?mp\`?\\.|\`?core\`?\\.\`?context\`?\\.)"
 P2_VZOR="SestaveniInfo$S\\(|::${S}SestaveniInfo$K"
 P3_VZOR="([sS]etOf|[lL]istOf|[aA]rrayOf)$S(<${S}EetEnvironment$S>)?$S\\($S([A-Za-z0-9_.]*\\.)?EetEnvironment\\.|build(Set|List)$S[<({].*EetEnvironment\\.|EetEnvironment\\.(entries|values)|ktorEetOdesilacFactory$S\\(|::${S}ktorEetOdesilacFactory$K|OtevreniParametry$S\\(|::${S}OtevreniParametry$K"
 P3_DIAG='ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND))'
 P3_DB_VZOR="PovolenaDb$S\\(|::${S}PovolenaDb$K"
 P3_KOIN_VZOR="(startKoin|spustitPokladnaDi)$S[({]|::$S(startKoin|spustitPokladnaDi)$K"
 I="import[[:space:]]+[A-Za-z0-9_.\`]*"
-P4_VZOR="${I}EetEnvironment\`?[[:space:]]+as([[:space:]]|$)|${I}EetEnvironment\`?\\.|${I}ktorEetOdesilacFactory\`?[[:space:]]+as([[:space:]]|$)|${I}(OvereneProstredi|SestaveniInfo|PovolenaDb|InstalaceIos)\`?[[:space:]]+as([[:space:]]|$)|${I}InstalaceIos\`?\\.|typealias[^=]*=$S[A-Za-z0-9_.\`]*(EetEnvironment|OvereneProstredi|SestaveniInfo|PovolenaDb|InstalaceIos)$K"
+P4_VZOR="${I}EetEnvironment\`?[[:space:]]+as([[:space:]]|$)|${I}EetEnvironment\`?\\.|${I}(ktorEetOdesilacFactory|koinApplication|zarizeniTrezor)\`?[[:space:]]+as([[:space:]]|$)|${I}(OvereneProstredi|SestaveniInfo|PovolenaDb|InstalaceIos)\`?[[:space:]]+as([[:space:]]|$)|${I}InstalaceIos\`?\\.|typealias[^=]*=$S[A-Za-z0-9_.\`]*(EetEnvironment|OvereneProstredi|SestaveniInfo|PovolenaDb|InstalaceIos)$K"
 P5_VZOR='isDebugBinary|FLAG_DEBUGGABLE|jeLadiciSestaveni|BuildConfig\.DEBUG'
 P9_ZJISTENI_VZOR='mobileprovision|isiOSAppOnMac|jeSimulatorIos'
 P9_HODNOTY_VZOR="InstalaceIos\`?$S(\\.|::)$S\`?([A-Z][A-Z_]+|entries|values|valueOf)|enum(ValueOf|Values|Entries)$S<[A-Za-z0-9_.\`]*InstalaceIos"
@@ -139,6 +156,12 @@ mimo() {
   hledej "$nazev" "$popis" "$vzor" "${ZDROJE[@]}" ${vyjimky[@]+"${vyjimky[@]}"}
 }
 
+# izolace <název> <popis> <vzor> [povolený soubor…] – totéž v rozsahu IZOLACE (P10)
+izolace() {
+  local ZDROJE=( "${IZOLACE[@]}" )
+  mimo "$@"
+}
+
 # konstanta <název> <soubor> <sed výraz> – právě jedna neprázdná hodnota, jinak exit 2
 konstanta() {
   local nazev=$1 soubor=$2 vyraz=$3 hodnoty pocet
@@ -154,6 +177,7 @@ konstanta() {
 
 if [ "${1:-}" != "--samotest" ]; then
   rozsah "rozsah zdrojů" "${ZDROJE[@]}"
+  rozsah "rozsah izolace grafů (P10)" "${IZOLACE[@]}"
   rozsah "rozsah build souborů (kts)" "${BUILD_KTS[@]}"
   rozsah "rozsah build souborů (gradle.properties)" "${BUILD_PROP[@]}"
   # P1 (PR 4b): `KontrolaProstrediCertifikatu.vyhodnot(` je N-4 certifikátu (eet), ne vznik prostředí aplikace –
@@ -185,6 +209,7 @@ if [ "${1:-}" != "--samotest" ]; then
   mimo P3 "PovolenaDb mimo prostredi/OvereneProstredi.kt" "$P3_DB_VZOR" "$OP"
   mimo P3 "start Koinu (startKoin/spustitPokladnaDi) mimo di/PokladnaDi.kt a prostredi/Start.kt" \
     "$P3_KOIN_VZOR" "$PD" "$ST"
+  mimo P3 "trezor zařízení (Keychain) mimo platformu ostrého grafu" "$P3_TREZOR_VZOR" "$PI" "$DA"
   # P3 výjimka: DiagnostikaScreen.kt jen s PLAYGROUND (řádek po odečtení povoleného tvaru nesmí nic obsahovat)
   if git ls-files --error-unmatch -- "$DG" >/dev/null 2>&1; then
     set +e
@@ -215,6 +240,10 @@ if [ "${1:-}" != "--samotest" ]; then
   mimo P9 "hodnota InstalaceIos mimo pojistku, zjišťování a adaptéry" \
     "$P9_HODNOTY_VZOR" "$OP" "$IZ" "$VA" "$VI"
   mimo P9 "NEPOUZIVA_SE mimo pojistku a Android adaptér" "$P9_ANDROID_VZOR" "$OP" "$VA"
+  izolace P10 "další graf Koinu mimo zkouska/ZkusebniBeh.kt" "$P10_GRAF_VZOR" "$ZB"
+  izolace P10 "modul Koinu jako val (dva grafy by sdílely singletony) – použij funkci" "$P10_MODUL_VZOR"
+  izolace P10 "globální Koin mimo start a práci na pozadí (zkouška by sáhla do ostrého grafu)" \
+    "$P10_GLOBALNI_VZOR" "$DI" "$PI" "$PN" "$PD"
   hledej P6 "přepis vstupu z Xcode (rozpojí typ binárky a bundle ID)" "$P6A_VZOR" "${OVERRIDE[@]}"
   hledej P6 "-g nebo debuggable v buildu (rozpojí typ binárky a ID)" "$P6B_VZOR" "${BUILD_KTS[@]}"
   hledej P6 "-g nebo debuggable v gradle.properties" "$P6C_VZOR" "${BUILD_PROP[@]}"
@@ -471,7 +500,16 @@ pripad 1 "P3 spustitPokladnaDi mimo start"      "$N" 'spustitPokladnaDi(moduly)'
 pripad 1 "P3 ::spustitPokladnaDi mimo start"    "$DA" 'val f = ::spustitPokladnaDi'
 pripad 1 "P3 spustitPokladnaDi v iosMain"       shared/src/iosMain/kotlin/A.kt 'fun x() = spustitPokladnaDi (listOf(m))'
 pripad 0 "P3 startKoin v testu povolen"         shared/src/androidHostTest/kotlin/B.kt 'startKoin { modules(module { }) }'
-pripad 0 "P3 stopKoin a název v komentáři"      "$N" '// startKoin běží jen v PokladnaDi.kt; stopKoin()'
+pripad 0 "P3 startKoin jen název v komentáři"   "$N" '// startKoin běží jen v PokladnaDi.kt'
+pripad 1 "P3 zarizeniTrezor( mimo"              "$N" 'val t = zarizeniTrezor()'
+pripad 1 "P3 zarizeniTrezor s mezerou"          "$N" 'val t = zarizeniTrezor ()'
+pripad 1 "P3 ::zarizeniTrezor"                  shared/src/iosMain/kotlin/A.kt 'val t = ::zarizeniTrezor'
+pripad 1 "P3 zarizeniTrezor( v běhu zkoušky"    "$ZB" 'val t = zarizeniTrezor()'
+pripad 1 "P3 zarizeniTrezor( v iOS startu"      "$DI" 'val t = zarizeniTrezor()'
+pripad 1 "P3 zarizeniTrezor( v androidApp"      androidApp/src/main/kotlin/A.kt 'val t = zarizeniTrezor(app)'
+pripad 0 "P3 zarizeniTrezor( v platformě iOS"   "$PI" 'val t = zarizeniTrezor()'
+pripad 0 "P3 zarizeniTrezor( v adaptéru DI"     "$DA" 'val t = zarizeniTrezor(app)'
+pripad 0 "P3 zarizeniTrezor( v testu povolen"   shared/src/iosTest/kotlin/B.kt 'val t = zarizeniTrezor()'
 pripad 1 "P4 import PovolenaDb as"              "$N" 'import cz.ok3nko.pokladna.prostredi.PovolenaDb as D'
 pripad 1 "P4 typealias PovolenaDb"              "$N" 'typealias D = PovolenaDb'
 # P4
@@ -527,6 +565,47 @@ pripad 1 "P4 import InstalaceIos.*"             "$N" 'import cz.ok3nko.pokladna.
 pripad 1 "P4 import InstalaceIos.OBCHOD"        "$VI" 'import cz.ok3nko.pokladna.prostredi.InstalaceIos.OBCHOD'
 pripad 1 "P4 typealias InstalaceIos"            "$N" 'typealias I = InstalaceIos'
 pripad 0 "P4 import InstalaceIos povolen"       "$N" 'import cz.ok3nko.pokladna.prostredi.InstalaceIos'
+# P10 izolace zkušebního grafu
+IN=shared/src/iosMain/kotlin/cz/ok3nko/pokladna/zkouska/OperaceZkouskyIos.kt
+AN=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/zkouska/A.kt
+pripad 0 "P10 koinApplication v ZkusebniBeh.kt" "$ZB" 'val app = koinApplication { modules(m) }'
+pripad 1 "P10 koinApplication v operacích iOS"  "$IN" 'val app = koinApplication { modules(m) }'
+pripad 1 "P10 koinApplication( v commonMain"    "$N" 'val app = koinApplication(konfigurace)'
+pripad 1 "P10 ::koinApplication"                "$N" 'val f = ::koinApplication'
+pripad 1 "P10 composable KoinApplication("      "$N" 'KoinApplication(konfigurace) { App() }'
+pripad 1 "P10 KoinApplication.init()"           "$N" 'val app = KoinApplication.init()'
+pripad 1 "P4 import koinApplication as"         "$N" 'import org.koin.dsl.koinApplication as graf'
+pripad 1 "P4 import zarizeniTrezor as"          "$N" 'import cz.ok3nko.pokladna.core.platform.zarizeniTrezor as t'
+pripad 1 "P10 modul jako val"                   "$N" 'internal val novyModul = module {'
+pripad 1 "P10 modul jako val s typem"           "$MP" 'internal val novyModul: Module = module {'
+pripad 1 "P10 modul jako lazy val"              "$N" 'val novyModul by lazy { module { } }'
+pripad 1 "P10 seznam modulů jako val"           "$PD" 'internal val moduly: List<Module> = listOf(a(), b())'
+pripad 0 "P10 modul jako funkce"                "$N" 'internal fun novyModul(): Module = module {'
+pripad 0 "P10 modul v parametru"                "$N" 'class X(val zaklad: Module, val dalsi: List<Module>)'
+pripad 1 "P10 koinApplication v startu iOS"     "$DI" 'val app = koinApplication { modules(m) }'
+pripad 0 "P10 typ KoinApplication povolen"      "$N" 'fun x(app: KoinApplication) = app.koin'
+P10_TVARY=( 'val k = KoinPlatform.getKoin()' 'val k = KoinPlatformTools.defaultContext()' 'val k = GlobalContext.get()'
+  'class X : KoinComponent' 'class X : KoinScopeComponent' 'val r: Relace by inject()' 'val r = inject<Relace>()' 'loadKoinModules(m)'
+  'unloadKoinModules(m)' 'stopKoin()' 'import org.koin.mp.X' 'import org.koin.core.context.*' )
+# každý tvar zvlášť (střídavě commonMain a iosMain); mimo rozsah stačí všechny najednou, výsledek musí být 0
+i=0
+for g in "${P10_TVARY[@]}"; do
+  if [ $((i % 2)) -eq 0 ]; then f=$N; else f=$IN; fi
+  pripad 1 "P10 $f: $g"                         "$f" "$g"
+  i=$((i + 1))
+done
+P10_VSE=$(printf '%s\n' "${P10_TVARY[@]}")
+pripad 1 "P10 globální Koin v ZkusebniBeh.kt"   "$ZB" 'val k = KoinPlatform.getKoin()'
+pripad 1 "P10 globální Koin v operacích iOS"    "$IN" 'val k = KoinPlatform.getKoin()'
+pripad 0 "P10 globální Koin v androidMain"      "$AN" "$P10_VSE"
+pripad 0 "P10 globální Koin v testu"            shared/src/iosTest/kotlin/B.kt "$P10_VSE"
+for f in "$DI" "$PI" "$PN" "$PD"; do
+  pripad 0 "P10 globální Koin povolen v $f"     "$f" 'val k = KoinPlatform.getKoin()'
+done
+pripad 1 "P10 iosArm64Main"                     shared/src/iosArm64Main/kotlin/A.kt 'val k = KoinPlatform.getKoin()'
+pripad 0 "P10 koin z kompozice povolen"         "$N" 'import org.koin.compose.getKoin; val r = koinInject<Relace>()'
+pripad 0 "P10 koinApplication v androidMain"    "$AN" 'val app = koinApplication { modules(m) }'
+pripad 0 "P10 koinApplication v testu"          shared/src/commonTest/kotlin/B.kt 'val app = koinApplication { modules(m) }'
 
 # P8
 DV=androidApp/src/debug/kotlin/cz/ok3nko/pokladna/vyvoj

@@ -23,12 +23,6 @@ fun ulozisteDbZkousky(context: Context): UlozisteDb =
 fun ulozisteZnackyZkousky(context: Context): UlozisteDb =
     ulozisteDbVAdresari(context, File(context.noBackupFilesDir, NAZEV_ADRESARE_ZNACKY))
 
-/** Název adresáře značky zkoušky v `noBackupFilesDir`. */
-const val NAZEV_ADRESARE_ZNACKY: String = "zkouska-znacka"
-
-/** Název adresáře zkušební DB v `noBackupFilesDir`; úklid v `core` ho dostává přes [ulozisteDbZkousky]. */
-const val NAZEV_ADRESARE_ZKOUSKY: String = "zkouska"
-
 /** Testy na zařízení: libovolný adresář aplikace. */
 internal fun ulozisteDbVAdresari(
     context: Context,

@@ -90,7 +90,7 @@ class ProvedStartTest {
     }
 
     private fun vydaniSInstalaci(instalace: InstalaceIos) =
-        VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.HLAVNI, instalace)
+        VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.HLAVNI, instalace, zkouskaVGrafu = true)
 
     @Test
     fun radekStartuNeseInstalaci() {

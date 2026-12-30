@@ -92,6 +92,9 @@ internal class Zaznam(private val klic: String) {
     private val mutex = Mutex()
     var instance: PokladnaCore? = null
 
+    /** Záznam má instanci, nebo se právě otevírá či zavírá (bez čekání na zámek). */
+    val obsazeny: Boolean get() = mutex.isLocked || instance != null
+
     /**
      * Jediný způsob zamčení (op N4 2. kola). Zámek **není reentrantní**: vnoření pro tentýž klíč
      * odhalí prvek kontextu [DrzitelZamku] a skončí [IllegalStateException] (op N9). Prvek drží

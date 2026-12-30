@@ -25,16 +25,42 @@ import kotlin.coroutines.cancellation.CancellationException
  * Úložiště DB aplikace: `Application Support/pokladna`. Existující adresář dostane hned třídu ochrany CUFUA
  * a vyloučení ze zálohy ([OchranaSouboruIos], docs/52 kap. 5.2); nový adresář po prvním otevření driveru.
  */
-fun ulozisteDb(): UlozisteDb {
+fun ulozisteDb(): UlozisteDb = ulozisteDbVAdresari(adresarVPodpore("pokladna"))
+
+/**
+ * Úložiště DB zkoušky (docs/56 kap. 3.2): `Application Support/zkouska`, nikdy ne adresář ostré evidence. Stejná
+ * ochrana a vyloučení ze zálohy; adresář je dostane hned při založení.
+ */
+fun ulozisteDbZkousky(): UlozisteDb = ulozisteZkousky(NAZEV_ADRESARE_ZKOUSKY)
+
+/** Úložiště značky „zkouška proběhla“: `Application Support/zkouska-znacka`, mimo zkoušku i ostrou evidenci. */
+fun ulozisteZnackyZkousky(): UlozisteDb = ulozisteZkousky(NAZEV_ADRESARE_ZNACKY)
+
+private fun ulozisteZkousky(nazev: String): UlozisteDb = adresarVPodpore(nazev).let { adresar ->
+    ulozisteDbVAdresari(adresar, UpravySVyloucenim(adresar, UpravySouboruIos(adresar)))
+}
+
+/** Adresář [nazev] v `Application Support`; existující dostane ochranu a vyloučení ze zálohy. */
+private fun adresarVPodpore(nazev: String): String {
     val podpora = NSFileManager.defaultManager.URLsForDirectory(
         NSApplicationSupportDirectory,
         NSUserDomainMask,
     ).first() as NSURL
-    val adresar = checkNotNull(podpora.path) + "/pokladna"
-    OchranaSouboruIos.zajistiAdresar(adresar).let { p ->
-        if (p.isNotEmpty()) Logger.withTag(Tagy.DB).w { "Ochrana adresáře DB: ${p.joinToString()}" }
+    return (checkNotNull(podpora.path) + "/" + nazev).also(::zajistiOchranu)
+}
+
+private fun zajistiOchranu(adresar: String) {
+    val problemy = OchranaSouboruIos.zajistiAdresar(adresar)
+    if (problemy.isNotEmpty()) Logger.withTag(Tagy.DB).w { "Ochrana adresáře DB: ${problemy.joinToString()}" }
+}
+
+/** Nový adresář je vyloučený ze zálohy hned: v adresáři značky se driver, který to jinak zařídí, nikdy neotevře. */
+private class UpravySVyloucenim(private val adresar: String, private val upravy: UpravySouboruDb) :
+    UpravySouboruDb by upravy {
+    override fun zalozAdresar() {
+        upravy.zalozAdresar()
+        zajistiOchranu(adresar)
     }
-    return ulozisteDbVAdresari(adresar)
 }
 
 /** Testy: libovolný adresář. */

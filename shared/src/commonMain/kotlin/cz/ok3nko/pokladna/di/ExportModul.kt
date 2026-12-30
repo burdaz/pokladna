@@ -18,7 +18,7 @@ import org.koin.dsl.module
  * Export dat (docs/40 kap. 6.2); skládá se v `pokladnaModuly`. `SouboryExportu` dodává platformní modul (Android;
  * iOS stub). Parametry ViewModelu: rok (0 = bez roku); `SavedStateHandle` doplní Koin z extras.
  */
-internal val exportModul = module {
+internal fun exportModul() = module {
     single<OperaceExportu> { OperaceExportuCore(get(), getOrNull<Logger>()) }
     // běžící zápisy a ověření (jedna operace téhož příkazu na proces; přežije zánik obrazovky)
     single { BeziciExporty() }

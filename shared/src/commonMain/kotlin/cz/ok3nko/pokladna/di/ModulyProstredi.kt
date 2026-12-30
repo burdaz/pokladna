@@ -34,6 +34,7 @@ import cz.ok3nko.pokladna.prostredi.Provoz
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
+import cz.ok3nko.pokladna.zkouska.BehZkousky
 import cz.ok3nko.pokladna.zkouska.KonecZkousky
 import cz.ok3nko.pokladna.zkouska.KonecZkouskyViewModel
 import cz.ok3nko.pokladna.zkouska.PrepinacZkousky
@@ -81,6 +82,8 @@ internal class PlatformaPozadi(
     val stavPozadi: StavPozadiPlatformy = StavPozadiVzdyDostupne,
     /** Volba „Nezhasínat displej“ (docs/52 kap. 4.6a): továrna nad relací; mimo iOS volba neexistuje. */
     val nezhasinani: (RelacePokladny, CoroutineScope) -> NezhasinaniDispleje = { _, _ -> NezhasinaniNedostupne },
+    /** Zkouška ve stejném procesu (docs/56): jen ostrý graf na iOS; jinak `null` a v grafu není. */
+    val behZkousky: BehZkousky? = null,
 )
 
 /**
@@ -180,7 +183,7 @@ internal fun interface FabrikaEet {
  * Graf vývoje a ostrého provozu (docs/45 kap. 3.2): odesílač EET, úložiště a správa klíčů, skutečné QR.
  * Jen tady vzniká [KlicoveUloziste] a odesílač; zkušební graf je nemá ([modulZkusebni]).
  */
-internal val modulOdesilani: Module = module {
+internal fun modulOdesilani(): Module = module {
     single<SpravaKlicu> { SpravaKlicuPlatforma(KlicoveUloziste(), get<SestaveniInfo>()) }
     single<UlozisteKlicu> {
         val uloziste = KlicoveUloziste()
@@ -199,7 +202,7 @@ internal val modulOdesilani: Module = module {
  * Graf zkušebního procesu (docs/45 kap. 3.2): **žádný odesílač, klíč ani podepisovač**, správa klíčů odmítá import,
  * QR je jen ukázka. Nesmí obsahovat `UlozisteKlicu`, `KlicoveUloziste` ani `ktorEetOdesilacFactory` (hlídá test).
  */
-internal val modulZkusebni: Module = module {
+internal fun modulZkusebni(): Module = module {
     single<SpravaKlicu> { ZkusebniSpravaKlicu }
     single<FabrikaEet> { FabrikaEet { planovac, verze -> ParametryEet.bezOdesilani(planovac, verze) } }
     single { SESTAVOVAC_QR_UKAZKA }
@@ -232,6 +235,7 @@ internal fun modulPlatformyPozadi(platforma: PlatformaPozadi): Module = module {
     single<StavPopredi> { platforma.stavPopredi }
     single<PlanovacPozadi> { platforma.pozadi }
     single<PrepinacZkousky> { platforma.prepinacZkousky }
+    platforma.behZkousky?.let { beh -> single<BehZkousky> { beh } }
     single<StavPozadiPlatformy> { platforma.stavPozadi }
     // RelacePokladny se bere líně (definice je v modulProstredi)
     single<NezhasinaniDispleje> { platforma.nezhasinani(get<RelacePokladny>(), get(NAZEV_SCOPE_APLIKACE)) }

@@ -191,6 +191,9 @@ class PokladnaCore internal constructor(
     /** `versionCode` aplikace z povinných parametrů EET (manifest zálohy, docs/41 kap. 2.2); nejde zapomenout. */
     internal val verzeAplikace: Int get() = eet.verzeAplikace
 
+    /** Otevřel instanci graf s odesíláním? (docs/56 kap. 3.4) */
+    internal val maOdesilani: Boolean get() = eet.maOdesilani
+
     /** Poslední výsledek kroku 7 (otevření, registr); mění se jen na `zapis.dispatcher` (docs/24 kap. 8). */
     @Volatile
     internal var krok7: VysledekKroku7 = krok7
@@ -1057,6 +1060,12 @@ class PokladnaCore internal constructor(
             return z.zamkni {
                 withContext(Dispatchers.IO + NonCancellable) {
                     z.instance?.let { c ->
+                        // docs/56 kap. 3.4: instance drží `ParametryEet` toho, kdo ji otevřel; jinému druhu grafu se
+                        // nevydá ani nezavře (zkouška by získala odesílač, ostrý graf by přestal odesílat)
+                        if (c.zdravi.value != ZdraviDb.ZAVRENA && c.maOdesilani != p.eet.maOdesilani) {
+                            logTrezoru?.w { "Otevření odmítnuto: DB drží jiný graf" }
+                            return@withContext OtevreniVysledek.NeocekavanaChyba("NesouladEet")
+                        }
                         if (c.zdravi.value == ZdraviDb.OK) {
                             // [Q2 A]: plná shoda režimu i u instance z registru
                             if (c.rezim != p.rezim) return@withContext OtevreniVysledek.NesouladRezimu(c.rezim)

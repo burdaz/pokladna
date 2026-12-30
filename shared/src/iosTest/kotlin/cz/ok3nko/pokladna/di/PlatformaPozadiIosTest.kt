@@ -15,11 +15,14 @@ import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.PovolenaDb
 import cz.ok3nko.pokladna.prostredi.VstupyPojistky
 import cz.ok3nko.pokladna.prostredi.modulyGrafu
+import cz.ok3nko.pokladna.zkouska.PrepinacNedostupny
 import kotlinx.coroutines.test.runTest
 import org.koin.dsl.koinApplication
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -28,7 +31,17 @@ import kotlin.test.assertTrue
  * vydané aplikace (PRODUKCE) DB neotevře (`NepovolenaDb`) a nesáhne na úložiště.
  */
 class PlatformaPozadiIosTest {
-    private fun vydanaZObchodu() = VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.HLAVNI, InstalaceIos.OBCHOD)
+    private fun vydanaZObchodu() =
+        VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.HLAVNI, InstalaceIos.OBCHOD, zkouskaVGrafu = true)
+
+    /** Vstup do zkoušky se otevře až s kořenem UI, který ji umí zobrazit (docs/56 kap. 11, PR Z2). */
+    @Test
+    fun zkouskaSeNaIosZatimNenabizi() {
+        assertFalse(ZKOUSKA_POVOLENA_IOS)
+        val p = platformaPozadi()
+        assertSame(PrepinacNedostupny, p.prepinacZkousky)
+        assertNull(p.behZkousky)
+    }
 
     @Test
     fun produkceNaIosNeniPovolena() {

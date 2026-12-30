@@ -29,7 +29,7 @@ import kotlin.test.assertEquals
 class GrafTrasIosTest {
     private val ladici = VstupyPojistky(ladiciBinarka = true, idAplikace = ID_LADICI)
     private val zkouska =
-        VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.ZKOUSKA, InstalaceIos.OBCHOD)
+        VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.ZKOUSKA, InstalaceIos.OBCHOD, zkouskaVGrafu = true)
 
     private fun controller(
         vstupy: VstupyPojistky = ladici,
