@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.Lhuta
@@ -104,7 +105,7 @@ class HistorieAkce(
     val onUvolnit: (Blokace) -> Unit,
     val onStavEet: () -> Unit,
     val onZavritZpravu: () -> Unit,
-    /** „Vratka bez dokladu“ (C3-REQ23). */
+    /** Odkaz „Prodej tu není? Vrátit peníze“ (C3-REQ23). */
     val onVratka: () -> Unit = {},
 ) {
     companion object {
@@ -160,8 +161,17 @@ fun HistorieObsah(uiState: HistorieUiState, akce: HistorieAkce, modifier: Modifi
                 enabled = !uiState.bezi,
             )
         }
-        // zákazník vrací zboží z jiné pokladny nebo ze smazaného roku: doklad v této pokladně není
-        SekundarniAkce(stringResource(Res.string.vratka_open), akce.onVratka)
+        // prodej z jiné pokladny nebo ze smazaného roku; jen nenápadný odkaz, aby nesváděl k použití místo storna
+        TextButton(
+            onClick = akce.onVratka,
+            modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = rozmery.dotykMin),
+        ) {
+            Text(
+                text = stringResource(Res.string.vratka_open),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
     if (uiState.dialogVse) DialogVse(uiState.odmitnute, akce)
 }
