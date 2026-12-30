@@ -5,6 +5,7 @@ package cz.ok3nko.pokladna.prodej
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.resources.Res
@@ -157,15 +159,25 @@ private fun CiselnikCasti(onZnak: (String) -> Unit) {
                 radek.forEach { znak ->
                     OutlinedButton(
                         onClick = { onZnak(znak) },
+                        contentPadding = ODSAZENI_ZNAKU,
                         modifier = Modifier.weight(1f).heightIn(min = rozmery.tlacitkoVyska),
                     ) {
-                        Text(text = znak, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                        Text(
+                            text = znak,
+                            style = MaterialTheme.typography.headlineSmall,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 }
             }
         }
     }
 }
+
+/** Malé boční odsazení: s výchozím se „00“ při největším písmu na úzkém displeji zalomilo do dvou řádků. */
+private val ODSAZENI_ZNAKU = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
 
 private const val SMAZAT = "⌫"
 private const val MAX_CISLIC_CASTI = 7
