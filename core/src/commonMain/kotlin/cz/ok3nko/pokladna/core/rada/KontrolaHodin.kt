@@ -232,7 +232,7 @@ internal object KontrolaHodin {
     const val ROK_MIN = 2026
     const val ROK_MAX = 2099
 
-    /** [D] 30. 12. 2026 0:00 Praha (0.5.1); aktualizuje se při vydání (checklist docs/21), ne z času buildu. */
+    /** [D] 30. 12. 2026 0:00 Praha (0.6.0); aktualizuje se při vydání (checklist docs/21), ne z času buildu. */
     const val MIN_CAS_KODU_S = 1_798_585_200L
 
     /** 1. 1. 2027 0:00 Praha (CET). */
