@@ -35,7 +35,7 @@ import org.koin.mp.KoinPlatform
 /**
  * Start procesu na iOS – volá iOSApp.init() (Swift: PokladnaDi_iosKt.startPokladnaDi()). Pojistka
  * prostředí → logování → Koin (`provedStart`, docs/27); při blokaci jen minimální graf s chybovou obrazovkou.
- * PRODUKCE se na iOS neotevře (`produkcePovolena = false`, BZ-16).
+ * PRODUKCE běží jen v instalaci z TestFlightu nebo App Storu (docs/54 kap. 4.3).
  */
 fun startPokladnaDi() {
     // BGTaskScheduler: registrace úloh musí skončit do konce didFinishLaunching, vždy a jednou (docs/52 kap. 4.4)

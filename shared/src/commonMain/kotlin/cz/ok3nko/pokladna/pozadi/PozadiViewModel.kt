@@ -2,6 +2,8 @@ package cz.ok3nko.pokladna.pozadi
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.ok3nko.pokladna.jadro.StavJadra
+import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,20 +31,28 @@ data class PozadiUiState(
 /**
  * Jen zobrazuje [StavPozadiPlatformy] a [NezhasinaniDispleje] a ukládá volbu přepínače; kdy se displej skutečně
  * nezhasíná, řeší `DrzakDispleje` (iOS), UI do něj nesahá. „Jen iOS“ se pozná podle [NezhasinaniDispleje.dostupne]
- * (Android a zkouška mají `false`) nebo podle omezeného pozadí (to je jen iOS).
+ * (Android a zkouška mají `false`) nebo podle omezeného pozadí (to je jen iOS). Karta i přepínač jsou vidět **jen
+ * s otevřenou evidencí** (docs/54 Q13 A): bez ní není co odesílat ani kam volbu uložit.
  */
 class PozadiViewModel internal constructor(
     stavPozadi: StavPozadiPlatformy,
     private val nezhasinani: NezhasinaniDispleje,
+    zdroj: ZdrojJadra,
 ) : ViewModel() {
     private val chyba = MutableStateFlow(false)
 
-    val uiState: StateFlow<PozadiUiState> = combine(stavPozadi.stav, nezhasinani.zapnuto, chyba) { s, zapnuto, ch ->
+    val uiState: StateFlow<PozadiUiState> = combine(
+        stavPozadi.stav,
+        nezhasinani.zapnuto,
+        chyba,
+        zdroj.stav,
+    ) { s, zapnuto, ch, jadro ->
         val omezene = s == StavPozadi.OMEZENE
+        val evidence = jadro is StavJadra.Otevreno
         PozadiUiState(
-            karta = nezhasinani.dostupne || omezene,
+            karta = evidence && (nezhasinani.dostupne || omezene),
             omezene = omezene,
-            nezhasinaniDostupne = nezhasinani.dostupne,
+            nezhasinaniDostupne = evidence && nezhasinani.dostupne,
             nezhasinaniZapnuto = zapnuto,
             chybaUlozeni = ch,
         )

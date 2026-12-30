@@ -38,6 +38,12 @@ We are particularly interested in:
 
 Do not include real tax IDs, receipts, your certificate or its password in the report. A description and steps to reproduce are enough.
 
+## iPhone
+
+Ostrá evidence běží jen v aplikaci nainstalované z TestFlightu nebo App Storu. Sestavení z Xcode, simulátor a Mac ji zablokují (kódy PROSTŘEDÍ-P9 až P12). Soukromý klíč certifikátu je v Keychainu s ochranou „jen toto zařízení“. Na rozdíl od Android Keystore je to softwarový klíč, který jde technicky přečíst. Kdo by měl podpisovou identitu autora a odemčený spárovaný iPhone, mohl by se k němu vlastním sestavením dostat. Riziko je známé a přijaté.
+
+The live register runs only in the app installed from TestFlight or the App Store. Builds from Xcode, the simulator and a Mac block it (codes PROSTŘEDÍ-P9 to P12). The certificate's private key is stored in the Keychain with "this device only" protection. Unlike in Android Keystore, it is a software key that can technically be read. Someone holding the author's signing identity and an unlocked paired iPhone could reach it with their own build. This risk is known and accepted.
+
 ## Podporované verze / Supported versions
 
 Do vydání 1.0 se opravy vydávají jen pro poslední verzi. Until version 1.0, fixes are released for the latest version only.

@@ -9,7 +9,6 @@ import cz.ok3nko.pokladna.certifikat.CertifikatViewModel
 import cz.ok3nko.pokladna.certifikat.ChybaCertifikatu
 import cz.ok3nko.pokladna.certifikat.nacti
 import cz.ok3nko.pokladna.certifikat.rememberVyberP12
-import cz.ok3nko.pokladna.pozadi.PozadiKarta
 import cz.ok3nko.pokladna.pozadi.PozadiViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -123,6 +122,6 @@ fun OnboardingRoute(
         akce,
         chybaSouboru = soubor.chyba,
         oprava = oprava,
-        pozadi = { PozadiKarta(pozadiStav) },
+        pozadi = { KartaOdesilani(stav, pozadiStav, viewModel::potvrdOdesilani) },
     )
 }

@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 
 /** Stav oznámení aplikace v telefonu (docs/44 kap. 8). */
 enum class StavOznameni {
-    /** iOS: aplikace zatím žádná neposílá, v UI se nic neukazuje. */
+    /** Aplikace žádná neposílá (zkouška na iPhonu): v UI se nic neukazuje. */
     NEPODPOROVANO,
     ZAPNUTA,
 
@@ -18,8 +18,11 @@ enum class StavOznameni {
     VYPNUTA_V_TELEFONU,
 }
 
-/** Co umí platforma; implementace `Oznameni.android.kt`, iOS nepodporuje. */
+/** Co umí platforma; implementace `Oznameni.android.kt` a `Oznameni.ios.kt`. */
 internal interface OznameniPlatformy {
+    /** iPhone připomíná jen čekající tržby, „evidence neběží“ neposílá; UI podle toho volí text. */
+    val jenCekajiciTrzby: Boolean get() = false
+
     fun stav(): StavOznameni
 
     /** Systémová žádost o oprávnění; po jejím skončení zavolá [OznameniStav.poZadosti]. */
@@ -34,6 +37,8 @@ internal interface OznameniPlatformy {
  * první žádostí), proto rozhoduje výsledek žádosti: skončí-li bez povolení, přibude cesta do nastavení telefonu.
  */
 internal class OznameniStav(private val platforma: OznameniPlatformy) {
+    val jenCekajiciTrzby: Boolean get() = platforma.jenCekajiciTrzby
+
     var stav by mutableStateOf(platforma.stav())
         private set
 

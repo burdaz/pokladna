@@ -102,6 +102,10 @@ class ZmenaUdaje(val pole: PoleUdaju, val stare: String, val nove: String) {
 
 data class OnboardingUiState(
     val odpovednostPotvrzena: Boolean = false,
+    /** PRODUKCE na iPhonu: karta o odesílání s povinným potvrzením (docs/54 Q11 A); jinde `false`. */
+    val potvrditOdesilani: Boolean = false,
+    /** Potvrzení karty o odesílání; bez výchozí hodnoty, nikam se nezapisuje. */
+    val odesilaniPotvrzeno: Boolean = false,
     val formular: FormularUdaju = FormularUdaju(),
     val chybnaPole: Set<PoleUdaju> = emptySet(),
     val prace: Boolean = false,
@@ -130,6 +134,9 @@ data class OnboardingUiState(
     /** PRODUKCE: dříve existovala odložená (poškozená) DB, která mohla obsahovat neodeslané tržby. */
     val predchoziOdlozena: Boolean = false,
 ) {
+    /** Krok Odpovědnost jde opustit: potvrzené je vše, co se na něm potvrzuje. */
+    val lzePokracovat: Boolean get() = !prace && odpovednostPotvrzena && (odesilaniPotvrzeno || !potvrditOdesilani)
+
     /** Formulář údajů je načtený a nic neběží. */
     val lzeUlozit: Boolean get() = !prace && !nacteniSelhalo
 }
@@ -145,10 +152,13 @@ class OnboardingViewModel(
     /** PRODUKCE: relace, přes kterou se DB zakládá (`otevri(ZALOZIT)`); v PG `null`. */
     private val relace: RelacePokladny? = null,
     produkce: Boolean = false,
+    /** Platforma nezaručuje odesílání na pozadí (iPhone): v PRODUKCI to obsluha potvrzuje. */
+    omezeneOdesilani: Boolean = false,
 ) : ViewModel() {
     private val _stav = MutableStateFlow(
         OnboardingUiState(
             produkce = produkce,
+            potvrditOdesilani = produkce && omezeneOdesilani,
             predchoziOdlozena = (zdroj.stav.value as? StavJadra.ZadnaDb)?.odlozene == true,
         ),
     )
@@ -174,6 +184,11 @@ class OnboardingViewModel(
         _stav.update { it.copy(odpovednostPotvrzena = ano) }
     }
 
+    /** „Rozumím“ na kartě o odesílání na iPhonu; jen stav obrazovky, do DB se nic nezapisuje. */
+    fun potvrdOdesilani(ano: Boolean) {
+        _stav.update { it.copy(odesilaniPotvrzeno = ano) }
+    }
+
     /**
      * „Pokračovat“ po odpovědnosti. PG: rovnou dál. PRODUKCE: DB se zakládá až teď, po potvrzení odpovědnosti
      * (`RelacePokladny.otevri(ZALOZIT)`, docs/32 kap. 8a); selhání otevření → karta „Evidence neběží“, ne onboarding.
@@ -181,7 +196,7 @@ class OnboardingViewModel(
     @Suppress("ReturnCount") // stráže stavu (bez odpovědnosti, bez relace) před spuštěním otevření
     fun pokracujPoOdpovednosti() {
         val s = _stav.value
-        if (s.prace || !s.odpovednostPotvrzena) return
+        if (!s.lzePokracovat) return
         if (!s.produkce) {
             _stav.update { it.copy(odpovednostHotova = true) }
             return

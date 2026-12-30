@@ -45,8 +45,8 @@ internal fun casovacJadra(stav: StavFronty, tedS: Long): Duration? {
 
 /**
  * [PlanovacPozadi] nad `BGTaskScheduler` a místními oznámeními (docs/52 kap. 4.3). Plánuje **jen pro prostředí
- * z [povolene]** (jediná PLNY DB, a jen když ji platforma smí otevřít; v release s `produkcePovolena = false` je
- * množina prázdná a nic se neplánuje – E8). Žádná metoda nehází.
+ * z [povolene]** (jediná PLNY DB, a jen když ji platforma smí otevřít; s prázdnou množinou se nic
+ * neplánuje – E8). Žádná metoda nehází.
  *
  * Oznámení jsou jen v PRODUKCI (v PG nic) a nenesou částky ani čísla.
  */

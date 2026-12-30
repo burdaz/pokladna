@@ -70,7 +70,7 @@ class ObsluhaUlohyTest {
         assertTrue(s.ulohy.odeslano.isEmpty())
     }
 
-    /** E8: PRODUKCE v release s `produkcePovolena = false` není v `povolene`: zrusVse, nic neplánovat. */
+    /** E8: DB, kterou platforma otevřít nesmí, není v `povolene`: zrusVse, nic neplánovat. */
     @Test
     fun nepovolenaDbZrusiUlohyBezSondyABezOtevreni() = runTest {
         val s = Sestava(db = DB_PROD, sonda = false)

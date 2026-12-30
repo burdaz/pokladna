@@ -165,7 +165,7 @@ fun OnboardingObsah(
     chybaSouboru: ChybaSouboru? = null,
     /** Krok otevřený z Nastavení / z testu spojení: bez čísla kroku v záhlaví a s tlačítkem „Uložit“. */
     oprava: Boolean = false,
-    /** Karta o dosílání tržeb na iPhonu (docs/52 kap. 4.6); na Androidu prázdná. */
+    /** Karta o dosílání tržeb na iPhonu (docs/52 kap. 4.6, v PRODUKCI [OdesilaniNaIphonu]); na Androidu prázdná. */
     pozadi: @Composable () -> Unit = {},
 ) {
     val rozmery = PokladnaTheme.rozmery
@@ -223,7 +223,7 @@ private fun HlavniAkceKroku(
         KrokOnboardingu.ODPOVEDNOST -> PrimaryActionButton(
             text = stringResource(Res.string.common_continue),
             onClick = akce.onDale,
-            enabled = stav.odpovednostPotvrzena && !stav.prace,
+            enabled = stav.lzePokracovat,
         )
 
         KrokOnboardingu.CERTIFIKAT -> if (cert.aktivovano) {
@@ -305,15 +305,21 @@ private fun Odpovednost(stav: OnboardingUiState, akce: OnboardingAkce, pozadi: @
         StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_prod_previous_set_aside))
     }
     pozadi()
+    RadekPotvrzeni(stringResource(Res.string.onb_understand), stav.odpovednostPotvrzena, akce.onOdpovednost)
+}
+
+/** Zaškrtávací řádek; cíl je celý řádek. */
+@Composable
+internal fun RadekPotvrzeni(text: String, potvrzeno: Boolean, onZmena: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
-            .clickable { akce.onOdpovednost(!stav.odpovednostPotvrzena) },
+            .clickable { onZmena(!potvrzeno) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = stav.odpovednostPotvrzena, onCheckedChange = akce.onOdpovednost)
-        Text(stringResource(Res.string.onb_understand), style = MaterialTheme.typography.bodyLarge)
+        Checkbox(checked = potvrzeno, onCheckedChange = onZmena)
+        Text(text, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

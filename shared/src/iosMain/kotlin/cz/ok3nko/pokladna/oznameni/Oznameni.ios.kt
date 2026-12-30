@@ -27,8 +27,8 @@ import platform.UserNotifications.UNUserNotificationCenter
  */
 @Composable
 internal actual fun rememberOznameni(): OznameniStav {
-    // Dokud iOS nesmí otevřít PRODUKCI (`produkcePovolena = false`, do PR C), žádné oznámení se neposílá (R7,
-    // připomínka i „lhůta končí“ jsou jen PRODUKCE): UI proto nic neukazuje a systém o oprávnění nežádá.
+    // Kde platforma PRODUKCI otevřít nesmí (zkouška), se žádné oznámení evidence neposílá (R7, připomínka i „lhůta
+    // končí“ jsou jen PRODUKCE): UI proto nic neukazuje a systém o oprávnění nežádá.
     // Koin z kompozice, ne globální: ve zkoušce vedle ostrého grafu platí platforma zkoušky (docs/56 kap. 3.3)
     val koin = getKoin()
     val posila = remember(koin) { koin.getOrNull<PlatformaPozadi>()?.produkcePovolena == true }
@@ -54,6 +54,7 @@ private object NepodporovanaOznameni : OznameniPlatformy {
 }
 
 private class OznameniIos : OznameniPlatformy {
+    override val jenCekajiciTrzby: Boolean = true
     private var posledni: StavOznameni = StavOznameni.ZAPNUTA
     var poObnoveni: () -> Unit = {}
     var poZadosti: () -> Unit = {}

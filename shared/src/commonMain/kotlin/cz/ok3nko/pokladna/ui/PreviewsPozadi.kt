@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
+import cz.ok3nko.pokladna.onboarding.OdesilaniNaIphonu
 import cz.ok3nko.pokladna.pozadi.PozadiNastaveni
 import cz.ok3nko.pokladna.pozadi.PozadiUiState
 import cz.ok3nko.pokladna.prodej.PruhPozadi
@@ -53,3 +54,13 @@ private fun PozadiOmezenePreview() = PozadiOmezene(1f)
 @Preview(widthDp = 360)
 @Composable
 private fun PozadiOmezeneVelkePismoPreview() = PozadiOmezene(1.6f)
+
+@Preview(widthDp = 360)
+@Composable
+private fun OdesilaniNaIphonuPreview() = Obal(1f) { OdesilaniNaIphonu(potvrzeno = true, omezene = false) {} }
+
+@Preview(widthDp = 360)
+@Composable
+private fun OdesilaniNaIphonuVelkePismoPreview() = Obal(1.6f) {
+    OdesilaniNaIphonu(potvrzeno = false, omezene = true) {}
+}

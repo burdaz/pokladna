@@ -44,7 +44,9 @@
 #       globální Koin (`KoinPlatform…`, `GlobalContext`, `KoinComponent`, `KoinScopeComponent`, `by inject(`, `inject<`, `loadKoinModules`, `unloadKoinModules`, `stopKoin`,
 #       import `org.koin.mp.` a `org.koin.core.context.`) jen v di/PokladnaDi.ios.kt, di/PlatformaPozadi.ios.kt,
 #       pozadi/PraceNaPozadiIos.kt a di/PokladnaDi.kt
-# Rozsah P1–P5 a P9: `shared/src/**/*.kt`, `androidApp/src/**/*.kt` (i src/debug, src/release), `iosApp/**/*.swift`;
+#   P11 zapnutí PRODUKCE na iPhonu (docs/54 kap. 8.2): `PRODUKCE_POVOLENA_IOS` definovaná právě jednou, v
+#       di/PlatformaPozadi.ios.kt jako `private const val … = true|false` (literál, nic dalšího na řádku)
+# Rozsah P1–P5, P9 a P11: `shared/src/**/*.kt`, `androidApp/src/**/*.kt` (i src/debug, src/release), `iosApp/**/*.swift`;
 # testové zdroje (`<modul>/src/*Test`, `<modul>/src/test`, ukotveno ke kořeni modulu) vyňaté. Povolené soubory přesnou celou cestou.
 # Komentáře se nevynechávají (zákaz platí i pro ně – stačí je přeformulovat). Literály
 # `EetEnvironment.PRODUKCE/PLAYGROUND` v porovnáních (UI, B-2, pruh TEST) jsou legitimní a nehlídají se.
@@ -117,6 +119,7 @@ P5_VZOR='isDebugBinary|FLAG_DEBUGGABLE|jeLadiciSestaveni|BuildConfig\.DEBUG'
 P9_ZJISTENI_VZOR='mobileprovision|isiOSAppOnMac|jeSimulatorIos'
 P9_HODNOTY_VZOR="InstalaceIos\`?$S(\\.|::)$S\`?([A-Z][A-Z_]+|entries|values|valueOf)|enum(ValueOf|Values|Entries)$S<[A-Za-z0-9_.\`]*InstalaceIos"
 P9_ANDROID_VZOR='NEPOUZIVA_SE'
+P11_VZOR="va[lr][[:space:]]+\`?PRODUKCE_POVOLENA_IOS$K"
 # P6: přepis vstupu (kotlin.env…Override.*), přepínač -g (v kts v uvozovkách, v properties volně), debuggable
 P6A_VZOR='env[O]verride'
 P6B_VZOR='"-g"|[dD]ebuggable'
@@ -244,6 +247,16 @@ if [ "${1:-}" != "--samotest" ]; then
   izolace P10 "modul Koinu jako val (dva grafy by sdílely singletony) – použij funkci" "$P10_MODUL_VZOR"
   izolace P10 "globální Koin mimo start a práci na pozadí (zkouška by sáhla do ostrého grafu)" \
     "$P10_GLOBALNI_VZOR" "$DI" "$PI" "$PN" "$PD"
+  # P11: iOS platforma v repu je → konstanta v ní právě jednou a literál; jinde žádná definice
+  mimo P11 "PRODUKCE_POVOLENA_IOS definovaná mimo di/PlatformaPozadi.ios.kt" "$P11_VZOR" "$PI"
+  [ -r "$PI" ] || { echo "kontrola-prostredi: P11 – nečitelný $PI" >&2; exit 2; }
+  definice=$(grep -c -E -e "$P11_VZOR" "$PI" || true)
+  literaly=$(grep -c -E -e '^private const val PRODUKCE_POVOLENA_IOS = (true|false)$' "$PI" || true)
+  if [ "$definice" != 1 ] || [ "$literaly" != 1 ]; then
+    echo "kontrola-prostredi: PORUŠENÍ P11 – v $PI musí být právě jednou" \
+      "\`private const val PRODUKCE_POVOLENA_IOS = true|false\` (definic $definice, literálů $literaly)" >&2
+    poruseni=$((poruseni + 1))
+  fi
   hledej P6 "přepis vstupu z Xcode (rozpojí typ binárky a bundle ID)" "$P6A_VZOR" "${OVERRIDE[@]}"
   hledej P6 "-g nebo debuggable v buildu (rozpojí typ binárky a ID)" "$P6B_VZOR" "${BUILD_KTS[@]}"
   hledej P6 "-g nebo debuggable v gradle.properties" "$P6C_VZOR" "${BUILD_PROP[@]}"
@@ -336,6 +349,8 @@ fun jeLadiciSestaveni(k: Context) = (k.applicationInfo.flags and ApplicationInfo
 fun jeLadiciSestaveni() = Platform.isDebugBinary'
   zapis "$DA" 'fun startPokladnaDi(app: Application) { provedStart(vstupy = vstupyPojistky(app)) }'
   zapis "$DI" 'fun startPokladnaDi() { provedStart(vstupy = vstupyPojistky()) }'
+  zapis "$PI" 'private const val PRODUKCE_POVOLENA_IOS = true
+val p = PlatformaPozadi(produkcePovolena = PRODUKCE_POVOLENA_IOS)'
   zapis "$DG" 'import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.odesilani.ktorEetOdesilacFactory
 val o by lazy { ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND)).vytvor(EetEnvironment.PLAYGROUND) }
@@ -662,6 +677,17 @@ applicationIdSuffix = ".debug"'
 nahrad 2 "P7 konstanta z Gradlu (nečitelná)"    "$OP" 'internal const val ID_PRODUKCE = BuildKonfig.ID
 internal const val ID_LADICI = "cz.ok3nko.pokladna.debug"'
 nahrad 2 "P7 check-bundle-id bez Debug .debug"  "$BI" 'release_id="cz.ok3nko.pokladna"'
+# P11
+nahrad 0 "P11 literál false"                    "$PI" 'private const val PRODUKCE_POVOLENA_IOS = false'
+nahrad 1 "P11 výraz místo literálu"             "$PI" 'private const val PRODUKCE_POVOLENA_IOS = !LADICI'
+nahrad 1 "P11 literál a výraz"                  "$PI" 'private const val PRODUKCE_POVOLENA_IOS = true && X'
+nahrad 1 "P11 val místo konstanty"              "$PI" 'private val PRODUKCE_POVOLENA_IOS = true'
+nahrad 1 "P11 var"                              "$PI" 'internal var PRODUKCE_POVOLENA_IOS = true'
+nahrad 1 "P11 getter"                           "$PI" 'private val PRODUKCE_POVOLENA_IOS get() = nastaveni.produkce'
+nahrad 1 "P11 definice chybí"                   "$PI" 'val p = PlatformaPozadi(produkcePovolena = true)'
+pripad 1 "P11 dvě definice"                     "$PI" 'private const val PRODUKCE_POVOLENA_IOS = true'
+pripad 1 "P11 definice jinde"                   "$N" 'private const val PRODUKCE_POVOLENA_IOS = true'
+pripad 0 "P11 čtení jinde povoleno"             "$N" '// řídí ho PRODUKCE_POVOLENA_IOS'
 # .gitattributes -diff nesmí kontrolu vypnout (git grep bez -I)
 printf 'shared/** -diff\n' > "$repo/.gitattributes"
 pripad 1 "P1 i se shared/** -diff v .gitattributes" "$N" 'val s = vyhodnot(v)'

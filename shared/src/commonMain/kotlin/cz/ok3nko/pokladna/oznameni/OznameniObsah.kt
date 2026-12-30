@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.notif_allow
 import cz.ok3nko.pokladna.resources.notif_ask_text
+import cz.ok3nko.pokladna.resources.notif_ask_text_ios
 import cz.ok3nko.pokladna.resources.notif_ask_title
 import cz.ok3nko.pokladna.resources.notif_not_now
 import cz.ok3nko.pokladna.resources.notif_off_bar
@@ -43,7 +44,10 @@ internal fun OznameniDoplnek(o: OznameniStav) {
         AlertDialog(
             onDismissRequest = o::tedNe,
             title = { Text(stringResource(Res.string.notif_ask_title)) },
-            text = { Text(stringResource(Res.string.notif_ask_text)) },
+            text = {
+                val text = if (o.jenCekajiciTrzby) Res.string.notif_ask_text_ios else Res.string.notif_ask_text
+                Text(stringResource(text))
+            },
             confirmButton = { TextButton(onClick = o::povolit) { Text(stringResource(Res.string.notif_allow)) } },
             dismissButton = { TextButton(onClick = o::tedNe) { Text(stringResource(Res.string.notif_not_now)) } },
         )

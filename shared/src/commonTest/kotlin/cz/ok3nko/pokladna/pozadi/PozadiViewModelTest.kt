@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.pozadi
 
+import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.testovani.JenProTesty
 import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
@@ -114,7 +115,7 @@ class PozadiViewModelTest {
 
     @Test
     fun androidNicNeukazeKartaAniPrepinac() = testVm {
-        val vm = PozadiViewModel(StavPozadiVzdyDostupne, NezhasinaniNedostupne)
+        val vm = PozadiViewModel(StavPozadiVzdyDostupne, NezhasinaniNedostupne, FakeZdroj(FakeJadro()))
         assertEquals(PozadiUiState(), vm.uiState.value)
         vm.nastavNezhasinani(true)
         assertFalse(vm.uiState.value.nezhasinaniZapnuto)
@@ -123,7 +124,7 @@ class PozadiViewModelTest {
 
     @Test
     fun iosKartaAPrepinacJsouVidetVychoziVypnuto() = testVm {
-        val vm = PozadiViewModel(FakeStav(), FakeNezhasinani())
+        val vm = PozadiViewModel(FakeStav(), FakeNezhasinani(), FakeZdroj(FakeJadro()))
         val s = vm.uiState.value
         assertTrue(s.karta)
         assertFalse(s.omezene)
@@ -134,7 +135,7 @@ class PozadiViewModelTest {
     @Test
     fun kartaSeZvyraznujePriOmezenemPozadi() = testVm {
         val stav = FakeStav()
-        val vm = PozadiViewModel(stav, FakeNezhasinani())
+        val vm = PozadiViewModel(stav, FakeNezhasinani(), FakeZdroj(FakeJadro()))
         stav.flow.value = StavPozadi.OMEZENE
         assertTrue(vm.uiState.value.omezene)
         assertTrue(vm.uiState.value.karta)
@@ -143,7 +144,7 @@ class PozadiViewModelTest {
     @Test
     fun volbaSeUlozi() = testVm {
         val nez = FakeNezhasinani()
-        val vm = PozadiViewModel(FakeStav(), nez)
+        val vm = PozadiViewModel(FakeStav(), nez, FakeZdroj(FakeJadro()))
         vm.nastavNezhasinani(true)
         assertEquals(listOf(true), nez.volani)
         assertTrue(vm.uiState.value.nezhasinaniZapnuto)
@@ -155,7 +156,7 @@ class PozadiViewModelTest {
     @Test
     fun chybaUlozeniUkazeHlaseniAPriDalsiZmeneZmizi() = testVm {
         val nez = FakeNezhasinani(uspech = false)
-        val vm = PozadiViewModel(FakeStav(), nez)
+        val vm = PozadiViewModel(FakeStav(), nez, FakeZdroj(FakeJadro()))
         vm.nastavNezhasinani(true)
         assertTrue(vm.uiState.value.chybaUlozeni)
         assertFalse(vm.uiState.value.nezhasinaniZapnuto, "volba se nezměnila")
@@ -168,9 +169,30 @@ class PozadiViewModelTest {
     @Test
     fun bezPlatformniVolbyNeniCoUkladat() = testVm {
         val nez = FakeNezhasinani(dostupne = false)
-        val vm = PozadiViewModel(FakeStav(), nez)
+        val vm = PozadiViewModel(FakeStav(), nez, FakeZdroj(FakeJadro()))
         vm.nastavNezhasinani(true)
         assertTrue(nez.volani.isEmpty())
         assertFalse(vm.uiState.value.nezhasinaniDostupne)
+    }
+
+    /** docs/54 Q13 A: bez otevřené evidence ani karta, ani přepínač (i s omezeným pozadím); po zavření zmizí. */
+    @Test
+    fun kartaAPrepinacJenSOtevrenouEvidenci() = testVm {
+        val zdroj = FakeZdroj()
+        val vm = PozadiViewModel(FakeStav(StavPozadi.OMEZENE), FakeNezhasinani(), zdroj)
+        val zavreno = listOf(
+            StavJadra.Neotevreno,
+            StavJadra.Otevira,
+            StavJadra.ZadnaDb(false),
+            StavJadra.Chyba(OtevreniVysledek.NedostupnaDoOdemceni),
+        )
+        for (stav in zavreno) {
+            zdroj.stavFlow.value = StavJadra.Otevreno(FakeJadro())
+            assertTrue(vm.uiState.value.karta)
+            assertTrue(vm.uiState.value.nezhasinaniDostupne)
+            zdroj.stavFlow.value = stav
+            assertFalse(vm.uiState.value.karta, "$stav")
+            assertFalse(vm.uiState.value.nezhasinaniDostupne, "$stav")
+        }
     }
 }
