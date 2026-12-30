@@ -25,6 +25,7 @@ import cz.ok3nko.pokladna.pozadi.StavRelace
 import cz.ok3nko.pokladna.pozadi.ZaznamOznameni
 import cz.ok3nko.pokladna.pozadi.ZaznamUloh
 import cz.ok3nko.pokladna.prostredi.modulyGrafu
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,11 +45,16 @@ import kotlin.test.assertTrue
  * v `startPokladnaDi`. Náhradou je jen to, co by sahalo na systém: popředí, plán úloh a Keychain.
  *
  * @param globalni jako v aplikaci přes `startKoin`
+ * @param pojistka `false` = pojistka prostředí zkoušku nepovolí (`vytvorBeh` vrátí `null`); volá se mimo hlavní vlákno
+ * @param hlavni náhrada za `Dispatchers.Main`
  */
-internal class OstryGrafIos(private val globalni: Boolean = false) {
+internal class OstryGrafIos(
+    private val globalni: Boolean = false,
+    pojistka: () -> Boolean = { true },
+    hlavni: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
+) {
     private val hodiny = systemoveHodiny()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val hlavni = Dispatchers.Default.limitedParallelism(1)
 
     /** Společné oběma grafům; viditelné, takže zkouška si DB otevře hned po spuštění. */
     val popredi = RizenePopredi(viditelne = true)
@@ -58,7 +64,9 @@ internal class OstryGrafIos(private val globalni: Boolean = false) {
     private val operace = OperaceZkouskyIos(
         znacka = { ZnackaZkousky(ulozisteZnackyZkousky()) },
         evidence = EvidenceZkouskyCore(zkouska = ::ulozisteDbZkousky, ostra = ::ulozisteDb),
-        vytvorBeh = { novyZkusebniBeh(popredi = popredi, hodiny = hodiny, hlavni = hlavni) },
+        vytvorBeh = {
+            if (pojistka()) novyZkusebniBeh(popredi = popredi, hodiny = hodiny, hlavni = hlavni) else null
+        },
         popredi = popredi.stav,
         hodiny = hodiny,
         scope = scope,

@@ -512,14 +512,14 @@ class OperaceZkouskyIosTest {
         assertTrue(znacka.zapis())
         try {
             assertTrue(op.priprav(nova = true) && op.spust(nova = true, kontext = null))
-            val stary= assertNotNull(op.beh.value)
+            val stary = assertNotNull(op.beh.value)
             pobytNaPozadi(MAX_NA_POZADI_MS + 1)
             stary.koin.get<KonecZkousky>().ukonci()
             assertEquals(2, zadrzeny.ceka, "oba konce čekají")
 
             assertTrue(op.ukonciProces())
             assertTrue(op.priprav(nova = true) && op.spust(nova = true, kontext = null))
-            val novy= assertNotNull(op.beh.value)
+            val novy = assertNotNull(op.beh.value)
             assertNotSame(stary, novy)
 
             val pozdni = s.coroutineContext.job.children.toList()

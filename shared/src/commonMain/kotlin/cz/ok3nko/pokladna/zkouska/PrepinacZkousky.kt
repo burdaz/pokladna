@@ -96,12 +96,17 @@ internal class PrepinacZkouskyOstry(private val operace: OperaceZkousky) : Prepi
     /** Návrat je potvrzený, ale značka nešla smazat: do konce procesu se k ní nepřihlíží (prodej se nezablokuje). */
     private var potvrzenoBezSmazani = false
 
+    /** Běží [OperaceZkousky.priprav]; návrat do popředí při ní nesmí ostrou část schovat (jen hlavní vlákno). */
+    private var pripravujeSe = false
+
     override val dostupny = true
     override val znacka: StateFlow<StavZnacky> = stav.asStateFlow()
     override val nezacala: StateFlow<Boolean> = bezZacatku.asStateFlow()
 
     /** Synchronně v `onStart` hlavní Activity, dřív než se vykreslí první snímek. */
     fun overZnacku() {
+        // značka na disku patří zkoušce, která teprve vzniká
+        if (pripravujeSe) return
         stav.value = if (!potvrzenoBezSmazani && operace.znackaExistuje()) StavZnacky.JE else StavZnacky.NENI
     }
 
@@ -130,7 +135,7 @@ internal class PrepinacZkouskyOstry(private val operace: OperaceZkousky) : Prepi
         if (!operace.zapisZnacku()) return VysledekOtevreni.ZNACKA_NEZAPSANA
         val drivejsi = stav.value
         val drivejsiPotvrzeni = potvrzenoBezSmazani
-        val spusteno = operace.priprav(nova) && run {
+        val spusteno = priprav(nova) && run {
             potvrzenoBezSmazani = false
             bezZacatku.value = false
             stav.value = StavZnacky.JE
@@ -143,6 +148,15 @@ internal class PrepinacZkouskyOstry(private val operace: OperaceZkousky) : Prepi
             stav.value = StavZnacky.NENI
         }
         return VysledekOtevreni.NESPUSTENO
+    }
+
+    private suspend fun priprav(nova: Boolean): Boolean {
+        pripravujeSe = true
+        return try {
+            operace.priprav(nova)
+        } finally {
+            pripravujeSe = false
+        }
     }
 
     override suspend fun potvrdNavrat() {

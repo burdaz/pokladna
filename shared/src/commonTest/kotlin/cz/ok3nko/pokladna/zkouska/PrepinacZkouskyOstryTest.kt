@@ -112,6 +112,9 @@ class PrepinacZkouskyOstryTest {
         val vysledek = async { prepinac.otevri(nova = true, kontext = null) }
         runCurrent()
         assertEquals(StavZnacky.NENI, prepinac.znacka.value)
+        // aplikace na chvíli odešla na pozadí: značka na disku už je, zkouška ještě ne
+        assertTrue(operace.znackaNaDisku)
+        assertEquals(StavZnacky.NENI, prepinac.poNavratu())
 
         operace.branaPripravy!!.complete(Unit)
 

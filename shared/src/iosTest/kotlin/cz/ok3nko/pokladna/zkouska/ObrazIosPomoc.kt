@@ -7,17 +7,25 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 
 // Pomůcky testů kořene zkoušky: skutečné rozložení a dotyky bez okna aplikace.
 
-/** Obrazovka mimo okno; překreslí se jen na pokyn testu, takže test řídí, kdy se strom složí a odebere. */
-internal class ObrazIos(obsah: @Composable () -> Unit) {
-    private val scena = ImageComposeScene(SIRKA, VYSKA, content = obsah)
+/**
+ * Obrazovka mimo okno; překreslí se jen na pokyn testu, takže test řídí, kdy se strom složí a odebere. [dispecer] je
+ * pro efekty stromu.
+ */
+internal class ObrazIos(dispecer: CoroutineDispatcher = Dispatchers.Unconfined, obsah: @Composable () -> Unit) {
+    private val scena = ImageComposeScene(SIRKA, VYSKA, coroutineContext = dispecer, content = obsah)
     private var casNs = 0L
 
     /** Víc snímků: změna stavu, její efekty a rozložení se projeví postupně. */
@@ -25,6 +33,18 @@ internal class ObrazIos(obsah: @Composable () -> Unit) {
         Snapshot.sendApplyNotifications()
         scena.render(casNs).close()
         casNs += SNIMEK_NS
+    }
+
+    /** Barvy dalšího snímku. */
+    fun pixely(): PixelMap {
+        Snapshot.sendApplyNotifications()
+        val snimek = scena.render(casNs)
+        casNs += SNIMEK_NS
+        return try {
+            snimek.toComposeImageBitmap().toPixelMap()
+        } finally {
+            snimek.close()
+        }
     }
 
     fun tukni(x: Int, y: Int) {
@@ -45,7 +65,7 @@ internal class ObrazIos(obsah: @Composable () -> Unit) {
 
 /** Složí [obsah], vykreslí ho a po [blok]u strom vždy odebere. */
 internal inline fun sObrazem(noinline obsah: @Composable () -> Unit, blok: (ObrazIos) -> Unit) {
-    val obraz = ObrazIos(obsah)
+    val obraz = ObrazIos(obsah = obsah)
     try {
         obraz.prekresli()
         blok(obraz)
