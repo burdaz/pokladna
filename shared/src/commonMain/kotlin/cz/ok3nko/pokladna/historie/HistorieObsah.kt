@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -79,6 +80,7 @@ import cz.ok3nko.pokladna.resources.history_waiting_db
 import cz.ok3nko.pokladna.resources.queue_blocked_note
 import cz.ok3nko.pokladna.resources.vratka_open
 import cz.ok3nko.pokladna.staveet.AkceBlokaceSada
+import cz.ok3nko.pokladna.ui.components.JedenRadek
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
@@ -280,7 +282,13 @@ private fun ChybaBlok(chyba: ChybaHistorie, onZkusitZnovu: () -> Unit) {
 
 @Composable
 private fun Seznam(uiState: HistorieUiState, akce: HistorieAkce, vseVSeznamu: Boolean) {
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+    val posun = rememberLazyListState()
+    // seznam drží první viditelný řádek: tlačítko vložené před něj by na začátku seznamu zůstalo nad obrazovkou
+    LaunchedEffect(vseVSeznamu) {
+        val naZacatku = posun.firstVisibleItemIndex <= 1 && posun.firstVisibleItemScrollOffset == 0
+        if (vseVSeznamu && naZacatku) posun.requestScrollToItem(0)
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize(), state = posun) {
         if (vseVSeznamu) item(key = "vse") { ZaraditVse(uiState, akce) }
         items(uiState.radky, key = { it.id.hodnota }) { r ->
             RadekSeznamu(r, uiState.test) { akce.onDetail(r.id.hodnota) }
@@ -327,10 +335,9 @@ private fun RadekSeznamu(r: RadekHistorie, test: Boolean, onClick: () -> Unit) {
             },
             prava = {
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(
+                    JedenRadek(
                         text = formatKc(r.celkem),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        styl = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     )
                     ChipStavuEet(r.stavEet, r.lhuta, test, vBudoucnosti = r.vBudoucnosti)
                 }

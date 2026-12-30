@@ -145,8 +145,8 @@ private fun HistorieNejdelsiNejvetsiPismoPreview() = Obal(pismo = 2f) {
 
 private fun nejdelsi() = seznam(
     radky = listOf(
-        radek(31, 999_999_900, StavEet.CEKA, typ = TypTrzby.STORNO, vBudoucnosti = true),
-        radek(30, 999_999_900, StavEet.CEKA, lhuta = Lhuta.KRITICKE_48H),
+        radek(31, 9_999_999_999, StavEet.CEKA, typ = TypTrzby.STORNO, vBudoucnosti = true),
+        radek(30, 9_999_999_999, StavEet.CEKA, lhuta = Lhuta.KRITICKE_48H),
     ) + RADKY,
 )
 

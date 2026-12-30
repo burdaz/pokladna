@@ -17,6 +17,7 @@ internal fun vejdeSeVedle(sirka: Int, mezera: Int, prava: Int, nejdelsiSlovo: In
 /**
  * Dvě části řádku na celou šířku: [prava] má svou přirozenou šířku, [leva] zbytek. Když by se v levé části muselo
  * zlomit slovo nebo číslo (velké písmo, úzký displej), jsou části pod sebou, pravá dole u pravého okraje.
+ * Jen v rodiči s omezenou šířkou (ne ve vodorovném posunu).
  */
 @Composable
 internal fun VedleNeboPodSebou(
