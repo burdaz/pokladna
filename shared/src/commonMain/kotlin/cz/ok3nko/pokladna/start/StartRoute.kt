@@ -8,7 +8,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /** Rozcestník: Onboarding/Prodej přesměruje, ostatní stavy ukáže kartou. */
 @Composable
-fun StartRoute(
+internal fun StartRoute(
     onOnboarding: () -> Unit,
     onProdej: () -> Unit,
     onZkusit: (() -> Unit)?,

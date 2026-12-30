@@ -122,15 +122,14 @@ internal fun BranaNavratu(
         zahozeno = true
     }
     val beh = rizeni?.beh?.collectAsState()?.value
-    val spousti = rizeni?.spousti?.collectAsState()?.value == true
     if (rizeni != null && beh != null && zahozeno) {
         zkusebniCast(beh, rizeni)
     } else {
-        ram { Navrat(prepinac, znacka, zkouskaBezi = spousti || beh != null) }
+        ram { Navrat(prepinac, znacka, zkouskaBezi = beh != null) }
     }
 }
 
-/** Přechodová obrazovka po konci zkoušky; [zkouskaBezi] = zkouška se teprve spouští. */
+/** Přechodová obrazovka po konci zkoušky; [zkouskaBezi] = zkouška se teprve skládá. */
 @Composable
 private fun Navrat(
     prepinac: PrepinacZkousky,
@@ -164,7 +163,7 @@ private fun Navrat(
  * starý `ProdejViewModel` po návratu dál odebíral stav společné `ProdejRelace` a bral novému jeho výsledky.
  *
  * Úložiště nemá výchozí továrnu ani `SavedStateRegistry` Activity: ViewModel se `SavedStateHandle` patří jen do
- * položky navigace (ta je má), ne přímo do ostré části mimo trasy. Platí jen v ostrém provozu na Androidu.
+ * položky navigace (ta je má), ne přímo do ostré části mimo trasy. Platí všude, kde se zkouška nabízí.
  */
 internal class DrzakOstreCasti : ViewModel() {
     var vlastnik: ViewModelStoreOwner by mutableStateOf(VlastnikVm())

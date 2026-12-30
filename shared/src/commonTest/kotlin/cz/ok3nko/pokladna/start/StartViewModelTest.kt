@@ -6,12 +6,14 @@ import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.testVm
+import cz.ok3nko.pokladna.zkouska.SouboryProdukce
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 class StartViewModelTest {
-    private fun vm(z: FakeZdroj) = StartViewModel(z)
+    private fun vm(z: FakeZdroj, soubory: SouboryProdukce = SouboryProdukce { error("dotaz na soubory") }) =
+        StartViewModel(z, soubory)
 
     @Test
     fun neotevrenoJeNacitam() = testVm {
@@ -34,7 +36,12 @@ class StartViewModelTest {
     @Test
     fun nepovolenaDbJeKartaOstryProvozNedostupnyNeNacitam() = testVm {
         val z = FakeZdroj(StavJadra.Chyba(OtevreniVysledek.NeocekavanaChyba("NepovolenaDb")))
-        assertEquals(StartStav.Evidence(DruhChybyEvidence.OSTRY_PROVOZ_NEDOSTUPNY, null), vm(z).stav.value)
+        assertEquals(StartStav.JenZkouska, vm(z) { false }.stav.value)
+        // zbylé produkční soubory nebo nejistota: klidná nabídka zkoušky by zakryla neodeslané tržby
+        for (jsou in listOf(true, null)) {
+            val stav = vm(z) { jsou }.stav.value
+            assertEquals(StartStav.Evidence(DruhChybyEvidence.OSTRY_PROVOZ_NEDOSTUPNY, null), stav, "$jsou")
+        }
     }
 
     @Test

@@ -65,7 +65,6 @@ internal class FakeRizeniZkousky(
     private val nazev: (ZkusebniBeh) -> String = { "" },
 ) : BehZkousky {
     override val beh = MutableStateFlow<ZkusebniBeh?>(null)
-    override val spousti = MutableStateFlow(false)
 
     override fun predNavratem() = Unit
 

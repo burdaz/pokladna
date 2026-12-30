@@ -70,7 +70,7 @@
     <!-- iPhone bez ostrého provozu (docs/56 kap. 6.1): karta na Startu a obrazovka po konci zkoušky -->
     <string name="zk_only_try_title">Pokladnu zatím můžete jen vyzkoušet</string>
     <string name="zk_back_unavailable_text">Ostrý provoz zatím není v této verzi dostupný. Můžete pokračovat ve zkoušce, nebo ji ukončit.</string>
-    <string name="zk_back_unavailable_money">Přijali jste během zkoušky skutečné peníze? Tyto tržby nejsou zaevidované. Vraťte se do zkoušky a uložte si jejich seznam. Po ukončení se už ke zkušebním prodejům nevrátíte.</string>
+    <string name="zk_back_unavailable_money">Přijali jste během zkoušky skutečné peníze? Tyto tržby nejsou zaevidované. Vraťte se do zkoušky, uložte si jejich seznam a co nejdřív je zaevidujte jiným způsobem. Po ukončení se už ke zkušebním prodejům nevrátíte.</string>
 
     <!-- iPhone: zkušební část nesouhlasí s očekávaným prostředím (docs/56 kap. 3.3) -->
     <string name="zk_root_error_title">Zkoušku nejde otevřít</string>
@@ -78,6 +78,7 @@
 
     <!-- iPhone: řádek o problému ostré evidence pod pruhem zkoušky (docs/56 kap. 5.2) -->
     <string name="zk_live_prefix">OSTRÁ pokladna: %1$s</string>
+    <string name="zk_live_more">Nejde o jediný problém.</string>
     <string name="zk_live_evidence">Evidence neběží. Ukončete zkoušku a vyřešte to.</string>
     <string name="zk_live_keystore">Evidence nemůže ověřit číselnou řadu.</string>
     <string name="zk_live_time">Prodej stojí kvůli času telefonu. Ukončete zkoušku a zkontrolujte ho.</string>

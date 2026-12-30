@@ -74,7 +74,8 @@ class UpozorneniOstreTest {
         },
         Pripad("odmítnuté", DruhUpozorneni.ODMITNUTE, 2) { fronta { copy(cekajici = 3, odmitnute = 2) } },
         Pripad("24 h", DruhUpozorneni.PRES_24H, 2) { fronta { copy(cekajici = 3, po24h = 2) } },
-        Pripad("opakovaná 8", DruhUpozorneni.OPAKOVANA_8) { fronta { copy(cekajici = 3, opakovana8 = 2) } },
+        // opakovaná 8 čeká vždy přes 24 h: jsou to tytéž tržby
+        Pripad("opakovaná 8", DruhUpozorneni.OPAKOVANA_8) { fronta { copy(cekajici = 3, po24h = 2, opakovana8 = 2) } },
         Pripad("budoucnost", DruhUpozorneni.V_BUDOUCNOSTI, 2) {
             fronta { copy(cekajici = 3, vBudoucnosti = 2, po24h = 2) }
         },
@@ -103,7 +104,32 @@ class UpozorneniOstreTest {
     } + (Blokace.entries - Blokace.PROSTREDI_NEPOVOLENO).map { b ->
         val certifikat = b == Blokace.CERT_NEPOUZITELNY || b == Blokace.CERTIFIKAT_ODMITNUT
         val druh = if (certifikat) DruhUpozorneni.CERTIFIKAT_BLOKUJE else DruhUpozorneni.ODESILANI_STOJI
-        Pripad("blokace $b", druh) { fronta { copy(cekajici = 3, odmitnute = 2, blokace = setOf(b)) } }
+        Pripad("blokace $b", druh) { fronta { copy(cekajici = 3, blokace = setOf(b)) } }
+    }
+
+    /** Trvalý závažnější problém nesmí skrýt, že přibyl jiný (ostrý Prodej ukazuje všechny pruhy najednou). */
+    @Test
+    fun soubehProblemuJePoznat() = runTest {
+        val trezor = listOf(UpozorneniPriOtevreni.TrezorNedostupny(1, blokuje = true))
+        val soubehy = listOf<Pair<DruhUpozorneni, FakeJadro.() -> Unit>>(
+            DruhUpozorneni.ODMITNUTE to { fronta { copy(cekajici = 1, odmitnute = 2, po24h = 1) } },
+            DruhUpozorneni.TREZOR to {
+                upozorneniFlow.value = trezor
+                fronta { copy(cekajici = 1, blokace = setOf(Blokace.CERTIFIKAT_ODMITNUT)) }
+            },
+            DruhUpozorneni.CERTIFIKAT_BLOKUJE to {
+                fronta { copy(blokace = setOf(Blokace.CERTIFIKAT_ODMITNUT, Blokace.SYSTEMOVA)) }
+            },
+            // jen část čekajících je opakovaná 8
+            DruhUpozorneni.PRES_24H to { fronta { copy(cekajici = 3, po24h = 3, opakovana8 = 1) } },
+        )
+        for ((druh, priprav) in soubehy) {
+            val u = posud(priprav = priprav)
+            assertEquals(druh to true, u?.druh to u?.dalsi)
+        }
+        // stojící odesílání s omezeným pozadím je jeden problém
+        val stoji = posud(omezene = true) { fronta { copy(cekajici = 1, blokace = setOf(Blokace.EIC)) } }
+        assertEquals(UpozorneniOstre(DruhUpozorneni.ODESILANI_STOJI), stoji)
     }
 
     @Test
@@ -174,6 +200,24 @@ class UpozorneniOstreTest {
         over(DruhUpozorneni.ODLOZENA_DB)
         zdroj.stavFlow.value = StavJadra.ZadnaDb()
         over(null)
+    }
+
+    /** Mezi zkouškami se problém mohl vyřešit: nová nesmí začít hodnotou z minulé. */
+    @Test
+    fun dalsiZkouskaNezacneStarymProblemem() = runTest {
+        val jadro = FakeJadro().apply { fronta { copy(odmitnute = 1) } }
+        val u = ZdrojUpozorneniOstre(
+            FakeZdroj(StavJadra.Otevreno(jadro)),
+            StavPozadiVzdyDostupne,
+            { false },
+            backgroundScope,
+        )
+        val prvni = backgroundScope.launch { u.stav.collect { } }
+        runCurrent()
+        assertEquals(DruhUpozorneni.ODMITNUTE, u.stav.value?.druh)
+        prvni.cancel()
+        runCurrent()
+        assertNull(u.stav.value)
     }
 
     /** iPhone bez ostrého provozu nemá nač upozornit; zbylé produkční soubory a nejistota ano. */

@@ -16,9 +16,6 @@ internal interface BehZkousky {
     /** Běh, který se má zobrazit; `null` = zkouška neběží nebo právě končí. */
     val beh: StateFlow<ZkusebniBeh?>
 
-    /** Zkouška se právě sestavuje: přechodová obrazovka by na okamžik tvrdila, že skončila. */
-    val spousti: StateFlow<Boolean>
-
     /**
      * Aplikace se vrací do popředí (`willEnterForeground`, hlavní vlákno), ale ještě nepřijímá dotyky: zkouška, která
      * byla na pozadí příliš dlouho, zmizí hned.

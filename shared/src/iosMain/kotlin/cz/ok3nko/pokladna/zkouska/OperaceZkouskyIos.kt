@@ -57,14 +57,15 @@ internal class OperaceZkouskyIos(
 
     /** [aktualni] pro UI; při návratu po limitu zmizí hned, i když [zamek] drží něco jiného. */
     private val zobrazeny = MutableStateFlow<ZkusebniBeh?>(null)
-    private val otevirani = MutableStateFlow(false)
+
+    /** Sestavený běh mezi [priprav] a [spust]; měněno jen pod [zamek]. */
+    private var pripraveny: ZkusebniBeh? = null
 
     /** Monotónní čas prvního odchodu na pozadí od poslední aktivace; `null` = aplikace je vidět. */
     @Volatile
     private var odchodMs: Long? = null
 
     override val beh: StateFlow<ZkusebniBeh?> = zobrazeny.asStateFlow()
-    override val spousti: StateFlow<Boolean> = otevirani.asStateFlow()
 
     override fun predNavratem() {
         aktualni.value?.let(::posudNavrat)
@@ -89,6 +90,7 @@ internal class OperaceZkouskyIos(
 
     override suspend fun ukonciProces(): Boolean = withContext(NonCancellable) {
         zamek.withLock {
+            zahodPripraveny()
             aktualni.value?.let { ukonciPodZamkem(it) }
             // otevírání, které se minulý konec nedočkal
             if (drzi()) zavriZbylou()
@@ -98,18 +100,21 @@ internal class OperaceZkouskyIos(
         }
     }
 
-    override suspend fun spust(nova: Boolean, kontext: Any?): Boolean {
-        otevirani.value = true
-        return try {
-            withContext(Dispatchers.Default) { zamek.withLock { spustPodZamkem(nova) } }
-        } finally {
-            otevirani.value = false
+    override suspend fun priprav(nova: Boolean): Boolean = withContext(Dispatchers.Default) {
+        zamek.withLock {
+            zahodPripraveny()
+            pripraveny = bezpecne("sestavení", null) {
+                if (smiSpustit() && (!nova || uklid())) sestav() else null
+            }
+            pripraveny != null
         }
     }
 
-    private suspend fun spustPodZamkem(nova: Boolean): Boolean {
-        val b = bezpecne("sestavení", null) { if (smiSpustit() && (!nova || uklid())) sestav() else null }
-        return b != null && bezpecne("start", false) {
+    /** Bez přepnutí vlákna: běh se ukáže ve stejném snímku, ve kterém zmizí ostrá část. */
+    override suspend fun spust(nova: Boolean, kontext: Any?): Boolean = zamek.withLock {
+        val b = pripraveny
+        pripraveny = null
+        b != null && bezpecne("start", false) {
             odchodMs = null
             aktualni.value = b
             zobrazeny.value = b
@@ -117,6 +122,14 @@ internal class OperaceZkouskyIos(
             b.start()
             true
         }.also { spusteno -> if (!spusteno) ukonciPodZamkem(b) }
+    }
+
+    /** Sestavený běh, který se nespustil, se nikdy nezobrazil ani neotevřel DB. */
+    private suspend fun zahodPripraveny() {
+        val b = pripraveny ?: return
+        pripraveny = null
+        b.zavriEvidenci()
+        scope.launch(hlavni) { b.zavriGraf() }
     }
 
     /** Chyba zkoušky nesmí shodit proces s ostrou evidencí; do logu jen typ výjimky. */

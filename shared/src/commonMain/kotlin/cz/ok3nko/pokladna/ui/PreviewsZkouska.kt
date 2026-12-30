@@ -44,7 +44,6 @@ import cz.ok3nko.pokladna.prodej.RadekKosiku
 import cz.ok3nko.pokladna.qr.QrAkce
 import cz.ok3nko.pokladna.qr.QrObsah
 import cz.ok3nko.pokladna.qr.QrUiState
-import cz.ok3nko.pokladna.start.DruhChybyEvidence
 import cz.ok3nko.pokladna.start.StartObsah
 import cz.ok3nko.pokladna.start.StartStav
 import cz.ok3nko.pokladna.staveet.StavEetAkce
@@ -251,7 +250,7 @@ private fun ZkouskaPruhOstrePismo200Preview() = ZkusebniObal(pismo = 2f) {
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun StartJenZkouskaPreview() = PokladnaTheme {
-    Surface { StartObsah(StartStav.Evidence(DruhChybyEvidence.OSTRY_PROVOZ_NEDOSTUPNY, null), onZkusit = {}) }
+    Surface { StartObsah(StartStav.JenZkouska, onZkusit = {}) }
 }
 
 @Preview(widthDp = 360, heightDp = 800)

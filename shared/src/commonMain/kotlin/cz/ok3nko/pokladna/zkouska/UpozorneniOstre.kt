@@ -37,6 +37,7 @@ import cz.ok3nko.pokladna.resources.zk_live_deferred_db
 import cz.ok3nko.pokladna.resources.zk_live_evidence
 import cz.ok3nko.pokladna.resources.zk_live_future
 import cz.ok3nko.pokladna.resources.zk_live_keystore
+import cz.ok3nko.pokladna.resources.zk_live_more
 import cz.ok3nko.pokladna.resources.zk_live_over_24h
 import cz.ok3nko.pokladna.resources.zk_live_prefix
 import cz.ok3nko.pokladna.resources.zk_live_rejected
@@ -78,26 +79,31 @@ internal enum class DruhUpozorneni(val text: StringResource? = null, val mnozne:
 }
 
 /** Jediné, co ostrý graf předává do zkoušky: neměnná hodnota bez odkazu na evidenci (docs/56 kap. 5.2). */
-internal data class UpozorneniOstre(val druh: DruhUpozorneni, val pocet: Int = 0)
+internal data class UpozorneniOstre(
+    val druh: DruhUpozorneni,
+    val pocet: Int = 0,
+    /** Problémů je víc: trvalý závažnější (odmítnutá tržba) by jinak skryl nový, kterému běží lhůta. */
+    val dalsi: Boolean = false,
+)
 
 /**
  * Nejzávažnější problém ostré evidence, nebo `null`. Stejné podmínky jako vstup do zkoušky ([posudVstup]), navíc
  * blokace bez čekajících tržeb, konec certifikátu do 7 dnů, výzva k aktualizaci a omezené pozadí.
  */
 internal fun posudOstrou(p: PodkladyOstre, pozadiOmezene: Boolean): UpozorneniOstre? {
-    val druh = when {
-        p.zdravi != ZdraviDb.OK || p.pokladna == CtenaPokladna.Nedostupna -> DruhUpozorneni.EVIDENCE_NEBEZI
+    val druhy = when {
+        p.zdravi != ZdraviDb.OK || p.pokladna == CtenaPokladna.Nedostupna -> listOf(DruhUpozorneni.EVIDENCE_NEBEZI)
 
-        p.pokladna == CtenaPokladna.Zadna -> DruhUpozorneni.ODLOZENA_DB.takeIf { p.odlozeneDb }
+        p.pokladna == CtenaPokladna.Zadna -> if (p.odlozeneDb) listOf(DruhUpozorneni.ODLOZENA_DB) else emptyList()
 
-        p.fronta.aktivni is AktivitaFronty.Neaktivni -> DruhUpozorneni.EVIDENCE_NEBEZI
+        p.fronta.aktivni is AktivitaFronty.Neaktivni -> listOf(DruhUpozorneni.EVIDENCE_NEBEZI)
 
         // stav fronty není spočítaný, výchozí hodnoty by zakázaly prodej v PRODUKCI
-        !p.fronta.prepocteno -> null
+        !p.fronta.prepocteno -> emptyList()
 
-        else -> p.karta?.let(::druhKarty) ?: druhFronty(p, pozadiOmezene)
+        else -> listOfNotNull(p.karta?.let(::druhKarty)) + druhyFronty(p, pozadiOmezene)
     }
-    return druh?.let { UpozorneniOstre(it, pocet(it, p.fronta)) }
+    return druhy.minOrNull()?.let { UpozorneniOstre(it, pocet(it, p.fronta), dalsi = druhy.size > 1) }
 }
 
 private fun druhKarty(k: KartaProdeje): DruhUpozorneni = when (k) {
@@ -110,33 +116,30 @@ private fun druhKarty(k: KartaProdeje): DruhUpozorneni = when (k) {
     -> DruhUpozorneni.EVIDENCE_NEBEZI
 }
 
-@Suppress("CyclomaticComplexMethod") // výčet podle závažnosti
-private fun druhFronty(p: PodkladyOstre, pozadiOmezene: Boolean): DruhUpozorneni? {
+/** Každý problém jednou; tytéž tržby ani tatáž příčina nesmí vypadat jako dva. */
+@Suppress("CyclomaticComplexMethod") // výčet podmínek
+private fun druhyFronty(p: PodkladyOstre, pozadiOmezene: Boolean): List<DruhUpozorneni> = buildList {
     val f = p.fronta
-    return when {
-        Blokace.CERT_NEPOUZITELNY in f.blokace || Blokace.CERTIFIKAT_ODMITNUT in f.blokace ->
-            DruhUpozorneni.CERTIFIKAT_BLOKUJE
-
-        f.blokace.isNotEmpty() -> DruhUpozorneni.ODESILANI_STOJI
-
-        f.odmitnute > 0 -> DruhUpozorneni.ODMITNUTE
-
-        f.cekajiciPres24h() > 0 -> DruhUpozorneni.PRES_24H
-
-        f.opakovana8 > 0 -> DruhUpozorneni.OPAKOVANA_8
-
-        f.vyzvaAktualizace -> DruhUpozorneni.AKTUALIZACE
-
-        p.odlozeneDb -> DruhUpozorneni.ODLOZENA_DB
-
-        f.vBudoucnosti > 0 -> DruhUpozorneni.V_BUDOUCNOSTI
-
-        f.blizkyKonecCertifikatu()?.pasmo == PasmoCertifikatu.VELMI_BRZY -> DruhUpozorneni.CERTIFIKAT_KONCI
-
-        pozadiOmezene && f.cekajici > 0 -> DruhUpozorneni.POZADI_OMEZENE
-
-        else -> null
-    }
+    val certifikat = Blokace.CERT_NEPOUZITELNY in f.blokace || Blokace.CERTIFIKAT_ODMITNUT in f.blokace
+    // nepovolené prostředí už hlásí karta
+    val jina = f.blokace - setOf(
+        Blokace.PROSTREDI_NEPOVOLENO,
+        Blokace.CERT_NEPOUZITELNY,
+        Blokace.CERTIFIKAT_ODMITNUT,
+    )
+    val po24h = f.cekajiciPres24h()
+    // opakovaná 8 čeká vždy přes 24 h; jsou-li to všechny takové tržby, pruh 24 h by řekl míň (docs/49 kap. 3.2)
+    val vse8 = f.opakovana8 > 0 && f.opakovana8 >= po24h
+    if (certifikat) add(DruhUpozorneni.CERTIFIKAT_BLOKUJE)
+    if (jina.isNotEmpty()) add(DruhUpozorneni.ODESILANI_STOJI)
+    if (f.odmitnute > 0) add(DruhUpozorneni.ODMITNUTE)
+    if (po24h > 0 && !vse8) add(DruhUpozorneni.PRES_24H)
+    if (f.opakovana8 > 0) add(DruhUpozorneni.OPAKOVANA_8)
+    if (f.vyzvaAktualizace) add(DruhUpozorneni.AKTUALIZACE)
+    if (p.odlozeneDb) add(DruhUpozorneni.ODLOZENA_DB)
+    if (f.vBudoucnosti > 0) add(DruhUpozorneni.V_BUDOUCNOSTI)
+    if (f.blizkyKonecCertifikatu()?.pasmo == PasmoCertifikatu.VELMI_BRZY) add(DruhUpozorneni.CERTIFIKAT_KONCI)
+    if (pozadiOmezene && f.cekajici > 0 && f.blokace.isEmpty()) add(DruhUpozorneni.POZADI_OMEZENE)
 }
 
 private fun pocet(d: DruhUpozorneni, f: StavFronty): Int = when (d) {
@@ -156,7 +159,8 @@ internal class ZdrojUpozorneniOstre(
     @OptIn(ExperimentalCoroutinesApi::class)
     val stav: StateFlow<UpozorneniOstre?> = zdroj.stav
         .flatMapLatest(::posudky)
-        .stateIn(scope, SharingStarted.WhileSubscribed(), null)
+        // další zkouška nesmí začít problémem z minulé, dokud se stav nezjistí znovu
+        .stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun posudky(s: StavJadra): Flow<UpozorneniOstre?> = when (s) {
@@ -181,8 +185,9 @@ internal class ZdrojUpozorneniOstre(
 @Composable
 internal fun PruhOstrychUpozorneni(u: UpozorneniOstre, onUkoncit: () -> Unit, modifier: Modifier = Modifier) {
     val barvy = MaterialTheme.colorScheme
-    val text = u.druh.mnozne?.let { pluralStringResource(it, u.pocet, u.pocet) }
+    val hlavni = u.druh.mnozne?.let { pluralStringResource(it, u.pocet, u.pocet) }
         ?: stringResource(checkNotNull(u.druh.text))
+    val text = if (u.dalsi) hlavni + " " + stringResource(Res.string.zk_live_more) else hlavni
     Row(
         modifier = modifier
             .fillMaxWidth()

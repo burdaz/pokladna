@@ -40,7 +40,7 @@ fun mamSeVratitNaStart(vstup: VstupObnovy, start: StartStav, obnova: StavObnovy)
 
 /** Hlídač trasy obnovy: viz [mamSeVratitNaStart]. */
 @Composable
-fun HlidacVstupuObnovy(
+internal fun HlidacVstupuObnovy(
     vstup: VstupObnovy,
     onStart: () -> Unit,
     startVm: StartViewModel = koinViewModel(),

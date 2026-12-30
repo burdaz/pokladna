@@ -64,30 +64,28 @@ fun StartObsah(stav: StartStav, modifier: Modifier = Modifier, onZkusit: (() -> 
                 text = if (zkusebni) MistoZkousky.START_CHYBA.text() else stringResource(Res.string.card_db_text),
             ) { HlaseniALog() }
 
-            is StartStav.Evidence -> if (stav.druh == DruhChybyEvidence.OSTRY_PROVOZ_NEDOSTUPNY && onZkusit != null) {
-                JenZkouska(onZkusit)
-            } else {
-                KartaBlokace(
-                    titulek = MistoZkousky.START_NADPIS.text(),
-                    text = if (zkusebni) {
-                        MistoZkousky.START_CHYBA.text()
-                    } else {
-                        stringResource(textEvidence(stav.druh)) + (stav.kod?.let { " ($it)" } ?: "")
-                    },
-                ) { HlaseniALog() }
-            }
+            StartStav.JenZkouska -> JenZkouska(onZkusit)
+
+            is StartStav.Evidence -> KartaBlokace(
+                titulek = MistoZkousky.START_NADPIS.text(),
+                text = if (zkusebni) {
+                    MistoZkousky.START_CHYBA.text()
+                } else {
+                    stringResource(textEvidence(stav.druh)) + (stav.kod?.let { " ($it)" } ?: "")
+                },
+            ) { HlaseniALog() }
         }
     }
 }
 
 /** První obrazovka verze bez ostrého provozu: není to porucha, pokladnu jde vyzkoušet. */
 @Composable
-private fun JenZkouska(onZkusit: () -> Unit) {
+private fun JenZkouska(onZkusit: (() -> Unit)?) {
     KartaBlokace(
         titulek = stringResource(Res.string.zk_only_try_title),
         text = stringResource(textEvidence(DruhChybyEvidence.OSTRY_PROVOZ_NEDOSTUPNY)),
         uroven = UrovenStavu.INFO,
-    ) { PlnaAkce(stringResource(Res.string.zk_cross_try), onZkusit) }
+    ) { if (onZkusit != null) PlnaAkce(stringResource(Res.string.zk_cross_try), onZkusit) }
     HlaseniALog()
 }
 

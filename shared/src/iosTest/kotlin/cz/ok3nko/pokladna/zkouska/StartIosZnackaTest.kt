@@ -14,7 +14,6 @@ class StartIosZnackaTest {
     private class FakeRizeni : BehZkousky {
         var navratu = 0
         override val beh = MutableStateFlow<ZkusebniBeh?>(null)
-        override val spousti = MutableStateFlow(false)
 
         override fun predNavratem() {
             navratu++

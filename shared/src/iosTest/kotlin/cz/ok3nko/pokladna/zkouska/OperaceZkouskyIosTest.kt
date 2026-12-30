@@ -161,7 +161,8 @@ class OperaceZkouskyIosTest {
             evidence.zbyla = true
             evidence.zavreniUvolni = false
             assertEquals(VysledekOtevreni.PROCES_BEZI, prepinac.otevri(nova, null))
-            // i kdyby pořadí kroků někdo změnil, `spust` sám odmítne
+            // i kdyby pořadí kroků někdo změnil, příprava sama odmítne a `spust` bez ní nic nespustí
+            assertFalse(operace.priprav(nova))
             assertFalse(operace.spust(nova, null))
             assertNull(operace.beh.value)
             assertTrue(kroky.vse().none { it.startsWith("uklid") || it.startsWith("vytvor") }, "${kroky.vse()}")
@@ -370,21 +371,30 @@ class OperaceZkouskyIosTest {
         cekejNaKonec(b)
     }
 
+    /** Ostrá část zmizí až ve chvíli, kdy je co ukázat; `spust` běh zveřejní bez přepnutí vlákna. */
     @Test
-    fun spousteniJeVidetJenBehemSestavovani() = vRealnemCase {
-        val videno = Zaznamy<Boolean>()
+    fun ostraCastZustavaAzDoSestaveniGrafu() = vRealnemCase {
+        val videno = Zaznamy<StavZnacky>()
         val puvodni = tovarna
         tovarna = {
-            videno.pridej(operace.spousti.value)
+            videno.pridej(prepinac.znacka.value)
             puvodni()
         }
-        assertFalse(operace.spousti.value)
         otevrena()
-        assertFalse(operace.spousti.value)
-        tovarna = { error("test") }
-        assertEquals(VysledekOtevreni.NESPUSTENO, prepinac.otevri(nova = false, kontext = null))
-        assertFalse(operace.spousti.value)
-        assertEquals(listOf(true), videno.vse())
+        assertEquals(listOf(StavZnacky.NENI), videno.vse())
+    }
+
+    /** Připravený běh, ze kterého nic nebylo, po sobě uklidí; samotné `spust` bez přípravy nic nespustí. */
+    @Test
+    fun nespustenyPripravenyBehSeZavre() = vRealnemCase {
+        assertFalse(operace.spust(nova = true, kontext = null))
+        assertTrue(operace.priprav(nova = true))
+        assertNull(operace.beh.value)
+        val b = behy.vse().single()
+        assertTrue(operace.ukonciProces())
+        cekejAz("zavření připraveného") { b.zavreny }
+        assertFalse(operace.spust(nova = true, kontext = null))
+        assertNull(operace.beh.value)
     }
 
     @Test

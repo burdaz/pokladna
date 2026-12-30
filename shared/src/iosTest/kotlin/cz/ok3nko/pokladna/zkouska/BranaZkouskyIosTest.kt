@@ -170,21 +170,6 @@ class BranaZkouskyIosTest {
         }
     }
 
-    /** Sestavení zkoušky trvá: přechodová obrazovka by mezitím tvrdila, že zkouška skončila. */
-    @Test
-    fun behemSpousteniNeniPrechodovaObrazovka() {
-        prepinac.znacka.value = StavZnacky.JE
-        rizeni.spousti.value = true
-        sBranou { obraz ->
-            obraz.prekresli()
-            assertEquals(listOf(NACITAM), nove())
-            // spuštění se nepovedlo: teprve teď přechodová obrazovka
-            rizeni.spousti.value = false
-            obraz.prekresli()
-            assertEquals(listOf(PRECHOD), nove())
-        }
-    }
-
     /** Dokud značka není výslovně `NENI`, ostrá část se nesloží v žádném stavu řízení zkoušky. */
     @Test
     fun ostraCastSePriZnacceNeslozi() {
@@ -192,12 +177,9 @@ class BranaZkouskyIosTest {
         for (znacka in StavZnacky.entries - StavZnacky.NENI) {
             prepinac.znacka.value = znacka
             sBranou { obraz ->
-                for (spousti in listOf(true, false)) {
-                    for (b in listOf(beh, null)) {
-                        rizeni.spousti.value = spousti
-                        rizeni.beh.value = b
-                        obraz.prekresli()
-                    }
+                for (b in listOf(beh, null)) {
+                    rizeni.beh.value = b
+                    obraz.prekresli()
                 }
                 val videno = nove()
                 assertTrue(videno.isNotEmpty())
