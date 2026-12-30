@@ -126,6 +126,30 @@ private fun HistorieZpravaPreview() = Obal {
     HistorieObsah(seznam(odmitnute = 0).copy(zprava = ZpravaHistorie.VseZarazeno(3)), HistorieAkce.Zadne)
 }
 
+/** Nejdelší částka a nejdelší stav: s velkým písmem se části řádku skládají pod sebe, slovo ani číslo se neláme. */
+@Preview(widthDp = 360, heightDp = 640)
+@Composable
+private fun HistorieNejdelsiPreview() = Obal { HistorieObsah(nejdelsi(), HistorieAkce.Zadne) }
+
+@Preview(widthDp = 360, heightDp = 640)
+@Composable
+private fun HistorieNejdelsiVelkePismoPreview() = Obal(pismo = 1.3f) {
+    HistorieObsah(nejdelsi(), HistorieAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 640)
+@Composable
+private fun HistorieNejdelsiNejvetsiPismoPreview() = Obal(pismo = 2f) {
+    HistorieObsah(nejdelsi(), HistorieAkce.Zadne)
+}
+
+private fun nejdelsi() = seznam(
+    radky = listOf(
+        radek(31, 9_999_999_999, StavEet.CEKA, typ = TypTrzby.STORNO, vBudoucnosti = true),
+        radek(30, 9_999_999_999, StavEet.CEKA, lhuta = Lhuta.KRITICKE_48H),
+    ) + RADKY,
+)
+
 private fun pokus(id: Long, cas: Long, tx: String, zprava: String?) = PokusDetailu(
     id = id,
     datOdesl = cas,

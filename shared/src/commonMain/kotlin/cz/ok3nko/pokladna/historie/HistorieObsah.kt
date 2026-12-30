@@ -4,6 +4,7 @@ package cz.ok3nko.pokladna.historie
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -26,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -77,12 +80,14 @@ import cz.ok3nko.pokladna.resources.history_waiting_db
 import cz.ok3nko.pokladna.resources.queue_blocked_note
 import cz.ok3nko.pokladna.resources.vratka_open
 import cz.ok3nko.pokladna.staveet.AkceBlokaceSada
+import cz.ok3nko.pokladna.ui.components.JedenRadek
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
+import cz.ok3nko.pokladna.ui.components.VedleNeboPodSebou
 import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
@@ -116,11 +121,25 @@ class HistorieAkce(
 /** Bezstavový obsah Historie (docs/36 kap. 2.3, 6.3). */
 @Composable
 fun HistorieObsah(uiState: HistorieUiState, akce: HistorieAkce, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxSize().safeDrawingPadding().padding(PokladnaTheme.rozmery.okraj)) {
+        val pismo = with(LocalDensity.current) { MaterialTheme.typography.titleMedium.fontSize.toDp() }
+        Sloupec(uiState, akce, tesno = maxHeight < pismo * MIN_VYSKA_V_PISMU)
+    }
+    if (uiState.dialogVse) DialogVse(uiState.odmitnute, akce)
+}
+
+/**
+ * Nejmenší výška obrazovky v násobcích velikosti písma, při které se nad „Zařadit znovu všechny“ vejde celý řádek
+ * seznamu. 360×640 dp a iPhone SE: běžné písmo asi 25, 130 % asi 20, největší asi 15. Měří se velikostí písma:
+ * výška řádku převedená na dp vychází při nelineárním zvětšení Androidu menší, než se vykreslí.
+ */
+private const val MIN_VYSKA_V_PISMU = 17
+
+/** [tesno] = velké písmo na malém displeji: „Zařadit znovu všechny“ je na začátku seznamu a odjede s ním. */
+@Composable
+private fun Sloupec(uiState: HistorieUiState, akce: HistorieAkce, tesno: Boolean) {
     val rozmery = PokladnaTheme.rozmery
-    Column(
-        modifier = modifier.fillMaxSize().safeDrawingPadding().padding(rozmery.okraj),
-        verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
-    ) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
         ObrazovkaHlavicka(MistoZkousky.HISTORIE_NADPIS.text(), akce.onZpet)
         Chipy(uiState.chip, akce.onChip)
         // blokace, kterou může způsobit „Zařadit znovu“ (kód 2, 3, 7 → SYSTEMOVA, kód 6 → EIC): uvolnění přímo tady
@@ -153,14 +172,9 @@ fun HistorieObsah(uiState: HistorieUiState, akce: HistorieAkce, modifier: Modifi
                 onAkce = akce.onZavritZpravu,
             )
         }
-        Column(modifier = Modifier.weight(1f)) { Telo(uiState, akce) }
-        if (uiState.odmitnute > 0) {
-            PlnaAkce(
-                text = stringResource(Res.string.history_retry_all, uiState.odmitnute),
-                onClick = akce.onRetryVse,
-                enabled = !uiState.bezi,
-            )
-        }
+        val vseVSeznamu = tesno && uiState.odmitnute > 0 && uiState.radky.isNotEmpty()
+        Column(modifier = Modifier.weight(1f)) { Telo(uiState, akce, vseVSeznamu) }
+        if (uiState.odmitnute > 0 && !vseVSeznamu) ZaraditVse(uiState, akce)
         // prodej z jiné pokladny nebo ze smazaného roku; jen nenápadný odkaz, aby nesváděl k použití místo storna
         TextButton(
             onClick = akce.onVratka,
@@ -173,7 +187,15 @@ fun HistorieObsah(uiState: HistorieUiState, akce: HistorieAkce, modifier: Modifi
             )
         }
     }
-    if (uiState.dialogVse) DialogVse(uiState.odmitnute, akce)
+}
+
+@Composable
+private fun ZaraditVse(uiState: HistorieUiState, akce: HistorieAkce) {
+    PlnaAkce(
+        text = stringResource(Res.string.history_retry_all, uiState.odmitnute),
+        onClick = akce.onRetryVse,
+        enabled = !uiState.bezi,
+    )
 }
 
 private fun ZpravaHistorie.jeChyba() = when (this) {
@@ -221,7 +243,7 @@ private fun ChipHistorie.popisek() = when (this) {
 }
 
 @Composable
-private fun Telo(uiState: HistorieUiState, akce: HistorieAkce) {
+private fun Telo(uiState: HistorieUiState, akce: HistorieAkce, vseVSeznamu: Boolean) {
     val chyba = uiState.chyba
     when {
         uiState.nacitani -> Text(stringResource(Res.string.history_loading), style = MaterialTheme.typography.bodyLarge)
@@ -235,7 +257,7 @@ private fun Telo(uiState: HistorieUiState, akce: HistorieAkce) {
             style = MaterialTheme.typography.bodyLarge,
         )
 
-        else -> Seznam(uiState, akce)
+        else -> Seznam(uiState, akce, vseVSeznamu)
     }
 }
 
@@ -259,8 +281,15 @@ private fun ChybaBlok(chyba: ChybaHistorie, onZkusitZnovu: () -> Unit) {
 }
 
 @Composable
-private fun Seznam(uiState: HistorieUiState, akce: HistorieAkce) {
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+private fun Seznam(uiState: HistorieUiState, akce: HistorieAkce, vseVSeznamu: Boolean) {
+    val posun = rememberLazyListState()
+    // seznam drží první viditelný řádek: tlačítko vložené před něj by na začátku seznamu zůstalo nad obrazovkou
+    LaunchedEffect(vseVSeznamu) {
+        val naZacatku = posun.firstVisibleItemIndex <= 1 && posun.firstVisibleItemScrollOffset == 0
+        if (vseVSeznamu && naZacatku) posun.requestScrollToItem(0)
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize(), state = posun) {
+        if (vseVSeznamu) item(key = "vse") { ZaraditVse(uiState, akce) }
         items(uiState.radky, key = { it.id.hodnota }) { r ->
             RadekSeznamu(r, uiState.test) { akce.onDetail(r.id.hodnota) }
             HorizontalDivider()
@@ -288,31 +317,32 @@ private fun Seznam(uiState: HistorieUiState, akce: HistorieAkce) {
 @Composable
 private fun RadekSeznamu(r: RadekHistorie, test: Boolean, onClick: () -> Unit) {
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
-        Row(
+        VedleNeboPodSebou(
+            mezera = PokladnaTheme.rozmery.mezera,
             modifier = Modifier.padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(Res.string.history_row_time, formatDatum(r.cas), formatCas(r.cas)),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    text = (if (r.typ == TypTrzby.STORNO) stringResource(stornoPopisek(r.bezVazby)) + " " else "") +
-                        r.poradCis,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = formatKc(r.celkem),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                ChipStavuEet(r.stavEet, r.lhuta, test, vBudoucnosti = r.vBudoucnosti)
-            }
-        }
+            leva = {
+                Column {
+                    Text(
+                        text = stringResource(Res.string.history_row_time, formatDatum(r.cas), formatCas(r.cas)),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = (if (r.typ == TypTrzby.STORNO) stringResource(stornoPopisek(r.bezVazby)) + " " else "") +
+                            r.poradCis,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+            },
+            prava = {
+                Column(horizontalAlignment = Alignment.End) {
+                    JedenRadek(
+                        text = formatKc(r.celkem),
+                        styl = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    )
+                    ChipStavuEet(r.stavEet, r.lhuta, test, vBudoucnosti = r.vBudoucnosti)
+                }
+            },
+        )
     }
 }
 
