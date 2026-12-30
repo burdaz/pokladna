@@ -8,8 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.DialogPotvrzeniCasu
@@ -141,7 +142,8 @@ class QrAkce(
 
 /**
  * Bezstavový obsah QR obrazovky (preview, testy; docs/36 kap. 6.2). Pořadí shora: hlavička, pruh „neplaťte“ (PG),
- * QR černé na bílém s tichou zónou, částka, VS a plné číslo účtu, výsledky, dole Zaplaceno (64 dp) a Zrušit (56 dp).
+ * QR černé na bílém s tichou zónou, částka, VS a plné číslo účtu, výsledky, dole Zaplaceno (64 dp) a Zrušit
+ * (56 dp). Na nízkém displeji je QR menší, aby byla vidět i částka ([stranaQr]).
  */
 @Composable
 fun QrObsah(stav: QrUiState, akce: QrAkce, modifier: Modifier = Modifier) {
@@ -152,13 +154,15 @@ fun QrObsah(stav: QrUiState, akce: QrAkce, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
         ObrazovkaHlavicka(stringResource(Res.string.qr_title), akce.onZpet)
-        Column(
-            modifier = Modifier.weight(1f).verticalScroll(posun),
-            verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
-        ) {
-            if (stav.test) StavovyPruh(UrovenStavu.VAROVANI, MistoZkousky.QR_PRUH.text())
-            Telo(stav, akce)
-            if (stav.maVysledek) Vysledek(stav, akce, posun)
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val vyrez = maxHeight
+            Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(posun),
+                verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
+            ) {
+                Telo(stav, akce, vyrez)
+                if (stav.maVysledek) Vysledek(stav, akce, posun)
+            }
         }
         Akce(stav, akce)
     }
@@ -202,16 +206,28 @@ private fun Vysledek(stav: QrUiState, akce: QrAkce, posun: ScrollState) {
 }
 
 @Composable
-private fun Telo(stav: QrUiState, akce: QrAkce) {
-    val qr = stav.qr
+private fun Telo(stav: QrUiState, akce: QrAkce, vyrez: Dp) {
+    val qr = stav.qr?.takeIf { !stav.nacitam && stav.chyba == null }
+    val pruh: (@Composable () -> Unit)? = if (stav.test) {
+        { StavovyPruh(UrovenStavu.VAROVANI, MistoZkousky.QR_PRUH.text()) }
+    } else {
+        null
+    }
+    if (qr == null) pruh?.invoke()
     when {
         stav.nacitam -> Text(stringResource(Res.string.qr_loading), style = MaterialTheme.typography.bodyLarge)
 
         stav.chyba != null -> ChybaKarta(stav.chyba, akce)
 
         qr != null -> {
-            QrObraz(qr.matice, ukazka = LocalZkusebni.current)
-            CastkaText(qr.castka, modifier = Modifier.fillMaxWidth(), velka = true)
+            QrSCastkou(
+                vyrez = vyrez,
+                mezera = PokladnaTheme.rozmery.mezera,
+                modulu = qr.matice.velikost,
+                pruh = pruh,
+                kod = { QrObraz(qr.matice, ukazka = LocalZkusebni.current) },
+                castka = { CastkaText(qr.castka, modifier = Modifier.fillMaxWidth(), velka = true) },
+            )
             stav.castHotove?.let { hotove ->
                 Text(
                     text = MistoZkousky.KOMB_POD_CASTKOU.text(
@@ -267,7 +283,7 @@ private fun ChybaKarta(chyba: ChybaQr, akce: QrAkce) {
 }
 
 /**
- * QR černé na bílém s tichou zónou 4 moduly, největší možné (celá šířka, čtverec). Světlý ani tmavý režim kód
+ * QR černé na bílém s tichou zónou 4 moduly; čtverec, velikost určuje [QrSCastkou]. Světlý ani tmavý režim kód
  * nemění: čtečky bank potřebují tmavé moduly na světlém pozadí.
  */
 @Composable
@@ -275,8 +291,7 @@ private fun QrObraz(matice: QrMatice, ukazka: Boolean) {
     val popis = MistoZkousky.QR_POPIS_KODU.text()
     Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(1f)
+            .fillMaxSize()
             .background(Color.White)
             .semantics { contentDescription = popis },
     ) {
@@ -314,7 +329,6 @@ private fun NapisUkazka(modifier: Modifier = Modifier) {
 }
 
 private val POZADI_NAPISU = Color(0xE61A0F00)
-private const val TICHA_ZONA = 4
 private const val PRESAH_PX = 0.5f
 
 @Composable
