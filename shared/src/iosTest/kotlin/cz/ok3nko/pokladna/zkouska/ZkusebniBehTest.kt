@@ -174,8 +174,12 @@ class ZkusebniBehTest {
         assertFalse(b.zavreny)
         assertSame(relace, b.koin.get<RelaceDb>())
 
+        // strom, který konec evidence přežil, založí nový ViewModel; ten musí skončit s grafem
+        val pozdni = Vm()
+        b.vlastnikVm.viewModelStore.put("vm", pozdni)
         repeat(2) { b.zavriGraf() }
         assertTrue(b.zavreny)
+        assertEquals(1, pozdni.vycisteno)
         b.zavriEvidenci() // pozdní volání nad zavřeným grafem
     }
 

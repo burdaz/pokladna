@@ -382,6 +382,7 @@ class OperaceZkouskyIosTest {
         assertNull(operace.beh.value)
         assertFalse(scopeBehu.isActive)
         assertFalse(b.zavreny)
+        assertFalse(operace.stromSlozen(b), "skončený běh se nesmí složit, ani když graf ještě žije")
         assertNotNull(b.koin.get<KonecZkousky>(), "složený strom smí dál číst graf")
 
         // nová zkouška na zapomenutý strom nečeká a jeho pozdní odebrání se jí nedotkne
