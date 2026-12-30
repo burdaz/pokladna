@@ -45,8 +45,8 @@ internal fun casovacJadra(stav: StavFronty, tedS: Long): Duration? {
 
 /**
  * [PlanovacPozadi] nad `BGTaskScheduler` a místními oznámeními (docs/52 kap. 4.3). Plánuje **jen pro prostředí
- * z [povolene]** (jediná PLNY DB, a jen když ji platforma smí otevřít; v release s `produkcePovolena = false` je
- * množina prázdná a nic se neplánuje – E8). Žádná metoda nehází.
+ * z [povolene]** (jediná PLNY DB, a jen když ji platforma smí otevřít; s prázdnou množinou se nic
+ * neplánuje – E8). Žádná metoda nehází.
  *
  * Oznámení jsou jen v PRODUKCI (v PG nic) a nenesou částky ani čísla.
  */
@@ -130,12 +130,13 @@ internal class PlanovacBgTask(
 
     override fun zrusUpozorneni(p: EetEnvironment) {
         if (!jeProdukce(p)) return
+        // zařazení pod zámkem (neblokuje): odchod z aplikace nesmí R7 zadat až za tímto zrušením
         zamek.pod {
             posledniR7.remove(p)
             posledniLhuta.remove(p)
+            // výzvu k aktualizaci řídí jen vyzvaAktualizace
+            bezpecne("zrus") { (DruhOznameni.entries - DruhOznameni.AKTUALIZACE).forEach { oznameni.zrus(p, it) } }
         }
-        // výzvu k aktualizaci řídí jen vyzvaAktualizace
-        bezpecne("zrus") { (DruhOznameni.entries - DruhOznameni.AKTUALIZACE).forEach { oznameni.zrus(p, it) } }
     }
 
     /**
@@ -203,7 +204,11 @@ internal class PlanovacBgTask(
         lhuta(p, stav)
     }
 
-    /** Odchod z aplikace: připomínka za 2 h jen pro tržby `CEKA` bez blokace, pak přepočet „lhůta končí“. */
+    /**
+     * Odchod z aplikace: připomínka za 2 h jen pro tržby `CEKA` bez blokace, pak R7 a „lhůta končí“. Oba **budoucí**
+     * termíny se zadají znovu i při nezměněném čase: bez oprávnění je systém zahodil a obsluha ho mohla povolit až teď
+     * (platný termín se nezdvojí, viz [OznameniEvidenceIos.naplanuj]). Prošlé ne, opakovaly by se při každém odchodu.
+     */
     fun priOdchodu(p: EetEnvironment, stav: StavFronty) {
         if (!jeProdukce(p) || !stav.prepocteno) return
         bezpecne("priOdchodu") {
@@ -215,15 +220,23 @@ internal class PlanovacBgTask(
             }
         }
         if (zamek.pod { vyzvaPriOdchodu.remove(p) }) bezpecne("vyzvaPriOdchodu") { zadejVyzvu(p) }
-        lhuta(p, stav)
+        val ted = tedS()
+        zamek.pod {
+            val casS = posledniR7[p]
+            if (casS != null && casS > ted) {
+                bezpecne("R7.znovu") { oznameni.naplanuj(p, DruhOznameni.R7, casS - ted, casS) }
+            }
+        }
+        lhuta(p, stav, znovu = true)
     }
 
     /**
      * „Lhůta končí“ (K2, O7): termín = nejstarší `dat_trzby` mezi všemi `CEKA` (i blokovanými) + 40 h, v minulosti
      * → hned; **jen do hranice 48 h** (po ní text neplatí, R7 zůstává). Stejný termín se znovu nezadává (v paměti
      * i podle čekajících a doručených oznámení, [OznameniEvidenceIos.naplanuj]). Bez čekajících se zruší.
+     * [znovu] = budoucí termín zadat i podruhé ([priOdchodu]).
      */
-    private fun lhuta(p: EetEnvironment, stav: StavFronty) {
+    private fun lhuta(p: EetEnvironment, stav: StavFronty, znovu: Boolean = false) {
         val nejstarsi = stav.nejstarsiCeka
         if (nejstarsi == null) {
             zamek.pod { posledniLhuta.remove(p) }
@@ -235,7 +248,7 @@ internal class PlanovacBgTask(
         val termin = nejstarsi + ODSTUP_LHUTY.inWholeSeconds
         val nove = zamek.pod { (posledniLhuta.put(p, termin) != termin) }
         val zaS = (termin - ted).coerceAtLeast(0)
-        if (nove) bezpecne("lhuta") { oznameni.naplanuj(p, DruhOznameni.LHUTA, zaS, termin) }
+        if (nove || (znovu && zaS > 0)) bezpecne("lhuta") { oznameni.naplanuj(p, DruhOznameni.LHUTA, zaS, termin) }
     }
 
     /** Návrat do popředí: připomínka „otevřete Pokladnu“ už nedává smysl. */

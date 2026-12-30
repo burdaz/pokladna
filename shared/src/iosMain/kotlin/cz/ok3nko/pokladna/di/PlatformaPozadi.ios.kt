@@ -50,10 +50,11 @@ internal fun verzeAplikaceIos(): Int {
 }
 
 /**
- * Může iOS otevřít PRODUKCI? **Ne** do PR C (BZ-16); drží ji zavřenou jen tento příznak, hlídá
- * `PlatformaPozadiIosTest`.
+ * Může iOS otevřít PRODUKCI? Ano od C4 (docs/54 kap. 8). Jediné místo, vždy literál (hlídá `kontrola-prostredi.sh`,
+ * P11); žádné nastavení ani vzdálený příznak ho nemění. Odkud smí ostrá evidence běžet, rozhoduje dřív pojistka
+ * prostředí (docs/54 kap. 4.3).
  */
-private const val PRODUKCE_POVOLENA_IOS = false
+private const val PRODUKCE_POVOLENA_IOS = true
 
 /**
  * Nabízí iOS zkušební režim (docs/56)? Na [PRODUKCE_POVOLENA_IOS] nezávisí. S `false` se vstup nikde neukáže a zkušební
@@ -68,11 +69,10 @@ internal class SdileneSluzbyIos(val hodiny: Hodiny, val stavPopredi: StavPopredi
  * Platformní vstupy relace na iOS (docs/32 kap. 8, docs/52 kap. 6.1, 10.1 ř. 1): trezor v Keychainu
  * (`zarizeniTrezor()`, `produkcni = true`), sonda chráněných dat pro otevření DB, popředí z událostí UIKit
  * (`StavPoprediIos`, start `(false, false)`), plánovač pozadí (`PlanovacBgTask`: `BGTaskScheduler` a místní oznámení,
- * jen pro prostředí z [povolene]) a stav omezení pozadí. **PRODUKCI na iOS drží zavřenou jen
- * `produkcePovolena = false`** (B3, BZ-16; povolí až PR C) – hlídá `PlatformaPozadiIosTest`.
+ * jen pro prostředí z [povolene]) a stav omezení pozadí. PRODUKCE je povolená ([PRODUKCE_POVOLENA_IOS]).
  *
- * [povolene] = `OvereneProstredi.povoleneDb()`; plánovač z nich vezme jen PLNY DB, kterou platforma smí otevřít
- * (v release s `produkcePovolena = false` tedy žádnou, E8). Bez parametru (testy) se nic neplánuje.
+ * [povolene] = `OvereneProstredi.povoleneDb()`; plánovač z nich vezme jen PLNY DB, kterou platforma smí otevřít (E8).
+ * Bez parametru (testy) se nic neplánuje.
  *
  * [zkusebniBeh] sestaví zkušební graf (docs/56); `null` = zkouška se nenabízí.
  */

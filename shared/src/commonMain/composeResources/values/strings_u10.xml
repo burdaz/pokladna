@@ -16,7 +16,7 @@
     <string name="onb_prod_responsibility_text">Aplikace je open-source nástroj bez záruky. Za správné evidování tržeb a plnění povinností vůči FS odpovídáte vy. V ostrém provozu se každá tržba skutečně eviduje u FS. Pokračováním se na tomto telefonu založí evidence.</string>
     <string name="onb_prod_cert_text">Vyberte soubor .p12 s produkčním certifikátem a zadejte heslo. Bez certifikátu nelze pokračovat.</string>
     <string name="onb_prod_cert_required">Produkční certifikát je povinný. Aktivujte ho, jinak nelze uložit údaje pokladny.</string>
-    <string name="onb_prod_eic_hint">EIČ se přebírá z certifikátu. Měnit ho lze jen u téhož poplatníka (DIČ ↔ rodné číslo); jiný poplatník znamená novou evidenci.</string>
+    <string name="onb_prod_eic_hint">EIČ se přebírá z certifikátu. Měnit ho lze jen u téhož poplatníka (DIČ ↔ rodné číslo). Jiný poplatník znamená novou evidenci.</string>
     <string name="onb_prod_id_register_hint">Po přenosu na nový telefon musí mít pokladna nové ID pokladny. Dvě zařízení se stejným ID jsou častá chyba.</string>
     <string name="onb_prod_data_next">DÁLE: ZAŘÍZENÍ</string>
 
@@ -51,7 +51,7 @@
     <string name="onb_dev_create">ZALOŽIT POKLADNU</string>
 
     <!-- Výsledky zápisu (doplnění k onb_res_*) -->
-    <string name="onb_res_tag_pending_prod">Pokladna je založena, ale značka zařízení se zatím nezapsala. Prodej stojí, dokud se značka nezapíše. Zkuste ji zapsat tlačítkem níže; zápis se zopakuje i při dalším otevření aplikace.</string>
+    <string name="onb_res_tag_pending_prod">Pokladna je založena, ale značka zařízení se zatím nezapsala. Prodej stojí, dokud se značka nezapíše. Zkuste ji zapsat tlačítkem níže. Zápis se zopakuje i při dalším otevření aplikace.</string>
 
     <!-- Dialog rozhodnutí o zařízení (klon) -->
     <string name="dev_dialog_title">Rozhodněte o tomto telefonu</string>

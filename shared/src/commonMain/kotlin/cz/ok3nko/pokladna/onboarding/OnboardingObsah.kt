@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -25,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import cz.ok3nko.pokladna.certifikat.CertifikatUiState
 import cz.ok3nko.pokladna.certifikat.ChybaSouboru
@@ -165,7 +167,7 @@ fun OnboardingObsah(
     chybaSouboru: ChybaSouboru? = null,
     /** Krok otevřený z Nastavení / z testu spojení: bez čísla kroku v záhlaví a s tlačítkem „Uložit“. */
     oprava: Boolean = false,
-    /** Karta o dosílání tržeb na iPhonu (docs/52 kap. 4.6); na Androidu prázdná. */
+    /** Karta o dosílání tržeb na iPhonu (docs/52 kap. 4.6, v PRODUKCI [OdesilaniNaIphonu]); na Androidu prázdná. */
     pozadi: @Composable () -> Unit = {},
 ) {
     val rozmery = PokladnaTheme.rozmery
@@ -223,7 +225,7 @@ private fun HlavniAkceKroku(
         KrokOnboardingu.ODPOVEDNOST -> PrimaryActionButton(
             text = stringResource(Res.string.common_continue),
             onClick = akce.onDale,
-            enabled = stav.odpovednostPotvrzena && !stav.prace,
+            enabled = stav.lzePokracovat,
         )
 
         KrokOnboardingu.CERTIFIKAT -> if (cert.aktivovano) {
@@ -304,16 +306,28 @@ private fun Odpovednost(stav: OnboardingUiState, akce: OnboardingAkce, pozadi: @
     if (stav.predchoziOdlozena) {
         StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_prod_previous_set_aside))
     }
+    val rozumim = @Composable {
+        RadekPotvrzeni(stringResource(Res.string.onb_understand), stav.odpovednostPotvrzena, akce.onOdpovednost)
+    }
+    // karta s vlastním potvrzením (iPhone): každé „Rozumím“ stojí hned pod textem, ke kterému patří
+    if (stav.potvrditOdesilani) rozumim()
     pozadi()
+    if (!stav.potvrditOdesilani) rozumim()
+}
+
+/** Zaškrtávací řádek: jediný cíl i pro čtečku je celý řádek, čtvereček je jen vizuál. */
+@Composable
+internal fun RadekPotvrzeni(text: String, potvrzeno: Boolean, onZmena: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
-            .clickable { akce.onOdpovednost(!stav.odpovednostPotvrzena) },
+            .toggleable(value = potvrzeno, role = Role.Checkbox, onValueChange = onZmena),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
     ) {
-        Checkbox(checked = stav.odpovednostPotvrzena, onCheckedChange = akce.onOdpovednost)
-        Text(stringResource(Res.string.onb_understand), style = MaterialTheme.typography.bodyLarge)
+        Checkbox(checked = potvrzeno, onCheckedChange = null)
+        Text(text, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

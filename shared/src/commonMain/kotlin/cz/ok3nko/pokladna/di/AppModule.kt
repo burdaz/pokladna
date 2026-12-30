@@ -19,6 +19,7 @@ import cz.ok3nko.pokladna.nastaveni.uctenka.nactiTextyVzoru
 import cz.ok3nko.pokladna.onboarding.OnboardingViewModel
 import cz.ok3nko.pokladna.overeni.TestSpojeniViewModel
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniViewModel
+import cz.ok3nko.pokladna.pozadi.NezhasinaniDispleje
 import cz.ok3nko.pokladna.pozadi.NezhasinaniNedostupne
 import cz.ok3nko.pokladna.pozadi.PozadiViewModel
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
@@ -90,7 +91,7 @@ internal fun appModule() = module {
         )
     }
     // karta a přepínač práce na pozadí (iOS, docs/52 kap. 4.6); bez platformní služby se nic neukazuje
-    viewModel { PozadiViewModel(getOrNull() ?: StavPozadiVzdyDostupne, getOrNull() ?: NezhasinaniNedostupne) }
+    viewModel { PozadiViewModel(getOrNull() ?: StavPozadiVzdyDostupne, getOrNull() ?: NezhasinaniNedostupne, get()) }
     viewModel { params -> QrPlatbaViewModel(params.get(), get(), get(), get(), getOrNull()) }
     viewModelOf(::ProdejceViewModel)
     viewModel { params -> PotvrzeniViewModel(params.get(), get(), get(), get(), get()) }
@@ -119,7 +120,7 @@ internal fun appModule() = module {
         val zdrojTextu = get<ZdrojTextuUctenky>()
         UctenkaTextyViewModel(get(), { nactiTextyVzoru(zdrojTextu.nacti()) { getString(it) } })
     }
-    // logo účtenky: dekodér obrázku dodává platforma (iOS do „iOS release“ nepodporuje), soubory sdílí export
+    // logo účtenky: dekodér obrázku dodává platforma, soubory sdílí export
     viewModel { LogoViewModel(get(), get(), get()) }
     viewModel { VratkaViewModel(get(), get(), get(), get(), getOrNull(), getOrNull()) }
     viewModel { params -> StornoViewModel(params.get(), get(), get(), get(), getOrNull(), getOrNull()) }
@@ -127,7 +128,13 @@ internal fun appModule() = module {
     // PRODUKCE = prostředí jediné PLNY DB (ne typ buildu): DB zakládá onboarding přes `otevri(ZALOZIT)` (docs/36 2.5)
     viewModel {
         val relace = get<RelacePokladny>()
-        OnboardingViewModel(get(), relace = relace, produkce = relace.prostredi == EetEnvironment.PRODUKCE)
+        OnboardingViewModel(
+            get(),
+            relace = relace,
+            produkce = relace.prostredi == EetEnvironment.PRODUKCE,
+            // jen iPhone (stejný znak jako v PozadiViewModel): potvrzení omezení práce na pozadí, docs/54 Q11 A
+            omezeneOdesilani = getOrNull<NezhasinaniDispleje>()?.dostupne == true,
+        )
     }
     viewModelOf(::TestSpojeniViewModel)
     viewModel { RozhodnutiZarizeniViewModel(get(), get()) }

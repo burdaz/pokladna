@@ -49,14 +49,19 @@ class OnboardingProdukceTest {
 
     private class S(val vm: OnboardingViewModel, val j: FakeJadro, val relace: FakeRelace)
 
-    private fun sestav(otevre: Boolean = true, certifikat: Boolean = true, odlozene: Boolean = false): S {
+    private fun sestav(
+        otevre: Boolean = true,
+        certifikat: Boolean = true,
+        odlozene: Boolean = false,
+        iphone: Boolean = false,
+    ): S {
         val j = FakeJadro().apply {
             cteniPokladny = CtenaPokladna.Zadna
             if (certifikat) certifikaty.aktivniInfo = InfoCertifikatu(1, "CZ99999999", 0, 1, "abcd", "CA")
         }
         val z = FakeZdroj(StavJadra.ZadnaDb(odlozene))
         val r = FakeRelace(z, j.takeIf { otevre })
-        return S(OnboardingViewModel(z, Random(1), r, produkce = true), j, r)
+        return S(OnboardingViewModel(z, Random(1), r, produkce = true, omezeneOdesilani = iphone), j, r)
     }
 
     /** Odpovědnost → údaje vyplněné → část Zařízení. */
@@ -81,6 +86,36 @@ class OnboardingProdukceTest {
         assertFalse(s.vm.stav.value.evidenceNebezi)
         s.vm.odpovednostSpotrebovana()
         assertFalse(s.vm.stav.value.odpovednostHotova)
+    }
+
+    /** docs/54 Q11 A: bez obou potvrzení nejde dál a DB se nezaloží; žádné nemá výchozí hodnotu. */
+    @Test
+    fun naIphonuJePovinneIPotvrzeniOdesilani() = testVm {
+        val s = sestav(iphone = true)
+        assertTrue(s.vm.stav.value.potvrditOdesilani)
+        assertFalse(s.vm.stav.value.odesilaniPotvrzeno)
+        for ((odpovednost, odesilani) in listOf(false to false, true to false, false to true)) {
+            s.vm.potvrdOdpovednost(odpovednost)
+            s.vm.potvrdOdesilani(odesilani)
+            assertFalse(s.vm.stav.value.lzePokracovat, "$odpovednost $odesilani")
+            s.vm.pokracujPoOdpovednosti()
+            assertTrue(s.relace.volani.isEmpty(), "$odpovednost $odesilani")
+            assertFalse(s.vm.stav.value.odpovednostHotova)
+        }
+        s.vm.potvrdOdpovednost(true)
+        assertTrue(s.vm.stav.value.lzePokracovat)
+        s.vm.pokracujPoOdpovednosti()
+        assertEquals(listOf(Zalozeni.ZALOZIT), s.relace.volani)
+        assertTrue(s.vm.stav.value.odpovednostHotova)
+    }
+
+    @Test
+    fun potvrzeniOdesilaniSeUkazeJenVProdukciNaIphonu() = testVm {
+        assertFalse(sestav().vm.stav.value.potvrditOdesilani, "Android")
+        val pg = OnboardingViewModel(FakeZdroj(FakeJadro()), Random(1), omezeneOdesilani = true)
+        assertFalse(pg.stav.value.potvrditOdesilani, "playground na iPhonu")
+        pg.potvrdOdpovednost(true)
+        assertTrue(pg.stav.value.lzePokracovat)
     }
 
     @Test

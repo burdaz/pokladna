@@ -13,6 +13,8 @@ import cz.ok3nko.pokladna.prostredi.PovolenaDb
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.VstupyPojistky
 import cz.ok3nko.pokladna.prostredi.modulyGrafu
+import cz.ok3nko.pokladna.zkouska.TestovaciDomov
+import cz.ok3nko.pokladna.zkouska.vRealnemCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import org.koin.core.Koin
@@ -20,6 +22,7 @@ import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -29,8 +32,8 @@ import kotlin.test.assertTrue
 /**
  * Adaptér grafu Koinu pro obsluhu úlohy (`KoinZdrojKontextuUlohy`, docs/52 kap. 4.5): bez grafu, při blokaci
  * pojistky nebo bez iOS plánovače žádný kontext (→ `zrusVse` + `dokonci(false)`); otevření DB na pozadí vždy
- * s `Zalozeni.NEZAKLADAT` a mapování výsledků otevření na K1 / trvalý stav. Release graf s PRODUKCÍ (E8) se zruší
- * bez sondy a bez otevření.
+ * s `Zalozeni.NEZAKLADAT` a mapování výsledků otevření na K1 / trvalý stav. DB, kterou platforma
+ * otevřít nesmí (E8), se zruší bez sondy a bez otevření.
  */
 class KoinZdrojKontextuUlohyTest {
     private val pg = OvereneProstredi.vyhodnot(VstupyPojistky(ladiciBinarka = true, idAplikace = ID_LADICI))
@@ -156,11 +159,12 @@ class KoinZdrojKontextuUlohyTest {
     }
 
     /**
-     * E8 se skutečným release grafem iOS (`produkcePovolena = false`): jediná PLNY DB je PRODUKCE, plánovač ji nemá
-     * v `povolene` → `zrusVse` + `dokonci(false)`, bez sondy a bez otevření (úložiště se nevolá).
+     * Skutečný release graf iOS s PRODUKCÍ, ve kterém si obsluha ostrou pokladnu ještě nenastavila: úloha DB nezaloží
+     * (`NEZAKLADAT`), nic neplánuje a hned skončí.
      */
     @Test
-    fun releaseGrafSProdukciUlohyZrusiBezOtevreni() = runTest {
+    fun releaseGrafBezPokladnyUlohaNicNezalozi() = vRealnemCase {
+        val domov = TestovaciDomov()
         val povoleno = assertIs<StavStartu.Povoleno>(prod)
         val app = koinApplication {
             modules(
@@ -171,22 +175,18 @@ class KoinZdrojKontextuUlohyTest {
         try {
             val k = assertNotNull(KoinZdrojKontextuUlohy { app.koin }.kontext())
             assertEquals(DB_PROD, k.jedinaPlna())
-            assertTrue(k.planovac.povolene.isEmpty(), "PRODUKCE na iOS zatím zavřená")
+            assertEquals(setOf(DB_PROD.prostredi), k.planovac.povolene)
             val ulohy = ZaznamUloh()
             val d = FakeDokonceni()
-            var sonda = 0
-            val sondaFn = {
-                sonda++
-                true
-            }
-            val obsluha = ObsluhaUlohy(KoinZdrojKontextuUlohy { app.koin }, ulohy, sondaFn, { 0 }, null)
-            obsluha.obsluz(DruhUlohy.OBNOVA, d.uloha)
-            assertEquals(1, ulohy.zruseno)
+            ObsluhaUlohy(KoinZdrojKontextuUlohy { app.koin }, ulohy, { true }, { 0 }, null)
+                .obsluz(DruhUlohy.OBNOVA, d.uloha)
+            assertEquals(0, ulohy.zruseno)
             assertTrue(ulohy.odeslano.isEmpty())
-            assertEquals(0, sonda, "sonda až po kontrole povolené DB")
-            assertEquals(listOf(false), d.konce)
+            assertEquals(listOf(true), d.konce)
+            assertFalse(domov.existuje("pokladna/pokladna-produkce.db"))
         } finally {
             app.close()
+            domov.smaz()
         }
     }
 }

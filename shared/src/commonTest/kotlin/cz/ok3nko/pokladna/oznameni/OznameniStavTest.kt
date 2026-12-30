@@ -21,6 +21,16 @@ class OznameniStavTest {
         }
     }
 
+    /** iPhone „evidence neběží“ neposílá, texty ji nesmějí slibovat (docs/54 kap. 6). */
+    @Test
+    fun rozsahOznameniUrcujePlatforma() {
+        assertFalse(OznameniStav(Fake(StavOznameni.ZAPNUTA)).jenCekajiciTrzby)
+        val iphone = object : OznameniPlatformy by Fake(StavOznameni.ZAPNUTA) {
+            override val jenCekajiciTrzby = true
+        }
+        assertTrue(OznameniStav(iphone).jenCekajiciTrzby)
+    }
+
     @Test
     fun nejdrivVysvetleniPakZadost() {
         val p = Fake(StavOznameni.CHYBI_OPRAVNENI)

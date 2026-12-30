@@ -1,4 +1,4 @@
 package cz.ok3nko.pokladna.export
 
-/** Má platforma implementaci souborů exportu? Android ano; iOS zatím ne (docs/40 kap. 4.6), položka se tam nenabízí. */
+/** Má platforma implementaci souborů exportu? Android i iOS ano, jinde se položka nenabízí. */
 expect fun exportDatDostupny(): Boolean

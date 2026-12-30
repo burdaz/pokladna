@@ -152,7 +152,7 @@ internal class RelaceDb(
     private suspend fun otevriInterni(db: PovolenaDb?, zalozeni: Zalozeni, spustitStart: Boolean): OtevreniVysledek {
         if (db == null || !smiSeOtevrit(db)) {
             val v = OtevreniVysledek.NeocekavanaChyba(NEPOVOLENA_DB)
-            // hlavní DB nepovolená (PRODUKCE v iOS release) = trvalá karta, ne věčné „Načítám…“; pozadí stav nemění
+            // hlavní DB nepovolená (vypnutá PRODUKCE) = trvalá karta, ne věčné „Načítám…“; pozadí stav nemění
             if (db == null || db == jedinaPlna()) aktualni.value = StavRelace.Chyba(v)
             return v
         }
@@ -263,7 +263,7 @@ internal class RelaceDb(
     }
 }
 
-/** Typ chyby otevření: DB prostředí není v tomto sestavení povolená (PRODUKCE v iOS release). */
+/** Typ chyby otevření: DB prostředí není v tomto sestavení povolená (vypnutá PRODUKCE). */
 internal const val NEPOVOLENA_DB = "NepovolenaDb"
 
 /** Výsledek [ObnovaRelace.sObnovou]: [hodnota] akce a [otevreno] = DB se po ní znovu otevřela (`Ok`). */
