@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -67,8 +68,10 @@ class TiskovaSluzba(
     private val mStav = MutableStateFlow<StavTisku>(StavTisku.Necinny)
     val stav: StateFlow<StavTisku> = mStav.asStateFlow()
 
-    /** `false` = v procesu běží jiná úloha. */
+    /** `false` = v procesu běží jiná úloha, nebo graf s [scope] už skončil (zkouška na iPhonu). */
+    @Suppress("ReturnCount") // dvě vstupní podmínky
     fun tiskni(z: ZadaniTisku): Boolean {
+        if (!scope.isActive) return false
         val predchozi = aktivni.value
         val uloha = Uloha(z)
         // obě podmínky: `tiskni` smí volat i pozorovatel koncového stavu a starý konec nesmí přepsat stav nové úlohy

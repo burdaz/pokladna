@@ -55,9 +55,16 @@ class PouzitiZkusebnichTextuTest {
         assertTrue("?.jeZkusebni == true" in app)
         assertTrue("LocalZkusebni provides zkusebni" in app && "PokladnaTheme(zkusebni = zkusebni)" in app)
         assertTrue("ZkusebniPruh(onUkoncit = konec::pozadej)" in app)
-        // ostrá navigace jen za bránou návratu ze zkoušky (docs/45 kap. 3.5)
+        // navigace jen v kořeni zkoušky (iPhone, docs/56 kap. 4.1) a za bránou návratu z ní (docs/45 kap. 3.5)
         val vyskyty = app.lines().map { it.trim() }.filter { "PokladnaNavHost()" in it }
-        assertEquals(listOf("BranaNavratu { PokladnaNavHost() }"), vyskyty)
+        assertEquals(
+            listOf(
+                "ZkusebniKoren(beh, rizeni) { Vzhled { Pruhy(upozorneni) { PokladnaNavHost() } } }",
+                "ostraCast = { PokladnaNavHost() },",
+            ),
+            vyskyty,
+        )
+        assertTrue("is StavStartu.Povoleno -> BranaNavratu(" in app)
     }
 
     /**
@@ -74,12 +81,12 @@ class PouzitiZkusebnichTextuTest {
         assertTrue("StartViewModel" !in kod && "koinViewModel" !in kod)
         val vetevBezZnacky = kod.indexOf("if(znacka==StavZnacky.NENI){")
         val konecVetve = kod.indexOf("return}", vetevBezZnacky)
-        val produce = kod.indexOf("produceState<Boolean?>(")
+        val produce = kod.indexOf("produceState<OstraPokladna?>(")
         assertTrue(vetevBezZnacky >= 0 && konecVetve > vetevBezZnacky, "větev bez značky")
         assertTrue(produce > konecVetve, "produceState až za návratem z větve bez značky")
-        val volani = kod.indexOf("ostraPokladnaZalozena(zdroj)")
+        val volani = kod.indexOf("ostraPokladna(zdroj,soubory)")
         assertTrue(volani > produce && kod.indexOf("}", produce) > volani, "volání uvnitř produceState")
-        assertEquals(1, Regex("""ostraPokladnaZalozena\(zdroj\)""").findAll(kod).count())
+        assertEquals(1, Regex("""ostraPokladna\(zdroj,""").findAll(kod).count())
     }
 
     /** Přepínač podle provozu; ostrou platformu na hostiteli složit nejde, napojení se proto čte ze zdroje. */

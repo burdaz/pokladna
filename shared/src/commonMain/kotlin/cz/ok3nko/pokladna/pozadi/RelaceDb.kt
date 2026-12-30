@@ -259,10 +259,12 @@ internal class RelaceDb(
     }
 
     private companion object {
-        const val NEPOVOLENA_DB = "NepovolenaDb"
         const val RELACE_UKONCENA = "RelaceUkoncena"
     }
 }
+
+/** Typ chyby otevření: DB prostředí není v tomto sestavení povolená (PRODUKCE v iOS release). */
+internal const val NEPOVOLENA_DB = "NepovolenaDb"
 
 /** Výsledek [ObnovaRelace.sObnovou]: [hodnota] akce a [otevreno] = DB se po ní znovu otevřela (`Ok`). */
 internal class ObnovaBeh<out T>(val hodnota: T, val otevreno: Boolean)

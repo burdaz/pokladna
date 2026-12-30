@@ -39,8 +39,10 @@ import cz.ok3nko.pokladna.zkouska.KonecZkousky
 import cz.ok3nko.pokladna.zkouska.KonecZkouskyViewModel
 import cz.ok3nko.pokladna.zkouska.PrepinacZkousky
 import cz.ok3nko.pokladna.zkouska.PripominkaZkousky
+import cz.ok3nko.pokladna.zkouska.ZdrojUpozorneniOstre
 import cz.ok3nko.pokladna.zkouska.ZdrojeUkazkovychDatCore
 import cz.ok3nko.pokladna.zkouska.dokonciUkazkovaData
+import cz.ok3nko.pokladna.zkouska.souboryProdukce
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -235,7 +237,12 @@ internal fun modulPlatformyPozadi(platforma: PlatformaPozadi): Module = module {
     single<StavPopredi> { platforma.stavPopredi }
     single<PlanovacPozadi> { platforma.pozadi }
     single<PrepinacZkousky> { platforma.prepinacZkousky }
-    platforma.behZkousky?.let { beh -> single<BehZkousky> { beh } }
+    platforma.behZkousky?.let { beh ->
+        single<BehZkousky> { beh }
+        // pruh zkoušky o ostré evidenci (docs/56 kap. 5.2); zkušební graf ho nemá
+        single { ZdrojUpozorneniOstre(get(), get(), get(), get(NAZEV_SCOPE_APLIKACE)) }
+    }
+    single { souboryProdukce(platforma.ulozisteDb) }
     single<StavPozadiPlatformy> { platforma.stavPozadi }
     // RelacePokladny se bere líně (definice je v modulProstredi)
     single<NezhasinaniDispleje> { platforma.nezhasinani(get<RelacePokladny>(), get(NAZEV_SCOPE_APLIKACE)) }

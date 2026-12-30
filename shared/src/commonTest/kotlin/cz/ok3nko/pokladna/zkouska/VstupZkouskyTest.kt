@@ -22,6 +22,8 @@ import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.jadro.polozka
 import cz.ok3nko.pokladna.jadro.qrRezervace
 import cz.ok3nko.pokladna.jadro.testVm
+import cz.ok3nko.pokladna.pozadi.StavPozadi
+import cz.ok3nko.pokladna.pozadi.StavPozadiPlatformy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,12 +74,15 @@ class VstupZkouskyTest {
         }
     }
 
+    /** Produkční soubory v ostrém úložišti; mimo iPhone bez ostrého provozu se na ně nikdo neptá. */
+    private var soubory: SouboryProdukce = SouboryProdukce { error("dotaz na soubory") }
+
     private fun TestScope.sestava(stav: StavJadra? = null, priprav: FakeJadro.() -> Unit = {}): Sestava {
         val jadro = FakeJadro().apply(priprav)
         val zdroj = FakeZdroj(stav ?: StavJadra.Otevreno(jadro))
         val relace = ProdejRelace(zdroj, backgroundScope)
         val prepinac = FakePrepinac()
-        return Sestava(jadro, zdroj, relace, prepinac, VstupZkouskyViewModel(zdroj, relace, prepinac))
+        return Sestava(jadro, zdroj, relace, prepinac, VstupZkouskyViewModel(zdroj, relace, prepinac, soubory))
     }
 
     private fun FakeJadro.fronta(zmen: StavFronty.() -> StavFronty) {
@@ -231,6 +236,36 @@ class VstupZkouskyTest {
         assertEquals(PosudekVstupu.Povoleno(zalozena = false), s.posudek)
         s.zkusSpustit()
         assertEquals(1, s.prepinac.otevreni.size)
+    }
+
+    /** docs/56 kap. 6.1: verze bez ostrého provozu; po něm zbylé soubory a nejistota zkoušku nepustí. */
+    @Test
+    fun verzeBezOstrehoProvozuPustiJenBezProdukcnichSouboru() = testVm {
+        val nepovolena = StavJadra.Chyba(OtevreniVysledek.NeocekavanaChyba("NepovolenaDb"))
+        soubory = SouboryProdukce { false }
+        val s = sestava(nepovolena)
+        assertEquals(PosudekVstupu.Povoleno(zalozena = false), s.posudek)
+        s.zkusSpustit()
+        assertEquals(1, s.prepinac.otevreni.size)
+        // jiná chyba evidence se na soubory neptá
+        sestava(StavJadra.Chyba(OtevreniVysledek.NeocekavanaChyba("Jina"))).overNepusti(ZakazVstupu.EvidenceNebezi)
+        for (jsou in listOf(true, null)) {
+            soubory = SouboryProdukce { jsou }
+            sestava(nepovolena).overNepusti(ZakazVstupu.EvidenceNebezi)
+        }
+    }
+
+    @Test
+    fun omezenePozadiSeSleduje() = testVm {
+        val pozadi = object : StavPozadiPlatformy {
+            override val stav = MutableStateFlow(StavPozadi.OMEZENE)
+        }
+        val zdroj = FakeZdroj(StavJadra.Otevreno(FakeJadro()))
+        val relace = ProdejRelace(zdroj, backgroundScope)
+        val vm = VstupZkouskyViewModel(zdroj, relace, FakePrepinac(), soubory, pozadi, vProcesu = true)
+        assertTrue(vm.ui.value.pozadiOmezene && vm.ui.value.vProcesu)
+        pozadi.stav.value = StavPozadi.DOSTUPNE
+        assertFalse(vm.ui.value.pozadiOmezene)
     }
 
     // --- čekající a neodesílané tržby ---

@@ -51,8 +51,16 @@ private fun adresarVPodpore(nazev: String): String {
 
 private fun zajistiOchranu(adresar: String) {
     val problemy = OchranaSouboruIos.zajistiAdresar(adresar)
-    if (problemy.isNotEmpty()) Logger.withTag(Tagy.DB).w { "Ochrana adresáře DB: ${problemy.joinToString()}" }
+    if (problemy.isNotEmpty()) loggerSouboru(adresar).w { "Ochrana adresáře DB: ${problemy.joinToString()}" }
 }
+
+/** Log práce se soubory v [adresar]: řádky zkoušky se od ostré evidence poznají podle tagu. */
+internal fun loggerSouboru(adresar: String): Logger = Logger.withTag(
+    when (adresar.substringAfterLast('/')) {
+        NAZEV_ADRESARE_ZKOUSKY, NAZEV_ADRESARE_ZNACKY -> "${Tagy.ZKOUSKA}.${Tagy.DB}"
+        else -> Tagy.DB
+    },
+)
 
 /** Nový adresář je vyloučený ze zálohy hned: v adresáři značky se driver, který to jinak zařídí, nikdy neotevře. */
 private class UpravySVyloucenim(private val adresar: String, private val upravy: UpravySouboruDb) :
@@ -93,7 +101,7 @@ private fun dbVZaloze(adresar: String, ochrana: OperaceOchrany): Boolean = try {
 } catch (e: CancellationException) {
     throw e
 } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-    Logger.withTag(Tagy.DB).w { "Vyloučení DB ze zálohy: výjimka ${e::class.simpleName}" }
+    loggerSouboru(adresar).w { "Vyloučení DB ze zálohy: výjimka ${e::class.simpleName}" }
     true
 }
 

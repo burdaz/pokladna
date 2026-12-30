@@ -21,6 +21,7 @@ import org.koin.dsl.koinApplication
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -34,13 +35,17 @@ class PlatformaPozadiIosTest {
     private fun vydanaZObchodu() =
         VstupyPojistky(false, ID_PRODUKCE, null, DruhProcesu.HLAVNI, InstalaceIos.OBCHOD, zkouskaVGrafu = true)
 
-    /** Vstup do zkoušky se otevře až s kořenem UI, který ji umí zobrazit (docs/56 kap. 11, PR Z2). */
+    /** Zkouška je zapnutá nezávisle na PRODUKCI (docs/56 Q6 A); bez továrny grafu se nenabízí. */
     @Test
-    fun zkouskaSeNaIosZatimNenabizi() {
-        assertFalse(ZKOUSKA_POVOLENA_IOS)
-        val p = platformaPozadi()
-        assertSame(PrepinacNedostupny, p.prepinacZkousky)
-        assertNull(p.behZkousky)
+    fun zkouskaSeNaIosNabizi() {
+        assertTrue(ZKOUSKA_POVOLENA_IOS)
+        val p = platformaPozadi(zkusebniBeh = { null })
+        assertTrue(p.prepinacZkousky.dostupny)
+        assertNotNull(p.behZkousky)
+        assertFalse(p.produkcePovolena)
+        val bez = platformaPozadi()
+        assertSame(PrepinacNedostupny, bez.prepinacZkousky)
+        assertNull(bez.behZkousky)
     }
 
     @Test

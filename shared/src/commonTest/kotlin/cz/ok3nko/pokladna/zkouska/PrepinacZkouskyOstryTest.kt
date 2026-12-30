@@ -34,7 +34,7 @@ class PrepinacZkouskyOstryTest {
 
         assertEquals(VysledekOtevreni.OTEVRENA, prepinac.otevri(nova = true, kontext = kontext))
 
-        assertEquals(listOf("ukonci", "zapis", "spust-nova"), operace.kroky)
+        assertEquals(listOf("ukonci", "zapis", "priprav", "spust-nova"), operace.kroky)
         assertSame(kontext, operace.posledniKontext)
         // ostrá navigace zmizí hned, ne až po návratu do popředí
         assertEquals(StavZnacky.JE, prepinac.znacka.value)
@@ -91,12 +91,39 @@ class PrepinacZkouskyOstryTest {
 
         assertEquals(VysledekOtevreni.OTEVRENA, prepinac.otevri(nova = false, kontext = null))
 
-        assertEquals(listOf("ukonci", "zapis", "spust-dal"), operace.kroky)
+        assertEquals(listOf("ukonci", "zapis", "priprav", "spust-dal"), operace.kroky)
         assertEquals(StavZnacky.JE, prepinac.znacka.value)
         assertFalse(prepinac.nezacala.value)
     }
 
     // --- nespuštěno ---
+
+    /**
+     * Příprava na iPhonu trvá a může selhat. Kdyby ostrá část zmizela už při ní, zanikla by s ní i obrazovka vstupu
+     * a obsluha by se o neúspěchu nedozvěděla.
+     */
+    @Test
+    fun behemPripravyANeuspechuOstraCastZustava() = runTest {
+        prepinac.overZnacku()
+        val videno = mutableListOf<StavZnacky>()
+        backgroundScope.launch { prepinac.znacka.collect { videno += it } }
+        operace.branaPripravy = CompletableDeferred()
+        operace.pripravaSelze = true
+        val vysledek = async { prepinac.otevri(nova = true, kontext = null) }
+        runCurrent()
+        assertEquals(StavZnacky.NENI, prepinac.znacka.value)
+        // aplikace na chvíli odešla na pozadí: značka na disku už je, zkouška ještě ne
+        assertTrue(operace.znackaNaDisku)
+        assertEquals(StavZnacky.NENI, prepinac.poNavratu())
+
+        operace.branaPripravy!!.complete(Unit)
+
+        assertEquals(VysledekOtevreni.NESPUSTENO, vysledek.await())
+        runCurrent()
+        assertEquals(listOf(StavZnacky.NENI), videno)
+        assertEquals(listOf("ukonci", "zapis", "priprav", "smaz"), operace.kroky)
+        assertFalse(operace.znackaNaDisku)
+    }
 
     @Test
     fun neukoncenyProcesNovouZkouskuNespustiANicNezapise() = runTest {
@@ -262,7 +289,7 @@ class PrepinacZkouskyOstryTest {
 
         operace.branaUkonceni!!.complete(Unit)
         assertEquals(VysledekOtevreni.OTEVRENA, prvni.await())
-        assertEquals(listOf("ukonci", "zapis", "spust-nova"), operace.kroky)
+        assertEquals(listOf("ukonci", "zapis", "priprav", "spust-nova"), operace.kroky)
         assertFalse(prepinac.nezacala.value)
     }
 

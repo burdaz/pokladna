@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.Volatile
 
 /**
  * Zkouška na iPhonu (docs/56 kap. 3.1, 4.3): místo druhého procesu běží [ZkusebniBeh] vedle ostrého grafu. Pořadí kroků
@@ -54,10 +55,24 @@ internal class OperaceZkouskyIos(
     /** Sledování konce a popředí aktuálního běhu; měněno jen pod [zamek]. */
     private var pozorovani: Job? = null
 
-    override val beh: StateFlow<ZkusebniBeh?> = aktualni.asStateFlow()
+    /** [aktualni] pro UI; při návratu po limitu zmizí hned, i když [zamek] drží něco jiného. */
+    private val zobrazeny = MutableStateFlow<ZkusebniBeh?>(null)
+
+    /** Sestavený běh mezi [priprav] a [spust]; měněno jen pod [zamek]. */
+    private var pripraveny: ZkusebniBeh? = null
+
+    /** Monotónní čas prvního odchodu na pozadí od poslední aktivace; `null` = aplikace je vidět. */
+    @Volatile
+    private var odchodMs: Long? = null
+
+    override val beh: StateFlow<ZkusebniBeh?> = zobrazeny.asStateFlow()
+
+    override fun predNavratem() {
+        aktualni.value?.let(::posudNavrat)
+    }
 
     override fun stromSlozen(beh: ZkusebniBeh): Boolean {
-        if (beh.zavreny || aktualni.value !== beh) return false
+        if (beh.zavreny || zobrazeny.value !== beh) return false
         slozeny.value = beh
         return true
     }
@@ -75,6 +90,7 @@ internal class OperaceZkouskyIos(
 
     override suspend fun ukonciProces(): Boolean = withContext(NonCancellable) {
         zamek.withLock {
+            zahodPripraveny()
             aktualni.value?.let { ukonciPodZamkem(it) }
             // otevírání, které se minulý konec nedočkal
             if (drzi()) zavriZbylou()
@@ -84,16 +100,36 @@ internal class OperaceZkouskyIos(
         }
     }
 
-    override suspend fun spust(nova: Boolean, kontext: Any?): Boolean = withContext(Dispatchers.Default) {
+    override suspend fun priprav(nova: Boolean): Boolean = withContext(Dispatchers.Default) {
         zamek.withLock {
-            val b = bezpecne("sestavení", null) { if (smiSpustit() && (!nova || uklid())) sestav() else null }
-            b != null && bezpecne("start", false) {
-                pozorovani = pozoruj(b)
-                aktualni.value = b
-                b.start()
-                true
-            }.also { spusteno -> if (!spusteno) ukonciPodZamkem(b) }
+            zahodPripraveny()
+            pripraveny = bezpecne("sestavení", null) {
+                if (smiSpustit() && (!nova || uklid())) sestav() else null
+            }
+            pripraveny != null
         }
+    }
+
+    /** Bez přepnutí vlákna: běh se ukáže ve stejném snímku, ve kterém zmizí ostrá část. */
+    override suspend fun spust(nova: Boolean, kontext: Any?): Boolean = zamek.withLock {
+        val b = pripraveny
+        pripraveny = null
+        b != null && bezpecne("start", false) {
+            odchodMs = null
+            aktualni.value = b
+            zobrazeny.value = b
+            pozorovani = pozoruj(b)
+            b.start()
+            true
+        }.also { spusteno -> if (!spusteno) ukonciPodZamkem(b) }
+    }
+
+    /** Sestavený běh, který se nespustil, se nikdy nezobrazil ani neotevřel DB. */
+    private suspend fun zahodPripraveny() {
+        val b = pripraveny ?: return
+        pripraveny = null
+        b.zavriEvidenci()
+        scope.launch(hlavni) { b.zavriGraf() }
     }
 
     /** Chyba zkoušky nesmí shodit proces s ostrou evidencí; do logu jen typ výjimky. */
@@ -142,20 +178,28 @@ internal class OperaceZkouskyIos(
             scope.launch { ukonci(b) }
         }
         launch {
-            var odchod: Long? = null
             popredi.collect { p ->
                 if (!p.viditelne) {
-                    odchod = odchod ?: hodiny.monotonicMs()
+                    odchodMs = odchodMs ?: hodiny.monotonicMs()
                 } else {
-                    val naPozadi = odchod?.let { hodiny.monotonicMs() - it }
-                    odchod = null
-                    rozhodniNavrat(znackaExistuje(), naPozadi)?.let { duvod ->
-                        logger?.i(tag = TAG_ZKOUSKY) { "zkouška končí: ${duvod.name}" }
-                        scope.launch { ukonci(b) }
-                    }
+                    posudNavrat(b)
+                    odchodMs = null
                 }
             }
         }
+    }
+
+    /**
+     * Pravidlo návratu. Volá se už před návratem ([predNavratem]) a znovu po aktivaci. Čas odchodu maže až aktivace:
+     * odejde-li aplikace bez ní zase na pozadí, pobyt se počítá od prvního odchodu.
+     */
+    private fun posudNavrat(b: ZkusebniBeh) {
+        // konec už běží (první posouzení před návratem)
+        if (zobrazeny.value !== b) return
+        val duvod = rozhodniNavrat(znackaExistuje(), odchodMs?.let { hodiny.monotonicMs() - it }) ?: return
+        logger?.i(tag = TAG_ZKOUSKY) { "zkouška končí: ${duvod.name}" }
+        zobrazeny.value = null
+        scope.launch { ukonci(b) }
     }
 
     private suspend fun ukonci(b: ZkusebniBeh) = withContext(NonCancellable) {
@@ -167,6 +211,7 @@ internal class OperaceZkouskyIos(
      * návratu z pozadí iOS nemusí hned kreslit), graf se zavře až po jeho odebrání; pod složeným stromem nikdy.
      */
     private suspend fun ukonciPodZamkem(b: ZkusebniBeh) {
+        zobrazeny.value = null
         aktualni.value = null
         pozorovani?.cancel()
         pozorovani = null

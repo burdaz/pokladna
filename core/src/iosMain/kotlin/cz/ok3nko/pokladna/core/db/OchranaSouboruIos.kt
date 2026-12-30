@@ -2,8 +2,6 @@
 
 package cz.ok3nko.pokladna.core.db
 
-import co.touchlab.kermit.Logger
-import cz.ok3nko.pokladna.core.log.Tagy
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
@@ -70,7 +68,6 @@ internal interface OperaceOchrany {
 internal object OchranaSouboruIos {
     private val neopravitelnaTrida = AtomicBoolean(false)
     private val posledni = AtomicReference<List<Problem>?>(null)
-    private val log = Logger.withTag(Tagy.DB)
 
     /** `true` = v tomto běhu se nepodařilo nastavit nebo ověřit třídu některého souboru DB. */
     val tridaNeopravitelna: Boolean get() = neopravitelnaTrida.load()
@@ -101,6 +98,7 @@ internal object OchranaSouboruIos {
             if (Problem.SOUBOR_TRIDA in problemy) neopravitelnaTrida.store(true)
             posledni.store(problemy.toList())
         }
+        val log = loggerSouboru(adresar)
         if (problemy.isEmpty()) {
             log.i { "Ochrana souborů DB: v pořádku (${soubory.size} souborů), záloha=vyloučeno" }
         } else {

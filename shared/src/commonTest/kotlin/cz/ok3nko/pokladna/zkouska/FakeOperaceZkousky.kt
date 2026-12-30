@@ -40,6 +40,15 @@ internal class FakeOperaceZkousky(var znackaNaDisku: Boolean = false, var proces
         return !smazaniSelze
     }
 
+    var pripravaSelze = false
+    var branaPripravy: CompletableDeferred<Unit>? = null
+
+    override suspend fun priprav(nova: Boolean): Boolean {
+        kroky += "priprav"
+        branaPripravy?.await()
+        return !pripravaSelze
+    }
+
     override suspend fun spust(nova: Boolean, kontext: Any?): Boolean {
         kroky += if (nova) "spust-nova" else "spust-dal"
         posledniKontext = kontext

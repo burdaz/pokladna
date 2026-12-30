@@ -147,7 +147,7 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
 @Composable
 private fun PokladnaGraf(navController: NavHostController) {
     val sestaveni = koinInject<SestaveniInfo>()
-    // jen ostrý provoz na Androidu; jinde se zkouška nenabízí
+    // ostrý provoz na Androidu, na iPhonu ostrý provoz i vývoj; ve zkoušce samé ne
     val zkouskaDostupna = koinInject<PrepinacZkousky>().dostupny
     // tisk registruje jen platforma, která ho umí (Android); jinde se obrazovka ani řádek v Nastavení nenabízí
     val umiTisk = getKoin().getOrNull<TiskPlatformy>() != null
@@ -191,6 +191,7 @@ internal fun grafTras(
                     }
                 },
                 onProdej = { navController.naProdej() },
+                onZkusit = naZkousku,
             )
         }
         trasa<ObnovaOtazka>(zkusebni) {

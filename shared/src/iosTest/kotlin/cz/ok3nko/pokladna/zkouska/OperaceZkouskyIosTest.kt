@@ -161,7 +161,8 @@ class OperaceZkouskyIosTest {
             evidence.zbyla = true
             evidence.zavreniUvolni = false
             assertEquals(VysledekOtevreni.PROCES_BEZI, prepinac.otevri(nova, null))
-            // i kdyby pořadí kroků někdo změnil, `spust` sám odmítne
+            // i kdyby pořadí kroků někdo změnil, příprava sama odmítne a `spust` bez ní nic nespustí
+            assertFalse(operace.priprav(nova))
             assertFalse(operace.spust(nova, null))
             assertNull(operace.beh.value)
             assertTrue(kroky.vse().none { it.startsWith("uklid") || it.startsWith("vytvor") }, "${kroky.vse()}")
@@ -335,6 +336,67 @@ class OperaceZkouskyIosTest {
         cekejNaKonec(b)
     }
 
+    /** `willEnterForeground` přichází před prvním dotykem: zkouška po limitu zmizí hned, ne až po aktivaci. */
+    @Test
+    fun poLimituZkouskaZmiziUzPredNavratem() = vRealnemCase {
+        val b = otevrena()
+        assertTrue(operace.stromSlozen(b))
+        popredi.value = Popredi(viditelne = false, odemceno = false)
+        hodiny.mono = MAX_NA_POZADI_MS
+        operace.predNavratem()
+        assertSame(b, operace.beh.value, "přesně limit ještě pokračuje")
+
+        hodiny.mono = MAX_NA_POZADI_MS + 1
+        operace.predNavratem()
+        // synchronně, bez čekání na konec běhu
+        assertNull(operace.beh.value)
+        assertFalse(operace.stromSlozen(b), "končící běh se nesmí složit znovu")
+        operace.stromOdebran(b)
+        popredi.value = Popredi(viditelne = true, odemceno = true)
+        cekejNaKonec(b)
+        assertEquals(1, konciPodleLogu().size)
+    }
+
+    /** Návrat, který aktivací neskončil (hned zpět na pozadí), počátek pobytu nevynuluje. */
+    @Test
+    fun navratBezAktivacePobytNaPozadiNeprerusi() = vRealnemCase {
+        val b = otevrena()
+        popredi.value = Popredi(viditelne = false, odemceno = false)
+        hodiny.mono = MAX_NA_POZADI_MS - 1
+        operace.predNavratem()
+        assertSame(b, operace.beh.value)
+        hodiny.mono = MAX_NA_POZADI_MS + 1
+        operace.predNavratem()
+        assertNull(operace.beh.value)
+        cekejNaKonec(b)
+    }
+
+    /** Ostrá část zmizí až ve chvíli, kdy je co ukázat; `spust` běh zveřejní bez přepnutí vlákna. */
+    @Test
+    fun ostraCastZustavaAzDoSestaveniGrafu() = vRealnemCase {
+        val videno = Zaznamy<StavZnacky>()
+        val puvodni = tovarna
+        tovarna = {
+            videno.pridej(prepinac.znacka.value)
+            puvodni()
+        }
+        otevrena()
+        assertEquals(listOf(StavZnacky.NENI), videno.vse())
+    }
+
+    /** Připravený běh, ze kterého nic nebylo, po sobě uklidí; samotné `spust` bez přípravy nic nespustí. */
+    @Test
+    fun nespustenyPripravenyBehSeZavre() = vRealnemCase {
+        assertFalse(operace.spust(nova = true, kontext = null))
+        assertTrue(operace.priprav(nova = true))
+        assertNull(operace.beh.value)
+        val b = behy.vse().single()
+        assertTrue(operace.ukonciProces())
+        cekejAz("zavření připraveného") { b.zavreny }
+        assertFalse(operace.spust(nova = true, kontext = null))
+        assertNull(operace.beh.value)
+    }
+
     @Test
     fun navratBezZnackyZkouskuUkonci() = vRealnemCase {
         val b = otevrena()
@@ -449,14 +511,14 @@ class OperaceZkouskyIosTest {
         val op = operace(s)
         assertTrue(znacka.zapis())
         try {
-            assertTrue(op.spust(nova = true, kontext = null))
+            assertTrue(op.priprav(nova = true) && op.spust(nova = true, kontext = null))
             val stary = assertNotNull(op.beh.value)
             pobytNaPozadi(MAX_NA_POZADI_MS + 1)
             stary.koin.get<KonecZkousky>().ukonci()
             assertEquals(2, zadrzeny.ceka, "oba konce čekají")
 
             assertTrue(op.ukonciProces())
-            assertTrue(op.spust(nova = true, kontext = null))
+            assertTrue(op.priprav(nova = true) && op.spust(nova = true, kontext = null))
             val novy = assertNotNull(op.beh.value)
             assertNotSame(stary, novy)
 

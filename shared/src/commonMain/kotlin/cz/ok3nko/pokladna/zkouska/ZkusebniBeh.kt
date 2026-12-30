@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.db.stejneUloziste
+import cz.ok3nko.pokladna.core.log.Tagy
 import cz.ok3nko.pokladna.core.platform.NepodporovanyTrezor
 import cz.ok3nko.pokladna.di.NAZEV_SCOPE_APLIKACE
 import cz.ok3nko.pokladna.di.PlatformaPozadi
@@ -52,12 +53,15 @@ internal class ZkusebniBeh private constructor(
     /** Obsluha konec potvrdila (`KonecZkousky`). */
     val ukonceno: StateFlow<Boolean> = koin.get<KonecZkousky>().ukonceno
 
+    /** Konec bez dialogu a bez obrazovek zkoušky (karta „Zkoušku nejde otevřít“); evidenci zavře řízení běhu. */
+    fun ukonci() = koin.get<KonecZkousky>().ukonci()
+
     /** ViewModely zkoušky; nikdy nesdílí úložiště s ostrou částí. */
     val vlastnikVm: ViewModelStoreOwner = VlastnikVm()
 
     // vše se bere hned: chybějící definice = běh nevznikne, ne výjimka při startu nebo konci
     private val planovac = koin.get<PlanovacPopredi>()
-    private val relace = koin.get<RelaceDb>()
+    val relace = koin.get<RelaceDb>()
     private val scopeZkousky = koin.get<CoroutineScope>(NAZEV_SCOPE_APLIKACE)
     private val logger = koin.getOrNull<Logger>()
 
@@ -147,4 +151,4 @@ internal class ZkusebniBeh private constructor(
     }
 }
 
-internal const val TAG_ZKOUSKY = "Zkouska"
+internal const val TAG_ZKOUSKY = Tagy.ZKOUSKA

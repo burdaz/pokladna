@@ -13,8 +13,14 @@ import kotlinx.coroutines.flow.StateFlow
  * v grafu není.
  */
 internal interface BehZkousky {
-    /** `null` = zkouška neběží. */
+    /** Běh, který se má zobrazit; `null` = zkouška neběží nebo právě končí. */
     val beh: StateFlow<ZkusebniBeh?>
+
+    /**
+     * Aplikace se vrací do popředí (`willEnterForeground`, hlavní vlákno), ale ještě nepřijímá dotyky: zkouška, která
+     * byla na pozadí příliš dlouho, zmizí hned.
+     */
+    fun predNavratem()
 
     /**
      * Kořen se chystá složit strom zkoušky [beh] (hlavní vlákno, dřív než strom sáhne na graf). `false` = běh už

@@ -1,8 +1,11 @@
 package cz.ok3nko.pokladna.printing
 
 import cz.ok3nko.pokladna.core.uctenka.VysledekUctenky
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -17,7 +20,7 @@ import kotlin.test.assertTrue
 /** Hlavní průchody služby; podrobné (kritické) testy doplní tester (docs/47 kap. 11). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TiskovaSluzbaTest {
-    private class S(scope: TestScope, profil: ProfilTiskarny? = testProfilBle()) {
+    private class S(scope: TestScope, profil: ProfilTiskarny? = testProfilBle(), scopeUloh: CoroutineScope = scope) {
         val denik = DenikTisku()
         val transport = FakeTransport(profil?.druh ?: DruhPripojeni.SPP, denik)
             .also { if (profil?.ble == TEST_BLE_CIL) it.zjistenyBle = TEST_BLE_CIL }
@@ -34,7 +37,7 @@ class TiskovaSluzbaTest {
             vydavatel = vydavatel,
             podminky = podminky,
             textyStranky = { testTextyStranky() },
-            scope = scope,
+            scope = scopeUloh,
             cas = scope.testTimeSource,
         )
         val stav get() = sluzba.stav.value
@@ -188,6 +191,16 @@ class TiskovaSluzbaTest {
         s.sluzba.potvrd(testZadani(2))
         assertIs<StavTisku.Hotovo>(s.stav)
         s.sluzba.potvrd(testZadani(1))
+        assertEquals(StavTisku.Necinny, s.stav)
+    }
+
+    /** Konec zkoušky na iPhonu: úloha by se nikdy nespustila a obrazovka by zůstala na „Připojování“. */
+    @Test
+    fun poKonciGrafuSeTiskNezacne() = runTest {
+        val scopeGrafu = CoroutineScope(coroutineContext + Job())
+        val s = S(this, scopeUloh = scopeGrafu)
+        scopeGrafu.cancel()
+        assertEquals(false, s.sluzba.tiskni(testZadani()))
         assertEquals(StavTisku.Necinny, s.stav)
     }
 

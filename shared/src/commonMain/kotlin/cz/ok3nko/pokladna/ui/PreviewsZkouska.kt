@@ -4,6 +4,7 @@
 package cz.ok3nko.pokladna.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -43,6 +44,8 @@ import cz.ok3nko.pokladna.prodej.RadekKosiku
 import cz.ok3nko.pokladna.qr.QrAkce
 import cz.ok3nko.pokladna.qr.QrObsah
 import cz.ok3nko.pokladna.qr.QrUiState
+import cz.ok3nko.pokladna.start.StartObsah
+import cz.ok3nko.pokladna.start.StartStav
 import cz.ok3nko.pokladna.staveet.StavEetAkce
 import cz.ok3nko.pokladna.staveet.StavEetObsah
 import cz.ok3nko.pokladna.staveet.StavEetUiState
@@ -53,7 +56,14 @@ import cz.ok3nko.pokladna.uzaverka.PredchoziUzaverka
 import cz.ok3nko.pokladna.uzaverka.UzaverkaAkce
 import cz.ok3nko.pokladna.uzaverka.UzaverkaObsah
 import cz.ok3nko.pokladna.uzaverka.UzaverkaUiState
+import cz.ok3nko.pokladna.zkouska.Brana
+import cz.ok3nko.pokladna.zkouska.ChybaKoreneObsah
+import cz.ok3nko.pokladna.zkouska.DruhUpozorneni
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.NavratAkce
+import cz.ok3nko.pokladna.zkouska.NavratObsah
+import cz.ok3nko.pokladna.zkouska.PruhOstrychUpozorneni
+import cz.ok3nko.pokladna.zkouska.UpozorneniOstre
 
 // Hlavní obrazovky ve zkušebním vzhledu (docs/45 kap. 3.4): oranžové téma + velký pruh, jediná paleta pro světlý i
 // tmavý režim systému a písmo
@@ -221,3 +231,34 @@ private fun ZkouskaStavEetPreview() = ZkusebniObal {
 private fun ZkouskaNastaveniPreview() = ZkusebniObal {
     NastaveniObsah(NastaveniUiState(), onZpet = {}, onPredvolby = {}, onOtevritDiagnostiku = {})
 }
+
+// --- iPhone (docs/56): pruh ostrých upozornění, verze bez ostrého provozu, pojistka kořene ---
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ZkouskaPruhOstrePreview() = ZkusebniObal {
+    PruhOstrychUpozorneni(UpozorneniOstre(DruhUpozorneni.PRES_24H, pocet = 3), onUkoncit = {})
+    ProdejObsah(prodejZkouska(), true, ProdejAkce.Zadne)
+}
+
+@Preview(widthDp = 320, heightDp = 400)
+@Composable
+private fun ZkouskaPruhOstrePismo200Preview() = ZkusebniObal(pismo = 2f) {
+    PruhOstrychUpozorneni(UpozorneniOstre(DruhUpozorneni.CAS_BLOKUJE), onUkoncit = {})
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun StartJenZkouskaPreview() = PokladnaTheme {
+    Surface { StartObsah(StartStav.JenZkouska, onZkusit = {}) }
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun NavratBezOstrehoProvozuPreview() = PokladnaTheme {
+    Surface { NavratObsah(Brana.NEDOSTUPNO, nezacala = false, NavratAkce.Zadne) }
+}
+
+@Preview(widthDp = 360, heightDp = 400)
+@Composable
+private fun ZkouskuNejdeOtevritPreview() = PokladnaTheme { Surface { ChybaKoreneObsah(onUkoncit = {}) } }

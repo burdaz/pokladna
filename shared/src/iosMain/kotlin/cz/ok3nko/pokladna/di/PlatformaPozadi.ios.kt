@@ -56,10 +56,10 @@ internal fun verzeAplikaceIos(): Int {
 private const val PRODUKCE_POVOLENA_IOS = false
 
 /**
- * Nabízí iOS zkušební režim? **Ne**, dokud ho kořen UI neumí zobrazit (docs/56 kap. 11, PR Z2): vstup by zavřel ostrou
- * navigaci a místo zkoušky by zůstala přechodová obrazovka. Hlídá `PlatformaPozadiIosTest`.
+ * Nabízí iOS zkušební režim (docs/56)? Na [PRODUKCE_POVOLENA_IOS] nezávisí. S `false` se vstup nikde neukáže a zkušební
+ * graf nejde sestavit. Hlídá `PlatformaPozadiIosTest`.
  */
-internal const val ZKOUSKA_POVOLENA_IOS = false
+internal const val ZKOUSKA_POVOLENA_IOS = true
 
 /** Jediné, co smí zkušební graf sdílet s ostrým (docs/56 kap. 3.1); obojí jen ke čtení. */
 internal class SdileneSluzbyIos(val hodiny: Hodiny, val stavPopredi: StavPopredi)

@@ -1,6 +1,6 @@
 # Zásady ochrany osobních údajů – Stánková pokladna
 
-*Platné od verze 0.3, poslední změna 25. 12. 2026.*
+*Platné od verze 0.3, poslední změna 30. 12. 2026.*
 
 Aplikace **neposílá žádná data autorovi ani třetím stranám** a nemá žádný server. S údaji, které do ní zadáte, pracuje jen ve vašem telefonu. Sama odesílá ven jen tržby, protože to ukládá zákon, a zprávy testu spojení, obojí Finanční správě, a účtenky, když o tisk požádáte, na tiskárnu, kterou si vyberete. Export, zálohu, záznam pro hledání chyb a PDF účtenky uložíte, pošlete z telefonu nebo předáte k tisku jiné aplikaci jen vy. Autorem aplikace je OK3NKO (ok3nko.cz).
 
@@ -50,7 +50,7 @@ Vyberete-li v Nastavení tiskárnu, aplikace si v telefonu uloží její Bluetoo
 
 ## Zkušební režim
 
-Volba „Jen vyzkoušet“ otevře aplikaci ve zkušebním režimu, který **nic neodesílá**, ani Finanční správě, a nepodepisuje. Zkušební prodeje, předvolby a popisy zboží zůstanou v telefonu do začátku další zkoušky, která je smaže. Místní záznam pro hledání chyb a soubory, které jste uložili nebo poslali (export, PDF výtisku), ani vybranou tiskárnu konec zkoušky nesmaže. Ve zkoušce nezadávejte skutečné údaje.
+Volba „Jen vyzkoušet“ otevře aplikaci ve zkušebním režimu, který **nic neodesílá**, ani Finanční správě, a nepodepisuje. Založená ostrá pokladna během zkoušky dál odesílá své tržby. Zkušební prodeje, předvolby a popisy zboží zůstanou v telefonu do začátku další zkoušky, která je smaže. Místní záznam pro hledání chyb a soubory, které jste uložili nebo poslali (export, PDF výtisku), ani vybranou tiskárnu konec zkoušky nesmaže. Ve zkoušce nezadávejte skutečné údaje.
 
 ## Co aplikace nedělá
 

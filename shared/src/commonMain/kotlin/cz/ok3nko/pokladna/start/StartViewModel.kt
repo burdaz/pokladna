@@ -6,6 +6,9 @@ import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.jadro.CtenaPokladna
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import cz.ok3nko.pokladna.pozadi.NEPOVOLENA_DB
+import cz.ok3nko.pokladna.zkouska.SouboryProdukce
+import cz.ok3nko.pokladna.zkouska.ostryProvozNeni
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,13 +40,19 @@ sealed interface StartStav {
     /** Chyba čtení pokladny (`DbNedostupna`/`Chyba`) není prázdná DB → žádný onboarding. */
     data object BlokaceDb : StartStav
 
+    /**
+     * Tato verze ostrý provoz nemá a v telefonu po něm nic není (iPhone, docs/56 kap. 6.1): jen vyzkoušet. Zbylé
+     * produkční soubory jsou dál [Evidence], mohou v nich být neodeslané tržby.
+     */
+    data object JenZkouska : StartStav
+
     /** [kod] = číselný kód nebo jen typ chyby (bez cest); [odlozeniDokonceno] jen u `POSKOZENA`. */
     data class Evidence(val druh: DruhChybyEvidence, val kod: String?) : StartStav
 }
 
 /** ViewModel Startu: z `StavJadra` rozhodne, kam dál; `core` je autorita, UI jen směruje. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class StartViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
+internal class StartViewModel(private val zdroj: ZdrojJadra, private val soubory: SouboryProdukce) : ViewModel() {
     val stav: StateFlow<StartStav> = zdroj.stav.mapLatest { s ->
         when (s) {
             StavJadra.Neotevreno -> StartStav.Nacitam
@@ -59,7 +68,7 @@ class StartViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
                 CtenaPokladna.Nedostupna -> StartStav.BlokaceDb
             }
 
-            is StavJadra.Chyba -> chyba(s.vysledek)
+            is StavJadra.Chyba -> if (s.ostryProvozNeni(soubory)) StartStav.JenZkouska else chyba(s.vysledek)
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, StartStav.Nacitam)
 
@@ -101,10 +110,5 @@ class StartViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
             } else {
                 StartStav.Evidence(DruhChybyEvidence.OBECNA, v.typ)
             }
-    }
-
-    private companion object {
-        /** Typ chyby z `RelaceDb`: DB prostředí není v tomto sestavení povolená. */
-        const val NEPOVOLENA_DB = "NepovolenaDb"
     }
 }

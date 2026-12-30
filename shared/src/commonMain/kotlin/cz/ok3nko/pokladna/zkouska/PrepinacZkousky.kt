@@ -33,9 +33,12 @@ enum class VysledekOtevreni {
     NESPUSTENO,
 }
 
-/** Přepínání ostrá část ↔ zkouška; existuje jen v ostrém provozu na Androidu, jinde [PrepinacNedostupny]. */
+/**
+ * Přepínání ostrá část ↔ zkouška: v ostrém provozu na Androidu a v ostrém grafu na iPhonu (i ladicím), jinde
+ * [PrepinacNedostupny].
+ */
 interface PrepinacZkousky {
-    /** `false` = zkouška se nikde nenabízí (vývoj, iOS, zkušební proces). */
+    /** `false` = zkouška se nikde nenabízí (vývoj na Androidu, zkušební část). */
     val dostupny: Boolean
 
     val znacka: StateFlow<StavZnacky>
@@ -72,6 +75,12 @@ internal interface OperaceZkousky {
 
     fun smazZnacku(): Boolean
 
+    /**
+     * Vše, co může selhat a trvá, ještě než ostrá část zmizí: její obrazovka vstupu pak neúspěch ukáže. Android nemá
+     * co připravit, o zkoušce rozhodne až její proces.
+     */
+    suspend fun priprav(nova: Boolean): Boolean = true
+
     suspend fun spust(nova: Boolean, kontext: Any?): Boolean
 }
 
@@ -87,12 +96,17 @@ internal class PrepinacZkouskyOstry(private val operace: OperaceZkousky) : Prepi
     /** Návrat je potvrzený, ale značka nešla smazat: do konce procesu se k ní nepřihlíží (prodej se nezablokuje). */
     private var potvrzenoBezSmazani = false
 
+    /** Běží [OperaceZkousky.priprav]; návrat do popředí při ní nesmí ostrou část schovat (jen hlavní vlákno). */
+    private var pripravujeSe = false
+
     override val dostupny = true
     override val znacka: StateFlow<StavZnacky> = stav.asStateFlow()
     override val nezacala: StateFlow<Boolean> = bezZacatku.asStateFlow()
 
     /** Synchronně v `onStart` hlavní Activity, dřív než se vykreslí první snímek. */
     fun overZnacku() {
+        // značka na disku patří zkoušce, která teprve vzniká
+        if (pripravujeSe) return
         stav.value = if (!potvrzenoBezSmazani && operace.znackaExistuje()) StavZnacky.JE else StavZnacky.NENI
     }
 
@@ -121,16 +135,28 @@ internal class PrepinacZkouskyOstry(private val operace: OperaceZkousky) : Prepi
         if (!operace.zapisZnacku()) return VysledekOtevreni.ZNACKA_NEZAPSANA
         val drivejsi = stav.value
         val drivejsiPotvrzeni = potvrzenoBezSmazani
-        potvrzenoBezSmazani = false
-        bezZacatku.value = false
-        stav.value = StavZnacky.JE
-        if (operace.spust(nova, kontext)) return VysledekOtevreni.OTEVRENA
+        val spusteno = priprav(nova) && run {
+            potvrzenoBezSmazani = false
+            bezZacatku.value = false
+            stav.value = StavZnacky.JE
+            operace.spust(nova, kontext)
+        }
+        if (spusteno) return VysledekOtevreni.OTEVRENA
         // nová zkouška se vůbec nespustila: přechodová obrazovka by mluvila o zkoušce, která nebyla
         if (drivejsi == StavZnacky.NENI) {
             potvrzenoBezSmazani = !operace.smazZnacku() || drivejsiPotvrzeni
             stav.value = StavZnacky.NENI
         }
         return VysledekOtevreni.NESPUSTENO
+    }
+
+    private suspend fun priprav(nova: Boolean): Boolean {
+        pripravujeSe = true
+        return try {
+            operace.priprav(nova)
+        } finally {
+            pripravujeSe = false
+        }
     }
 
     override suspend fun potvrdNavrat() {

@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.zkouska
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import platform.Foundation.NSNotificationCenter
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import kotlin.test.Test
@@ -10,7 +11,22 @@ import kotlin.test.assertTrue
 class StartIosZnackaTest {
     private val pozorovane = mutableListOf<Pair<String?, () -> Unit>>()
 
-    private fun sleduj(prepinac: PrepinacZkousky) = sledujZnackuIos(prepinac) { jmeno, akce ->
+    private class FakeRizeni : BehZkousky {
+        var navratu = 0
+        override val beh = MutableStateFlow<ZkusebniBeh?>(null)
+
+        override fun predNavratem() {
+            navratu++
+        }
+
+        override fun stromSlozen(beh: ZkusebniBeh) = false
+
+        override fun stromOdebran(beh: ZkusebniBeh) = Unit
+    }
+
+    private val rizeni = FakeRizeni()
+
+    private fun sleduj(prepinac: PrepinacZkousky) = sledujZnackuIos(prepinac, rizeni) { jmeno, akce ->
         pozorovane += jmeno to akce
         {}
     }
@@ -46,6 +62,8 @@ class StartIosZnackaTest {
             navrat()
             assertEquals(if (naDisku) StavZnacky.JE else StavZnacky.NENI, prepinac.znacka.value)
         }
+        // limit pobytu na pozadí se posoudí ve stejnou chvíli, při startu ne
+        assertEquals(3, rizeni.navratu)
     }
 
     @Test
@@ -54,7 +72,7 @@ class StartIosZnackaTest {
         assertTrue(pozorovane.isEmpty())
         assertEquals(StavZnacky.NENI, PrepinacNedostupny.znacka.value)
         // výchozí pozorovatel: skutečné oznámení bez přepínače nic neudělá
-        sledujZnackuIos(PrepinacNedostupny)
+        sledujZnackuIos(PrepinacNedostupny, null)
         NSNotificationCenter.defaultCenter.postNotificationName(UIApplicationWillEnterForegroundNotification, null)
     }
 }

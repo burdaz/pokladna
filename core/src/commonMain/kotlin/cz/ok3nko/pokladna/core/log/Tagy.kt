@@ -14,4 +14,7 @@ object Tagy {
     const val TISK = "Tisk"
     const val UI = "Ui"
     const val LOG = "Log"
+
+    /** Zkouška na iPhonu píše do logu ostré evidence: její řádky mají `Zkouska` nebo `Zkouska.<oblast>` (docs/56). */
+    const val ZKOUSKA = "Zkouska"
 }
