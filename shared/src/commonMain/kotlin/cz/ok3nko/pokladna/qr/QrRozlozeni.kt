@@ -16,8 +16,8 @@ internal val MIN_MODUL = 2.6f.dp
 
 /**
  * Strana QR kódu i s tichou zónou (vše v px): celá [sirka], na nízkém displeji jen tolik, aby se do [vyrez]u vešlo
- * i [ostatni] (pruh, částka a mezery). Kdyby modul klesl pod [minModul], nezmenšuje se vůbec: částka by se stejně
- * nevešla celá a obsah se posouvá. [modulu] = velikost matice bez tiché zóny.
+ * i [ostatni] (pruh, částka a mezery). Kdyby modul klesl pod [minModul], nezmenšuje se vůbec: čitelnost kódu má
+ * přednost a k částce se posouvá. [modulu] = velikost matice bez tiché zóny.
  */
 internal fun stranaQr(sirka: Int, vyrez: Int, ostatni: Int, modulu: Int, minModul: Float): Int {
     val zbyva = vyrez - ostatni

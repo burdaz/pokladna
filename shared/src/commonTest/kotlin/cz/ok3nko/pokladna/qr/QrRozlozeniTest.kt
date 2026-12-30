@@ -31,7 +31,7 @@ class QrRozlozeniTest {
         }
     }
 
-    /** Pod nejmenší modul se nejde: částka by se nevešla ani tak, kód proto zůstane celý a obsah se posouvá. */
+    /** Pod nejmenší modul se nejde: čitelnost má přednost, kód zůstane celý a k částce se posouvá. */
     @Test
     fun podNejmensiModulSeNezmensuje() {
         val nejmensi = 128 // 2,6 × (41 + 8) = 127,4
