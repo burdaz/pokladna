@@ -24,7 +24,7 @@
     <string name="export_state_verified">Uloženo a ověřeno %1$s · otisk %2$s</string>
     <string name="export_state_outdated">Export je zastaralý (po obnově zálohy, smazání roku nebo novém čísle dokladu roku). Vytvořte nový.</string>
     <string name="export_block_unconfirmed">%1$d tržeb roku nemá potvrzení FS (čekají nebo nejsou zaevidované).</string>
-    <string name="export_block_reservation">Rok má otevřenou QR platbu. Pokud zákazník zaplatil, stiskněte Zaplaceno; zrušte ji, jen když nezaplatil.</string>
+    <string name="export_block_reservation">Rok má otevřenou QR platbu. Pokud zákazník zaplatil, stiskněte Zaplaceno. Zrušte ji, jen když nezaplatil.</string>
     <string name="export_block_qr">QR platba zaplacená před restartem řady nebo před obnovou čeká na rozhodnutí na Prodeji.</string>
     <string name="export_go_eet">Stav EET</string>
     <string name="export_go_sale">Prodej</string>
@@ -96,7 +96,7 @@
     <string name="export_err_untrusted_time">Datum a čas telefonu nejsou ověřené – úplný export teď nejde založit. Opravte datum a čas v telefonu, případně je potvrďte na Prodeji.</string>
     <string name="export_err_db">Databáze je teď nedostupná.</string>
     <string name="export_err_unexpected">Neočekávaná chyba.</string>
-    <string name="export_err_write">Zápis selhal; soubor v cíli může být neúplný – smažte ho a uložte znovu.</string>
+    <string name="export_err_write">Zápis selhal. Soubor v cíli může být neúplný – smažte ho a uložte znovu.</string>
     <string name="export_err_write_ios">Zápis selhal. Nahrazovaný soubor už mohl být odstraněn a nový může chybět nebo být neúplný – uložte znovu, nejlépe pod novým názvem.</string>
     <string name="export_err_read">Soubor se možná uložil, ale nejde zpětně přečíst – ověření neproběhlo. Uložte jinam.</string>
     <string name="export_err_leftover">Soubor v cíli obsahuje zbytek starého obsahu – uložte do nového souboru.</string>

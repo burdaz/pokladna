@@ -8,9 +8,9 @@
     <string name="error_paid_before_restart">Tuto QR nejde zrušit: platba za ni byla potvrzena (Zaplaceno) před restartem řady. Otevřete QR a stiskněte Zaplaceno, nebo dokončete rozhodnutí o zařízení.</string>
 
     <string name="card_tag_title">Značka zařízení se nezapsala</string>
-    <string name="card_tag_text">Prodej čeká, dokud se značka tohoto telefonu nezapíše. Zkuste to znovu; zápis se zopakuje i při dalším otevření aplikace.</string>
+    <string name="card_tag_text">Prodej čeká, dokud se značka tohoto telefonu nezapíše. Zkuste to znovu. Zápis se zopakuje i při dalším otevření aplikace.</string>
     <string name="tag_retry">Zkusit zapsat značku</string>
-    <string name="tag_retry_failed">Značka se zatím nezapsala. Zkuste to za chvíli; zápis se zopakuje i při dalším otevření aplikace.</string>
+    <string name="tag_retry_failed">Značka se zatím nezapsala. Zkuste to za chvíli. Zápis se zopakuje i při dalším otevření aplikace.</string>
 
     <!-- Onboarding PRODUKCE: odpovědnost a certifikát -->
     <string name="onb_prod_responsibility_text">Aplikace je open-source nástroj bez záruky. Za správné evidování tržeb a plnění povinností vůči FS odpovídáte vy. V ostrém provozu se každá tržba skutečně eviduje u FS. Pokračováním se na tomto telefonu založí evidence.</string>
@@ -43,7 +43,7 @@
     <string name="dev_z_confirm_unused">Ověřil(a) jsem, že vybrané Z nebylo dříve použito na tomto ani jiném telefonu</string>
     <string name="dev_incomplete_confirm">Ověřil(a) jsem, že vybrané Z nepoužívá jiná kopie</string>
     <string name="onb_prod_previous_set_aside">Předchozí evidence byla odložena (poškozená) a může obsahovat neodeslané tržby. Pokračováním založíte novou.</string>
-    <string name="dev_unsent_note">Měl-li původní telefon nebo předchozí instalace neodeslané tržby, dosílejte je tam nebo ověřte v DIS+; tento telefon je neodešle.</string>
+    <string name="dev_unsent_note">Měl-li původní telefon nebo předchozí instalace neodeslané tržby, dosílejte je tam nebo ověřte v DIS+. Tento telefon je neodešle.</string>
     <string name="dev_unsent_note_restored">Neodeslané tržby ze zálohy odešle tento telefon, jakmile má platný certifikát. Prodeje po záloze v něm nejsou, musí je odeslat starý telefon. Na starém telefonu už neprodávejte. ID pokladny zůstává stejné.</string>
     <string name="dev_dialog_original_unused_note">ID pokladny zůstává stejné jako na originále. Originál i tento telefon nikdy nepoužívejte současně.</string>
     <string name="onb_dev_z_exhausted">Všechna čísla zařízení jsou vyčerpána. Prodej na tomto telefonu nelze zahájit, nahlaste chybu.</string>
@@ -62,7 +62,7 @@
     <string name="dev_dialog_restart">Řada čísel účtenek se vrátila zpět. Prodej je zastaven, dokud nezvolíte nové číslo zařízení.</string>
     <string name="dev_dialog_question">Jak se používá tento telefon?</string>
     <string name="dev_dialog_other_phone">Jiný telefon (výchozí)</string>
-    <string name="dev_dialog_other_phone_hint">Evidence se přenesla; zvolíte nové Z.</string>
+    <string name="dev_dialog_other_phone_hint">Evidence se přenesla, zvolíte nové Z.</string>
     <string name="dev_dialog_same_phone">Tentýž telefon, data nebyla přenesena</string>
     <string name="dev_dialog_same_phone_confirm_title">Potvrdit původní telefon?</string>
     <string name="dev_dialog_same_phone_confirm_text">Potvrzujete, že (a) se s touto evidencí na jiném zařízení neprodává a (b) evidence obsahuje všechna čísla, která tento telefon přidělil. Při pochybnostech zvolte Jiný telefon.</string>
@@ -90,7 +90,7 @@
     <string name="dev_qr_yes">Ano, přišla</string>
     <string name="dev_qr_unknown">Nevím</string>
     <string name="dev_qr_no">Ne, nepřišla</string>
-    <string name="dev_qr_not_recorded">Stisk se nezapsal. Opravte hodiny telefonu a zkuste to znovu; Z zatím nevolte.</string>
+    <string name="dev_qr_not_recorded">Stisk se nezapsal. Opravte hodiny telefonu a zkuste to znovu, Z zatím nevolte.</string>
     <string name="dev_qr_failed">Platbu se nepodařilo poznamenat. Zkuste to znovu.</string>
     <string name="dev_qr_failed_storage_full">V telefonu došlo místo, platbu se nepodařilo poznamenat. Uvolněte místo a zkuste to znovu.</string>
     <string name="dev_qr_no_confirm_title">Platba opravdu nepřišla?</string>

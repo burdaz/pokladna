@@ -85,7 +85,7 @@
     <string name="closure_confirm_text">Uloží se neměnný záznam součtů od %1$s do teď. Uzávěrku nejde změnit ani smazat.</string>
     <string name="closure_confirm_text_unknown">Uloží se neměnný záznam součtů od poslední uzávěrky do teď. Uzávěrku nejde změnit ani smazat.</string>
     <string name="closure_confirm_text_first">Uloží se neměnný záznam součtů od začátku evidence do teď. Uzávěrku nejde změnit ani smazat.</string>
-    <string name="closure_confirm_note">Storno a odesílání do EET fungují dál; pozdější storno se započítá do další uzávěrky.</string>
+    <string name="closure_confirm_note">Storno a odesílání do EET fungují dál. Pozdější storno se započítá do další uzávěrky.</string>
     <plurals name="closure_confirm_unconfirmed">
         <item quantity="one">%1$d tržba není potvrzená FS (z toho nezaevidováno %2$d) – uzávěrka ji zaznamená tak, jak je teď.</item>
         <item quantity="few">%1$d tržby nejsou potvrzené FS (z toho nezaevidováno %2$d) – uzávěrka je zaznamená tak, jak jsou teď.</item>

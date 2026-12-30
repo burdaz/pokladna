@@ -51,7 +51,7 @@
     <string name="delete_block_new_sale">Smazat půjde po dalším prodeji letošního roku, který potvrdí Finanční správa. Kvůli mazání prodej nezadávejte, počkejte na skutečný.</string>
     <string name="delete_block_waiting">Rok obsahuje tržby, které čekají na odeslání nebo na potvrzení.</string>
     <string name="delete_block_rejected">Finanční správa odmítla tržby tohoto roku (počet: %1$s). Dokud nejsou zaevidované, smazat rok nejde. Ve Stavu EET je můžete zařadit znovu se stejnými údaji. Oprava jejich údajů v aplikaci zatím není.</string>
-    <string name="delete_block_open_qr">Právě je otevřená QR platba. Pokud zákazník zaplatil, stiskněte Zaplaceno; zrušte ji, jen když nezaplatil.</string>
+    <string name="delete_block_open_qr">Právě je otevřená QR platba. Pokud zákazník zaplatil, stiskněte Zaplaceno. Zrušte ji, jen když nezaplatil.</string>
     <string name="delete_block_unresolved_qr">QR platba zaplacená před restartem řady nebo před obnovou čeká na rozhodnutí. Rozhodněte o ní na Prodeji.</string>
     <string name="delete_block_new_year_qr">Některé QR platby s číslem roku %1$d byly zaplacené až v roce %2$d. Smazat půjde, až rok %2$d skončí a Finanční správa pak potvrdí první další prodej.</string>
     <string name="delete_block_older_export">Rok %1$d má novější ověřený export. Použijte nejnovější soubor exportu: %2$s</string>
