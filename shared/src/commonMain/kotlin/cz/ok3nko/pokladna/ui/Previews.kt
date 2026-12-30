@@ -649,6 +649,17 @@ private fun ProdejQrBezUctuPreview() = Obal {
 @Composable
 private fun QrObrazovkaPreview() = Obal { QrObsah(qrStav(), QrAkce.Zadne) }
 
+/** Nízké displeje: kód je menší, aby pod ním byla vidět celá částka. */
+@Preview(widthDp = 360, heightDp = 640)
+@Composable
+private fun QrObrazovkaNizkaPreview() = Obal { QrObsah(qrStav(), QrAkce.Zadne) }
+
+@Preview(widthDp = 375, heightDp = 667)
+@Composable
+private fun QrObrazovkaNizkaKombinovanaPreview() = Obal {
+    QrObsah(qrStav().copy(rezervace = REZERVACE_QR.copy(celkem = Halere(35_000))), QrAkce.Zadne)
+}
+
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun QrObrazovkaTmavaPreview() = Obal(tmave = true) { QrObsah(qrStav(), QrAkce.Zadne) }

@@ -363,7 +363,8 @@ private fun PosuvnyObsah(
         val vyrez = maxHeight.value
         val spodek = vysky.spodek + if (uiState.maCiziQr) VYSKA_RADKU_QR.value + MEZERA_PRODEJE.value else 0f
         val klid = with(LocalDensity.current) { klidovyPosun(vyrez, spodek).dp.roundToPx() }
-        LaunchedEffect(klid, uiState.maKartuVysledku) {
+        // i po vyřízení cizí QR: kvůli její kartě je obrazovka odjetá a platby by zůstaly mimo výřez
+        LaunchedEffect(klid, uiState.maKartuVysledku, uiState.maCiziQr) {
             withFrameNanos {}
             if (uiState.maKartuVysledku) karta.bringIntoView() else posun.scrollTo(klid)
         }
@@ -725,33 +726,36 @@ private fun PredvolbaVRade(p: Predvolba, povoleno: Boolean, akce: ProdejAkce) {
         shape = MaterialTheme.shapes.large,
         contentPadding = ODSAZENI_PREDVOLBY_V_RADE,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = p.nazev,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(text = formatKc(p.cena), style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        }
+        NazevACena(p)
+    }
+}
+
+/** Název a pod ním cena: dlouhý název se zkrátí, cena zůstane vždy celá. */
+@Composable
+private fun NazevACena(p: Predvolba) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = p.nazev,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(text = formatKc(p.cena), style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }
 
 private val ODSAZENI_PREDVOLBY_V_RADE = PaddingValues(5.dp)
+private val ODSAZENI_PREDVOLBY_V_PANELU = PaddingValues(horizontal = 24.dp, vertical = 5.dp)
 
 @Composable
 private fun TlacitkoPredvolby(p: Predvolba, povoleno: Boolean, akce: ProdejAkce) {
     OutlinedButton(
         onClick = { akce.onPredvolba(p) },
         enabled = povoleno,
+        contentPadding = ODSAZENI_PREDVOLBY_V_PANELU,
         modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
     ) {
-        Text(
-            text = "${p.nazev} · ${formatKc(p.cena)}",
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        NazevACena(p)
     }
 }
 
