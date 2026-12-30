@@ -20,7 +20,7 @@ enum class StavOznameni {
 
 /** Co umí platforma; implementace `Oznameni.android.kt` a `Oznameni.ios.kt`. */
 internal interface OznameniPlatformy {
-    /** iPhone připomíná jen čekající tržby, „evidence neběží“ neposílá; UI podle toho volí text. */
+    /** iPhone neposílá „evidence neběží“ (ostatní oznámení ano); UI podle toho volí text. */
     val jenCekajiciTrzby: Boolean get() = false
 
     fun stav(): StavOznameni

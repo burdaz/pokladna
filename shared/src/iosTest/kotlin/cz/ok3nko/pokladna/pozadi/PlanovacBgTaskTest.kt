@@ -169,14 +169,13 @@ class PlanovacBgTaskTest {
         assertTrue(s.oznameni.volani.isEmpty(), "${s.oznameni.volani}")
     }
 
-    /** O7 (K-D3): stejný termín lhůty se znovu nezadá (opakovaná dávka, odchod), jiný ano, po zrušení znovu. */
+    /** O7 (K-D3): stejný termín lhůty se znovu nezadá (opakovaná dávka), jiný ano, po zrušení znovu. */
     @Test
     fun lhutaStejnyTerminZnovuNezada() {
         val s = S(setOf(PROD), ted = ted)
         val st = stavFronty(1, nejstarsi = ted - 3_600)
         s.planovac.poDavce(PROD, st)
         s.planovac.poDavce(PROD, st)
-        s.planovac.priOdchodu(PROD, st)
         assertEquals(1, s.oznameni.naplanovano(DruhOznameni.LHUTA).size)
         assertEquals(ted - 3_600 + 40 * 3_600L, s.oznameni.terminy.first(), "termín první (a jediné) lhůty")
         s.planovac.poDavce(PROD, stavFronty(1, nejstarsi = ted - 1_800))
@@ -193,8 +192,46 @@ class PlanovacBgTaskTest {
         s.planovac.naplanujUpozorneni(PROD, ted + 3_600)
         s.planovac.priOdchodu(PROD, stavFronty(1, nejstarsi = ted - 100))
         val druhy = s.oznameni.volani.filterIsInstance<Volani.Naplanuj>().map { it.druh }
-        assertEquals(listOf(DruhOznameni.R7, DruhOznameni.PRIPOMINKA, DruhOznameni.LHUTA), druhy)
-        assertEquals(listOf(ted + 3_600, ted + 7_200, ted - 100 + 40 * 3_600L), s.oznameni.terminy)
+        assertEquals(
+            listOf(DruhOznameni.R7, DruhOznameni.PRIPOMINKA, DruhOznameni.R7, DruhOznameni.LHUTA),
+            druhy,
+            "R7 při odchodu znovu, stejný termín",
+        )
+        assertEquals(listOf(ted + 3_600, ted + 7_200, ted + 3_600, ted - 100 + 40 * 3_600L), s.oznameni.terminy)
+    }
+
+    /** Oznámení povolená až po vzniku čekající tržby: budoucí termíny se při odchodu zadají znovu, prošlé ne. */
+    @Test
+    fun priOdchoduSeBudouciTerminyZadajiZnovu() {
+        var t = ted
+        val oznameni = ZaznamOznameni()
+        val planovac = PlanovacBgTask(ZaznamUloh(), oznameni, setOf(PROD), { t }, { false }, null)
+        val r7 = ted + 24 * 3_600L
+        val lhuta = ted + 40 * 3_600L
+        val stav = stavFronty(1, nejstarsi = ted)
+        planovac.naplanujUpozorneni(PROD, r7)
+        planovac.poDavce(PROD, stav)
+
+        fun zadanoPriOdchodu(): List<Pair<DruhOznameni, Long>> {
+            oznameni.volani.clear()
+            oznameni.terminy.clear()
+            planovac.priOdchodu(PROD, stav)
+            return (oznameni.volani.filterIsInstance<Volani.Naplanuj>().map { it.druh } zip oznameni.terminy)
+                .filter { it.first != DruhOznameni.PRIPOMINKA }
+        }
+        repeat(2) {
+            assertEquals(listOf(DruhOznameni.R7 to r7, DruhOznameni.LHUTA to lhuta), zadanoPriOdchodu())
+        }
+        t = r7
+        assertEquals(listOf(DruhOznameni.LHUTA to lhuta), zadanoPriOdchodu(), "prošlá R7 se neopakuje")
+        t = lhuta
+        assertEquals(emptyList(), zadanoPriOdchodu(), "prošlá lhůta se neopakuje")
+        // po odeslání všeho a zrušení se nic nevrací
+        t = ted
+        planovac.zrusUpozorneni(PROD)
+        oznameni.volani.clear()
+        planovac.priOdchodu(PROD, stavFronty(0))
+        assertEquals(emptyList(), oznameni.volani.filterIsInstance<Volani.Naplanuj>())
     }
 
     /**

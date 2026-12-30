@@ -18,7 +18,7 @@ Logo a texty účtenky jsou uložené v aplikaci a v záloze a jsou i v každém
 
 Databáze je **vyloučená ze zálohy telefonu**, sama se na Disk Google ani do nového telefonu nepřenese. Aplikace sama od sebe prodeje nemaže. Ukončený rok z ní můžete po uložení exportu smazat vy, pokud všechny jeho tržby potvrdila Finanční správa. Záznam událostí a uzávěrky zůstanou. Zbytky smazaných údajů ve volném místě databáze, kopie databáze uložené před aktualizací nebo obnovou a databáze odložené po poškození mohou v úložišti aplikace zůstat, dokud ji neodinstalujete nebo nesmažete její data. Tím se smaže všechno (na iPhonu kromě položek v Keychainu), i tržby, které se ještě neodeslaly. Co už dostala Finanční správa, aplikace smazat neumí.
 
-Na iPhonu je soukromý klíč certifikátu, jeho veřejná část (s EIČ) a stav číselné řady uložen v Keychainu s ochranou „jen toto zařízení“. Mohou zůstat v telefonu i po odinstalaci aplikace a jsou součástí zálohy iPhonu (iCloud nebo počítač). Do jiného telefonu se tyto položky z obnovené zálohy nepřenesou. Databáze tržeb se do zálohy iPhonu neukládá.
+Na iPhonu je soukromý klíč certifikátu, jeho veřejná část (s EIČ) a stav číselné řady uložen v Keychainu s ochranou „jen toto zařízení“. Mohou zůstat v telefonu i po odinstalaci aplikace a jsou součástí zálohy iPhonu (iCloud nebo počítač). Do jiného telefonu se tyto položky z obnovené zálohy nepřenesou. Než telefon předáte dál, smažte ho volbou Smazat obsah a nastavení. Databáze tržeb se do zálohy iPhonu neukládá.
 
 ## Komu aplikace údaje posílá
 
@@ -60,7 +60,7 @@ Volba „Jen vyzkoušet“ otevře aplikaci ve zkušebním režimu, který **nic
 - neposílá autorovi hlášení o pádech,
 - sama nesdílí data s nikým kromě Finanční správy a tiskárny, kterou si vyberete.
 
-Oznámení, například že tržba čeká na odeslání, vytváří telefon sám. Neobsahují částky, čísla dokladů ani EIČ a nikam se neposílají. V iPhonu se místní oznámení ukazují jen v ostrém provozu (PRODUKCE). Volba „Nezhasínat displej“ v iPhonu se ukládá v databázi pokladny v telefonu a je součástí zálohy z aplikace.
+Oznámení, například že tržba čeká na odeslání, vytváří telefon sám. Neobsahují částky, čísla dokladů ani EIČ a nikam se neposílají. Oznámení o tržbách se v iPhonu ukazují jen v ostrém provozu. Verze z TestFlightu navíc upozorní na konec své platnosti. Volba „Nezhasínat displej“ v iPhonu se ukládá v databázi pokladny v telefonu a je součástí zálohy z aplikace.
 
 Nainstalujete-li aplikaci z obchodu Google Play, zpracovává Google údaje o instalaci podle vlastních zásad. Autorovi může ukázat souhrnné statistiky a technické údaje o pádech z telefonů, jejichž majitelé sdílení těchto údajů v Androidu povolili. Aplikace sama k tomu nic nepřidává.
 
@@ -88,7 +88,7 @@ The app **sends no data to the author or third parties** and has no server. It i
 
 Sales, closures, an event log, seller details (name, address, company ID, bank account for QR payments) and settings are stored **only on your phone**. On Android, the private key of your certificate is kept in Android Keystore and cannot be exported. On iPhone it is kept in the Keychain (see below). The `.p12` file and its password are not stored. The database is excluded from phone backup and, on Android, from device transfer. The app never deletes sales on its own. After saving an export you can delete a closed year from the app, provided the Financial Administration has confirmed all its sales. The event log and closings remain. Traces of deleted data in free database space, database copies made before an update or restore and databases set aside after corruption may stay in the app's storage until you uninstall the app or clear its data. Uninstalling the app or clearing its data deletes everything (except the Keychain items on iPhone), including sales not yet sent. Data already received by the Administration cannot be deleted by the app.
 
-On iPhone, the certificate's private key, its public part (with your EET ID) and the receipt numbering state are stored in the Keychain with "this device only" protection. They may remain on the phone after the app is uninstalled and are included in an iPhone backup (iCloud or computer). These items are not transferred to a different phone from a restored backup. The sales database is not included in the iPhone backup.
+On iPhone, the certificate's private key, its public part (with your EET ID) and the receipt numbering state are stored in the Keychain with "this device only" protection. They may remain on the phone after the app is uninstalled and are included in an iPhone backup (iCloud or computer). These items are not transferred to a different phone from a restored backup. Before handing the phone over, use Erase All Content and Settings. The sales database is not included in the iPhone backup.
 
 The logo and texts on the receipt are stored in the app and in the backup, and they appear in every shared receipt PDF and printout. The texts may contain your contact details. The original image and its metadata (EXIF, location) are not stored.
 
@@ -102,7 +102,7 @@ No analytics, ads or crash reporting to the author. If you install the app from 
 
 If you install via TestFlight, Apple passes crash reports, usage data and any feedback you send to the developer under its own terms. The app adds nothing to them.
 
-Local notifications, for example that a sale is waiting to be sent, are created on the phone, contain no amounts or receipt numbers and are not sent anywhere.
+Local notifications, for example that a sale is waiting to be sent, are created on the phone, contain no amounts or receipt numbers and are not sent anywhere. On iPhone, sale notifications appear only in live use, and a TestFlight version also warns before it expires.
 
 A local diagnostic log leaves the phone only when you share it yourself. It contains times, receipt numbers, results, error types and, after a crash, the app version and code location. It takes at most 2.5 MB, and trial mode keeps its own log of the same size. Passwords, keys, e-mails, account numbers, tax IDs and messages are not logged, and recognised patterns are masked as a precaution, which cannot be fully guaranteed. The shared file also contains the app and operating system version, phone model and time zone. After a crash, the phone's operating system also keeps its own technical crash record, which, unlike the app's log, may include the error text. The app cannot change it and does not send it to anyone. Other apps cannot read it without special permission. A computer you have allowed to access the phone can. It leaves the phone only according to your system's diagnostics sharing settings. If you allow sharing with app developers (Google Play on Android, "Share With App Developers" on iPhone), Google or Apple may show crash details to the author.
 

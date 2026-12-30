@@ -24,7 +24,7 @@ enum class DruhChybyEvidence {
     MIGRACE_SELHALA,
     OBECNA,
 
-    /** DB prostředí tohoto sestavení není povolená (PRODUKCE v iOS release). */
+    /** DB prostředí tohoto sestavení není povolená (vypnutá PRODUKCE, od C4 žádné vydané). */
     OSTRY_PROVOZ_NEDOSTUPNY,
 }
 
@@ -41,7 +41,7 @@ sealed interface StartStav {
     data object BlokaceDb : StartStav
 
     /**
-     * Tato verze ostrý provoz nemá a v telefonu po něm nic není (iPhone, docs/56 kap. 6.1): jen vyzkoušet. Zbylé
+     * Sestavení s vypnutou PRODUKCÍ a v telefonu po ní nic není (docs/56 kap. 6.1): jen vyzkoušet. Zbylé
      * produkční soubory jsou dál [Evidence], mohou v nich být neodeslané tržby.
      */
     data object JenZkouska : StartStav
@@ -103,7 +103,7 @@ internal class StartViewModel(private val zdroj: ZdrojJadra, private val soubory
 
         is OtevreniVysledek.SchemaNeodpovida -> StartStav.Evidence(DruhChybyEvidence.OBECNA, "SchemaNeodpovida")
 
-        // prostředí buildu není povolené (např. PRODUKCE v iOS release): trvalá karta, ne věčné „Načítám…“
+        // prostředí buildu není povolené (vypnutá PRODUKCE): trvalá karta, ne věčné „Načítám…“
         is OtevreniVysledek.NeocekavanaChyba ->
             if (v.typ == NEPOVOLENA_DB) {
                 StartStav.Evidence(DruhChybyEvidence.OSTRY_PROVOZ_NEDOSTUPNY, null)

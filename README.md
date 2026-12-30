@@ -5,8 +5,8 @@ Jednoduchá open-source pokladna pro prodejce ve stánku s evidencí tržeb **EE
 **Umí:**
 
 - prodej na pár ťuknutí, číselník a vlastní tlačítka pro zboží, bez účtu a přihlašování,
-- platbu hotově, převodem přes QR kód (SPAYD) i kombinovanou (část hotově, zbytek přes QR), jestli platba dorazila, kontroluje prodejce,
-- odeslání každé tržby do EET 2.0, bez signálu tržba počká v telefonu a odešle se, až se připojení vrátí,
+- platbu hotově, převodem přes QR kód (SPAYD) i kombinovanou (část hotově, zbytek přes QR). Jestli platba dorazila, kontroluje prodejce.
+- odeslání každé tržby do EET 2.0 (bez signálu počká v telefonu a odešle se, až se připojení vrátí),
 - storno (i části prodeje), vratku bez dokladu, historii a uzávěrku směny s kontrolou hotovosti,
 - účtenku pro zákazníka: tisk na 58/80mm tiskárně ESC/POS přes Bluetooth (na Androidu LE i Classic, na iPhonu jen LE), systémový tisk Androidu nebo PDF k odeslání, s vlastním textem a logem,
 - export tržeb do CSV, nešifrovanou zálohu dat do souboru a obnovu ze zálohy v telefonu bez tržeb,

@@ -6,6 +6,7 @@ import cz.ok3nko.pokladna.cas.modulNastaveniCasu
 import cz.ok3nko.pokladna.core.db.ulozisteDb
 import cz.ok3nko.pokladna.log.inicializujLogovani
 import cz.ok3nko.pokladna.log.logovaniProcesu
+import cz.ok3nko.pokladna.oznameni.PoPovoleniOznameni
 import cz.ok3nko.pokladna.platnost.TAG_PLATNOST
 import cz.ok3nko.pokladna.platnost.UNCentrumOznameniBuildu
 import cz.ok3nko.pokladna.platnost.naplanujOznameniBuildu
@@ -50,6 +51,7 @@ fun startPokladnaDi() {
             module {
                 includes(zakladniModulIos(logovani))
                 single<ZdrojPlatnostiBuildu> { ZdrojPlatnostiBuildu { platnost } }
+                single { PoPovoleniOznameni { planujOznameniBuildu(KoinPlatform.getKoin(), platnost) } }
                 if (stav is StavStartu.Povoleno) {
                     val zkouska = if (ZKOUSKA_POVOLENA_IOS) ::zkusebniBeh else null
                     includes(
@@ -91,7 +93,7 @@ private fun zkusebniBeh(sdilene: SdileneSluzbyIos): ZkusebniBeh? {
     )
 }
 
-/** Log (jednou) a plánování oznámení o konci platnosti buildu; mimo hlavní vlákno, selhání jen do logu. */
+/** Log a plán oznámení o konci platnosti buildu (start, povolení oznámení), mimo hlavní vlákno; chyba jen do logu. */
 private fun planujOznameniBuildu(koin: Koin, platnost: PlatnostBuildu?) {
     val logger = koin.getOrNull<Logger>()
     logger?.i(tag = TAG_PROSTREDI) {

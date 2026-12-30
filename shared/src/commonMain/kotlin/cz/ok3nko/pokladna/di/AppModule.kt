@@ -120,7 +120,7 @@ internal fun appModule() = module {
         val zdrojTextu = get<ZdrojTextuUctenky>()
         UctenkaTextyViewModel(get(), { nactiTextyVzoru(zdrojTextu.nacti()) { getString(it) } })
     }
-    // logo účtenky: dekodér obrázku dodává platforma (iOS do „iOS release“ nepodporuje), soubory sdílí export
+    // logo účtenky: dekodér obrázku dodává platforma, soubory sdílí export
     viewModel { LogoViewModel(get(), get(), get()) }
     viewModel { VratkaViewModel(get(), get(), get(), get(), getOrNull(), getOrNull()) }
     viewModel { params -> StornoViewModel(params.get(), get(), get(), get(), getOrNull(), getOrNull()) }

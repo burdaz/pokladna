@@ -46,6 +46,7 @@
 #       pozadi/PraceNaPozadiIos.kt a di/PokladnaDi.kt
 #   P11 zapnutí PRODUKCE na iPhonu (docs/54 kap. 8.2): `PRODUKCE_POVOLENA_IOS` definovaná právě jednou, v
 #       di/PlatformaPozadi.ios.kt jako `private const val … = true|false` (literál, nic dalšího na řádku)
+# Čísla pravidel nejsou kódy blokace v aplikaci („PROSTŘEDÍ-P11“ = vývojová instalace, docs/54 kap. 4.3).
 # Rozsah P1–P5, P9 a P11: `shared/src/**/*.kt`, `androidApp/src/**/*.kt` (i src/debug, src/release), `iosApp/**/*.swift`;
 # testové zdroje (`<modul>/src/*Test`, `<modul>/src/test`, ukotveno ke kořeni modulu) vyňaté. Povolené soubory přesnou celou cestou.
 # Komentáře se nevynechávají (zákaz platí i pro ně – stačí je přeformulovat). Literály

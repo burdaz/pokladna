@@ -85,7 +85,7 @@ internal fun souboryProdukce(uloziste: () -> UlozisteDb) = SouboryProdukce {
 }
 
 /**
- * Ostrý provoz v tomto sestavení není (iPhone před C4) a v telefonu po něm nejsou žádná data: jen pak se smí tvrdit,
+ * Ostrý provoz v tomto sestavení není (vypnutá PRODUKCE) a v telefonu po něm nejsou žádná data: jen pak se smí tvrdit,
  * že ostrá pokladna neexistuje (docs/56 kap. 6.1). Nejistota = `false`.
  */
 internal suspend fun StavJadra.Chyba.ostryProvozNeni(soubory: SouboryProdukce): Boolean =

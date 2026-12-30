@@ -126,11 +126,8 @@ class ProdukceNaIphonuTest {
         assertIs<StavRelace.ZadnaDb>(relace.stav.value)
         koin.cekejNaStart(StartStav.Onboarding)
         koin.overZkouskuBezPokladny()
-        // Q11 A: povinné potvrzení, Q13 A: karta a přepínač až s evidencí
+        // Q11 A: povinné potvrzení (kartu a přepínač bez evidence hlídá PozadiViewModelTest)
         assertTrue(koin.get<OnboardingViewModel>().stav.value.potvrditOdesilani)
-        val pozadi = koin.get<PozadiViewModel>().uiState.value
-        assertFalse(pozadi.karta)
-        assertFalse(pozadi.nezhasinaniDostupne)
         assertFalse(domov.existuje("pokladna/pokladna-produkce.db"), "DB zakládá až onboarding")
     }
 
@@ -151,12 +148,27 @@ class ProdukceNaIphonuTest {
         assertEquals(EetEnvironment.PRODUKCE, core.prostredi)
         assertTrue(domov.existuje("pokladna/pokladna-produkce.db"))
         assertFalse(UpozorneniPriOtevreni.DbVZalozeTelefonu in core.upozorneni.value, "DB vyloučená ze zálohy iPhonu")
-        // přerušené nastavení: pokladna není, zkouška je dál dostupná a Start vede zpět do nastavení
+        // pokladna ještě není: zkouška je dál dostupná a Start vede zpět do nastavení
         cekejAz("jádro") { koin.get<ZdrojJadra>().stav.value is StavJadra.Otevreno }
         koin.cekejNaStart(StartStav.Onboarding)
         koin.overZkouskuBezPokladny()
         val pozadi = koin.get<PozadiViewModel>()
         cekejAz("karta") { pozadi.uiState.value.karta }
         assertTrue(pozadi.uiState.value.nezhasinaniDostupne)
+    }
+
+    /** Aplikace skončila uprostřed nastavení: nový proces evidenci otevře, potvrzení chce znovu a zkouška zůstává. */
+    @Test
+    fun preruseneNastaveniPoNovemSpusteni() {
+        sReleaseGrafem { koin -> assertTrue(koin.get<RelacePokladny>().zalozEvidenci()) }
+        sReleaseGrafem { koin ->
+            val relace = koin.get<RelaceDb>()
+            assertIs<OtevreniVysledek.Ok>(relace.znovuOtevrit())
+            koin.cekejNaStart(StartStav.Onboarding)
+            koin.overZkouskuBezPokladny()
+            val stav = koin.get<OnboardingViewModel>().stav.value
+            assertTrue(stav.potvrditOdesilani)
+            assertFalse(stav.odpovednostPotvrzena || stav.odesilaniPotvrzeno)
+        }
     }
 }
