@@ -35,7 +35,7 @@
         <item quantity="other">%1$d storen</item>
     </plurals>
     <string name="closure_storno_line">%1$s · z pokladny %2$s · převodem %3$s</string>
-    <string name="closure_returns_no_doc">z toho vratky bez prodeje %1$s</string>
+    <string name="closure_returns_no_doc">z toho vratky bez dokladu %1$s</string>
     <string name="closure_total_line">Hotově %1$s · QR %2$s · celkem %3$s</string>
     <plurals name="closure_expired">
         <item quantity="one">%1$d nepoužité číslo QR platby (propadlo, zůstává v evidenci jako doklad řady)</item>

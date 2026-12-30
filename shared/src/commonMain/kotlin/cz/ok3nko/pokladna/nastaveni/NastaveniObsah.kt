@@ -226,7 +226,7 @@ class AkceLimitu(
     }
 }
 
-/** Řádek „Limit vratky bez prodeje“: hodnota a vysvětlení; po ťuknutí pole v celých Kč s Uložit a Zrušit. */
+/** Řádek „Limit vratky bez dokladu“: hodnota a vysvětlení; po ťuknutí pole v celých Kč s Uložit a Zrušit. */
 @Composable
 private fun LimitVratky(uiState: NastaveniUiState, akce: AkceLimitu) {
     val rozmery = PokladnaTheme.rozmery
