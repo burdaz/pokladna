@@ -30,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.Lhuta
@@ -120,11 +119,25 @@ class HistorieAkce(
 /** Bezstavový obsah Historie (docs/36 kap. 2.3, 6.3). */
 @Composable
 fun HistorieObsah(uiState: HistorieUiState, akce: HistorieAkce, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxSize().safeDrawingPadding().padding(PokladnaTheme.rozmery.okraj)) {
+        val pismo = with(LocalDensity.current) { MaterialTheme.typography.titleMedium.fontSize.toDp() }
+        Sloupec(uiState, akce, tesno = maxHeight < pismo * MIN_VYSKA_V_PISMU)
+    }
+    if (uiState.dialogVse) DialogVse(uiState.odmitnute, akce)
+}
+
+/**
+ * Nejmenší výška obrazovky v násobcích velikosti písma, při které se nad „Zařadit znovu všechny“ vejde celý řádek
+ * seznamu. 360×640 dp a iPhone SE: běžné písmo asi 25, 130 % asi 20, největší asi 15. Měří se velikostí písma:
+ * výška řádku převedená na dp vychází při nelineárním zvětšení Androidu menší, než se vykreslí.
+ */
+private const val MIN_VYSKA_V_PISMU = 17
+
+/** [tesno] = velké písmo na malém displeji: „Zařadit znovu všechny“ je na začátku seznamu a odjede s ním. */
+@Composable
+private fun Sloupec(uiState: HistorieUiState, akce: HistorieAkce, tesno: Boolean) {
     val rozmery = PokladnaTheme.rozmery
-    Column(
-        modifier = modifier.fillMaxSize().safeDrawingPadding().padding(rozmery.okraj),
-        verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
-    ) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
         ObrazovkaHlavicka(MistoZkousky.HISTORIE_NADPIS.text(), akce.onZpet)
         Chipy(uiState.chip, akce.onChip)
         // blokace, kterou může způsobit „Zařadit znovu“ (kód 2, 3, 7 → SYSTEMOVA, kód 6 → EIC): uvolnění přímo tady
@@ -157,14 +170,9 @@ fun HistorieObsah(uiState: HistorieUiState, akce: HistorieAkce, modifier: Modifi
                 onAkce = akce.onZavritZpravu,
             )
         }
-        BoxWithConstraints(modifier = Modifier.weight(1f)) {
-            // velké písmo na malém displeji: tlačítko odjede se seznamem, jinak by se nevešel ani jeden celý řádek
-            val vSeznamu = uiState.odmitnute > 0 && uiState.radky.isNotEmpty() && maxHeight < mistoProRadekATlacitko()
-            Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
-                Column(modifier = Modifier.weight(1f)) { Telo(uiState, akce, vseVSeznamu = vSeznamu) }
-                if (uiState.odmitnute > 0 && !vSeznamu) ZaraditVse(uiState, akce)
-            }
-        }
+        val vseVSeznamu = tesno && uiState.odmitnute > 0 && uiState.radky.isNotEmpty()
+        Column(modifier = Modifier.weight(1f)) { Telo(uiState, akce, vseVSeznamu) }
+        if (uiState.odmitnute > 0 && !vseVSeznamu) ZaraditVse(uiState, akce)
         // prodej z jiné pokladny nebo ze smazaného roku; jen nenápadný odkaz, aby nesváděl k použití místo storna
         TextButton(
             onClick = akce.onVratka,
@@ -177,16 +185,7 @@ fun HistorieObsah(uiState: HistorieUiState, akce: HistorieAkce, modifier: Modifi
             )
         }
     }
-    if (uiState.dialogVse) DialogVse(uiState.odmitnute, akce)
 }
-
-/** Výška pro celý řádek s částmi pod sebou (4 řádky textu) a tlačítko pod seznamem (až 3); roste s písmem. */
-@Composable
-private fun mistoProRadekATlacitko(): Dp =
-    with(LocalDensity.current) { MaterialTheme.typography.titleMedium.lineHeight.toDp() } * RADKU_TEXTU +
-        PokladnaTheme.rozmery.mezera * 3
-
-private const val RADKU_TEXTU = 7
 
 @Composable
 private fun ZaraditVse(uiState: HistorieUiState, akce: HistorieAkce) {
