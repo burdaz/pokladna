@@ -79,7 +79,7 @@ internal class OstryGrafIos(private val globalni: Boolean = false) {
         behZkousky = operace,
     )
 
-    private val app: KoinApplication = stavHlavni().let { stav ->
+    val app: KoinApplication = stavHlavni().let { stav ->
         val moduly = modulyGrafu(stav) + zakladniModulIos(null) +
             platformniModulPovoleno(stav, platforma, dodatecneModuly())
         if (globalni) startKoin { modules(moduly) } else koinApplication { modules(moduly) }
