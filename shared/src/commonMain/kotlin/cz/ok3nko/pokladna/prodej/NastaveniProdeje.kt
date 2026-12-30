@@ -29,7 +29,7 @@ interface NastaveniProdeje {
 
     /**
      * Měkký limit vratky bez dokladu (docs/36 kap. 4.2 bod 7, nastavitelný od 17. 12. 2026): nad ním dialog „Opravdu
-     * vrátit X Kč bez dokladu?“. Hodnota ≤ 0 je neplatná a UI použije [VYCHOZI_LIMIT_VRATKY].
+     * vrátit X Kč bez prodeje?“. Hodnota ≤ 0 je neplatná a UI použije [VYCHOZI_LIMIT_VRATKY].
      */
     val limitVratkyBezDokladu: StateFlow<Halere> get() = VYCHOZI_TOK
 

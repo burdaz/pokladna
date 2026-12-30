@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Vratka bez dokladu (C3-REQ23, docs/36 kap. 4.2 bod 7, docs/38 kap. 6). -->
+<!-- Vratka bez prodeje (C3-REQ23, docs/36 kap. 4.2 bod 7, docs/38 kap. 6). -->
 <resources>
-    <string name="vratka_title">Vratka bez dokladu</string>
-    <string name="vratka_open">Vratka bez dokladu</string>
+    <string name="vratka_title">Vratka bez prodeje</string>
+    <string name="vratka_open">Prodej tu není? Vrátit peníze</string>
+    <string name="vratka_use_storno">Prodej z této pokladny vraťte stornem: najděte ho v Historii a stornujte ho tam.</string>
     <string name="vratka_responsibility">Vratka musí odpovídat skutečně vráceným penězům.</string>
     <string name="vratka_irreversible">Nelze vzít zpět.</string>
     <string name="vratka_amount_label">Vrátit (Kč)</string>
-    <string name="vratka_reason_title">Proč není doklad v této pokladně</string>
+    <string name="vratka_reason_title">Proč prodej v této pokladně není</string>
     <string name="vratka_reason_other_device">Prodej z jiné pokladny nebo telefonu</string>
     <string name="vratka_reason_unavailable">Prodej v této pokladně už není (smazaný rok, jiná databáze)</string>
     <string name="vratka_number_label">Číslo původního dokladu (nepovinné)</string>
@@ -20,9 +21,9 @@
     <string name="vratka_input_cash_cents">Hotově jen v celých Kč. Haléře vraťte převodem.</string>
 
     <!-- potvrzovací dialog -->
-    <string name="vratka_confirm_title">Vrátit bez dokladu?</string>
+    <string name="vratka_confirm_title">Vrátit peníze bez prodeje?</string>
     <string name="vratka_confirm_text">Vrátit %1$s (%2$s)? Nelze vzít zpět.</string>
-    <string name="vratka_confirm_over_title">Opravdu vrátit %1$s bez dokladu?</string>
+    <string name="vratka_confirm_over_title">Opravdu vrátit %1$s bez prodeje?</string>
     <string name="vratka_confirm_over_text">Částka je nad %1$s. Nelze vzít zpět.</string>
     <string name="vratka_confirm_method">Způsob vrácení: %1$s.</string>
     <string name="vratka_confirm_number">Číslo původního dokladu: %1$s.</string>
@@ -65,13 +66,13 @@
     <string name="vratka_time_note">Vratka nebyla provedena. Po vyřešení času ji zadejte znovu.</string>
 
     <!-- Potvrzení a Historie -->
-    <string name="confirm_vratka_title">Vratka bez dokladu</string>
+    <string name="confirm_vratka_title">Vratka bez prodeje</string>
     <string name="confirm_vratka_reason_other_device">Důvod: prodej z jiné pokladny nebo telefonu.</string>
     <string name="confirm_vratka_reason_unavailable">Důvod: prodej v této pokladně už není.</string>
     <string name="history_row_vratka">Vratka</string>
     <string name="detail_vratka_label">Vratka</string>
-    <string name="settings_return_limit_title">Limit vratky bez dokladu</string>
-    <string name="settings_return_limit_hint">Nad touto částkou se vratka bez dokladu potvrzuje zvláštním dialogem.</string>
+    <string name="settings_return_limit_title">Limit vratky bez prodeje</string>
+    <string name="settings_return_limit_hint">Nad touto částkou se vratka bez prodeje potvrzuje zvláštním dialogem.</string>
     <string name="settings_return_limit_label">Limit (celé Kč)</string>
     <string name="settings_return_limit_save">Uložit</string>
     <string name="settings_return_limit_err_invalid">Zadejte celé číslo, například 1000.</string>

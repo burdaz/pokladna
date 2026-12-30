@@ -100,6 +100,7 @@ import cz.ok3nko.pokladna.resources.vratka_title
 import cz.ok3nko.pokladna.resources.vratka_unclear_action
 import cz.ok3nko.pokladna.resources.vratka_unclear_text
 import cz.ok3nko.pokladna.resources.vratka_unclear_title
+import cz.ok3nko.pokladna.resources.vratka_use_storno
 import cz.ok3nko.pokladna.storno.ChybaStorna
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
@@ -141,7 +142,7 @@ class VratkaAkce(
 }
 
 /**
- * Bezstavový obsah „Vratka bez dokladu“ (docs/36 kap. 4.2 bod 7, 6.4): odpovědnost, částka, způsob, důvod, volitelné
+ * Bezstavový obsah „Vratka bez prodeje“ (docs/36 kap. 4.2 bod 7, 6.4): odpovědnost, částka, způsob, důvod, volitelné
  * číslo původního dokladu, hlášky a dole „Vrátit X Kč“. Nad měkkým limitem jiný potvrzovací dialog.
  */
 @Composable
@@ -190,6 +191,7 @@ private fun ColumnScope.Formular(stav: VratkaUiState, akce: VratkaAkce) {
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
         Hlasky(stav, akce)
+        Text(stringResource(Res.string.vratka_use_storno), style = MaterialTheme.typography.bodyLarge)
         Text(
             stringResource(Res.string.vratka_responsibility),
             style = MaterialTheme.typography.titleMedium,
@@ -400,7 +402,7 @@ internal fun textChybyVratky(c: ChybaStorna) = when (c) {
 }
 
 /**
- * Potvrzovací dialog bez PINu. Pod limitem „Vrátit X Kč (způsob)?“; nad limitem „Opravdu vrátit X Kč bez dokladu?“
+ * Potvrzovací dialog bez PINu. Pod limitem „Vrátit X Kč (způsob)?“; nad limitem „Opravdu vrátit X Kč bez prodeje?“
  * s připomenutím skutečně vrácených peněz a nabídkou doplnit číslo dokladu. Výchozí fokus na „Zrušit“ (vlevo).
  */
 @Composable

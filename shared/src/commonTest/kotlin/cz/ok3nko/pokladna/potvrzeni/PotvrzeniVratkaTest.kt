@@ -24,7 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Nadpis „Vratka bez dokladu“ a důvod na Potvrzení se odvozují z tržby (`historie.detail`), ne z trasy. */
+/** Nadpis „Vratka bez prodeje“ a důvod na Potvrzení se odvozují z tržby (`historie.detail`), ne z trasy. */
 class PotvrzeniVratkaTest {
     private fun TestScope.vm(j: FakeJadro): PotvrzeniViewModel {
         val zdroj = FakeZdroj(j)
