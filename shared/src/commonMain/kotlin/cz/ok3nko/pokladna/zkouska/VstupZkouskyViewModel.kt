@@ -2,24 +2,22 @@ package cz.ok3nko.pokladna.zkouska
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.ZdraviDb
-import cz.ok3nko.pokladna.core.cas.StavCasu
 import cz.ok3nko.pokladna.core.fronta.AktivitaFronty
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.jadro.CtenaPokladna
 import cz.ok3nko.pokladna.jadro.Jadro
-import cz.ok3nko.pokladna.jadro.KartaProdeje
 import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.StavProdeje
-import cz.ok3nko.pokladna.jadro.VstupPripravenosti
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.jadro.cekajiciPres24h
 import cz.ok3nko.pokladna.jadro.odesilaniStoji
-import cz.ok3nko.pokladna.jadro.pripravenostProdeje
+import cz.ok3nko.pokladna.pozadi.StavPozadi
+import cz.ok3nko.pokladna.pozadi.StavPozadiPlatformy
+import cz.ok3nko.pokladna.pozadi.StavPozadiVzdyDostupne
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,17 +72,10 @@ sealed interface PosudekVstupu {
 
 /** Podklady posudku nad otevřenou ostrou DB. */
 internal class PodkladyVstupu(
-    val pokladna: CtenaPokladna,
-    val zdravi: ZdraviDb,
+    val ostra: PodkladyOstre,
     val prodej: StavProdeje,
     /** `null` = nejde přečíst; jinak číslo otevřené rezervace, nebo prázdný řetězec. */
     val otevrenaQr: String?,
-    val upozorneni: List<UpozorneniPriOtevreni>,
-    val fronta: StavFronty,
-    val cas: StavCasu = StavCasu.NEOVERENO,
-    val rozhodnutiZarizeniCeka: Boolean = false,
-    /** Ostrá DB je PRODUKCE (odložené DB jsou pak kritické). */
-    val produkce: Boolean = false,
 )
 
 /**
@@ -93,49 +84,36 @@ internal class PodkladyVstupu(
  */
 internal fun posudVstup(p: PodkladyVstupu): PosudekVstupu {
     zakazVstupu(p)?.let { return PosudekVstupu.Zakazano(it) }
+    val o = p.ostra
     return when {
         // pokladna ještě není, ale odložená PRODUKČNÍ DB může obsahovat neodeslané tržby
-        p.pokladna == CtenaPokladna.Zadna ->
-            PosudekVstupu.Povoleno(zalozena = false, odlozeneDb = p.produkce && p.upozorneni.any(::jeOdlozenaDb))
+        o.pokladna == CtenaPokladna.Zadna -> PosudekVstupu.Povoleno(zalozena = false, odlozeneDb = o.odlozeneDb)
 
         // stav fronty není spočítaný: „nic nečeká“ by mohla být nepravda
-        !p.fronta.prepocteno -> PosudekVstupu.Zjistuji
+        !o.fronta.prepocteno -> PosudekVstupu.Zjistuji
 
-        kartaProdeje(p) != null -> PosudekVstupu.Zakazano(ZakazVstupu.EvidenceNebezi)
+        o.karta != null -> PosudekVstupu.Zakazano(ZakazVstupu.EvidenceNebezi)
 
-        else -> posudFrontu(p.fronta, odlozeneDb = p.produkce && p.upozorneni.any(::jeOdlozenaDb))
+        else -> posudFrontu(o.fronta, o.odlozeneDb)
     }
 }
 
 private fun zakazVstupu(p: PodkladyVstupu): ZakazVstupu? {
+    val o = p.ostra
     val qr = p.otevrenaQr
     return when {
-        p.zdravi != ZdraviDb.OK || p.pokladna == CtenaPokladna.Nedostupna -> ZakazVstupu.EvidenceNebezi
-        p.fronta.aktivni is AktivitaFronty.Neaktivni && p.pokladna != CtenaPokladna.Zadna -> ZakazVstupu.EvidenceNebezi
+        o.zdravi != ZdraviDb.OK || o.pokladna == CtenaPokladna.Nedostupna -> ZakazVstupu.EvidenceNebezi
+        o.fronta.aktivni is AktivitaFronty.Neaktivni && o.pokladna != CtenaPokladna.Zadna -> ZakazVstupu.EvidenceNebezi
         p.prodej is StavProdeje.Probiha || p.prodej is StavProdeje.Nejasny -> ZakazVstupu.ProdejNejasny
         qr == null -> ZakazVstupu.QrNezjistena
         qr.isNotEmpty() -> ZakazVstupu.OtevrenaQr(qr)
-        p.upozorneni.any(::jeNedoresenaQr) -> ZakazVstupu.NedoresenaQr
+        o.upozorneni.any(::jeNedoresenaQr) -> ZakazVstupu.NedoresenaQr
         else -> null
     }
 }
 
-private fun jeOdlozenaDb(u: UpozorneniPriOtevreni) = u is UpozorneniPriOtevreni.OdlozeneDb
-
 private fun jeNedoresenaQr(u: UpozorneniPriOtevreni) =
     u is UpozorneniPriOtevreni.PropadlaQrPoRestartu || u is UpozorneniPriOtevreni.ZaplacenaQrPoObnove
-
-private fun kartaProdeje(p: PodkladyVstupu): KartaProdeje? = pripravenostProdeje(
-    VstupPripravenosti(
-        zdravi = p.zdravi,
-        rozhodnutiZarizeniCeka = p.rozhodnutiZarizeniCeka,
-        upozorneni = p.upozorneni,
-        cas = p.cas,
-        fronta = p.fronta,
-        pokladnaExistuje = true,
-        produkce = p.produkce,
-    ),
-).karta
 
 /**
  * Čekající tržby, které se dál odesílají, zkoušku nebrzdí. Varuje se před každou, na kterou upozorňuje i ostrý Prodej:
@@ -159,6 +137,10 @@ data class VstupZkouskyUi(
     val prace: Boolean = false,
     /** Otevření se nepovedlo (nikdy `OTEVRENA`). */
     val chyba: VysledekOtevreni? = null,
+    /** Zkouška poběží ve stejném procesu (iPhone): ostré tržby se odesílají hlavně s otevřenou aplikací. */
+    val vProcesu: Boolean = false,
+    /** Systém práci na pozadí omezuje (iPhone). */
+    val pozadiOmezene: Boolean = false,
 ) {
     val lzeSpustit: Boolean get() = posudek is PosudekVstupu.Povoleno && souhlas && !prace
 }
@@ -168,16 +150,22 @@ data class VstupZkouskyUi(
  * znovu. Nic neukládá; zkoušku otevírá [PrepinacZkousky].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class VstupZkouskyViewModel(
+internal class VstupZkouskyViewModel(
     private val zdroj: ZdrojJadra,
     private val prodej: ProdejRelace,
     private val prepinac: PrepinacZkousky,
+    private val soubory: SouboryProdukce,
+    pozadi: StavPozadiPlatformy = StavPozadiVzdyDostupne,
+    vProcesu: Boolean = false,
 ) : ViewModel() {
-    private val stav = MutableStateFlow(VstupZkouskyUi())
+    private val stav = MutableStateFlow(VstupZkouskyUi(vProcesu = vProcesu))
     val ui: StateFlow<VstupZkouskyUi> = stav.asStateFlow()
 
     init {
         viewModelScope.launch { zmeny().mapLatest { posud() }.collect { p -> stav.update { it.copy(posudek = p) } } }
+        viewModelScope.launch {
+            pozadi.stav.collect { p -> stav.update { it.copy(pozadiOmezene = p == StavPozadi.OMEZENE) } }
+        }
     }
 
     /** Cokoli, co může posudek změnit. */
@@ -186,25 +174,24 @@ class VstupZkouskyViewModel(
         if (j == null) {
             flowOf(Unit)
         } else {
-            combine(
-                listOf(
-                    j.fronta.stav,
-                    j.zdravi,
-                    j.upozorneni,
-                    j.cas,
-                    j.rozhodnutiZarizeni,
-                    prodej.stav,
-                    prodej.zmenaRezervace,
-                ),
-            ) { a -> a.toList() }
+            combine(j.zmenyOstre() + listOf(prodej.stav, prodej.zmenaRezervace)) { a -> a.toList() }
         }
     }
 
     /** `ZadnaDb` vzniká jen v PRODUKCI (playground si DB zakládá sám), odložené soubory tedy varují vždy. */
     private suspend fun posud(): PosudekVstupu = when (val s = zdroj.stav.value) {
         StavJadra.Neotevreno, StavJadra.Otevira -> PosudekVstupu.Zjistuji
+
         is StavJadra.ZadnaDb -> PosudekVstupu.Povoleno(zalozena = false, odlozeneDb = s.odlozene)
-        is StavJadra.Chyba -> PosudekVstupu.Zakazano(ZakazVstupu.EvidenceNebezi)
+
+        // iPhone bez ostrého provozu: není co vyřešit ani co nahradit (docs/56 kap. 6.1)
+        is StavJadra.Chyba ->
+            if (s.ostryProvozNeni(soubory)) {
+                PosudekVstupu.Povoleno(zalozena = false)
+            } else {
+                PosudekVstupu.Zakazano(ZakazVstupu.EvidenceNebezi)
+            }
+
         is StavJadra.Otevreno -> posudOtevrenou(s.jadro)
     }
 
@@ -215,15 +202,9 @@ class VstupZkouskyViewModel(
         val qr = if (volno) prodej.nactiRezervaci() else null
         return posudVstup(
             PodkladyVstupu(
-                pokladna = j.pokladna(),
-                zdravi = j.zdravi.value,
+                ostra = j.podkladyOstre(),
                 prodej = prodej.stav.value,
                 otevrenaQr = (qr as? ProdejVysledek.Ok)?.let { it.hodnota?.poradCis.orEmpty() },
-                upozorneni = j.upozorneni.value,
-                fronta = j.fronta.stav.value,
-                cas = j.cas.value,
-                rozhodnutiZarizeniCeka = j.rozhodnutiZarizeni.value != null,
-                produkce = j.prostredi == EetEnvironment.PRODUKCE,
             ),
         )
     }

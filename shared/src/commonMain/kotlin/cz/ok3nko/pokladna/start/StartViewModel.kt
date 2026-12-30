@@ -6,6 +6,7 @@ import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.jadro.CtenaPokladna
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import cz.ok3nko.pokladna.pozadi.NEPOVOLENA_DB
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -101,10 +102,5 @@ class StartViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
             } else {
                 StartStav.Evidence(DruhChybyEvidence.OBECNA, v.typ)
             }
-    }
-
-    private companion object {
-        /** Typ chyby z `RelaceDb`: DB prostředí není v tomto sestavení povolená. */
-        const val NEPOVOLENA_DB = "NepovolenaDb"
     }
 }

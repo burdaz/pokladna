@@ -44,6 +44,7 @@ import cz.ok3nko.pokladna.uctenka.nactiUctenkuKTisku
 import cz.ok3nko.pokladna.uctenka.sdilejUctenku
 import cz.ok3nko.pokladna.vratka.VratkaViewModel
 import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniViewModel
+import cz.ok3nko.pokladna.zkouska.BehZkousky
 import cz.ok3nko.pokladna.zkouska.VstupZkouskyViewModel
 import org.jetbrains.compose.resources.getString
 import org.koin.core.module.dsl.viewModel
@@ -110,7 +111,9 @@ internal fun appModule() = module {
             nactiPdf = { nactiUctenkuKTisku(it) },
         )
     }
-    viewModel { VstupZkouskyViewModel(get(), get(), get()) }
+    viewModel {
+        VstupZkouskyViewModel(get(), get(), get(), get(), get(), vProcesu = getOrNull<BehZkousky>() != null)
+    }
     // Nastavení › Účtenka: texty vzoru z resources, čas fiktivní tržby ze systémových hodin
     viewModel {
         val zdrojTextu = get<ZdrojTextuUctenky>()

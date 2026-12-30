@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +27,10 @@ import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.BranaNavratu
 import cz.ok3nko.pokladna.zkouska.KonecZkousky
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.PruhOstrychUpozorneni
+import cz.ok3nko.pokladna.zkouska.UpozorneniOstre
+import cz.ok3nko.pokladna.zkouska.ZdrojUpozorneniOstre
+import cz.ok3nko.pokladna.zkouska.ZkusebniKoren
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 
@@ -35,27 +40,46 @@ import org.koin.compose.koinInject
  * V ladicím sestavení je nad celou aplikací pruh „TEST – PLAYGROUND“ (nejde zavřít). Ve zkušebním režimu (docs/45
  * kap. 3.4) je tu **jediné místo** pro oranžovou paletu a velký pruh „ZKUŠEBNÍ REŽIM“: žádná obrazovka (ani nová)
  * je nemůže vynechat. Dialogy a spodní listy dědí paletu z tématu; pruh zůstává vidět pod nimi.
+ *
+ * Na iPhonu běží zkouška ve stejném procesu (docs/56 kap. 4.1): její větev má vlastní [Vzhled] a [Pruhy] z **jejího**
+ * grafu, takže vzhled vždy odpovídá evidenci, do které se prodává.
  */
 @Composable
 fun PokladnaApp() {
+    Vzhled {
+        when (koinInject<StavStartu>()) {
+            is StavStartu.Povoleno -> BranaNavratu(
+                ram = { obsah -> Pruhy(obsah = obsah) },
+                zkusebniCast = { beh, rizeni ->
+                    // čte se v ostrém grafu, do zkoušky jde jen hodnota (docs/56 kap. 5.2)
+                    val upozorneni by koinInject<ZdrojUpozorneniOstre>().stav.collectAsState()
+                    ZkusebniKoren(beh, rizeni) { Vzhled { Pruhy(upozorneni) { PokladnaNavHost() } } }
+                },
+                // po zkoušce: místo ostré navigace přechodová obrazovka (docs/45 kap. 3.5)
+                ostraCast = { PokladnaNavHost() },
+            )
+
+            is StavStartu.Zablokovano -> ChybaProstrediRoute()
+        }
+    }
+}
+
+/** Paleta a příznak zkoušky podle grafu, ve kterém se právě skládá. */
+@Composable
+private fun Vzhled(obsah: @Composable () -> Unit) {
     val zkusebni = getKoin().getOrNull<SestaveniInfo>()?.jeZkusebni == true
     PokladnaTheme(zkusebni = zkusebni) {
         CompositionLocalProvider(LocalZkusebni provides zkusebni) {
-            Surface(modifier = Modifier.fillMaxSize()) {
-                when (koinInject<StavStartu>()) {
-                    is StavStartu.Povoleno -> {
-                        val pruhPlatnosti = rememberPruhPlatnostiBuildu()
-                        PruhNadObsahem(pruh = pruhProstredi(koinInject(), pruhPlatnosti)) {
-                            // po zkoušce: místo ostré navigace přechodová obrazovka (docs/45 kap. 3.5)
-                            BranaNavratu { PokladnaNavHost() }
-                        }
-                    }
-
-                    is StavStartu.Zablokovano -> ChybaProstrediRoute()
-                }
-            }
+            Surface(modifier = Modifier.fillMaxSize(), content = obsah)
         }
     }
+}
+
+/** Pruhy nad [obsah]em podle grafu, ve kterém se právě skládá; [upozorneni] ostré evidence jen ve zkoušce. */
+@Composable
+private fun Pruhy(upozorneni: UpozorneniOstre? = null, obsah: @Composable () -> Unit) {
+    val pruhPlatnosti = rememberPruhPlatnostiBuildu()
+    PruhNadObsahem(pruh = pruhProstredi(koinInject(), pruhPlatnosti, upozorneni), obsah = obsah)
 }
 
 /**
@@ -78,12 +102,19 @@ private data class PruhPlatnosti(val konecS: Long, val poKonci: Boolean)
  * Pruh podle sestavení (zkouška, playground) a platnosti buildu; v běžném ostrém provozu žádný (`null`). Jsou-li
  * dva, jsou pod sebou a stavový řádek odsazuje jen horní.
  */
-private fun pruhProstredi(sestaveni: SestaveniInfo, platnost: PruhPlatnosti?): (@Composable () -> Unit)? {
+private fun pruhProstredi(
+    sestaveni: SestaveniInfo,
+    platnost: PruhPlatnosti?,
+    upozorneni: UpozorneniOstre?,
+): (@Composable () -> Unit)? {
     val prostredi: (@Composable () -> Unit)? = when {
         sestaveni.jeZkusebni -> {
             {
                 val konec = koinInject<KonecZkousky>()
-                ZkusebniPruh(onUkoncit = konec::pozadej)
+                Column {
+                    ZkusebniPruh(onUkoncit = konec::pozadej)
+                    if (upozorneni != null) PruhOstrychUpozorneni(upozorneni, onUkoncit = konec::pozadej)
+                }
             }
         }
 

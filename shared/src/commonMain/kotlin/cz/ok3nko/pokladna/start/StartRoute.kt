@@ -8,7 +8,12 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /** Rozcestník: Onboarding/Prodej přesměruje, ostatní stavy ukáže kartou. */
 @Composable
-fun StartRoute(onOnboarding: () -> Unit, onProdej: () -> Unit, viewModel: StartViewModel = koinViewModel()) {
+fun StartRoute(
+    onOnboarding: () -> Unit,
+    onProdej: () -> Unit,
+    onZkusit: (() -> Unit)?,
+    viewModel: StartViewModel = koinViewModel(),
+) {
     val stav by viewModel.stav.collectAsStateWithLifecycle()
     LaunchedEffect(stav) {
         when (stav) {
@@ -17,5 +22,5 @@ fun StartRoute(onOnboarding: () -> Unit, onProdej: () -> Unit, viewModel: StartV
             else -> Unit
         }
     }
-    StartObsah(stav)
+    StartObsah(stav, onZkusit = onZkusit)
 }

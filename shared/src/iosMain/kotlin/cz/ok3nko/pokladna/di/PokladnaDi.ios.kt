@@ -65,7 +65,7 @@ fun startPokladnaDi() {
     )
     if (stav is StavStartu.Povoleno) {
         val koin = KoinPlatform.getKoin()
-        sledujZnackuIos(koin.get())
+        sledujZnackuIos(koin.get(), koin.getOrNull())
         spustPlanovani(koin)
         spustPraciNaPozadiIos(koin)
         // PDF účtenek starší 24 h (docs/34 kap. 8); mimo hlavní vlákno, `uklid` je best-effort

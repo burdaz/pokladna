@@ -19,7 +19,9 @@ import kotlin.test.assertTrue
 
 /** docs/45 kap. 3.5, 4: ostrá navigace se po zkoušce nesloží v žádném stavu evidence. */
 class BranaNavratuTest {
-    private val zalozeni = listOf(null, false, true)
+    private val zalozeni = OstraPokladna.entries + null
+
+    private val bezDotazu = SouboryProdukce { error("dotaz na soubory") }
 
     @Test
     fun ostraNavigaceJenKdyzZnackaPrukazneNeni() {
@@ -38,8 +40,19 @@ class BranaNavratuTest {
     @Test
     fun poZkousceRozhodneStavOstrePokladny() {
         assertEquals(Brana.NACITAM, brana(StavZnacky.JE, null))
-        assertEquals(Brana.NENASTAVENO, brana(StavZnacky.JE, false))
-        assertEquals(Brana.PRECHOD, brana(StavZnacky.JE, true))
+        assertEquals(Brana.NENASTAVENO, brana(StavZnacky.JE, OstraPokladna.NENI))
+        assertEquals(Brana.NEDOSTUPNO, brana(StavZnacky.JE, OstraPokladna.NEDOSTUPNA))
+        assertEquals(Brana.PRECHOD, brana(StavZnacky.JE, OstraPokladna.ZALOZENA))
+    }
+
+    /** iPhone bez ostrého provozu (docs/56 kap. 6.1): zbylé soubory a nejistota = „teď jste v ostrém provozu“. */
+    @Test
+    fun verzeBezOstrehoProvozuJenBezProdukcnichSouboru() = runTest {
+        val zdroj = FakeZdroj(StavJadra.Chyba(OtevreniVysledek.NeocekavanaChyba("NepovolenaDb")))
+        assertEquals(OstraPokladna.NEDOSTUPNA, ostraPokladna(zdroj) { false })
+        assertEquals(OstraPokladna.ZALOZENA, ostraPokladna(zdroj) { true })
+        assertEquals(OstraPokladna.ZALOZENA, ostraPokladna(zdroj) { null })
+        assertNull(souboryProdukce { error("úložiště nejde otevřít") }.existuji())
     }
 
     /** Pokladna založená až po prvním návratu (stav Startu se nepřepočítá): příště už „teď jste v ostrém provozu“. */
@@ -47,26 +60,26 @@ class BranaNavratuTest {
     fun zalozeniPokladnySeVzdyCteZnovu() = runTest {
         val jadro = FakeJadro().apply { cteniPokladny = CtenaPokladna.Zadna }
         val zdroj = FakeZdroj(StavJadra.ZadnaDb())
-        assertFalse(ostraPokladnaZalozena(zdroj))
+        assertEquals(OstraPokladna.NENI, ostraPokladna(zdroj, bezDotazu))
         zdroj.stavFlow.value = StavJadra.Otevreno(jadro)
-        assertFalse(ostraPokladnaZalozena(zdroj))
+        assertEquals(OstraPokladna.NENI, ostraPokladna(zdroj, bezDotazu))
         jadro.cteniPokladny = CtenaPokladna.Existuje(UdajePokladny("CZ00000019", 1, "MOBIL-ABCD", 2_000))
-        assertTrue(ostraPokladnaZalozena(zdroj))
+        assertEquals(OstraPokladna.ZALOZENA, ostraPokladna(zdroj, bezDotazu))
         // nečitelná pokladna ani chyba evidence nesmí vést na „pokladna není nastavená“
         jadro.cteniPokladny = CtenaPokladna.Nedostupna
-        assertTrue(ostraPokladnaZalozena(zdroj))
+        assertEquals(OstraPokladna.ZALOZENA, ostraPokladna(zdroj, bezDotazu))
         zdroj.stavFlow.value = StavJadra.Chyba(OtevreniVysledek.Poskozena("x", true))
-        assertTrue(ostraPokladnaZalozena(zdroj))
+        assertEquals(OstraPokladna.ZALOZENA, ostraPokladna(zdroj, bezDotazu))
     }
 
     @Test
     fun zalozeniCekaNaOtevreniEvidence() = runTest {
         val zdroj = FakeZdroj(StavJadra.Otevira)
-        val vysledek = async { ostraPokladnaZalozena(zdroj) }
+        val vysledek = async { ostraPokladna(zdroj, bezDotazu) }
         testScheduler.runCurrent()
         assertFalse(vysledek.isCompleted)
         zdroj.stavFlow.value = StavJadra.Otevreno(FakeJadro())
-        assertTrue(vysledek.await())
+        assertEquals(OstraPokladna.ZALOZENA, vysledek.await())
     }
 
     /** Starý `ProdejViewModel` by po návratu ze zkoušky dál odebíral společnou `ProdejRelace`. */

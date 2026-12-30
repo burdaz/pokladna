@@ -11,7 +11,6 @@ import app.cash.sqldelight.db.SqlPreparedStatement
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
 import cnames.structs.sqlite3
 import cnames.structs.sqlite3_stmt
-import co.touchlab.kermit.Logger
 import co.touchlab.sqliter.DatabaseConfiguration
 import co.touchlab.sqliter.JournalMode
 import co.touchlab.sqliter.NO_VERSION_CHECK
@@ -45,7 +44,6 @@ import co.touchlab.sqliter.sqlite3.sqlite3_open_v2
 import co.touchlab.sqliter.sqlite3.sqlite3_prepare_v2
 import co.touchlab.sqliter.sqlite3.sqlite3_step
 import co.touchlab.sqliter.sqlite3.sqlite3_system_errno
-import cz.ok3nko.pokladna.core.log.Tagy
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CFunction
@@ -155,7 +153,7 @@ internal class IosDriverFactory(private val adresar: String) : DriverFactory {
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            Logger.withTag(Tagy.DB).w { "Ochrana souborů DB: výjimka ${e::class.simpleName}" }
+            loggerSouboru(adresar).w { "Ochrana souborů DB: výjimka ${e::class.simpleName}" }
         }
     }
 }

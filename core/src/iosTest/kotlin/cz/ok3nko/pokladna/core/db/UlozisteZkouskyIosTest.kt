@@ -51,6 +51,15 @@ class UlozisteZkouskyIosTest {
         assertFalse(platforma.existuje("$podpora/zkouska-znacka"))
     }
 
+    /** Zkouška píše do společného logu: řádky o jejích souborech nesmí vypadat jako z ostré evidence (docs/56 Q7 A). */
+    @Test
+    fun radkyLoguOSouborechZkouskySePoznaji() {
+        assertEquals("Zkouska.Db", loggerSouboru("/x/$NAZEV_ADRESARE_ZKOUSKY").tag)
+        assertEquals("Zkouska.Db", loggerSouboru("/x/$NAZEV_ADRESARE_ZNACKY").tag)
+        assertEquals("Db", loggerSouboru("/x/pokladna").tag)
+        assertEquals("Db", loggerSouboru("/$NAZEV_ADRESARE_ZKOUSKY/pokladna").tag)
+    }
+
     /** Hned po založení, ne až po otevření driveru: v adresáři značky se driver neotevře nikdy. */
     @Test
     fun adresarJeMimoZalohuHnedPoZalozeni() {

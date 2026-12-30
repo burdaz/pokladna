@@ -29,6 +29,15 @@
         <item quantity="many">Čeká %1$d ostré tržby, odesílá se dál na pozadí.</item>
         <item quantity="other">Čeká %1$d ostrých tržeb, odesílají se dál na pozadí.</item>
     </plurals>
+    <!-- iPhone (docs/56 kap. 5.1): zkouška běží vedle ostré evidence ve stejném procesu -->
+    <plurals name="zk_entry_waiting_open">
+        <item quantity="one">Čeká %1$d ostrá tržba, odesílá se dál, dokud je Pokladna otevřená.</item>
+        <item quantity="few">Čekají %1$d ostré tržby, odesílají se dál, dokud je Pokladna otevřená.</item>
+        <item quantity="many">Čeká %1$d ostré tržby, odesílá se dál, dokud je Pokladna otevřená.</item>
+        <item quantity="other">Čeká %1$d ostrých tržeb, odesílají se dál, dokud je Pokladna otevřená.</item>
+    </plurals>
+    <string name="zk_entry_background">Na pozadí se tržby neodesílají. Nechte Pokladnu otevřenou, dokud se ostré tržby neodešlou.</string>
+    <string name="zk_entry_notif_off_open">Oznámení jsou vypnutá. Když Pokladnu zavřete, nedozvíte se, že ostrá tržba zůstala neodeslaná.</string>
     <string name="zk_entry_stuck">Ostré tržby se teď neodesílají nebo čekají příliš dlouho (%1$d). Nejdřív to vyřešte, lhůta běží.</string>
     <string name="zk_entry_deferred_db">Odložená databáze ostré evidence může obsahovat neodeslané tržby. Nejdřív to vyřešte.</string>
     <string name="zk_entry_open_eet">Stav EET</string>
@@ -57,6 +66,46 @@
     <string name="zk_back_new_live">Ukončit zkoušku a nastavit ostrou pokladnu</string>
     <string name="zk_back_new_resume">Pokračovat ve zkoušce</string>
     <string name="zk_back_not_started">Zkoušku se nepodařilo spustit. Ostrých tržeb se to netýká. Zkuste to znovu, případně restartujte telefon.</string>
+
+    <!-- iPhone bez ostrého provozu (docs/56 kap. 6.1): karta na Startu a obrazovka po konci zkoušky -->
+    <string name="zk_only_try_title">Pokladnu zatím můžete jen vyzkoušet</string>
+    <string name="zk_back_unavailable_text">Ostrý provoz zatím není v této verzi dostupný. Můžete pokračovat ve zkoušce, nebo ji ukončit.</string>
+    <string name="zk_back_unavailable_money">Přijali jste během zkoušky skutečné peníze? Tyto tržby nejsou zaevidované. Vraťte se do zkoušky a uložte si jejich seznam. Po ukončení se už ke zkušebním prodejům nevrátíte.</string>
+
+    <!-- iPhone: zkušební část nesouhlasí s očekávaným prostředím (docs/56 kap. 3.3) -->
+    <string name="zk_root_error_title">Zkoušku nejde otevřít</string>
+    <string name="zk_root_error_text">Ostrých tržeb se to netýká. Ukončete zkoušku a zkuste to znovu.</string>
+
+    <!-- iPhone: řádek o problému ostré evidence pod pruhem zkoušky (docs/56 kap. 5.2) -->
+    <string name="zk_live_prefix">OSTRÁ pokladna: %1$s</string>
+    <string name="zk_live_evidence">Evidence neběží. Ukončete zkoušku a vyřešte to.</string>
+    <string name="zk_live_keystore">Evidence nemůže ověřit číselnou řadu.</string>
+    <string name="zk_live_time">Prodej stojí kvůli času telefonu. Ukončete zkoušku a zkontrolujte ho.</string>
+    <string name="zk_live_cert_blocked">Odesílání stojí, změňte certifikát. Ukončete zkoušku.</string>
+    <string name="zk_live_blocked">Odesílání tržeb stojí. Ukončete zkoušku a otevřete Stav EET.</string>
+    <plurals name="zk_live_rejected">
+        <item quantity="one">%1$d tržbu finanční správa odmítla, je nutný zásah.</item>
+        <item quantity="few">%1$d tržby finanční správa odmítla, je nutný zásah.</item>
+        <item quantity="many">%1$d tržby finanční správa odmítla, je nutný zásah.</item>
+        <item quantity="other">%1$d tržeb finanční správa odmítla, je nutný zásah.</item>
+    </plurals>
+    <plurals name="zk_live_over_24h">
+        <item quantity="one">%1$d tržba se neodeslala déle než 24 hodin.</item>
+        <item quantity="few">%1$d tržby se neodeslaly déle než 24 hodin.</item>
+        <item quantity="many">%1$d tržby se neodeslalo déle než 24 hodin.</item>
+        <item quantity="other">%1$d tržeb se neodeslalo déle než 24 hodin.</item>
+    </plurals>
+    <string name="zk_live_repeated8">Finanční správa tržby opakovaně nezpracovala.</string>
+    <string name="zk_live_update">Aplikace neumí ověřit podpis Finanční správy, aktualizujte ji.</string>
+    <string name="zk_live_deferred_db">Starší databáze může obsahovat neodeslané tržby.</string>
+    <plurals name="zk_live_future">
+        <item quantity="one">%1$d tržba má čas v budoucnosti. Zkontrolujte datum a čas telefonu.</item>
+        <item quantity="few">%1$d tržby mají čas v budoucnosti. Zkontrolujte datum a čas telefonu.</item>
+        <item quantity="many">%1$d tržby má čas v budoucnosti. Zkontrolujte datum a čas telefonu.</item>
+        <item quantity="other">%1$d tržeb má čas v budoucnosti. Zkontrolujte datum a čas telefonu.</item>
+    </plurals>
+    <string name="zk_live_cert_ends">Certifikát brzy vyprší, vyměňte ho.</string>
+    <string name="zk_live_background">Na pozadí se tržby neodesílají, nechte Pokladnu otevřenou.</string>
 
     <!-- připomínka před prodejem a konec zkoušky -->
     <string name="zk_remind_title">Tohle není ostrý provoz</string>

@@ -191,6 +191,7 @@ internal fun grafTras(
                     }
                 },
                 onProdej = { navController.naProdej() },
+                onZkusit = naZkousku,
             )
         }
         trasa<ObnovaOtazka>(zkusebni) {

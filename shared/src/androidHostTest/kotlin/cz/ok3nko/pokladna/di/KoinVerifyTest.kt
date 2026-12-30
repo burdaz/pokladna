@@ -12,6 +12,7 @@ import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.nastaveni.uctenka.logo.DekoderObrazku
 import cz.ok3nko.pokladna.pozadi.PlanovacPozadi
 import cz.ok3nko.pokladna.pozadi.StavPopredi
+import cz.ok3nko.pokladna.pozadi.StavPozadiPlatformy
 import cz.ok3nko.pokladna.printing.TiskPlatformy
 import cz.ok3nko.pokladna.prostredi.DruhProcesu
 import cz.ok3nko.pokladna.prostredi.DuvodBlokace
@@ -23,6 +24,7 @@ import cz.ok3nko.pokladna.prostredi.VstupyPojistky
 import cz.ok3nko.pokladna.prostredi.modulyGrafu
 import cz.ok3nko.pokladna.uctenka.PdfUctenky
 import cz.ok3nko.pokladna.zkouska.PrepinacZkousky
+import cz.ok3nko.pokladna.zkouska.SouboryProdukce
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module
 import org.koin.test.verify.verify
@@ -56,6 +58,8 @@ class KoinVerifyTest {
         PlanovacPozadi::class,
         UlozisteKlicu::class,
         PrepinacZkousky::class,
+        SouboryProdukce::class,
+        StavPozadiPlatformy::class,
         SouboryExportu::class,
         PdfUctenky::class,
         TiskPlatformy::class,

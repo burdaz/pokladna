@@ -335,6 +335,58 @@ class OperaceZkouskyIosTest {
         cekejNaKonec(b)
     }
 
+    /** `willEnterForeground` přichází před prvním dotykem: zkouška po limitu zmizí hned, ne až po aktivaci. */
+    @Test
+    fun poLimituZkouskaZmiziUzPredNavratem() = vRealnemCase {
+        val b = otevrena()
+        assertTrue(operace.stromSlozen(b))
+        popredi.value = Popredi(viditelne = false, odemceno = false)
+        hodiny.mono = MAX_NA_POZADI_MS
+        operace.predNavratem()
+        assertSame(b, operace.beh.value, "přesně limit ještě pokračuje")
+
+        hodiny.mono = MAX_NA_POZADI_MS + 1
+        operace.predNavratem()
+        // synchronně, bez čekání na konec běhu
+        assertNull(operace.beh.value)
+        assertFalse(operace.stromSlozen(b), "končící běh se nesmí složit znovu")
+        operace.stromOdebran(b)
+        popredi.value = Popredi(viditelne = true, odemceno = true)
+        cekejNaKonec(b)
+        assertEquals(1, konciPodleLogu().size)
+    }
+
+    /** Návrat, který aktivací neskončil (hned zpět na pozadí), počátek pobytu nevynuluje. */
+    @Test
+    fun navratBezAktivacePobytNaPozadiNeprerusi() = vRealnemCase {
+        val b = otevrena()
+        popredi.value = Popredi(viditelne = false, odemceno = false)
+        hodiny.mono = MAX_NA_POZADI_MS - 1
+        operace.predNavratem()
+        assertSame(b, operace.beh.value)
+        hodiny.mono = MAX_NA_POZADI_MS + 1
+        operace.predNavratem()
+        assertNull(operace.beh.value)
+        cekejNaKonec(b)
+    }
+
+    @Test
+    fun spousteniJeVidetJenBehemSestavovani() = vRealnemCase {
+        val videno = Zaznamy<Boolean>()
+        val puvodni = tovarna
+        tovarna = {
+            videno.pridej(operace.spousti.value)
+            puvodni()
+        }
+        assertFalse(operace.spousti.value)
+        otevrena()
+        assertFalse(operace.spousti.value)
+        tovarna = { error("test") }
+        assertEquals(VysledekOtevreni.NESPUSTENO, prepinac.otevri(nova = false, kontext = null))
+        assertFalse(operace.spousti.value)
+        assertEquals(listOf(true), videno.vse())
+    }
+
     @Test
     fun navratBezZnackyZkouskuUkonci() = vRealnemCase {
         val b = otevrena()

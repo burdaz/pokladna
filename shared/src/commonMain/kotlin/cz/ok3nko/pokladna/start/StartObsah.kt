@@ -22,16 +22,22 @@ import cz.ok3nko.pokladna.resources.evidence_newer
 import cz.ok3nko.pokladna.resources.evidence_production_closed
 import cz.ok3nko.pokladna.resources.sale_loading_text
 import cz.ok3nko.pokladna.resources.start_loading
+import cz.ok3nko.pokladna.resources.zk_cross_try
+import cz.ok3nko.pokladna.resources.zk_only_try_title
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
+import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.stringResource
 
-/** Obsah Startu pro stavy, které nevedou dál (skeleton, karty chyb evidence). */
+/**
+ * Obsah Startu pro stavy, které nevedou dál (skeleton, karty chyb evidence). [onZkusit] = vstup do zkoušky; nabízí se
+ * jen tam, kde tato verze ostrý provoz nemá (docs/56 kap. 6.1).
+ */
 @Composable
-fun StartObsah(stav: StartStav, modifier: Modifier = Modifier) {
+fun StartObsah(stav: StartStav, modifier: Modifier = Modifier, onZkusit: (() -> Unit)? = null) {
     val zkusebni = LocalZkusebni.current
     Column(
         modifier = modifier
@@ -58,16 +64,31 @@ fun StartObsah(stav: StartStav, modifier: Modifier = Modifier) {
                 text = if (zkusebni) MistoZkousky.START_CHYBA.text() else stringResource(Res.string.card_db_text),
             ) { HlaseniALog() }
 
-            is StartStav.Evidence -> KartaBlokace(
-                titulek = MistoZkousky.START_NADPIS.text(),
-                text = if (zkusebni) {
-                    MistoZkousky.START_CHYBA.text()
-                } else {
-                    stringResource(textEvidence(stav.druh)) + (stav.kod?.let { " ($it)" } ?: "")
-                },
-            ) { HlaseniALog() }
+            is StartStav.Evidence -> if (stav.druh == DruhChybyEvidence.OSTRY_PROVOZ_NEDOSTUPNY && onZkusit != null) {
+                JenZkouska(onZkusit)
+            } else {
+                KartaBlokace(
+                    titulek = MistoZkousky.START_NADPIS.text(),
+                    text = if (zkusebni) {
+                        MistoZkousky.START_CHYBA.text()
+                    } else {
+                        stringResource(textEvidence(stav.druh)) + (stav.kod?.let { " ($it)" } ?: "")
+                    },
+                ) { HlaseniALog() }
+            }
         }
     }
+}
+
+/** První obrazovka verze bez ostrého provozu: není to porucha, pokladnu jde vyzkoušet. */
+@Composable
+private fun JenZkouska(onZkusit: () -> Unit) {
+    KartaBlokace(
+        titulek = stringResource(Res.string.zk_only_try_title),
+        text = stringResource(textEvidence(DruhChybyEvidence.OSTRY_PROVOZ_NEDOSTUPNY)),
+        uroven = UrovenStavu.INFO,
+    ) { PlnaAkce(stringResource(Res.string.zk_cross_try), onZkusit) }
+    HlaseniALog()
 }
 
 private fun textEvidence(d: DruhChybyEvidence) = when (d) {

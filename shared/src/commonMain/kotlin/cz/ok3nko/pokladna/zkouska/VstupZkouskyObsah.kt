@@ -36,6 +36,7 @@ import cz.ok3nko.pokladna.resources.zk_cross_title
 import cz.ok3nko.pokladna.resources.zk_cross_try
 import cz.ok3nko.pokladna.resources.zk_cross_try_note
 import cz.ok3nko.pokladna.resources.zk_entry_agree
+import cz.ok3nko.pokladna.resources.zk_entry_background
 import cz.ok3nko.pokladna.resources.zk_entry_blocked_evidence
 import cz.ok3nko.pokladna.resources.zk_entry_blocked_qr
 import cz.ok3nko.pokladna.resources.zk_entry_blocked_qr_unknown
@@ -46,6 +47,7 @@ import cz.ok3nko.pokladna.resources.zk_entry_err_process
 import cz.ok3nko.pokladna.resources.zk_entry_err_start
 import cz.ok3nko.pokladna.resources.zk_entry_no_real_data
 import cz.ok3nko.pokladna.resources.zk_entry_notif_off
+import cz.ok3nko.pokladna.resources.zk_entry_notif_off_open
 import cz.ok3nko.pokladna.resources.zk_entry_open_eet
 import cz.ok3nko.pokladna.resources.zk_entry_open_qr
 import cz.ok3nko.pokladna.resources.zk_entry_open_sale
@@ -55,6 +57,7 @@ import cz.ok3nko.pokladna.resources.zk_entry_stuck
 import cz.ok3nko.pokladna.resources.zk_entry_text
 import cz.ok3nko.pokladna.resources.zk_entry_title
 import cz.ok3nko.pokladna.resources.zk_entry_waiting
+import cz.ok3nko.pokladna.resources.zk_entry_waiting_open
 import cz.ok3nko.pokladna.resources.zk_entry_while_live
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
@@ -106,7 +109,7 @@ class VstupZkouskyAkce(
 
 /** Napojení vstupu do zkoušky; navigace přichází z NavHostu. */
 @Composable
-fun VstupZkouskyRoute(
+internal fun VstupZkouskyRoute(
     onZpet: () -> Unit,
     onStavEet: () -> Unit,
     onQr: (String) -> Unit,
@@ -127,17 +130,20 @@ fun VstupZkouskyRoute(
             onQr = onQr,
             onProdej = onProdej,
         ),
-        oznameni = { VypnutaOznameni(oznameni) },
+        oznameni = { VypnutaOznameni(oznameni, ui.vProcesu) },
     )
 }
 
-/** Pruh v ostré části není během zkoušky vidět: bez oznámení by se obsluha o neodeslané tržbě nedozvěděla. */
+/**
+ * Pruh v ostré části není během zkoušky vidět: bez oznámení by se obsluha o neodeslané tržbě nedozvěděla. Na iPhonu
+ * ([vProcesu]) problém ukáže pruh zkoušky, oznámení chybí jen se zavřenou aplikací.
+ */
 @Composable
-private fun VypnutaOznameni(o: OznameniStav) {
+private fun VypnutaOznameni(o: OznameniStav, vProcesu: Boolean) {
     if (!o.vypnuta) return
     StavovyPruh(
         UrovenStavu.VAROVANI,
-        stringResource(Res.string.zk_entry_notif_off),
+        stringResource(if (vProcesu) Res.string.zk_entry_notif_off_open else Res.string.zk_entry_notif_off),
         akce = stringResource(Res.string.notif_allow),
         onAkce = o::zmenit,
     )
@@ -200,7 +206,9 @@ private fun Spusteni(
 ) {
     if (p.zalozena) Text(stringResource(Res.string.zk_entry_while_live), style = MaterialTheme.typography.bodyLarge)
     if (p.ceka > 0) {
-        StavovyPruh(UrovenStavu.INFO, pluralStringResource(Res.plurals.zk_entry_waiting, p.ceka, p.ceka))
+        val text = if (ui.vProcesu) Res.plurals.zk_entry_waiting_open else Res.plurals.zk_entry_waiting
+        StavovyPruh(UrovenStavu.INFO, pluralStringResource(text, p.ceka, p.ceka))
+        if (ui.pozadiOmezene) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.zk_entry_background))
     }
     if (p.neodesila > 0) StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.zk_entry_stuck, p.neodesila))
     if (p.odlozeneDb) StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.zk_entry_deferred_db))
