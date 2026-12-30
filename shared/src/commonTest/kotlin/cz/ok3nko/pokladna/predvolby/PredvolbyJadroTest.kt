@@ -24,8 +24,13 @@ class PredvolbyJadroTest {
         override val pomuckaVraceni = false
     }
 
-    private fun TestScope.prodejVm(zdroj: FakeZdroj) =
-        ProdejViewModel(zdroj, ProdejRelace(zdroj, backgroundScope), PredvolbyJadro(zdroj, backgroundScope), nastaveni)
+    private fun TestScope.prodejVm(zdroj: FakeZdroj) = ProdejViewModel(
+        zdroj,
+        ProdejRelace(zdroj, backgroundScope),
+        PredvolbyJadro(zdroj, backgroundScope),
+        nastaveni,
+        vychoziPopisZdroj = { "Zboží" },
+    )
 
     @Test
     fun beziNeotevrenaEvidenceJeSeznamPrazdnyANenacteny() = testVm {

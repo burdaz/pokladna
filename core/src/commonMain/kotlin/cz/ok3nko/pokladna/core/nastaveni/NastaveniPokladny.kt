@@ -16,7 +16,8 @@ import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 interface NastaveniPokladny {
     /**
      * Uložené údaje prodejce; `Ok(null)` = nenastaven. Chyba čtení je [ProdejVysledek.DbNedostupna] nebo
-     * [ProdejVysledek.Chyba], nikdy `null`.
+     * [ProdejVysledek.Chyba], nikdy `null`. Uložený vyhrazený výchozí popis (starší verze, obnovená záloha) se vrací
+     * jako `null`.
      */
     suspend fun prodejce(): ProdejVysledek<UdajeProdejce?>
 
@@ -170,4 +171,10 @@ sealed interface ChybaPoleProdejce {
     data object KontrolniCislice : ChybaPoleProdejce
 
     data class Ucet(val chyba: ChybaUctu) : ChybaPoleProdejce
+
+    /**
+     * Výchozí popis je název vyhrazený pro doplněk prodeje (`NazvyDoplnku`): `ValidaceProdeje` by naťukanou částku
+     * s ním odmítla.
+     */
+    data object VyhrazenyNazev : ChybaPoleProdejce
 }

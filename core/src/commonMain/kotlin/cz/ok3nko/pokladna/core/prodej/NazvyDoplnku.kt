@@ -10,4 +10,10 @@ object NazvyDoplnku {
 
     /** `true` pro vyhrazený název (po ořezu okrajů). */
     fun jeDoplnek(nazev: String): Boolean = nazev.trim().let { it == ZAOKROUHLENI || it == SPROPITNE }
+
+    /**
+     * Uložený výchozí popis zboží pro čtení z DB: vyhrazený název (starší verze, obnovená záloha) = `null`, jako by
+     * nebyl vyplněný.
+     */
+    internal fun bezVyhrazeneho(popis: String?): String? = popis?.takeUnless(::jeDoplnek)
 }

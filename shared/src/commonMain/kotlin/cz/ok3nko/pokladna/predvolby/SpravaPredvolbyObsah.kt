@@ -19,9 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -70,6 +68,7 @@ import cz.ok3nko.pokladna.resources.presets_save
 import cz.ok3nko.pokladna.resources.presets_title
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
+import cz.ok3nko.pokladna.ui.components.PanelZdola
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
@@ -280,11 +279,10 @@ private fun RadekArchivovany(r: PredvolbaRadek, povoleno: Boolean, akce: SpravaP
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Editor(e: EditorPredvolby, bezi: Boolean, akce: SpravaPredvolbyAkce) {
     val rozmery = PokladnaTheme.rozmery
-    ModalBottomSheet(onDismissRequest = akce.onZavritEditor) {
+    PanelZdola(onZavrit = akce.onZavritEditor) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

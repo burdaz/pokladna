@@ -40,6 +40,7 @@ class ProdejViewModelHalereTest {
                 override val pomuckaVraceni = pomucka
             },
             qrZapnuto = true,
+            vychoziPopisZdroj = { "Zboží" },
         )
         return S(vm, j)
     }
@@ -142,6 +143,51 @@ class ProdejViewModelHalereTest {
         s.pridej(2_450)
         s.vm.qr()
         assertEquals(Halere(2_450), s.prodej.rezervujVolani.single().second)
+    }
+
+    /** Ručně přidané i naťukané částky: `core` dostane položky v pořadí zadání, hotově se zaokrouhlí součet. */
+    @Test
+    fun haleroveZboziARucniRadkyJdouDoCoreVPoradi() = testVm {
+        for (platbaQr in listOf(false, true)) {
+            val s = sestav()
+            s.pridej(2_450)
+            repeat(2) {
+                s.vm.cislice('6')
+                s.vm.cislice('0')
+                s.vm.pridat()
+            }
+            s.vm.cislice('6')
+            s.vm.cislice('0')
+            assertEquals(Halere(20_450), s.stav.celkem)
+            assertEquals(Halere(20_500), s.stav.celkemHotove)
+            val polozky = if (platbaQr) {
+                s.vm.qr()
+                assertEquals(Halere(20_450), s.prodej.rezervujVolani.single().second)
+                s.prodej.rezervujVolani.single().first
+            } else {
+                s.vm.hotove()
+                assertEquals(Halere(20_500), s.prodej.posledniCelkem)
+                s.prodej.poslednePolozky
+            }
+            assertEquals(listOf(2_450L, 6_000L, 6_000L, 6_000L), polozky.map { it.cenaCelkem.hodnota })
+        }
+    }
+
+    /** QR + Hotově: haléře zůstávají v celku rezervace, naťukaná částka je v něm právě jednou. */
+    @Test
+    fun kombinaceSHaleriNeseNatukanouCastkuVCelku() = testVm {
+        for (pridat in listOf(false, true)) {
+            val s = sestav()
+            s.pridej(2_450)
+            s.vm.cislice('6')
+            s.vm.cislice('0')
+            if (pridat) s.vm.pridat()
+            s.vm.qr(Halere(5_000))
+            val (polozky, celkem) = s.prodej.rezervujVolani.single()
+            assertEquals(Halere(8_450), celkem)
+            assertEquals(listOf(2_450L, 6_000L), polozky.map { it.cenaCelkem.hodnota })
+            assertEquals(listOf(Halere(5_000)), s.prodej.rezervujCastHotove)
+        }
     }
 
     private class Doplaceni(val celkem: Long, val prevzato: Long, val tlacitko: Long, val doplatek: Long?)

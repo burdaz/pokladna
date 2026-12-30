@@ -166,6 +166,21 @@ class ProdejceViewModelTest {
     }
 
     @Test
+    fun vyhrazenyPopisSeUkazeUPoleAZmenaHoSmaze() = testVm {
+        val (vm, j) = sestav()
+        j.nastaveni.ulozVysledek = VysledekProdejce.NeplatneUdaje(
+            mapOf(PoleProdejce.VYCHOZI_POPIS to ChybaPoleProdejce.VyhrazenyNazev),
+        )
+        vm.zmen(PoleFormulare.POPIS, "Spropitné")
+        vm.uloz()
+        val pole = checkNotNull(PoleFormulare.POPIS.naPoleCore())
+        assertEquals(ChybaPoleProdejce.VyhrazenyNazev, vm.stav.value.chyby[pole])
+        assertFalse(vm.stav.value.hotovo)
+        vm.zmen(PoleFormulare.POPIS, "Med")
+        assertNull(vm.stav.value.chyby[pole])
+    }
+
+    @Test
     fun preskocitUcetUlozJmenoAAdresuBezUctu() = testVm {
         val (vm, j) = sestav(prazdny())
         vm.vyplnPovinne()

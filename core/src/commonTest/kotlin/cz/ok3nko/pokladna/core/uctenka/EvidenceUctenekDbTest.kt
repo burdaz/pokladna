@@ -71,6 +71,22 @@ class EvidenceUctenekDbTest : EvidenceUctenekKontrakt() {
         assertEquals(0L, p.t.pocet("vydana_uctenka"))
     }
 
+    /** Vyhrazený popis uložený starší verzí nebo ze zálohy se na účtence nenavrhne; běžný ano. */
+    @Test
+    fun vyhrazenyVychoziPopisSeNenavrhne() = runTest {
+        val p = db()
+        val sluzba = UctenkyService.vytvor(p.evidence, cas = { CAS })
+        val t = p.trzba(polozky = emptyList(), celkem = 5_000)
+        val pripady = listOf("Spropitné" to null, "Zaokrouhlení" to null, "Med" to "Med")
+        for ((ulozeny, navrh) in pripady) {
+            p.t.db.konfiguraceQueries.ulozitProdejce(
+                "Jan Novák", "12345679", "Medová 1", null, null, ulozeny, null, null, CAS,
+            )
+            val n = assertIs<VysledekUctenky.Ok<NahledVydani>>(sluzba.pripravit(t, TEXTY)).hodnota
+            assertEquals(navrh, n.navrhPopisu, ulozeny)
+        }
+    }
+
     @Test
     fun soubehVraciSoubehANicNezapise() = runTest {
         val p = db()

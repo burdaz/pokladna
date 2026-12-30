@@ -52,6 +52,7 @@ import cz.ok3nko.pokladna.resources.seller_err_format_ico
 import cz.ok3nko.pokladna.resources.seller_err_ico_checksum
 import cz.ok3nko.pokladna.resources.seller_err_length
 import cz.ok3nko.pokladna.resources.seller_err_required
+import cz.ok3nko.pokladna.resources.seller_err_reserved
 import cz.ok3nko.pokladna.resources.seller_ico
 import cz.ok3nko.pokladna.resources.seller_instant
 import cz.ok3nko.pokladna.resources.seller_instant_hint
@@ -302,6 +303,7 @@ private fun textChyby(c: ChybaPoleProdejce): String = when (c) {
     ChybaPoleProdejce.Format -> stringResource(Res.string.seller_err_format_ico)
     ChybaPoleProdejce.KontrolniCislice -> stringResource(Res.string.seller_err_ico_checksum)
     is ChybaPoleProdejce.Ucet -> stringResource(textChybyUctu(c.chyba))
+    ChybaPoleProdejce.VyhrazenyNazev -> stringResource(Res.string.seller_err_reserved)
 }
 
 private fun textChybyUctu(c: ChybaUctu): StringResource = when (c) {

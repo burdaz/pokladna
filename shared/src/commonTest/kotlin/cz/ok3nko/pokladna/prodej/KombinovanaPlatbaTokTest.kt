@@ -70,8 +70,8 @@ class KombinovanaPlatbaTokTest {
             scope.backgroundScope.launch { prodej.otevreniPotvrzeni.collect { potvrzeni += "prodej:$it" } }
         }
 
-        fun otevriQr(): QrPlatbaViewModel {
-            val vm = QrPlatbaViewModel(CISLO, zdroj, relace, SestaveniInfo(overeneProTest(true)))
+        fun otevriQr(cislo: String = CISLO): QrPlatbaViewModel {
+            val vm = QrPlatbaViewModel(cislo, zdroj, relace, SestaveniInfo(overeneProTest(true)))
             scope.backgroundScope.launch {
                 vm.udalosti.collect { if (it is UdalostQr.Potvrzeni) potvrzeni += "qr:${it.trzbaId}" }
             }
@@ -127,14 +127,79 @@ class KombinovanaPlatbaTokTest {
         assertTrue(zProdeje.stav.kosik.isEmpty())
     }
 
-    /** Košík změněný po rezervaci je jiný nákup: tržba za hotovost ho nesmí smazat. */
+    /** Košík nejde po rezervaci změnit; tržba za převzatou hotovost ho vyprázdní celý. */
     @Test
-    fun zmenenyKosikProdejHotovostiNesmaze() = testVm {
+    fun kosikSOtevrenouKombinaciNejdeZmenit() = testVm {
         val s = sKombinaci()
+        s.prodej.pridejPredvolbu(Predvolba(2, "Čaj", Halere(8_000)))
+        assertEquals(listOf("Med"), s.stav.kosik.map { it.nazev })
+        s.zeptejSeAProdej()
+        assertEquals(listOf("prodej:8"), s.potvrzeni)
+        assertTrue(s.stav.kosik.isEmpty())
+    }
+
+    /** Košík, který k otevřené QR nepatří (po restartu aplikace), je jiný nákup: tržba za hotovost ho nesmí smazat. */
+    @Test
+    fun jinyKosikProdejHotovostiNesmaze() = testVm {
+        val j = FakeJadro()
+        j.prodej.rezervace = rezervace
+        j.prodej.hotovostZaQr = ProdejVysledek.Ok(trzba)
+        val s = S(this, j)
         s.prodej.pridejPredvolbu(Predvolba(2, "Čaj", Halere(8_000)))
         s.zeptejSeAProdej()
         assertEquals(listOf("prodej:8"), s.potvrzeni)
-        assertEquals(listOf("Med", "Čaj"), s.stav.kosik.map { it.nazev })
+        assertEquals(listOf("Čaj"), s.stav.kosik.map { it.nazev })
+    }
+
+    /** Kombinace zrušená na QR obrazovce a z téhož košíku nová QR: košík drží nová a „Zaplaceno“ dá jednu tržbu. */
+    @Test
+    fun druhaQrPoZruseniPrvniProdaJednou() = testVm {
+        val s = sKombinaci()
+        val prvni = s.otevriQr()
+        prvni.zrus()
+        assertTrue(s.stav.lzeMenitKosik && s.stav.lzeHotove)
+
+        val nova = "2710000003"
+        s.fake.rezervuj = ProdejVysledek.Ok(QrRezervace(nova, Halere(36_000), Halere(36_000), 1_800_000_100L))
+        s.fake.zaplaceno = ProdejVysledek.Ok(hotova(5, nova, Halere(36_000)))
+        s.prodej.qr()
+        val druha = s.otevriQr(nova)
+        prvni.potvrdZaplaceno() // obrazovka zrušené QR už nic nezaeviduje
+        assertEquals(0, s.fake.pocetZaplaceno)
+        s.prodej.pridejPredvolbu(Predvolba(2, "Čaj", Halere(8_000)))
+        s.prodej.hotove()
+        assertEquals(nova, s.stav.rezervaceKosiku)
+        assertEquals(2, s.stav.kosik.single().mnozstvi)
+
+        druha.potvrdZaplaceno()
+        druha.potvrdZaplaceno()
+        assertEquals(listOf(Triple(nova, Halere(36_000), Halere(0))), s.fake.zaplacenoVolani)
+        assertEquals(listOf("qr:5"), s.potvrzeni)
+        assertTrue(s.stav.kosik.isEmpty())
+        assertEquals(0, s.fake.pocetProdeju)
+    }
+
+    /** Kombinace z košíku propadla po volbě nového čísla: drží ho, dokud se nezaeviduje převzatá hotovost. */
+    @Test
+    fun propadlaKombinaceProdejemHotovostiKosikVyprazdni() = testVm {
+        val s = sKombinaci()
+        s.fake.rezervace = null
+        s.jadro.upozorneniFlow.value =
+            listOf(UpozorneniPriOtevreni.PropadlaQrPoRestartu(CISLO, 1_800_000_000L, 26_000L, 36_000L))
+        s.relace.oznamZmenuRezervace()
+        s.prodej.hotove()
+        assertEquals(0, s.fake.pocetProdeju)
+        assertEquals(CISLO, s.stav.rezervaceKosiku)
+
+        s.prodej.zeptejSeNaNeprislou(s.stav.propadleQr.single())
+        s.prodej.prodatPropadlouZaHotove()
+        s.jadro.upozorneniFlow.value = emptyList() // core kartu po odmítnutí odebere
+        assertEquals(listOf(CISLO), s.fake.odmitnutaSHotovosti)
+        assertEquals(listOf("prodej:8"), s.potvrzeni)
+        assertTrue(s.stav.kosik.isEmpty())
+        s.relace.novy()
+        s.prodej.hotove()
+        assertEquals(0, s.fake.pocetProdeju, "prázdný košík nejde prodat podruhé")
     }
 
     // --- nejasný výsledek ---

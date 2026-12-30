@@ -23,7 +23,7 @@
     <string name="presets_field_price_suffix">Kč</string>
     <string name="presets_error_name">Zadejte název (1 až 100 znaků, bez řídicích a neviditelných znaků). Názvy „Spropitné“ a „Zaokrouhlení“ jsou vyhrazené.</string>
     <string name="presets_price_locked">Cenu s haléři zde nelze měnit. Uloží se beze změny.</string>
-    <string name="presets_error_price">Zadejte cenu v celých korunách, větší než nula.</string>
+    <string name="presets_error_price">Zadejte cenu v celých korunách, jen číslicemi, například 25.</string>
     <string name="presets_archive_title">Archivovat předvolbu?</string>
     <string name="presets_archive_text">Předvolba „%1$s“ zmizí z prodeje, v historii tržeb zůstane.</string>
     <string name="presets_error_title">Předvolby se nepodařilo načíst</string>

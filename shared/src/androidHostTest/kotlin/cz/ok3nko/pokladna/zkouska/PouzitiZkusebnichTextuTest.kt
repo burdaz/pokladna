@@ -103,7 +103,6 @@ class PouzitiZkusebnichTextuTest {
             "StavEetObsah.kt eet_counts",
             "StartObsah.kt evidence_generic",
             "HistorieObsah.kt history_eet_pending",
-            "ProdejObsah.kt sale_cash",
         )
 
         val PODMINKY = listOf(

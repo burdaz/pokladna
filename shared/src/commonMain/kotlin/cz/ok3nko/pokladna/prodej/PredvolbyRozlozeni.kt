@@ -3,84 +3,60 @@ package cz.ok3nko.pokladna.prodej
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-
-/** Umístění položky: [x] v px od levého okraje, [radek] od 0. */
-internal data class PoziceZlomu(val x: Int, val radek: Int)
+import androidx.compose.ui.unit.dp
 
 /**
- * Výsledek rozdělení předvoleb do řad: [pocetViditelnych] předvoleb s [pozice]; je-li menší než jejich počet,
- * za nimi následuje tlačítko „Další“ na pozici [dalsi] (jinak `null`).
+ * Šířky viditelných předvoleb jedné řady z jejich přirozených šířek ([prirozene]); je-li jich méně, následuje
+ * „Další“ ([sirkaDalsi]). Předvolba má aspoň [minSirka] a nejvýš polovinu místa vedle „Další“, aby byly vidět aspoň
+ * dvě; s „Další“ se zbylá šířka rozdělí rovnoměrně. Vše v px.
  */
-internal data class RozdeleniPredvoleb(
-    val pocetViditelnych: Int,
-    val pozice: List<PoziceZlomu>,
-    val dalsi: PoziceZlomu?,
-)
-
-/**
- * Čistá funkce nad šířkami v px (vlastní zlom řádků, protože `FlowRowOverflow` je v Compose 1.11 deprecated):
- * vejdou-li se všechny předvolby do [maxRad] řad, ukážou se všechny. Jinak se ukáže nejvyšší počet předvoleb,
- * za nimiž se ještě vejde tlačítko „Další“ ([sirkaDalsi]) – také do [maxRad] řad.
- */
-@Suppress("ReturnCount") // postupné zkoušení počtu viditelných předvoleb je čitelnější s brzkým návratem
-internal fun rozdelPredvolby(
-    sirky: List<Int>,
+internal fun sirkyPredvoleb(
+    prirozene: List<Int>,
     sirkaDalsi: Int,
     maxSirka: Int,
     mezera: Int,
-    maxRad: Int,
-): RozdeleniPredvoleb {
-    fun uloz(polozky: List<Int>): List<PoziceZlomu>? {
-        val vysledek = ArrayList<PoziceZlomu>(polozky.size)
-        var konec = 0
-        var radek = 0
-        var prazdna = true
-        for (w in polozky) {
-            var start = if (prazdna) 0 else konec + mezera
-            if (!prazdna && start + w > maxSirka) {
-                radek++
-                start = 0
-            }
-            if (radek >= maxRad) return null
-            vysledek += PoziceZlomu(start, radek)
-            konec = start + w
-            prazdna = false
-        }
-        return vysledek
+    minSirka: Int,
+): List<Int> {
+    val strop = maxOf(0, (maxSirka - sirkaDalsi - 2 * mezera) / 2)
+    val sirky = prirozene.map { it.coerceIn(minOf(minSirka, strop), strop) }
+    if (sirky.sum() + mezera * (sirky.size - 1) <= maxSirka) return sirky
+    var obsazeno = sirkaDalsi
+    val vejdouSe = sirky.takeWhile {
+        obsazeno += it + mezera
+        obsazeno <= maxSirka
     }
-
-    uloz(sirky)?.let { return RozdeleniPredvoleb(sirky.size, it, null) }
-    for (k in sirky.size - 1 downTo 0) {
-        val sDalsi = uloz(sirky.take(k) + sirkaDalsi)
-        if (sDalsi != null) return RozdeleniPredvoleb(k, sDalsi.take(k), sDalsi.last())
-    }
-    return RozdeleniPredvoleb(0, emptyList(), PoziceZlomu(0, 0))
+    val pocet = vejdouSe.size
+    val zbyva = maxSirka - vejdouSe.sum() - sirkaDalsi - pocet * mezera
+    // zbytek po dělení dostanou první
+    return vejdouSe.mapIndexed { i, s -> s + zbyva / pocet + if (i < zbyva % pocet) 1 else 0 }
 }
 
+private val MIN_SIRKA_PREDVOLBY = 72.dp
+
 /**
- * Řady předvoleb: posledním dítětem je tlačítko „Další“, předchozí jsou předvolby. Vlastní `Layout` změří všechny,
- * vejde je do [maxRad] řad (viz [rozdelPredvolby]) a nevešlé neumístí (neumístěné děti se nekreslí a nepřijímají
- * dotyky); „Další“ je vidět jen při přetečení.
+ * Jedna řada předvoleb (šířky [sirkyPredvoleb]): posledním dítětem je „Další“, vidět jen při přetečení. Nevešlé se
+ * neumístí.
  */
 @Composable
-internal fun RadyPredvoleb(maxRad: Int, mezeraDp: Dp, modifier: Modifier = Modifier, obsah: @Composable () -> Unit) {
+internal fun RadaPredvoleb(mezeraDp: Dp, vyskaDp: Dp, modifier: Modifier = Modifier, obsah: @Composable () -> Unit) {
     Layout(content = obsah, modifier = modifier) { measurables, constraints ->
         val mezera = mezeraDp.roundToPx()
-        val deti: List<Placeable> = measurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
-        val predvolby = deti.dropLast(1)
-        val dalsi = deti.last()
-        val r = rozdelPredvolby(predvolby.map { it.width }, dalsi.width, constraints.maxWidth, mezera, maxRad)
-        val polozky = predvolby.take(r.pocetViditelnych) + listOfNotNull(dalsi.takeIf { r.dalsi != null })
-        val pozice = r.pozice + listOfNotNull(r.dalsi)
-        val radku = (pozice.maxOfOrNull { it.radek } ?: -1) + 1
-        val vysky = IntArray(radku) { i -> polozky.filterIndexed { j, _ -> pozice[j].radek == i }.maxOf { it.height } }
-        val ofsety = IntArray(radku) { i -> (0 until i).sumOf { vysky[it] + mezera } }
-        val vyska = if (radku == 0) 0 else ofsety[radku - 1] + vysky[radku - 1]
-        layout(constraints.maxWidth, vyska) {
-            polozky.forEachIndexed { j, p -> p.placeRelative(pozice[j].x, ofsety[pozice[j].radek]) }
+        val vyska = vyskaDp.roundToPx()
+        val max = constraints.maxWidth
+        val sirkaDalsi = measurables.last().maxIntrinsicWidth(vyska)
+        val prirozene = measurables.dropLast(1).map { it.maxIntrinsicWidth(vyska) }
+        val sirky = sirkyPredvoleb(prirozene, sirkaDalsi, max, mezera, MIN_SIRKA_PREDVOLBY.roundToPx())
+        val dalsi = measurables.last().takeIf { sirky.size < prirozene.size }
+        val polozky = sirky.mapIndexed { i, s -> measurables[i].measure(Constraints.fixed(s, vyska)) } +
+            listOfNotNull(dalsi?.measure(Constraints.fixed(sirkaDalsi, vyska)))
+        layout(max, vyska) {
+            var x = 0
+            polozky.forEach {
+                it.placeRelative(x, 0)
+                x += it.width + mezera
+            }
         }
     }
 }

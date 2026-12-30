@@ -137,6 +137,62 @@ class ZaokrouhleniHotoveAndroidTest {
         }
     }
 
+    /** Haléřové zboží a tři stejné ruční částky (docs/57): součet položek = `celkem` hotově i QR. */
+    @Test
+    fun rucniRadkySHalerovymZbozimSediSouctemHotoveIQr() = runBlocking<Unit> {
+        val core = otevri()
+        try {
+            val jadro = JadroCore(core, ZkusebniSpravaKlicu, { _, _, _, _, _ -> error("QR se nesestavuje") }, false)
+            val polozky = listOf("Med" to 2_450L, "Zboží" to 6_000L, "Zboží" to 6_000L, "Zboží" to 6_000L)
+            val nove = polozky.map { (nazev, cena) -> NovaPolozka(nazev, 1_000, Halere(cena), Halere(cena)) }
+            val celkem = Halere(20_450)
+
+            val hotove = jadro.prodej.prodejHotove(nove, zaokrouhlenaHotovost(celkem))
+            val h = assertIs<ProdejVysledek.Ok<HotovaTrzba>>(hotove).hodnota
+            assertEquals(Halere(20_500), h.celkem)
+            assertEquals(polozky + ("Zaokrouhlení" to 50L), jadro.detail(h.id).radky())
+
+            val rezervace = assertIs<ProdejVysledek.Ok<QrRezervace>>(jadro.prodej.rezervujQr(nove, celkem)).hodnota
+            val zaplaceno = jadro.prodej.zaplacenoQr(rezervace.poradCis, celkem, Halere(0))
+            val q = assertIs<ProdejVysledek.Ok<HotovaTrzba>>(zaplaceno).hodnota
+            assertEquals(celkem, q.celkem)
+            assertEquals(polozky, jadro.detail(q.id).radky())
+        } finally {
+            core.zavri()
+        }
+    }
+
+    /**
+     * Největší košík z obrazovky Prodej (199 řádků a naťukaná částka) s haléři: `core` ho přijme a „Zaokrouhlení“
+     * uloží jako 201. řádek, QR tentýž košík bez něj.
+     */
+    @Test
+    fun plnyKosikSHaleriProjdeHotoveIQr() = runBlocking<Unit> {
+        val core = otevri()
+        try {
+            val jadro = JadroCore(core, ZkusebniSpravaKlicu, { _, _, _, _, _ -> error("QR se nesestavuje") }, false)
+            val polozky = listOf("Med" to 2_450L) + List(198) { "Zboží" to 6_000L } + ("Zboží" to 700L)
+            assertEquals(200, polozky.size)
+            val nove = polozky.map { (nazev, cena) -> NovaPolozka(nazev, 1_000, Halere(cena), Halere(cena)) }
+            val celkem = Halere(1_191_150)
+
+            val hotove = jadro.prodej.prodejHotove(nove, zaokrouhlenaHotovost(celkem))
+            val h = assertIs<ProdejVysledek.Ok<HotovaTrzba>>(hotove).hodnota
+            assertEquals(Halere(1_191_200), h.celkem)
+            assertEquals(polozky + ("Zaokrouhlení" to 50L), jadro.detail(h.id).radky())
+
+            val rezervace = assertIs<ProdejVysledek.Ok<QrRezervace>>(jadro.prodej.rezervujQr(nove, celkem)).hodnota
+            val zaplaceno = jadro.prodej.zaplacenoQr(rezervace.poradCis, celkem, Halere(0))
+            val q = assertIs<ProdejVysledek.Ok<HotovaTrzba>>(zaplaceno).hodnota
+            assertEquals(celkem, q.celkem)
+            assertEquals(polozky, jadro.detail(q.id).radky())
+        } finally {
+            core.zavri()
+        }
+    }
+
+    private fun DetailTrzby.radky() = this.polozky.map { it.nazev to it.cenaCelkem.hodnota }
+
     private companion object {
         const val MS = 1000L
         const val NS_NA_MS = 1_000_000L

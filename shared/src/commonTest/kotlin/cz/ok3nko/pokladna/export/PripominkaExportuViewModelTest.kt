@@ -450,7 +450,7 @@ class PripominkaExportuViewModelTest {
     fun sNeprazdnymKosikemSeNeukaze() {
         val radek = RadekKosiku("Med", 1, Halere(100))
         assertFalse(pripominkaNerusi(ui().copy(kosik = listOf(radek)), PruhKlice.SKRYTO))
-        assertFalse(pripominkaNerusi(ui().copy(celkem = Halere(100)), PruhKlice.SKRYTO))
+        assertFalse(pripominkaNerusi(ui().copy(rozepsana = radek), PruhKlice.SKRYTO))
     }
 
     @Test
