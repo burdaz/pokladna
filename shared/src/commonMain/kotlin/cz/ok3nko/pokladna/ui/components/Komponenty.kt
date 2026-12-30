@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
@@ -406,8 +407,12 @@ fun PlnaAkce(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, e
     Button(
         onClick = onClick,
         enabled = enabled,
+        shape = TVAR_PLNE_AKCE,
         modifier = modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
     ) {
         Text(text = text, style = MaterialTheme.typography.labelLarge)
     }
 }
+
+/** Do výšky 72 dp shodné s plným zaoblením M3; vyšší (velké písmo) tlačítko už nezakulatí roh přes text. */
+private val TVAR_PLNE_AKCE = RoundedCornerShape(36.dp)

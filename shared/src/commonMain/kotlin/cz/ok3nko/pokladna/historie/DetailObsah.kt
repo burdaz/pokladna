@@ -5,7 +5,6 @@ package cz.ok3nko.pokladna.historie
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -24,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
@@ -117,7 +117,7 @@ import cz.ok3nko.pokladna.resources.history_waiting_db
 import cz.ok3nko.pokladna.resources.queue_blocked_note
 import cz.ok3nko.pokladna.resources.repeated8_detail
 import cz.ok3nko.pokladna.resources.storno_rejected_title
-import cz.ok3nko.pokladna.ui.components.CastkaText
+import cz.ok3nko.pokladna.ui.components.JedenRadek
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
@@ -125,6 +125,7 @@ import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
+import cz.ok3nko.pokladna.ui.components.VedleNeboPodSebou
 import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
@@ -242,7 +243,13 @@ private fun Telo(d: DetailTrzby, uiState: DetailUiState, akce: DetailAkce, sdile
         stringResource(Res.string.detail_date, formatDatum(r.cas), formatCas(r.cas)),
         style = MaterialTheme.typography.bodyLarge,
     )
-    CastkaText(r.celkem, modifier = Modifier.fillMaxWidth())
+    // dlouhá částka se s velkým písmem zmenší, číslo se nesmí zalomit
+    JedenRadek(
+        text = formatKc(r.celkem),
+        styl = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+        zarovnani = TextAlign.End,
+        modifier = Modifier.fillMaxWidth(),
+    )
     Text(textPlatby(d), style = MaterialTheme.typography.bodyLarge)
     Polozky(d)
     if (!storno) {
@@ -304,23 +311,24 @@ private fun Polozky(d: DetailTrzby) {
         )
     } else {
         d.polozky.forEach {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(it.nazev, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(
-                            Res.string.detail_item_line,
-                            formatMnozstvi(it.mnozstviTisicin),
-                            formatKc(it.cenaJednotkova),
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                Text(formatKc(it.cenaCelkem), style = MaterialTheme.typography.bodyLarge)
-            }
+            VedleNeboPodSebou(
+                mezera = PokladnaTheme.rozmery.mezera,
+                svisle = Alignment.Top,
+                leva = {
+                    Column {
+                        Text(it.nazev, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(
+                                Res.string.detail_item_line,
+                                formatMnozstvi(it.mnozstviTisicin),
+                                formatKc(it.cenaJednotkova),
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                },
+                prava = { Text(formatKc(it.cenaCelkem), style = MaterialTheme.typography.bodyLarge) },
+            )
         }
     }
 }
