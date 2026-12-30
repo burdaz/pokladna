@@ -130,12 +130,13 @@ internal class PlanovacBgTask(
 
     override fun zrusUpozorneni(p: EetEnvironment) {
         if (!jeProdukce(p)) return
+        // zařazení pod zámkem (neblokuje): odchod z aplikace nesmí R7 zadat až za tímto zrušením
         zamek.pod {
             posledniR7.remove(p)
             posledniLhuta.remove(p)
+            // výzvu k aktualizaci řídí jen vyzvaAktualizace
+            bezpecne("zrus") { (DruhOznameni.entries - DruhOznameni.AKTUALIZACE).forEach { oznameni.zrus(p, it) } }
         }
-        // výzvu k aktualizaci řídí jen vyzvaAktualizace
-        bezpecne("zrus") { (DruhOznameni.entries - DruhOznameni.AKTUALIZACE).forEach { oznameni.zrus(p, it) } }
     }
 
     /**
@@ -219,9 +220,12 @@ internal class PlanovacBgTask(
             }
         }
         if (zamek.pod { vyzvaPriOdchodu.remove(p) }) bezpecne("vyzvaPriOdchodu") { zadejVyzvu(p) }
-        zamek.pod { posledniR7[p] }?.let { casS ->
-            val zaS = casS - tedS()
-            if (zaS > 0) bezpecne("R7.znovu") { oznameni.naplanuj(p, DruhOznameni.R7, zaS, casS) }
+        val ted = tedS()
+        zamek.pod {
+            val casS = posledniR7[p]
+            if (casS != null && casS > ted) {
+                bezpecne("R7.znovu") { oznameni.naplanuj(p, DruhOznameni.R7, casS - ted, casS) }
+            }
         }
         lhuta(p, stav, znovu = true)
     }

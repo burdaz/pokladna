@@ -49,7 +49,10 @@ internal fun interface PoPovoleniOznameni {
     fun povoleno()
 }
 
-/** Pozná přechod vypnuto → zapnuto; první přečtený stav není změna. */
+/**
+ * Pozná přechod vypnuto → zapnuto; první přečtený stav není změna. Žije s obrazovkou, která stav ukazuje: povolení
+ * v Nastavení iPhonu s návratem jinam zachytí až další start procesu.
+ */
 internal class ZmenaPovoleni(private val poPovoleni: PoPovoleniOznameni?) {
     private var predchozi: StavOznameni? = null
 
