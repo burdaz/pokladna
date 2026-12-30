@@ -58,11 +58,11 @@
     <!-- návrat do ostrého provozu -->
     <string name="zk_back_title">ZKOUŠKA SKONČILA. TEĎ JSTE V OSTRÉM PROVOZU.</string>
     <string name="zk_back_text">Každý další prodej je skutečný a odešle se finanční správě. Prodej zadaný omylem, bez skutečné platby, hned stornujte v Historii.</string>
-    <string name="zk_back_money">Přijali jste během zkoušky skutečné peníze? Tyto tržby nejsou zaevidované. Vraťte se do zkoušky, uložte si jejich seznam a co nejdřív je zadejte v ostrém provozu jako nové prodeje. Takto zadané budou zaevidované pozdě a s časem zadání; pokutu to nevylučuje. Seznam si uschovejte jako doklad skutečného času. Po potvrzení se už ke zkušebním prodejům nevrátíte.</string>
+    <string name="zk_back_money">Přijali jste během zkoušky skutečné peníze? Tyto tržby nejsou zaevidované. Vraťte se do zkoušky, uložte si jejich seznam a co nejdřív je zadejte v ostrém provozu jako nové prodeje. Takto zadané budou zaevidované pozdě a s časem zadání. Pokutu to nevylučuje. Seznam si uschovejte jako doklad skutečného času. Po potvrzení se už ke zkušebním prodejům nevrátíte.</string>
     <string name="zk_back_live">Rozumím, prodávám naostro</string>
     <string name="zk_back_resume">Zpět do zkoušky</string>
     <string name="zk_back_new_title">ZKOUŠKA SKONČILA</string>
-    <string name="zk_back_new_text">Ostrá pokladna ještě není nastavená. Můžete pokračovat ve zkoušce, nebo ji nastavit; k tomu potřebujete certifikát finanční správy (soubor .p12).</string>
+    <string name="zk_back_new_text">Ostrá pokladna ještě není nastavená. Můžete pokračovat ve zkoušce, nebo ji nastavit. K tomu potřebujete certifikát finanční správy (soubor .p12).</string>
     <string name="zk_back_new_live">Ukončit zkoušku a nastavit ostrou pokladnu</string>
     <string name="zk_back_new_resume">Pokračovat ve zkoušce</string>
     <string name="zk_back_not_started">Zkoušku se nepodařilo spustit. Ostrých tržeb se to netýká. Zkuste to znovu, případně restartujte telefon.</string>
@@ -143,7 +143,7 @@
     <string name="zk_qr_res_late">Zkušební prodej se uloží až po vyřešení času. QR platba zůstává otevřená, po opravě času stiskněte Zaplaceno znovu.</string>
 
     <!-- dialog a karta času -->
-    <string name="zk_time_qr_note">Zkušební prodej se uloží až po vyřešení času. QR platba zůstává otevřená; po potvrzení se Zaplaceno zopakuje, po opravě času stiskněte Zaplaceno znovu.</string>
+    <string name="zk_time_qr_note">Zkušební prodej se uloží až po vyřešení času. QR platba zůstává otevřená. Po potvrzení se Zaplaceno zopakuje, po opravě času stiskněte Zaplaceno znovu.</string>
 
     <!-- Uzávěrka -->
     <string name="zk_closure_title">Zkušební uzávěrka</string>
@@ -155,7 +155,7 @@
     <string name="zk_closure_since_start">Od začátku zkoušky</string>
     <string name="zk_closure_confirm_text_first">Uloží se neměnný záznam součtů od začátku zkoušky do teď. Uzávěrku nejde změnit ani smazat.</string>
     <string name="zk_closure_eet_row">Zkušební, neodesláno: %1$d</string>
-    <string name="zk_closure_confirm_note">Zkušební uzávěrka: nic se neodesílá. Storno funguje dál; pozdější storno se započítá do další uzávěrky.</string>
+    <string name="zk_closure_confirm_note">Zkušební uzávěrka: nic se neodesílá. Storno funguje dál. Pozdější storno se započítá do další uzávěrky.</string>
     <string name="zk_closure_detail_current">Zkušební tržby se neodesílají, jejich stav se proto nesleduje.</string>
     <string name="zk_closure_footer">Zkušební uzávěrka je jen ukázka neměnného záznamu součtů. Neblokuje storno. Nic z ní se neodesílá finanční správě.</string>
     <string name="zk_closure_list_eet">Zkušební tržby se neodesílaly</string>
@@ -179,7 +179,7 @@
     <string name="zk_receipt_refunded_cash">Ukázka vrácení: hotově</string>
     <string name="zk_receipt_refunded_transfer">Ukázka vrácení: převodem (QR)</string>
     <string name="zk_receipt_screen_loading">Načítám zkušební výtisk…</string>
-    <string name="zk_receipt_screen_description_help">Prodej nemá položky. Napište, co se prodalo; popis se uloží na zkušební výtisk.</string>
+    <string name="zk_receipt_screen_description_help">Prodej nemá položky. Napište, co se prodalo. Popis se uloží na zkušební výtisk.</string>
     <string name="zk_receipt_screen_description_show">Zobrazit zkušební výtisk</string>
     <string name="zk_receipt_screen_emergency">Vydání se nepodařilo zaznamenat. Výtisk nese označení KOPIE.</string>
     <string name="zk_receipt_screen_error_load">Zkušební výtisk se nepodařilo načíst.</string>
@@ -204,7 +204,7 @@
 
     <!-- Stav EET -->
     <string name="zk_eet_explain">Ve zkušebním režimu se tržby neodesílají finanční správě a nejsou zaevidované. Nejde je odeslat ani později. Odesílání tu neexistuje, proto tu není žádný stav ani kód z finanční správy.</string>
-    <string name="zk_eet_explain_live">V ostrém provozu má každá tržba jeden z těchto stavů. Potvrzeno: finanční správa ji přijala a vrátila potvrzovací kód. Čeká: je uložená v telefonu, ale finanční správa ji ještě nepotvrdila. Aplikace ji odesílá sama; po výpadku musí odejít co nejdřív, nejpozději do 48 hodin od prodeje, a odeslat se musí i po této lhůtě. Je-li odesílání zablokované, je nutný zásah. Odmítnuto: NENÍ zaevidovaná a je nutný okamžitý zásah.</string>
+    <string name="zk_eet_explain_live">V ostrém provozu má každá tržba jeden z těchto stavů. Potvrzeno: finanční správa ji přijala a vrátila potvrzovací kód. Čeká: je uložená v telefonu, ale finanční správa ji ještě nepotvrdila. Aplikace ji odesílá sama. Po výpadku musí odejít co nejdřív, nejpozději do 48 hodin od prodeje, a odeslat se musí i po této lhůtě. Je-li odesílání zablokované, je nutný zásah. Odmítnuto: NENÍ zaevidovaná a je nutný okamžitý zásah.</string>
 
     <!-- Start -->
     <string name="zk_start_nadpis">Zkouška neběží</string>

@@ -1,6 +1,6 @@
 # Jak přispívat
 
-Díky za zájem. Projekt je ve vývoji; plán a vývojová dokumentace jsou interní, v repozitáři není. Než začnete na větší změně, domluvte se v issue.
+Díky za zájem. Projekt je ve vývoji, plán a vývojová dokumentace jsou interní, v repozitáři není. Než začnete na větší změně, domluvte se v issue.
 
 ## Postup
 
@@ -26,12 +26,12 @@ docs: návrh modulu core
 refactor(shared)!: nové rozhraní tiskárny
 ```
 
-Merge je squash, proto **název PR = zpráva commitu v `main`**; kontroluje ho workflow `pr-title`. Lokálně totéž hlídá hook `commit-msg` (aktivuje ho stejný `git config core.hooksPath tools/git-hooks` jako pre-commit níže). Propouští zprávy, které tvoří git sám (`Merge …`, `Revert "…"`, `fixup!`/`squash!`/`amend!`).
+Merge je squash, proto **název PR = zpráva commitu v `main`**. Kontroluje ho workflow `pr-title`. Lokálně totéž hlídá hook `commit-msg` (aktivuje ho stejný `git config core.hooksPath tools/git-hooks` jako pre-commit níže). Propouští zprávy, které tvoří git sám (`Merge …`, `Revert "…"`, `fixup!`/`squash!`/`amend!`).
 
 ## Kód
 
 - Kotlin Multiplatform. V `eet/commonMain` a `core` nepoužívat JVM API (`java.*`, `javax.*`).
-- Styl: ktlint + detekt běží v CI (job `lint`) a jsou **blokující** – nález shodí build; lokálně `./gradlew ktlintCheck detekt` (reporty v `build/reports/`), formát vlastních změn opraví `./gradlew ktlintFormat` (výstup projít). Nové nálezy detektu řešit v kódu, do baseline se nepřidávají. Texty UI jen v Compose resources.
+- Styl: ktlint + detekt běží v CI (job `lint`) a jsou **blokující** – nález shodí build. Lokálně `./gradlew ktlintCheck detekt` (reporty v `build/reports/`), formát vlastních změn opraví `./gradlew ktlintFormat` (výstup projít). Nové nálezy detektu řešit v kódu, do baseline se nepřidávají. Texty UI jen v Compose resources.
 - Testy: nová logika s unit testy v `commonTest`.
 - **Pravidla EET** hlídají testy modulu `eet` (mimo jiné `GoldenTest` a `SignatureJvmTest`). Změny kanonické serializace (`EetXml`) musí projít golden testy a `tools/eet-verify/verify_template.py`.
 

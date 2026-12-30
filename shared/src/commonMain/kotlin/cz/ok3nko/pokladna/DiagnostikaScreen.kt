@@ -185,7 +185,7 @@ internal fun DiagnostikaScreen(onZpet: () -> Unit) {
                 certVm.nacti(p12Bytes!!, heslo)
             }) { Text("Načíst a vyhodnotit") }
             Text(
-                "Klíč se ukládá jen u certifikátu playgroundu; produkční certifikát se v debug hned zahodí.",
+                "Klíč se ukládá jen u certifikátu playgroundu, produkční certifikát se v debug hned zahodí.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

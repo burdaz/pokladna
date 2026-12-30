@@ -192,10 +192,10 @@
     <string name="warn_time_deviation">Hodiny telefonu se liší od času FS.</string>
     <string name="warn_fs_ahead">FS: čas tržby je napřed. Zkontrolujte hodiny telefonu.</string>
     <string name="warn_fs_date">FS upozornila na datum tržby. Tržba je přijata.</string>
-    <string name="warn_fs_eic_cert">FS: EIČ v údajích pokladny se liší od EIČ v certifikátu. Tržba je přijata; opravte údaje pokladny nebo certifikát.</string>
-    <string name="warn_fs_eic_delegating">FS: chybný formát EIČ pověřujícího. Tržba je přijata; zkontrolujte údaje pokladny.</string>
-    <string name="warn_fs_unit">FS: číslo evidenční jednotky neodpovídá přidělenému formátu. Tržba je přijata; zkontrolujte číslo jednotky z DIS+ v údajích pokladny.</string>
-    <string name="warn_fs_eic_same">FS: EIČ pověřujícího je stejné jako EIČ poplatníka. Tržba je přijata; zkontrolujte údaje pokladny.</string>
+    <string name="warn_fs_eic_cert">FS: EIČ v údajích pokladny se liší od EIČ v certifikátu. Tržba je přijata. Opravte údaje pokladny nebo certifikát.</string>
+    <string name="warn_fs_eic_delegating">FS: chybný formát EIČ pověřujícího. Tržba je přijata. Zkontrolujte údaje pokladny.</string>
+    <string name="warn_fs_unit">FS: číslo evidenční jednotky neodpovídá přidělenému formátu. Tržba je přijata. Zkontrolujte číslo jednotky z DIS+ v údajích pokladny.</string>
+    <string name="warn_fs_eic_same">FS: EIČ pověřujícího je stejné jako EIČ poplatníka. Tržba je přijata. Zkontrolujte údaje pokladny.</string>
     <string name="warn_fs_other">FS vrátila varování č. %1$d. Tržba je přijata.</string>
 
     <!-- Stav EET -->
@@ -245,7 +245,7 @@
     <string name="onb_warn_eic_unsent">Neodeslané tržby patří jinému EIČ.</string>
     <string name="onb_warn_eic_cert">EIČ se liší od EIČ v certifikátu.</string>
     <string name="onb_warn_unsent">Počet neodeslaných tržeb: %1$d.</string>
-    <string name="onb_res_tag_pending">Prodej čeká na zápis značky zařízení. Zkuste ji zapsat tlačítkem níže; zápis se zopakuje i při dalším otevření aplikace.</string>
+    <string name="onb_res_tag_pending">Prodej čeká na zápis značky zařízení. Zkuste ji zapsat tlačítkem níže. Zápis se zopakuje i při dalším otevření aplikace.</string>
     <string name="onb_res_stale">Údaje se mezitím změnily, zkuste to znovu.</string>
     <string name="onb_res_z_taken">Číslo zařízení už je obsazené.</string>
     <string name="onb_res_z_exhausted">Čísla zařízení jsou vyčerpána.</string>

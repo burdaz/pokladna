@@ -27,7 +27,7 @@
     <string name="presets_archive_title">Archivovat předvolbu?</string>
     <string name="presets_archive_text">Předvolba „%1$s“ zmizí z prodeje, v historii tržeb zůstane.</string>
     <string name="presets_error_title">Předvolby se nepodařilo načíst</string>
-    <string name="presets_error_db">Databáze teď není dostupná. Zkuste to znovu; nic se neztratilo.</string>
+    <string name="presets_error_db">Databáze teď není dostupná. Zkuste to znovu, nic se neztratilo.</string>
     <string name="presets_error_generic">Něco se nepovedlo. Zkuste to znovu.</string>
     <string name="presets_error_too_many">Aktivních předvoleb je příliš mnoho. Nejdřív některou archivujte.</string>
     <string name="presets_error_missing">Předvolba už neexistuje. Seznam je aktuální.</string>

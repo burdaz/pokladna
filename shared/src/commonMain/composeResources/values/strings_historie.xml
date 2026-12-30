@@ -32,7 +32,7 @@
     </plurals>
     <string name="history_retry_all_text">Odešlou se stejná data. Pokud FS opakovaně odmítne (kód 2, 3, 7), odesílání se zablokuje (SYSTEMOVA) i pro ostatní tržby, dokud blokaci neuvolníte nebo neaktualizujete aplikaci.</string>
     <string name="history_retry_all_eic">U kódu 6 se odesílání zablokuje (EIČ), dokud neopravíte EIČ nebo blokaci neuvolníte.</string>
-    <string name="history_retry_all_release">Blokaci uvolníte ve Stavu EET (karta blokace, Zkusit znovu); objeví-li se, nabídne se i tady v Historii.</string>
+    <string name="history_retry_all_release">Blokaci uvolníte ve Stavu EET (karta blokace, Zkusit znovu). Objeví-li se blokace, nabídne se uvolnění i tady v Historii.</string>
     <string name="history_retry_all_confirm">Zařadit znovu</string>
     <plurals name="history_retry_all_done">
         <item quantity="one">Zařazeno do fronty: %1$d tržba.</item>

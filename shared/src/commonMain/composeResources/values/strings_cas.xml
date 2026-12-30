@@ -19,7 +19,7 @@
     <string name="time_why_also_before_last">Navíc: poslední záznam pokladny je z %1$s.</string>
     <string name="time_why_also_year_before">Navíc: pokladna už zapsala rok %1$d.</string>
 
-    <string name="time_qr_note">Platba už přišla, tržba se zaeviduje až po vyřešení času (pozdní evidence). Vyřešte ihned. QR platba zůstává otevřená; po potvrzení se Zaplaceno zopakuje, po opravě času stiskněte Zaplaceno znovu.</string>
+    <string name="time_qr_note">Platba už přišla, tržba se zaeviduje až po vyřešení času (pozdní evidence). Vyřešte ihned. QR platba zůstává otevřená. Po potvrzení se Zaplaceno zopakuje, po opravě času stiskněte Zaplaceno znovu.</string>
 
     <string name="time_correct">Hodiny jsou správné</string>
     <string name="time_dialog_title">Potvrzení času telefonu</string>
