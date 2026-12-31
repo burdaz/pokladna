@@ -14,7 +14,7 @@ Jednoduchá open-source pokladna pro prodejce ve stánku s evidencí tržeb **EE
 
 **Neumí:** DPH (jen pro neplátce), platební karty, ověření platby přes QR v bance, sklad a účetnictví, víc telefonů v jedné pokladně, přepínání telefonu mezi evidenčními jednotkami.
 
-**iPhone:** verze pro iPhone se testuje přes TestFlight, v App Storu zatím není. Umí ostrý provoz EET i zkušební režim. Ostrý provoz běží jen v aplikaci nainstalované z TestFlightu, ne v sestavení z Xcode.
+**iPhone:** verze pro iPhone se testuje přes TestFlight, v App Storu zatím není. [Připojit se k testování](https://testflight.apple.com/join/a8nmJcDG). Umí ostrý provoz EET i zkušební režim. Ostrý provoz běží jen v aplikaci nainstalované z TestFlightu, ne v sestavení z Xcode.
 
 **Omezení na iPhonu.** iOS aplikacím nezaručuje práci na pozadí. Pokladna odešle čekající tržby při dalším prodeji, při otevření a krátce po odchodu z aplikace. Na pozadí to zkouší, ale systém to může odložit o hodiny. Zákon vyžaduje odeslat tržbu bezodkladně po obnovení spojení, nejpozději do 48 hodin od prodeje, a i potom ji odeslat. Po výpadku signálu proto Pokladnu otevřete, nezavírejte ji švihnutím, nechte zapnutou Aktualizaci na pozadí a povolte oznámení. Verze z TestFlightu platí 90 dní, pak je nutné nainstalovat novější.
 
