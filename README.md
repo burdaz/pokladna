@@ -18,8 +18,6 @@ Jednoduchá open-source pokladna pro prodejce ve stánku s evidencí tržeb **EE
 
 **Omezení na iPhonu.** iOS aplikacím nezaručuje práci na pozadí. Pokladna odešle čekající tržby při dalším prodeji, při otevření a krátce po odchodu z aplikace. Na pozadí to zkouší, ale systém to může odložit o hodiny. Zákon vyžaduje odeslat tržbu bezodkladně po obnovení spojení, nejpozději do 48 hodin od prodeje, a i potom ji odeslat. Po výpadku signálu proto Pokladnu otevřete, nezavírejte ji švihnutím, nechte zapnutou Aktualizaci na pozadí a povolte oznámení. Verze z TestFlightu platí 90 dní, pak je nutné nainstalovat novější.
 
-> **Stav:** Android verze 0.5.1 (30. 12. 2026) je ke stažení jako soubor APK na [pokladna.ok3nko.cz](https://pokladna.ok3nko.cz), včetně otisku podpisového certifikátu pro ověření pravosti. Vydání na Google Play se připravuje. Verzi 0.1.0 autor 19. 12. 2026 vyzkoušel v ostrém prostředí Finanční správy.
-
 ## Technologie
 
 Kotlin Multiplatform + Compose Multiplatform.
